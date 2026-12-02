@@ -1,4 +1,4 @@
-"""Read a slip model inverted by bodywave.
+"""Read a slip model inverted by bodywave, and lay out the cells of its plane.
 
 bodywave (github.com/totallynotdavid/bodywave) inverts teleseismic body waves
 for slip on one plane. Its event file's `[slip]` table lays out the cells and
@@ -10,6 +10,7 @@ under the epicentre at depth `h0`.
 import math
 import re
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,95 @@ from tsunami.source.subfault import Subfault
 _MOMENT_UNIT = 1e18
 
 
+@dataclass(frozen=True)
+class Plane:
+    """The plane of a bodywave event's `[slip]` table.
+
+    Cells are `length` by `width` metres; `strike_count` lie along strike and
+    `dip_count` down dip, and the cell at (`strike_reference`,
+    `dip_reference`), counted from 1, holds the hypocentre. `rigidity` is
+    the source layer's at `h0`, in Pa, which bodywave turns moment into slip
+    with.
+    """
+
+    lon: float
+    lat: float
+    h0: float
+    strike: float
+    dip: float
+    length: float
+    width: float
+    strike_count: int
+    dip_count: int
+    strike_reference: int
+    dip_reference: int
+    rigidity: float
+
+    def cell(self, x: float, y: float, rake: float, slip: float) -> Subfault:
+        """The subfault centred x km along strike and y km down dip."""
+        along, down = 1e3 * x, 1e3 * y
+        horizontal = down * math.cos(math.radians(self.dip))
+        sin_strike = math.sin(math.radians(self.strike))
+        cos_strike = math.cos(math.radians(self.strike))
+        # The dip direction is the strike turned 90 degrees clockwise.
+        east = along * sin_strike + horizontal * cos_strike
+        north = along * cos_strike - horizontal * sin_strike
+        lon, lat = displace(self.lon, self.lat, east, north)
+        return Subfault(
+            lon=lon,
+            lat=lat,
+            depth=self.h0 + down * math.sin(math.radians(self.dip)),
+            strike=self.strike,
+            dip=self.dip,
+            rake=rake,
+            length=self.length,
+            width=self.width,
+            slip=slip,
+        )
+
+    def cells(self, rake: float) -> list[Subfault]:
+        """A metre of slip at `rake` on every cell, along strike fastest.
+
+        This is the order of bodywave's subevents within one time window and
+        slip direction: along strike, then down dip.
+        """
+        return [
+            self.cell(
+                1e-3 * self.length * (i - self.strike_reference),
+                1e-3 * self.width * (j - self.dip_reference),
+                rake,
+                1.0,
+            )
+            for j in range(1, self.dip_count + 1)
+            for i in range(1, self.strike_count + 1)
+        ]
+
+
+def read_plane(event: Path) -> Plane:
+    """Read the plane that a bodywave event file's `[slip]` table lays out."""
+    with event.open("rb") as file:
+        config = tomllib.load(file)
+    slip = config["slip"]
+    h0 = 1e3 * float(slip.get("h0", config["depth"]))
+    with (event.parent / config["structure"]).open("rb") as file:
+        layers = tomllib.load(file)["source"]
+    along, down = slip["strike_axis"], slip["dip_axis"]
+    return Plane(
+        lon=float(config["longitude"]),
+        lat=float(config["latitude"]),
+        h0=h0,
+        strike=float(slip["strike"]),
+        dip=float(slip["dip"]),
+        length=1e3 * float(along["spacing"]),
+        width=1e3 * float(down["spacing"]),
+        strike_count=int(along["count"]),
+        dip_count=int(down["count"]),
+        strike_reference=int(along["reference"]),
+        dip_reference=int(down["reference"]),
+        rigidity=_rigidity(layers, h0),
+    )
+
+
 def read_bodywave(event: Path, report: Path) -> list[Subfault]:
     """Return one subfault per cell of a bodywave slip inversion.
 
@@ -27,45 +117,12 @@ def read_bodywave(event: Path, report: Path) -> list[Subfault]:
     `fort.37`. Slip is the cell's moment over its area and the rigidity of the
     source layer at `h0`, the rigidity bodywave used.
     """
-    with event.open("rb") as file:
-        config = tomllib.load(file)
-    slip = config["slip"]
-    h0 = 1e3 * float(slip.get("h0", config["depth"]))
-    with (event.parent / config["structure"]).open("rb") as file:
-        layers = tomllib.load(file)["source"]
-    rigidity = _rigidity(layers, h0)
-
-    strike, dip = float(slip["strike"]), float(slip["dip"])
-    length = 1e3 * float(slip["strike_axis"]["spacing"])
-    width = 1e3 * float(slip["dip_axis"]["spacing"])
-    lon0, lat0 = float(config["longitude"]), float(config["latitude"])
-    sin_strike, cos_strike = (
-        math.sin(math.radians(strike)),
-        math.cos(math.radians(strike)),
-    )
-
-    subfaults = []
-    for x, y, moment, rake in _cells(report.read_text()):
-        along, down = 1e3 * x, 1e3 * y
-        horizontal = down * math.cos(math.radians(dip))
-        # The dip direction is the strike turned 90 degrees clockwise.
-        east = along * sin_strike + horizontal * cos_strike
-        north = along * cos_strike - horizontal * sin_strike
-        lon, lat = displace(lon0, lat0, east, north)
-        subfaults.append(
-            Subfault(
-                lon=lon,
-                lat=lat,
-                depth=h0 + down * math.sin(math.radians(dip)),
-                strike=strike,
-                dip=dip,
-                rake=rake,
-                length=length,
-                width=width,
-                slip=moment * _MOMENT_UNIT / (rigidity * length * width),
-            )
-        )
-    return subfaults
+    plane = read_plane(event)
+    area = plane.length * plane.width
+    return [
+        plane.cell(x, y, rake, moment * _MOMENT_UNIT / (plane.rigidity * area))
+        for x, y, moment, rake in _cells(report.read_text())
+    ]
 
 
 def _cells(text: str) -> list[tuple[float, float, float, float]]:

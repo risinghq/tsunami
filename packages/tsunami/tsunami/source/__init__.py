@@ -1,6 +1,6 @@
 """Earthquake sources as subfaults, and the sea-surface uplift they cause."""
 
-from tsunami.source.bodywave import read_bodywave
+from tsunami.source.bodywave import Plane, read_bodywave, read_plane
 from tsunami.source.fsp import read_fsp
 from tsunami.source.geoclaw import write_dtopo
 from tsunami.source.okada import Displacement, deformation, okada
@@ -10,6 +10,7 @@ from tsunami.source.subfault import Subfault
 
 __all__ = [
     "Displacement",
+    "Plane",
     "Subfault",
     "deformation",
     "horizontal_uplift",
@@ -17,6 +18,7 @@ __all__ = [
     "okada",
     "read_bodywave",
     "read_fsp",
+    "read_plane",
     "scaling_rectangle",
     "write_dtopo",
 ]
