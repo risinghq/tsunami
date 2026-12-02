@@ -81,4 +81,5 @@ The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
 `tsdhn` deform step, and read a USGS model of the 2007 Pisco earthquake and a
 bodywave inversion. `propagate` matches the `tsdhn` solver's maximum heights
 within 1 mm, carries a crest east and north at the shallow-water speed at 40°S,
-and lets a wave leave through the edges to within 10% of a domain twice as wide.
+and lets a wave leave through the edges to within 10% of a domain wide enough
+that nothing comes back.

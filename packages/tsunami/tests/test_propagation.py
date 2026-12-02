@@ -1,6 +1,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement
@@ -30,16 +31,16 @@ def _distance(placement: Placement, lon0: float, lat0: float) -> float:
 def test_the_crest_travels_east_and_north_at_the_shallow_water_speed() -> None:
     # At 40 S a degree of longitude is 0.77 of a degree of latitude. The
     # crest leads r / c by part of the hump's width, so the speed comes from
-    # its travel between gauges 300 and 500 km out along each direction.
-    grid = _ocean(-8.0, 8.0, -47.0, -33.0, 1 / 30)
+    # its travel between gauges 200 and 400 km out along each direction.
+    grid = _ocean(-6.0, 6.0, -45.0, -35.0, 0.1)
     gauges = []
-    for reach in (300e3, 500e3):
+    for reach in (200e3, 400e3):
         east = math.degrees(reach / (EARTH_RADIUS * math.cos(math.radians(40.0))))
         north = math.degrees(reach / EARTH_RADIUS)
         gauges += [Gauge("east", east, -40.0), Gauge("north", 0.0, -40.0 + north)]
 
     result = propagate(
-        grid, _hump(grid, 0.0, -40.0, 30e3), 3000.0, gauges, interval=5.0
+        grid, _hump(grid, 0.0, -40.0, 40e3), 2600.0, gauges, interval=5.0
     )
 
     peaks = result.time[np.argmax(result.gauges, axis=0)]
@@ -51,14 +52,16 @@ def test_the_crest_travels_east_and_north_at_the_shallow_water_speed() -> None:
 
 
 def test_the_open_edges_let_the_wave_leave() -> None:
-    # The same source in a domain twice as wide is the reference; a gauge
-    # 100 km inside the small domain's edge sees what leaves it.
-    small = _ocean(-3.0, 3.0, -3.0, 3.0, 1 / 30)
-    large = _ocean(-9.0, 9.0, -9.0, 9.0, 1 / 30)
-    gauge = [Gauge("edge", 2.1, 0.0)]
+    # The same source in a domain wide enough that nothing returns within
+    # the run is the reference; a gauge 100 km inside the small domain's
+    # edge sees what leaves it. The gauge sits on a cell centre of both
+    # grids, so both record the same cell.
+    small = _ocean(-3.0, 3.0, -3.0, 3.0, 0.1)
+    large = _ocean(-7.0, 7.0, -7.0, 7.0, 0.1)
+    gauge = [Gauge("edge", 2.05, 0.05)]
 
     near, far = (
-        propagate(grid, _hump(grid, 0.0, 0.0, 30e3), 3600.0, gauge, interval=10.0)
+        propagate(grid, _hump(grid, 0.0, 0.0, 40e3), 2700.0, gauge, interval=10.0)
         for grid in (small, large)
     )
 
@@ -101,3 +104,13 @@ def test_the_interior_matches_the_dhn_solver() -> None:
 
     assert result.dt == 3.0
     np.testing.assert_allclose(result.zmax, zmax.T, atol=1e-3)
+
+
+def test_a_step_past_the_stable_one_or_a_mismatched_uplift_is_refused() -> None:
+    grid = _ocean(-1.0, 1.0, -1.0, 1.0, 0.1)
+    flat = np.zeros_like(grid.depth)
+
+    with pytest.raises(ValueError, match="exceeds the stable step"):
+        propagate(grid, flat, 60.0, dt=60.0)
+    with pytest.raises(ValueError, match="expected"):
+        propagate(grid, flat[1:], 60.0)
