@@ -27,13 +27,14 @@ def table(outcome: Outcome) -> str:
     """Return one markdown row per gauge: NCEI, model and the recorded waveform.
 
     Times are minutes after the origin and heights centimetres. Lag is
-    positive when the model arrives late.
+    positive when the model arrives late. A record's own arrival stays in
+    the JSON only: background noise of a centimetre or more trips the
+    threshold at the start of most comparison windows.
     """
     lines = [
         "| Gauge | Kind | Depth (m) | Arrival NCEI | Arrival model "
-        "| Arrival record | Height NCEI | Peak model | Peak record "
-        "| Lag | Correlation | RMS |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: "
+        "| Height NCEI | Peak model | Peak record | Lag | Correlation | RMS |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: "
         "| ---: | ---: | ---: |",
     ]
     for s in outcome.stations:
@@ -47,7 +48,6 @@ def table(outcome: Outcome) -> str:
                     f"{s.placement.depth:.0f}",
                     _minutes(s.ncei_arrival),
                     _minutes(s.model_arrival),
-                    _minutes(fit.arrival_observed) if fit else "",
                     _cm(s.ncei_height),
                     _cm(fit.peak_model if fit else s.model_height),
                     _cm(fit.peak_observed) if fit else "",

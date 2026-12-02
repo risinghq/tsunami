@@ -16,6 +16,8 @@
    components.
 10. [Release](release.md): cut a release, what its dry run checks, and the PyPI
     setup.
+11. [Worked events](events.md): Pisco, Maule, Iquique and Illapel against DART
+    buoys and tide gauges, from the USGS model and the legacy rectangle.
 
 The root [README](../readme.md) covers installation and a first run.
 [Contributing](../.github/contributing.md) covers the contributor workflow.

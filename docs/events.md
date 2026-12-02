@@ -1,0 +1,88 @@
+# Worked events
+
+`python -m tsunami.events` runs four Chilean and Peruvian earthquakes from two
+sources each. It compares every run with the NCEI tsunami database and with the
+waveforms that DART buoys and IOC tide gauges recorded. The events live in
+`tsunami/events/catalogue.py`.
+
+| Event       | Mw  | Domain (lon, lat) | Hours | Waveforms                               |
+| ----------- | --- | ----------------- | ----: | --------------------------------------- |
+| pisco2007   | 8.0 | 88-69 W, 24-8 S   |     4 | DART 32401                              |
+| maule2010   | 8.8 | 90-69 W, 42-10 S  |     5 | DART 32412, Talcahuano, Valparaíso, ... |
+| iquique2014 | 8.2 | 80-69 W, 28-15 S  |     3 | DART 32401, 32402, Pisagua, Iquique,... |
+| illapel2015 | 8.3 | 80-69 W, 38-24 S  |     3 | DART 32402, Coquimbo, Valparaíso, ...   |
+
+## Run
+
+```sh
+python -m tsunami.events --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc
+```
+
+With no event names it runs all four. `--source usgs` or `--source rectangle`
+limits the sources, and `--step` sets the grid in arc-minutes (1 by default).
+Downloads go to `--cache`, one folder per event, and are reused: the USGS
+finite-fault file, the NCEI readings and each record. Each run writes
+`--out/EVENT-SOURCE.json` and prints a markdown table.
+
+The two sources are:
+
+- `usgs`: the USGS finite-fault inversion published for the event.
+- `rectangle`: the single fault the legacy `tsdhn` pipeline uses. Its size and
+  slip come from the magnitude through the Papazachos et al. (2004) relations,
+  centred on the hypocentre with the event's catalogued strike, dip and rake.
+
+## Comparison
+
+A record is cut to two days on each side of the origin. The tide is fitted
+outside the event's hours and subtracted. The comparison starts ten minutes
+before the model's first wave of 1 cm at the gauge. A DART pressure record
+carries the earthquake's seismic waves for its first minutes. These spikes reach
+70 cm at DART 32401 in 2014, and none of them is tsunami. The model is shifted
+by up to ten minutes for the best correlation. The table gives that lag, the
+correlation and the RMS misfit at that lag.
+
+## Results
+
+These runs used ETOPO 2022 at 1 arc-minute. Heights are in centimetres and the
+lag is in minutes, positive when the model is late.
+
+| Event, gauge        | Record peak | USGS peak | USGS lag | USGS r | Rectangle peak | Rectangle r |
+| ------------------- | ----------: | --------: | -------: | -----: | -------------: | ----------: |
+| Pisco, DART 32401   |           8 |         5 |       -3 |   0.78 |              3 |        0.59 |
+| Maule, DART 32412   |          25 |        17 |       -3 |   0.87 |             15 |        0.75 |
+| Maule, Callao       |         -82 |        57 |       -3 |   0.85 |            -56 |        0.85 |
+| Maule, Talcahuano   |         183 |       667 |       -8 |   0.90 |           -937 |        0.74 |
+| Iquique, DART 32401 |          25 |        10 |       10 |   0.56 |             37 |        0.75 |
+| Iquique, DART 32402 |           4 |         5 |       -1 |   0.64 |              6 |        0.49 |
+| Iquique, Pisagua    |         220 |       172 |       -6 |   0.43 |            258 |        0.40 |
+| Illapel, DART 32402 |          13 |        11 |       -3 |   0.66 |             11 |        0.55 |
+| Illapel, Talcahuano |         -83 |        74 |       -6 |   0.91 |            108 |        0.85 |
+| Illapel, Coquimbo   |         475 |       343 |        3 |   0.65 |            315 |        0.20 |
+
+The USGS model fits the DART buoys better than the rectangle at four of the five
+buoys. Its correlations run from 0.56 to 0.87, and its lags stay within three
+minutes except at DART 32401 in 2014, the buoy nearest the Iquique rupture. It
+is the one buoy where the rectangle fits better, at 0.75. The USGS peaks fall
+short of the records at every buoy but one, by 15 to 60%.
+
+At harbour gauges the timing holds but the heights do not. Talcahuano and Callao
+correlate at 0.85 to 0.91. A gauge cell at 1 arc-minute spans 1.8 km, and the
+nearest sea cell is often 1 to 11 m deep. The linear equations then amplify the
+wave without bound: Talcahuano reaches 667 cm against 183 cm recorded, and Juan
+Fernández reaches 820 cm against 12 cm in the NCEI database. Heights at a
+harbour need a nested fine grid and the nonlinear terms. The JSON keeps each
+gauge's cell depth so this can be read off.
+
+Gauges inside the source area show a model arrival of 0. Their cell moves with
+the seafloor at the origin: Pisagua and Iquique in 2014, Talcahuano and
+Valparaíso in 2010.
+
+For Maule, the model's first wave of 1 cm reaches the northern Chilean gauges 40
+to 100 minutes before NCEI's arrival time. Arica gets it at 136 against 214
+minutes, and Antofagasta at 82 against 187. The model's wave crosses deep water
+at the shallow-water speed, so its time is plausible. Each NCEI time is an
+arrival read from the gauge, and a reader may have marked a later, larger wave.
+The cause is open. Dispersion and the elastic load of the water make an observed
+wave late (Watada et al. 2014), by up to about 15 minutes across the Pacific and
+by a few minutes at these distances, not 100. It is the next correction to add
+to the model.

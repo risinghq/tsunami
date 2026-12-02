@@ -105,6 +105,13 @@ separates, leaving the tsunami's window out of the fit, and subtracts them.
 of each, the lag that best aligns the model with the observation, and the
 correlation and RMS misfit at that lag.
 
+## Worked events
+
+`python -m tsunami.events --bathymetry ETOPO.nc` runs the 2007 Pisco, 2010
+Maule, 2014 Iquique and 2015 Illapel earthquakes from their USGS models and
+from the legacy rectangle, and compares each with the NCEI readings and the
+recorded waveforms. [Worked events](../../docs/events.md) gives the results.
+
 ## Checks
 
 The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
