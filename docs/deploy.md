@@ -175,13 +175,8 @@ Set the reference to `ghcr.io/totallynotdavid/tsdhn-api@sha256:<digest>` to pin
 it. The release workflow publishes `tsdhn-api`, `tsdhn-web`, `tsdhn-backup` and
 `tsdhn-toolchain` to GHCR.
 
-The API image contains the TTT SDK, and its licence forbids distributing the SDK
-([Licence](#licence)). Keep the `tsdhn-api` and `tsdhn-toolchain` packages
-private, and sign in on the host before you pull:
-
-```sh
-docker login ghcr.io
-```
+No image contains the TTT SDK, whose licence forbids distributing it
+([Licence](#licence)). The pipeline computes travel times with `tsdhn-ttt`.
 
 ### Configure
 
@@ -466,14 +461,7 @@ sudo rm worker.env
 1. Install Docker Engine with the Compose plugin from
    [docs.docker.com](https://docs.docker.com/engine/install/). Join the private
    network as above.
-2. Sign in to GHCR with a token that can read packages. The `tsdhn-api` package
-   is private ([Images](#images)):
-
-   ```sh
-   sudo docker login ghcr.io
-   ```
-
-3. Set the size of the host in `/etc/tsdhn/worker.env`:
+2. Set the size of the host in `/etc/tsdhn/worker.env`:
 
    | Variable                   | Value                                                     |
    | -------------------------- | --------------------------------------------------------- |
@@ -486,7 +474,7 @@ sudo rm worker.env
    ([Reference run](#reference-run)). An empty `TSDHN_NUMBA_THREADS` lets one
    simulation use every CPU, which suits a concurrency of 1.
 
-4. Start the worker and check it:
+3. Start the worker and check it:
 
    ```sh
    alias tsdhn-worker='sudo docker compose --env-file /etc/tsdhn/worker.env -f /etc/tsdhn/compose.worker.yml'
@@ -505,7 +493,7 @@ sudo rm worker.env
 
    Compose stops with the name of any required value that the env file lacks.
 
-5. On the main host, list the jobs that run and the worker that holds each:
+4. On the main host, list the jobs that run and the worker that holds each:
 
    ```sh
    tsdhn-prod exec postgres psql -U tsdhn -d tsdhn -c "SELECT worker_id, count(*) FROM task_queue.jobs WHERE state = 'leased' GROUP BY worker_id"
@@ -707,5 +695,6 @@ The TTT SDK licence, `doc/TTTSDK_license.txt` in the SDK, reads:
 > be distributed; interested parties should contact ITIC/NOAA for further
 > details.
 
-It does not mention a hosted service. Running `ttt_client` on your own host is
-permitted. Publishing an image that contains the SDK is distribution.
+Publishing an image that contains the SDK is distribution, so the images leave
+it out. The `tsdhn-ttt` parity tests run `ttt_client` only where a developer
+installed it on their own host.

@@ -1,36 +1,12 @@
-import struct
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from tsdhn_ttt.grid import HEADER_SIZE, Bathymetry
+from tsdhn_ttt.grid import Bathymetry, write_bathymetry
 
 type WriteI2 = Callable[..., Path]
-
-
-def write_depth_grid(path: Path, bathymetry: Bathymetry) -> None:
-    """Write a bathymetry as a GMT native 16-bit grid; NaN becomes -32768."""
-    depth = bathymetry.depth
-    raw = np.where(np.isnan(depth), -32768, depth).astype("<i2")
-    header = struct.pack(
-        "<3i10d",
-        bathymetry.nx,
-        bathymetry.ny,
-        bathymetry.node_offset,
-        bathymetry.x_min,
-        bathymetry.x_max,
-        bathymetry.y_min,
-        bathymetry.y_max,
-        float(np.nanmin(depth)),
-        float(np.nanmax(depth)),
-        bathymetry.x_inc,
-        bathymetry.y_inc,
-        1.0,
-        0.0,
-    )
-    path.write_bytes(header.ljust(HEADER_SIZE, b"\0") + raw.tobytes())
 
 
 @pytest.fixture
@@ -57,7 +33,7 @@ def write_i2(tmp_path: Path) -> WriteI2:
             depth=depth.astype(np.float32),
         )
         path = tmp_path / name
-        write_depth_grid(path, bathymetry)
+        write_bathymetry(path, bathymetry)
         return path
 
     return write

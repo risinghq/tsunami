@@ -1,7 +1,7 @@
 """Compare `tsdhn_ttt` with the compiled `ttt_client` on the same grid.
 
-The client comes from `TSDHN_TOOLS_DIR`, `PATH`, or the toolchain Docker image.
-Tests skip when none is available. Float32 path sums can differ by rounding by
+The client comes from `TSDHN_TOOLS_DIR` or `PATH`; its licence forbids shipping
+it in a public image, so tests skip where it is not installed. Float32 path sums can differ by rounding by
 about one second over a few thousand hops, so the 0.02-minute tolerance covers
 arithmetic differences while larger differences indicate a method mismatch.
 """
@@ -24,49 +24,19 @@ from tsdhn_parity import (
     assert_parity,
     parity_cases,
 )
-from tsdhn_ttt import read_bathymetry, travel_times
+from tsdhn_ttt import read_bathymetry, travel_times, write_bathymetry
 from tsdhn_ttt.grid import HEADER_SIZE, Bathymetry
 
-from .conftest import write_depth_grid
-
 CORTADO = Path(__file__).resolve().parents[3] / "model" / "ttt_mundo" / "cortado.i2"
-TOOLCHAIN_IMAGE = os.environ.get(
-    "TSDHN_TOOLCHAIN_IMAGE", "ghcr.io/totallynotdavid/tsdhn-toolchain:master"
-)
 ARRIVAL_TOLERANCE_MINUTES = 0.02
 
 
-def _client_command(workdir: Path) -> list[str] | None:
-    """Return the argv prefix that runs `ttt_client` in `workdir`, or None."""
+def _client_path() -> str | None:
+    """Return the path of a local `ttt_client`, or None."""
     tools_dir = os.environ.get("TSDHN_TOOLS_DIR")
     if tools_dir and (Path(tools_dir) / "ttt_client").is_file():
-        return [str(Path(tools_dir).resolve() / "ttt_client")]
-    on_path = shutil.which("ttt_client")
-    if on_path:
-        return [on_path]
-    docker = shutil.which("docker")
-    if docker is None:
-        return None
-    probe = subprocess.run(  # noqa: S603
-        [docker, "image", "inspect", TOOLCHAIN_IMAGE],
-        capture_output=True,
-        check=False,
-    )
-    if probe.returncode != 0:
-        return None
-    return [
-        docker,
-        "run",
-        "--rm",
-        "--user",
-        f"{os.getuid()}:{os.getgid()}",
-        "-v",
-        f"{workdir}:/work",
-        "-w",
-        "/work",
-        TOOLCHAIN_IMAGE,
-        "ttt_client",
-    ]
+        return str(Path(tools_dir).resolve() / "ttt_client")
+    return shutil.which("ttt_client")
 
 
 def _shelf_with_island(node_offset: int) -> Bathymetry:
@@ -118,17 +88,14 @@ class ClientAdapter:
     def run(self, case: Case) -> Trace:
         with tempfile.TemporaryDirectory(prefix="tsdhn-ttt-") as raw_dir:
             workdir = Path(raw_dir)
-            command = _client_command(workdir)
-            if command is None:
-                pytest.skip(
-                    "requires ttt_client on PATH, TSDHN_TOOLS_DIR, "
-                    f"or the Docker image {TOOLCHAIN_IMAGE}"
-                )
+            client = _client_path()
+            if client is None:
+                pytest.skip("requires ttt_client on PATH or in TSDHN_TOOLS_DIR")
             bathymetry = _grid(str(case.params["grid"]))
-            write_depth_grid(workdir / "grid.i2", bathymetry)
+            write_bathymetry(workdir / "grid.i2", bathymetry)
             lon, lat = _epicenter(case)
             subprocess.run(  # noqa: S603
-                [*command, "grid.i2", f"-E{lon:.2f}/{lat:.2f}", "-Tttt.b", "-VL"],
+                [client, "grid.i2", f"-E{lon:.2f}/{lat:.2f}", "-Tttt.b", "-VL"],
                 cwd=workdir,
                 capture_output=True,
                 check=True,

@@ -21,11 +21,11 @@ SCENARIO = EarthquakeInput(
 # tolerance leaves room for that noise while still catching science changes.
 REL_TOL = 1e-4
 
-SKIP_REASON = "requires gmt + ttt_client on PATH; see mise run test:golden"
+SKIP_REASON = "requires gmt on PATH; see mise run test:golden"
 
 
 def _toolchain_available() -> bool:
-    return shutil.which("gmt") is not None and shutil.which("ttt_client") is not None
+    return shutil.which("gmt") is not None
 
 
 @pytest.fixture(scope="module")

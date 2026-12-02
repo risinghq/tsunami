@@ -155,7 +155,8 @@ thresholds (750 km, 1.4 and 3.0 hours) are empirical. Their origin is not
 recorded, and neither the code nor `model/` explains them.
 
 The origin time is added after these rules in decimal hours. The separate
-`ttt_client` stage produces the arrival-time grid used by `ttt.pdf`.
+`ttt_inverso` stage computes the arrival-time grid used by `ttt.pdf` with
+`tsdhn-ttt`.
 
 ## Report transformations
 

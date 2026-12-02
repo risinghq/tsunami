@@ -33,23 +33,23 @@ Model files resolve in this order:
 `XDG_DATA_HOME` is unset. `TSDHN_DATA_HOME` takes precedence over both and
 selects the data root itself.
 
-The report stages use GMT and `ttt_client`. [Parity](../../docs/parity.md)
-covers the Fortran programs used for comparison.
+The report stages use GMT, and travel times come from `tsdhn-ttt`.
+[Parity](../../docs/parity.md) covers the Fortran programs used for comparison.
 
 ## Outputs
 
-| File                 | Meaning                                         |
-| -------------------- | ----------------------------------------------- |
-| `input.json`         | The parameters of the run                       |
-| `runtime.json`       | Model version, model directory and tool status  |
-| `calculation.json`   | Source parameters and fault rectangle           |
-| `travel_times.json`  | Port arrival times and distances                |
-| `travel_times.csv`   | The same arrival times as CSV                   |
-| `zfolder/green.dat`  | Sampled solver elevations at virtual gauges     |
-| `zfolder/zmax_a.grd` | Sampled maximum positive solver elevation       |
-| `maxola.pdf`         | Display map made from the maximum grid          |
-| `ttt.pdf`            | Arrival-time map made with `ttt_client` and GMT |
-| `mareograma.svg`     | Selected station series after report scaling    |
+| File                 | Meaning                                        |
+| -------------------- | ---------------------------------------------- |
+| `input.json`         | The parameters of the run                      |
+| `runtime.json`       | Model version, model directory and tool status |
+| `calculation.json`   | Source parameters and fault rectangle          |
+| `travel_times.json`  | Port arrival times and distances               |
+| `travel_times.csv`   | The same arrival times as CSV                  |
+| `zfolder/green.dat`  | Sampled solver elevations at virtual gauges    |
+| `zfolder/zmax_a.grd` | Sampled maximum positive solver elevation      |
+| `maxola.pdf`         | Display map made from the maximum grid         |
+| `ttt.pdf`            | Arrival-time map made with `tsdhn-ttt` and GMT |
+| `mareograma.svg`     | Selected station series after report scaling   |
 
 The run collects `maxola.pdf`, `ttt.pdf` and `mareograma.svg` only when the
 report stages produced them.

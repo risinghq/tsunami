@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Installs the local scientific runtime that mise/uv/Bun do not manage:
-# GMT, the TTT SDK, Intel Fortran (ifx), and prebuilt TSDHN model executables.
+# GMT, Intel Fortran (ifx), and prebuilt TSDHN model executables.
 #
 # Project language tooling is intentionally out of scope. Use:
 #   mise install
@@ -12,12 +12,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS_DIR="${TSDHN_TOOLS_DIR:-$ROOT_DIR/.tsdhn/tools}"
 ENV_FILE="$ROOT_DIR/.tsdhn/env"
 
-TTT_SDK_REPO="${TTT_SDK_REPO:-https://gitlab.com/totallynotdavid/tttapi/}"
 GMT_MIN_VERSION="${GMT_MIN_VERSION:-6.5.0}"
 
 INSTALL_APT=false
 INSTALL_GMT_SOURCE=false
-INSTALL_TTT=false
 INSTALL_IFX=false
 BUILD_TOOLS=false
 ASSUME_YES=false
@@ -35,7 +33,6 @@ Options:
   --yes              Run without confirmation prompts.
   --skip-apt         Do not install missing apt packages.
   --skip-gmt-source  Do not build GMT from source if apt GMT is too old.
-  --skip-ttt         Do not install ttt_client.
   --skip-ifx         Do not install Intel Fortran Essentials.
   --skip-tools       Do not compile fault_plane/deform/tsunami. These
                      legacy binaries are used only by the parity suite
@@ -45,7 +42,6 @@ Options:
   -h, --help         Show this help.
 
 Environment:
-  TTT_SDK_REPO       TTT SDK git repository. Default: $TTT_SDK_REPO
   GMT_MIN_VERSION    Minimum accepted GMT version. Default: $GMT_MIN_VERSION
   TSDHN_TOOLS_DIR    Output directory for compiled tools. Default: $TOOLS_DIR
 EOF
@@ -61,9 +57,6 @@ while (($#)); do
             ;;
         --skip-gmt-source)
             INSTALL_GMT_SOURCE=skip
-            ;;
-        --skip-ttt)
-            INSTALL_TTT=skip
             ;;
         --skip-ifx)
             INSTALL_IFX=skip
@@ -111,10 +104,6 @@ version_at_least() {
 
 gmt_version() {
     gmt --version 2>/dev/null | awk '{print $1}'
-}
-
-ttt_version() {
-    ttt_client 2>&1 | sed -n 's/.*ttt API version \([0-9.]*\).*/\1/p' | head -n1
 }
 
 # Other oneAPI packages can install a newer compiler directory than the Fortran
@@ -216,14 +205,6 @@ else
     [[ "$INSTALL_APT" != "skip" ]] && INSTALL_APT=true
 fi
 
-if cmd_exists ttt_client; then
-    current_ttt="$(ttt_version)"
-    log_ok "ttt_client is installed${current_ttt:+ ($current_ttt)}"
-else
-    log_warn "ttt_client is not installed"
-    [[ "$INSTALL_TTT" != "skip" ]] && INSTALL_TTT=true
-fi
-
 if load_ifx_env; then
     log_ok "ifx is installed ($(ifx --version | head -n1))"
 else
@@ -239,7 +220,6 @@ fi
 
 if [[ "$INSTALL_APT" != true &&
       "$INSTALL_GMT_SOURCE" != true &&
-      "$INSTALL_TTT" != true &&
       "$INSTALL_IFX" != true &&
       "$BUILD_TOOLS" != true ]]; then
     log_ok "Scientific runtime is already installed"
@@ -249,7 +229,6 @@ fi
 log_info "Planned actions"
 [[ "$INSTALL_APT" == true ]] && printf -- "- Install missing apt packages: %s\n" "${missing_apt[*]:-runtime prerequisites}"
 [[ "$INSTALL_GMT_SOURCE" == true ]] && printf -- "- Build GMT from source because installed GMT is too old\n"
-[[ "$INSTALL_TTT" == true ]] && printf -- "- Install TTT SDK from %s\n" "$TTT_SDK_REPO"
 [[ "$INSTALL_IFX" == true ]] && printf -- "- Install Intel Fortran Essentials from Intel's apt repository\n"
 [[ "$BUILD_TOOLS" == true ]] && printf -- "- Compile model executables into %s\n" "$TOOLS_DIR"
 
@@ -306,22 +285,6 @@ EOF
     run "Refreshing dynamic linker cache" sudo ldconfig
 fi
 
-if [[ "$INSTALL_TTT" == true ]]; then
-    TTT_BUILD_DIR="$(mktemp -d)"
-    trap 'rm -rf "${GMT_BUILD_DIR:-}" "${TTT_BUILD_DIR:-}"' EXIT
-
-    # tttapi sets CMP0026 to OLD, which CMake 4 removed.
-    # Build it with pinned CMake 3 from a venv that the EXIT trap removes with the build dir.
-    run "Creating CMake 3 environment" python3 -m venv "$TTT_BUILD_DIR/cmake3"
-    run "Installing CMake 3.31.6" "$TTT_BUILD_DIR/cmake3/bin/pip" install -q --no-cache-dir cmake==3.31.6
-    TTT_PATH="$TTT_BUILD_DIR/cmake3/bin:$PATH"
-
-    run "Cloning TTT SDK" git clone --depth 1 "$TTT_SDK_REPO" "$TTT_BUILD_DIR/tttapi"
-    run "Configuring and compiling TTT SDK" env PATH="$TTT_PATH" make -C "$TTT_BUILD_DIR/tttapi" config compile
-    run "Installing TTT SDK" sudo env PATH="$TTT_PATH" make -C "$TTT_BUILD_DIR/tttapi" install datadir docs
-    run "Testing and cleaning TTT SDK" env PATH="$TTT_PATH" make -C "$TTT_BUILD_DIR/tttapi" test clean
-fi
-
 if [[ "$BUILD_TOOLS" == true ]]; then
     load_ifx_env || {
         log_error "Cannot compile model tools without ifx"
@@ -349,14 +312,6 @@ elif ! version_at_least "$(gmt_version)" "$GMT_MIN_VERSION"; then
     fail=true
 else
     log_ok "gmt $(gmt_version)"
-fi
-
-if ! cmd_exists ttt_client; then
-    log_error "ttt_client is not available"
-    fail=true
-else
-    current_ttt="$(ttt_version)"
-    log_ok "ttt_client${current_ttt:+ $current_ttt}"
 fi
 
 if ! load_ifx_env; then

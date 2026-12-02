@@ -18,6 +18,7 @@ dependencies = [
     "typer>=0.28.0",
     "rich>=15.0.0",
     "xarray>=2026.9.0",
+    "tsdhn-ttt",
 ]
 
 [project.scripts]

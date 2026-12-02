@@ -1,5 +1,5 @@
 # Compute API and worker image.
-# The toolchain base provides GMT, Intel Fortran, and ttt_client.
+# The toolchain base provides GMT, and Intel Fortran for the parity tests.
 #
 # Build context is the repo root. Pass UV_VERSION as a build argument; the uv
 # version is pinned in mise.toml, and `mise current uv` prints it.
@@ -26,12 +26,11 @@ RUN uv python install 3.14 \
  && uv sync --frozen --no-dev --package tsdhn-api
 
 # TSDHN_MODEL_DIR points at this copied model tree at runtime.
-# The pipeline uses Python plus GMT and ttt_client. The compiled Fortran
-# binaries are used by parity tests, not by normal simulation runs.
+# The pipeline uses Python plus GMT. The compiled Fortran binaries are used by
+# parity tests, not by normal simulation runs.
 COPY model ./model
 RUN command -v gmt \
- && command -v gs \
- && command -v ttt_client
+ && command -v gs
 
 # Ghostscript is restricted to its allowed paths in the container. Keep its
 # session files and simulation workspaces under /var/tmp.

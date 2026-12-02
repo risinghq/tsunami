@@ -49,7 +49,6 @@ TTT_MUNDO_PIPELINE: tuple[ProcessingStep, ...] = (
         name="ttt_inverso",
         outputs=("ttt.b",),
         runner=ttt_inverso_python,
-        required_system_executables=("gmt", "ttt_client"),
         working_dir="ttt_mundo",
     ),
     ProcessingStep(

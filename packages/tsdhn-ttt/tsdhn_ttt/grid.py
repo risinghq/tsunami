@@ -63,6 +63,28 @@ def read_bathymetry(path: Path) -> Bathymetry:
     return Bathymetry(x_min, x_max, y_min, y_max, node_offset, depth)
 
 
+def write_bathymetry(path: Path, bathymetry: Bathymetry) -> None:
+    """Write depths as a GMT native 16-bit grid (`=bs`); NaN becomes -32768."""
+    depth = bathymetry.depth
+    raw = np.where(np.isnan(depth), _SHORT_NAN[0], depth).astype("<i2")
+    fixed = _FIXED.pack(
+        bathymetry.nx,
+        bathymetry.ny,
+        bathymetry.node_offset,
+        bathymetry.x_min,
+        bathymetry.x_max,
+        bathymetry.y_min,
+        bathymetry.y_max,
+        float(np.nanmin(depth)),
+        float(np.nanmax(depth)),
+        bathymetry.x_inc,
+        bathymetry.y_inc,
+        1.0,
+        0.0,
+    )
+    path.write_bytes(fixed.ljust(HEADER_SIZE, b"\0") + raw.tobytes())
+
+
 def write_travel_times(
     path: Path,
     bathymetry: Bathymetry,

@@ -29,7 +29,7 @@ REQUIRED_MODEL_FILES: tuple[str, ...] = (
 )
 
 # Report steps resolve these tools from PATH.
-SYSTEM_EXECUTABLES: tuple[str, ...] = ("gmt", "ttt_client")
+SYSTEM_EXECUTABLES: tuple[str, ...] = ("gmt",)
 
 
 @dataclass(frozen=True)
@@ -128,14 +128,9 @@ def _check_executable(name: str) -> CapabilityStatus:
 
 
 def _read_tool_version(name: str) -> str | None:
-    commands = {
-        "gmt": [name, "--version"],
-        "ttt_client": [name],
-    }
-    command = commands.get(name, [name, "--version"])
     try:
         result = subprocess.run(  # noqa: S603
-            command,
+            [name, "--version"],
             check=False,
             capture_output=True,
             text=True,

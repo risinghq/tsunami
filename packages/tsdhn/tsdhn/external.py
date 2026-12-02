@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 
-REQUIRED_EXECUTABLES: tuple[str, ...] = ("gmt", "ttt_client")
+REQUIRED_EXECUTABLES: tuple[str, ...] = ("gmt",)
 
 
 @cache
