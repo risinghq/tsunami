@@ -7,6 +7,8 @@ import numpy as np
 import pytest
 
 from tsunami.events.__main__ import main
+from tsunami.events.catalogue import EVENTS
+from tsunami.events.run import sources
 
 DATA = Path(__file__).parent / "data"
 
@@ -51,6 +53,7 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
     )
 
     assert sorted(p.name for p in out.iterdir()) == [
+        "pisco2007-bodywave.json",
         "pisco2007-rectangle.json",
         "pisco2007-usgs.json",
     ]
@@ -75,9 +78,17 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
     assert report["subfaults"] > 1
     rectangle = json.loads((out / "pisco2007-rectangle.json").read_text())
     assert rectangle["subfaults"] == 1
+    # bodywave's Pisco plane: 10 cells along strike by 6 down dip.
+    bodywave = json.loads((out / "pisco2007-bodywave.json").read_text())
+    assert bodywave["subfaults"] == 60
     printed = capsys.readouterr().out
     assert "## Pisco, Peru, 2007 (Mw 8.0), usgs" in printed
     assert "| D32401 BPR, W-SW OF ARICA, CHILE | dart | 4000 | 60 |" in printed
+
+
+def test_bodywave_runs_only_where_an_inversion_ships() -> None:
+    assert sources(EVENTS["pisco2007"]) == ("usgs", "rectangle", "bodywave")
+    assert sources(EVENTS["maule2010"]) == ("usgs", "rectangle")
 
 
 def test_an_unknown_event_is_refused(capsys: pytest.CaptureFixture[str]) -> None:

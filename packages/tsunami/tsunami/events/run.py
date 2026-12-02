@@ -9,6 +9,7 @@ import numpy as np
 from tsunami.domain import Grid, read_elevation
 from tsunami.events.catalogue import Event
 from tsunami.gauges import Gauge, Placement, place
+from tsunami.initial import surface
 from tsunami.observations import (
     Comparison,
     Reading,
@@ -24,28 +25,18 @@ from tsunami.observations import (
     runups_url,
 )
 from tsunami.propagation import propagate
-from tsunami.source import (
-    Subfault,
-    deformation,
-    horizontal_uplift,
-    kajiura_filter,
-    read_fsp,
-    scaling_rectangle,
-)
+from tsunami.source import Subfault, read_bodywave, read_fsp, scaling_rectangle
 from tsunami.source.geo import Array
 
-SOURCES = ("usgs", "rectangle")
+SOURCES = ("usgs", "rectangle", "bodywave")
+
+# bodywave inversions shipped with the package, one folder per event holding
+# the event file, its structure and the fort.37 report the run wrote.
+BODYWAVE = Path(__file__).parent / "bodywave"
 
 # Days of record on each side of the origin. Two days let the detiding fit
 # separate the main diurnal and semidiurnal constituents.
 RECORD_DAYS = 2
-
-# Degrees of sea around a source's subfaults on which its uplift is computed.
-# Okada's displacement falls below a millimetre within this for the faults
-# catalogued, and the Kajiura filter needs room for the water depth.
-MARGIN = 2.0
-
-DEGREE = 111.2e3
 
 # Seconds before the model's first wave at which a comparison starts. A DART
 # bottom-pressure record carries the earthquake's seismic waves for its first
@@ -140,10 +131,19 @@ def run(
     return Outcome(event, source, len(faults), result.dt, stations, skipped)
 
 
+def sources(event: Event) -> tuple[str, ...]:
+    """Return the sources the event can run from: bodywave only where shipped."""
+    shipped = (BODYWAVE / event.name / "fort.37").is_file()
+    return tuple(s for s in SOURCES if s != "bodywave" or shipped)
+
+
 def subfaults(event: Event, source: str, cache: Path) -> list[Subfault]:
-    """Return the event's USGS finite-fault model or its scaling rectangle."""
+    """Return the event's USGS model, its scaling rectangle or bodywave slip."""
     if source == "usgs":
         return read_fsp(fetch(event.finite_fault, cache / "finite_fault.fsp"))
+    if source == "bodywave":
+        folder = BODYWAVE / event.name
+        return read_bodywave(folder / "event.toml", folder / "fort.37")
     if source == "rectangle":
         return [
             scaling_rectangle(
@@ -157,29 +157,6 @@ def subfaults(event: Event, source: str, cache: Path) -> list[Subfault]:
             )
         ]
     raise ValueError(f"source {source!r} is none of {SOURCES}")
-
-
-def surface(grid: Grid, faults: list[Subfault]) -> Array:
-    """Return the sea-surface uplift the subfaults lift on the grid.
-
-    Deformation, the horizontal term and the Kajiura filter run on the part
-    of the grid within MARGIN degrees of the subfaults plus their half size;
-    the rest of the domain starts flat.
-    """
-    reach = MARGIN + max(max(f.length, f.width) for f in faults) / (2 * DEGREE)
-    lon = np.array([f.lon for f in faults])
-    lat = np.array([f.lat for f in faults])
-    cols = _span(grid.lon, lon.min() - reach, lon.max() + reach)
-    rows = _span(grid.lat, lat.min() - reach, lat.max() + reach)
-    sub_lon, sub_lat = grid.lon[cols], grid.lat[rows]
-    depth = np.maximum(grid.depth[rows, cols], 0.0)
-    seafloor = deformation(faults, sub_lon, sub_lat)
-    uplift = kajiura_filter(
-        horizontal_uplift(seafloor, depth, sub_lon, sub_lat), depth, sub_lon, sub_lat
-    )
-    out = np.zeros_like(grid.depth)
-    out[rows, cols] = uplift
-    return out
 
 
 def observed(event: Event, record: str, cache: Path) -> Series:
@@ -219,11 +196,6 @@ def _place(
             continue
         placed.append((reading, placement))
     return placed, skipped
-
-
-def _span(axis: Array, low: float, high: float) -> slice:
-    inside = np.flatnonzero((axis >= low) & (axis <= high))
-    return slice(int(inside[0]), int(inside[-1]) + 1)
 
 
 def _seconds(instant: np.datetime64, origin: np.datetime64) -> float:

@@ -132,12 +132,43 @@ of a model series by the time it loses over the path, after Watada et al.
 water's own frequency dispersion and the change in the earth's gravity are left
 out.
 
+## Green's functions
+
+```python
+from tsunami.greens import fit_slip, greens
+
+# One propagation per subfault, each with a metre of slip.
+unit = greens(grid, subfaults, 4 * 3600.0, gauges)
+# observed: (samples, gauges) on unit.time, NaN where a gauge has no record.
+slip = fit_slip(unit, observed, damping=0.01)
+records = unit.synthetic(slip)
+```
+
+Okada's solution, the horizontal term, the Kajiura filter and the linear
+shallow-water equations are all linear in slip. A gauge's record of a source is
+then the sum over its subfaults of slip times the record of a metre of slip on
+that subfault alone. `greens` runs each subfault alone and returns that matrix,
+`heights`, with shape (samples, gauges, subfaults). `synthetic` of a slip model
+equals a `propagate` run of it. Rake and rupture time stay at each subfault's
+own.
+
+`fit_slip` finds the non-negative slip whose synthetic best fits the records, in
+the manner of Satake (1987). `damping`, in metres of sea surface per metre of
+slip, shrinks the slip where the records cannot tell subfaults apart. A joint
+inversion with seismic waveforms stacks `heights` under the seismic Green's
+functions of the same subfaults.
+
+`initial.surface(grid, subfaults)` gives the sea-surface uplift a source lifts
+on a propagation grid, with the horizontal term and the Kajiura filter, as the
+worked events and `greens` use it.
+
 ## Worked events
 
 `python -m tsunami.events --bathymetry ETOPO.nc` runs the 2007 Pisco, 2010
 Maule, 2014 Iquique and 2015 Illapel earthquakes from their USGS models and from
-the legacy rectangle, and compares each with the NCEI readings and the recorded
-waveforms. [Worked events](../../docs/events.md) gives the results.
+the legacy rectangle, and Pisco also from bodywave's slip inversion. It compares
+each with the NCEI readings and the recorded waveforms.
+[Worked events](../../docs/events.md) gives the results.
 
 ## Checks
 
@@ -154,7 +185,9 @@ solution, within 2%. The analytical benchmarks run up a beach, which needs a
 moving shoreline; `write_dtopo` hands that work to GeoClaw, which passes them.
 `write_dtopo` writes a file that reads back as GeoClaw reads it, and
 `speed_ratio` gives Watada's 0.44% over 4 km and the elastic slowdown Abdolali
-et al. report from 5 to 180 minutes. The observation readers run on DART 32401's
-and the NCEI database's records of the 2007 Pisco tsunami, and `detide` recovers
-a wave under a six-constituent tide to within 1 cm from 30 days of record and 2
-cm from 3 days.
+et al. report from 5 to 180 minutes. The synthetic of three subfaults' Green's
+functions equals a run of their slip to 1e-9 of its peak, and `fit_slip`
+recovers that slip to 15 cm from records with 1% noise and a gap. The
+observation readers run on DART 32401's and the NCEI database's records of the
+2007 Pisco tsunami, and `detide` recovers a wave under a six-constituent tide to
+within 1 cm from 30 days of record and 2 cm from 3 days.
