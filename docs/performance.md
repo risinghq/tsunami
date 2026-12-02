@@ -33,22 +33,29 @@ On a Core Ultra 7 265K, synthetic margin, 1′ grid of 630 by 630 cells, window 
 | -------------------------------------- | ------------ |
 | Okada deformation                      | 160 ms       |
 | Horizontal term                        | 3 ms         |
-| Kajiura filter                         | 800 ms       |
+| Kajiura filter                         | 330 ms       |
 | Leapfrog, one step, float64, 1 thread  | 0.57–0.61 ms |
 | Leapfrog, one step, float32, 1 thread  | 0.31–0.36 ms |
 | Leapfrog, one step, float64, 8 threads | 0.08–0.17 ms |
 | Leapfrog, one step, float32, 8 threads | 0.08–0.13 ms |
 
-A three-hour run takes several thousand steps, so the leapfrog dominates a
-Green's function. Among the source stages, the Kajiura filter is the one to
-speed up.
+A three-hour Green's function takes 2080 steps of 5.2 s. On one thread in
+float64 that is 1.2 s of leapfrog against 0.5 s for the source stages; in
+float32, 0.7 s against 0.5 s.
 
 What the numbers show:
 
-- float32 halves a single-threaded step against float64. Records agree to under
-  a millimetre per metre of slip (`test_propagation.py`). On 8 threads both
-  precisions reach the memory bandwidth, about 5 Gcell/s, and float32 gains
+- float32 halves a single-threaded step against float64. Five subfaults'
+  three-hour records at three gauges differ from float64 by at most 1.5e-8 m per
+  metre of slip, a millionth of their peak, and the whole run is 1.65 times
+  faster. `greens` steps in float32; `propagate` keeps float64. On 8 threads
+  both precisions reach the memory bandwidth, about 5 Gcell/s, and float32 gains
   nothing there.
+- The Kajiura filter took 800 ms. It pads its transform to at least twice the
+  window, and 2 × 537 = 1074 has the prime factor 179, which pocketfft
+  transforms slowly. Padding up to 1080, whose factors are 2, 3 and 5, and
+  building each level's 1/cosh from a running product of e^-kh brought it to 330
+  ms with the same result to 5e-13.
 - A batch of sources gains nothing on this grid. Four float64 sources on one
   thread take 0.88 ms per source-step against 0.61 ms for one, because their
   state no longer fits in cache. Float32 batches on 8 threads only match single
