@@ -76,7 +76,7 @@ def generate_ttt_map(working_dir: Path) -> None:
             region=region,
             projection=projection,
             scale="0.29c",
-            compressionfill="black",
+            compression_fill="black",
             convention="mt",
         )
 
