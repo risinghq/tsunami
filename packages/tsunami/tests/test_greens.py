@@ -1,11 +1,12 @@
 import dataclasses
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge
-from tsunami.greens import Greens, fit_slip, greens
+from tsunami.greens import Greens, fit_slip, greens, read_greens, write_greens
 from tsunami.initial import surface
 from tsunami.propagation import propagate
 from tsunami.source import Subfault
@@ -40,6 +41,22 @@ def test_the_synthetic_of_a_slip_model_equals_a_run_of_it(unit: Greens) -> None:
     peak = np.abs(run.gauges).max()
     assert peak > 0.01
     np.testing.assert_allclose(unit.synthetic(SLIP), run.gauges, atol=1e-9 * peak)
+
+
+def test_workers_and_a_saved_copy_give_the_same_functions(
+    unit: Greens, tmp_path: Path
+) -> None:
+    parallel = greens(GRID, FAULTS, DURATION, GAUGES, workers=2)
+    np.testing.assert_array_equal(parallel.heights, unit.heights)
+
+    path = tmp_path / "unit.greens"
+    write_greens(path, unit)
+    saved = read_greens(path)
+
+    np.testing.assert_array_equal(saved.time, unit.time)
+    np.testing.assert_array_equal(saved.heights, unit.heights)
+    assert saved.placements == unit.placements
+    assert saved.dt == unit.dt
 
 
 def test_the_fit_recovers_the_slip_from_noisy_records_with_a_gap(
