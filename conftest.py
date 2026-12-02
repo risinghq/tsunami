@@ -3,7 +3,7 @@
 
 def _gmt_unavailable_reason() -> str | None:
     try:
-        import pygmt  # noqa: F401
+        import tsdhn.render.gmt  # noqa: F401
     except Exception as error:
         # pygmt raises its own GMTCLibNotFoundError, which is not an ImportError.
         return str(error).splitlines()[0]
