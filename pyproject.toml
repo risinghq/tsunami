@@ -15,6 +15,7 @@ members = [
     "packages/api",
     "packages/tsdhn-parity",
     "packages/tsdhn-ttt",
+    "packages/tsunami",
 ]
 
 [tool.uv.sources]
@@ -22,6 +23,7 @@ tsdhn = { workspace = true }
 tsdhn-api = { workspace = true }
 tsdhn-parity = { workspace = true }
 tsdhn-ttt = { workspace = true }
+tsunami = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -53,7 +55,7 @@ extend-exclude = ["__pycache__", "dist", "build"]
 select = ["E4", "E7", "E9", "F", "B", "I", "UP", "SIM", "RUF", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt"]
+known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt", "tsunami"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**/*.py" = ["S101", "S105", "S106"]  # asserts and dummy tokens are fine in tests
@@ -92,7 +94,11 @@ branch = true
 # reference outputs, not shipped product code (see its readme). Whether
 # the harness itself is well-tested is a different question from whether
 # the product is, so it is not measured here.
-source = ["packages/tsdhn/tsdhn", "packages/api/api"]
+source = [
+    "packages/tsdhn/tsdhn",
+    "packages/api/api",
+    "packages/tsunami/tsunami",
+]
 omit = [
     "**/tests/*",
     "**/__init__.py",
@@ -113,6 +119,7 @@ testpaths = [
     "packages/api/tests",
     "packages/tsdhn-parity/tests",
     "packages/tsdhn-ttt/tests",
+    "packages/tsunami/tests",
     "scripts/tests",
 ]
 pythonpath = ["."]

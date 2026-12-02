@@ -17,6 +17,7 @@ members = [
     "tsdhn-parity",
     "tsdhn-ttt",
     "tsdhn-workspace",
+    "tsunami",
 ]
 
 [[package]]
@@ -1542,6 +1543,17 @@ dev = [
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261103" },
 ]
+
+[[package]]
+name = "tsunami"
+version = "0.3.0"
+source = { editable = "packages/tsunami" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = ">=2.5.4" }]
 
 [[package]]
 name = "typer"
