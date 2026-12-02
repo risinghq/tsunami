@@ -34,8 +34,7 @@ def table(outcome: Outcome) -> str:
     lines = [
         "| Gauge | Kind | Depth (m) | Arrival NCEI | Arrival model "
         "| Height NCEI | Peak model | Peak record | Lag | Correlation | RMS |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: "
-        "| ---: | ---: | ---: |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for s in outcome.stations:
         fit = s.fit
