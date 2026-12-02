@@ -15,14 +15,16 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import numba
 import numpy as np
+import numpy.typing as npt
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement
 from tsunami.initial import surface
-from tsunami.propagation import propagate
+from tsunami.propagation import propagate_many
 from tsunami.source import Subfault
 from tsunami.source.geo import Array
 
@@ -54,16 +56,20 @@ def greens(
     *,
     interval: float = 60.0,
     workers: int = 1,
+    dtype: npt.DTypeLike = np.float64,
 ) -> Greens:
     """Propagate a metre of slip on each subfault and record it at the gauges.
 
     Every subfault's uplift is computed on the window around all of them, as
     `surface` does for the whole source, so the synthetic of a slip model
-    equals a run of that model. `workers` processes run subfaults at once.
+    equals a run of that model. `workers` processes run subfaults at once,
+    each stepping in `dtype`.
     """
     if not faults:
         raise ValueError("no subfaults")
-    run = partial(_unit, grid, list(faults), duration, list(gauges), interval=interval)
+    run = partial(
+        _unit, grid, list(faults), duration, list(gauges), interval, np.dtype(dtype)
+    )
     if workers > 1:
         # Each run is itself numba-parallel over all cores; split them, or
         # the workers' threads crowd the cores and each runs slower.
@@ -87,18 +93,18 @@ def _unit(
     faults: list[Subfault],
     duration: float,
     gauges: list[Gauge],
-    index: int,
-    *,
     interval: float,
+    dtype: np.dtype[Any],
+    index: int,
 ) -> Greens:
-    # Only the gauge series come back: a run's grids would fill the memory
-    # of a large fault's worth of results.
     unit = dataclasses.replace(faults[index], slip=1.0)
     uplift = surface(grid, [unit], around=faults)
-    result = propagate(grid, uplift, duration, gauges, interval=interval)
+    result = propagate_many(
+        grid, uplift[None], duration, gauges, interval=interval, dtype=dtype
+    )
     return Greens(
         time=result.time,
-        heights=result.gauges[..., None],
+        heights=result.gauges,
         placements=result.placements,
         dt=result.dt,
     )
