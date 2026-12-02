@@ -36,7 +36,8 @@ class Result:
     time holds the seconds of each gauge sample; gauges holds the elevation
     in metres, one column per placement. zmax is the highest elevation each
     cell reached and arrival the first second its elevation passed the
-    threshold, NaN where it never did.
+    threshold, NaN where it never did. surface is the elevation at the end
+    of the run.
     """
 
     time: Array
@@ -44,6 +45,7 @@ class Result:
     placements: list[Placement]
     zmax: Array
     arrival: Array
+    surface: Array
     dt: float
 
 
@@ -53,8 +55,9 @@ def stable_step(grid: Grid, min_depth: float = 10.0) -> float:
     dx = EARTH_RADIUS * np.cos(np.radians(grid.lat)) * math.radians(grid.dlon)
     dy = EARTH_RADIUS * math.radians(grid.dlat)
     speed = np.sqrt(GRAVITY * depth.max(axis=1))
-    limit = 1.0 / (speed * np.sqrt(1.0 / dx**2 + 1.0 / dy**2))
-    return float(limit[speed > 0].min())
+    sea = speed > 0
+    limit = 1.0 / (speed[sea] * np.sqrt(1.0 / dx[sea] ** 2 + 1.0 / dy**2))
+    return float(limit.min())
 
 
 def propagate(
@@ -116,6 +119,7 @@ def propagate(
         placements=placements,
         zmax=zmax,
         arrival=arrival,
+        surface=z,
         dt=dt,
     )
 
