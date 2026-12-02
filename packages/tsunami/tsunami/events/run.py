@@ -47,13 +47,20 @@ MARGIN = 2.0
 
 DEGREE = 111.2e3
 
+# Seconds before the model's first wave at which a comparison starts. A DART
+# bottom-pressure record carries the earthquake's seismic waves for its first
+# minutes, tens of centimetres of signal that is not tsunami; every DART here
+# sees the tsunami at least fifteen minutes after them.
+LEAD = 600.0
+
 
 @dataclass(frozen=True)
 class Station:
     """One NCEI gauge reading, the model at its cell and the recorded waveform.
 
     Times are seconds after the origin and heights metres. `fit` is None
-    where the catalogue names no waveform for the gauge.
+    where the catalogue names no waveform for the gauge, and otherwise
+    starts LEAD seconds before the model's first wave.
     """
 
     name: str
@@ -107,14 +114,16 @@ def run(
     stations = []
     for column, (reading, placement) in enumerate(placed):
         model = result.gauges[:, column]
+        arrival = _first(result.time, model, threshold)
         record = event.records.get(reading.name)
         fit = None
         if record is not None:
             wave = observed(event, record, cache)
             t = wave.seconds_since(event.origin)
+            start = 0.0 if math.isnan(arrival) else max(0.0, arrival - LEAD)
             end = min(duration, float(t[-1]))
             fit = compare(
-                t, wave.height, result.time, model, 0.0, end, threshold=threshold
+                t, wave.height, result.time, model, start, end, threshold=threshold
             )
         stations.append(
             Station(
@@ -123,7 +132,7 @@ def run(
                 placement=placement,
                 ncei_arrival=_seconds(reading.arrival, event.origin),
                 ncei_height=reading.height,
-                model_arrival=_first(result.time, model, threshold),
+                model_arrival=arrival,
                 model_height=float(model.max()),
                 fit=fit,
             )

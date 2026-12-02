@@ -67,6 +67,9 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
     assert dart["ncei_arrival"] == 3603.0
     assert dart["fit"] is not None
     assert 0.0 < dart["model_arrival"] < 4 * 3600.0
+    # The record's seismic spikes two to six minutes after the origin stay
+    # out of the comparison.
+    assert dart["fit"]["arrival_observed"] > 15 * 60.0
     assert stations["ARICA"]["fit"] is None
     assert stations["ARICA"]["cell_depth"] == 4000.0
     assert report["subfaults"] > 1
