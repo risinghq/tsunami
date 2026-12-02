@@ -45,6 +45,6 @@ matters when a source is narrow next to the water depth.
 
 ## Checks
 
-The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of
-the `tsdhn` deform step, and read a USGS model of the 2007 Pisco earthquake
-and a bodywave inversion.
+The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
+`tsdhn` deform step, and read a USGS model of the 2007 Pisco earthquake and a
+bodywave inversion.
