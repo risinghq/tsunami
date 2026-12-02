@@ -9,12 +9,14 @@ seismic waveforms. Rake and rupture time are held at each subfault's own.
 """
 
 import dataclasses
+import os
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+import numba
 import numpy as np
 
 from tsunami.domain import Grid
@@ -63,7 +65,12 @@ def greens(
         raise ValueError("no subfaults")
     run = partial(_unit, grid, list(faults), duration, list(gauges), interval=interval)
     if workers > 1:
-        with ProcessPoolExecutor(workers) as pool:
+        # Each run is itself numba-parallel over all cores; split them, or
+        # the workers' threads crowd the cores and each runs slower.
+        threads = max(1, (os.cpu_count() or 1) // workers)
+        with ProcessPoolExecutor(
+            workers, initializer=numba.set_num_threads, initargs=(threads,)
+        ) as pool:
             results = list(pool.map(run, range(len(faults))))
     else:
         results = [run(i) for i in range(len(faults))]
