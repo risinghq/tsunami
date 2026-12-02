@@ -168,7 +168,7 @@ default. Name a release tag or a digest, never a branch tag. Print the digest of
 a tag:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/totallynotdavid/tsdhn-api:v0.0.1
+docker buildx imagetools inspect ghcr.io/totallynotdavid/tsdhn-api:v0.3.0
 ```
 
 Set the reference to `ghcr.io/totallynotdavid/tsdhn-api@sha256:<digest>` to pin

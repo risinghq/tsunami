@@ -1,0 +1,21 @@
+# The slip table of bodywave's docs/events.md, which wrote the golden Peru
+# fort.37, at the Arequipa 2001 epicentre.
+title = "Arequipa 2001"
+latitude = -16.265
+longitude = -73.641
+depth = 33
+structure = "structure.toml"
+
+[slip]
+start = -5
+length = 150
+h0 = 30
+strike = 309
+dip = 21
+rake = 59
+strike_axis = { count = 8, reference = 8, spacing = 30 }
+dip_axis = { count = 5, reference = 3, spacing = 30 }
+velocity = 2.5
+rise = 4
+lag = 4
+windows = 4
