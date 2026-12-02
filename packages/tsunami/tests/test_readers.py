@@ -72,8 +72,10 @@ def test_bodywave_places_each_cell_on_the_fault_plane() -> None:
     east, north = offsets(deep.lon, deep.lat, -73.641, -16.265)
     # Down dip is the strike turned clockwise: 309 + 90 = 39 degrees.
     assert (east, north) == pytest.approx(
-        (60e3 * cos_dip * math.sin(math.radians(39)),
-         60e3 * cos_dip * math.cos(math.radians(39))),
+        (
+            60e3 * cos_dip * math.sin(math.radians(39)),
+            60e3 * cos_dip * math.cos(math.radians(39)),
+        ),
         rel=1e-3,
     )
     assert {(s.length, s.width, s.strike, s.dip) for s in subfaults} == {

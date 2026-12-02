@@ -10,9 +10,7 @@ type Array = npt.NDArray[np.float64]
 EARTH_RADIUS = 6_371_000.0
 
 
-def offsets(
-    lon: Array, lat: Array, lon0: float, lat0: float
-) -> tuple[Array, Array]:
+def offsets(lon: Array, lat: Array, lon0: float, lat0: float) -> tuple[Array, Array]:
     """Return the east and north offsets of points from (lon0, lat0).
 
     The east offset uses the cosine of each point's own latitude, as GeoClaw's
@@ -24,7 +22,9 @@ def offsets(
     return east, north
 
 
-def displace(lon0: float, lat0: float, east: float, north: float) -> tuple[float, float]:
+def displace(
+    lon0: float, lat0: float, east: float, north: float
+) -> tuple[float, float]:
     """Return the longitude and latitude east and north metres from a point."""
     lat = lat0 + np.degrees(north / EARTH_RADIUS)
     lon = lon0 + np.degrees(east / (EARTH_RADIUS * np.cos(np.radians(lat))))

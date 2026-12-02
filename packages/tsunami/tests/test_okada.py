@@ -115,9 +115,7 @@ def test_deformation_sums_its_subfaults() -> None:
         north = along * math.cos(math.radians(strike))
         half_lon, half_lat = displace(whole.lon, whole.lat, east, north)
         halves.append(
-            Subfault(
-                half_lon, half_lat, 25e3, strike, dip, 80.0, length / 2, 60e3, 3.0
-            )
+            Subfault(half_lon, half_lat, 25e3, strike, dip, 80.0, length / 2, 60e3, 3.0)
         )
 
     one = deformation([whole], lon, lat)
