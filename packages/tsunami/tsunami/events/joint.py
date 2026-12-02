@@ -7,7 +7,8 @@ cell slipping in two directions 45 degrees either side of a mean rake. Uplift
 is linear in the slip vector, so a gauge's record of a metre of slip at rake r
 is cos r times the record at rake 0 plus sin r times the record at rake 90.
 This writes those two records per cell at one tsunami gauge, with the detided
-record on the same samples, as a JSON file bodywave adds to its system.
+record on the same samples less its mean there, as a JSON file bodywave adds
+to its system.
 """
 
 import argparse
@@ -107,11 +108,14 @@ def rows(
     start = max(0.0, float(unit.time[np.argmax(reached)]) - LEAD)
     keep = (unit.time >= start) & (unit.time <= t[-1])
     count = len(cells) // 2
+    # The two-day tidal fit leaves centimetres of offset under the window,
+    # which no slip can fit, while a passing wave averages close to zero.
+    record_heights = np.interp(unit.time[keep], t, wave.height)
     return Rows(
         record=record,
         placement=placement,
         time=unit.time[keep],
-        observed=np.interp(unit.time[keep], t, wave.height),
+        observed=record_heights - record_heights.mean(),
         rake0=heights[:count, keep],
         rake90=heights[count:, keep],
         strike_count=plane.strike_count,

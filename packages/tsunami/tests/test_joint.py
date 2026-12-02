@@ -98,6 +98,7 @@ def test_rows_combine_into_the_record_of_any_slip_and_rake(
     # origin, and holds the record on every sample.
     assert written["start"] > 10 * 60.0
     assert np.isfinite(written["observed"]).all()
+    assert abs(np.mean(written["observed"])) < 1e-5
     assert capsys.readouterr().out.startswith(f"6 cells, {samples} samples from ")
 
 
