@@ -6,7 +6,7 @@ from pathlib import Path
 
 from tsunami.events.catalogue import EVENTS
 from tsunami.events.report import as_dict, table
-from tsunami.events.run import SOURCES, run
+from tsunami.events.run import SOURCES, run, sources
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -25,7 +25,8 @@ def main(argv: list[str] | None = None) -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     for name in args.events or EVENTS:
         event = EVENTS[name]
-        for source in args.source or SOURCES:
+        available = sources(event)
+        for source in [s for s in args.source or SOURCES if s in available]:
             outcome = run(
                 event, source, args.bathymetry, args.cache / name, args.step / 60
             )
