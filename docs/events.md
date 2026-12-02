@@ -84,5 +84,7 @@ at the shallow-water speed, so its time is plausible. Each NCEI time is an
 arrival read from the gauge, and a reader may have marked a later, larger wave.
 The cause is open. Dispersion and the elastic load of the water make an observed
 wave late (Watada et al. 2014), by up to about 15 minutes across the Pacific and
-by a few minutes at these distances, not 100. It is the next correction to add
-to the model.
+by a few minutes at these distances, not 100. `tsunami.phase.delay` applies the
+compressibility and elastic part of that correction to a model series. A
+30-minute wave after three hours over 4 km of ocean comes about 1.5 minutes
+later.

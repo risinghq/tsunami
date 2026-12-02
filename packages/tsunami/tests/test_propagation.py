@@ -69,6 +69,64 @@ def test_the_open_edges_let_the_wave_leave() -> None:
     assert np.abs(near.gauges - far.gauges).max() < 0.1 * peak
 
 
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_a_closed_basin_keeps_its_displaced_volume() -> None:
+    # NOAA's first basic benchmark (Synolakis et al. 2007, PMEL-135):
+    # integrate the elevation, not the water column, over a basin walled by
+    # land, and the volume after many reflections must stay within 5% of the
+    # source's. The flux form conserves it to rounding.
+    grid = _ocean(-2.0, 2.0, -32.0, -28.0, 0.1)
+    depth = grid.depth.copy()
+    depth[:, :12] = np.linspace(5.0, 4000.0, 12)  # a shelf under the floor
+    depth[[0, -1], :] = depth[:, [0, -1]] = -100.0
+    depth[18:22, 25:29] = -50.0  # an island
+    basin = Grid(lon=grid.lon, lat=grid.lat, depth=depth)
+    uplift = np.where(basin.wet, _hump(basin, 0.5, -30.5, 40e3), 0.0)
+    area = np.cos(np.radians(basin.lat))[:, None]
+
+    result = propagate(basin, uplift, 3 * 3600.0)
+
+    start = float((uplift * area).sum())
+    assert abs(float((result.surface * area).sum()) - start) < 1e-9 * start
+    assert np.abs(result.surface).max() > 0.01
+
+
+def _gaussian_on_flat_sea(r: float, t: Array, depth: float, sigma: float) -> Array:
+    # The axisymmetric solution of the linear long-wave equation released
+    # from rest: the Hankel transform of a Gaussian, sigma^2 exp(-k^2
+    # sigma^2 / 2), carried at the speed c. J0 is its Bessel integral.
+    c = math.sqrt(GRAVITY * depth)
+    k = np.linspace(0.0, 10.0 / sigma, 4000)
+    theta = np.linspace(0.0, math.pi, 1001)
+    j0 = np.trapezoid(np.cos(np.outer(k * r, np.sin(theta))), theta, axis=1) / math.pi
+    spectrum = sigma**2 * k * np.exp(-((k * sigma) ** 2) / 2) * j0
+    wave: Array = np.trapezoid(spectrum * np.cos(c * np.outer(t, k)), k, axis=1)
+    return wave
+
+
+def test_halving_the_cell_converges_on_the_flat_sea_solution() -> None:
+    # NOAA's second basic benchmark asks that halving the cell move the
+    # result toward a limit; here the limit is known. A 30 km hump on a
+    # 4000 m sea at the equator, recorded 250 km away: the misfit over the
+    # waveform falls with the cell. What remains at fine cells is the
+    # scheme's half-step start, a phase error of dt / 2.
+    misfits = []
+    for step in (0.1, 0.05):
+        grid = _ocean(-4.0, 4.0, -4.0, 4.0, step)
+        gauge = Gauge("east", math.degrees(250e3 / EARTH_RADIUS), 0.0)
+        result = propagate(
+            grid, _hump(grid, 0.0, 0.0, 30e3), 1800.0, [gauge], interval=20.0
+        )
+        r = _distance(result.placements[0], 0.0, 0.0)
+        exact = _gaussian_on_flat_sea(r, result.time, 4000.0, 30e3)
+        misfit = np.abs(result.gauges[:, 0] - exact).max() / exact.max()
+        misfits.append(misfit)
+
+    coarse, fine = misfits
+    assert fine < 0.5 * coarse
+    assert fine < 0.02
+
+
 def test_the_interior_matches_the_dhn_solver() -> None:
     # tsdhn's kernels run on any array shape but fix the grid's first
     # latitude, its 4-minute spacing and a 3 s step. Within 3 minutes the
