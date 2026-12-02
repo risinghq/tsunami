@@ -4,7 +4,7 @@ import h5py
 import numpy as np
 import pytest
 
-from tsunami.domain import Grid, read_gebco
+from tsunami.domain import Grid, coarsen, read_gebco
 from tsunami.gauges import Gauge, place
 
 
@@ -45,6 +45,32 @@ def test_a_coarser_step_averages_whole_blocks(gebco: Path) -> None:
     assert grid.depth[0, 0] == pytest.approx(50 * 100.5 + 70.5)
     with pytest.raises(ValueError, match="whole multiple"):
         read_gebco(gebco, -80.0, -70.0, -20.0, -10.0, step=1.5)
+
+
+def test_an_empty_or_inverted_window_is_refused(gebco: Path) -> None:
+    with pytest.raises(ValueError, match="above south"):
+        read_gebco(gebco, -80.0, -70.0, -10.0, -20.0)
+    with pytest.raises(ValueError, match="fewer than two rows"):
+        read_gebco(gebco, -80.0, -70.0, 0.1, 0.9)
+
+
+def test_a_grid_needs_matching_evenly_spaced_increasing_axes() -> None:
+    axis = np.arange(4.0)
+    with pytest.raises(ValueError, match="expected"):
+        Grid(lon=axis, lat=axis, depth=np.zeros((3, 4)))
+    with pytest.raises(ValueError, match="evenly spaced"):
+        Grid(lon=np.array([0.0, 1.0, 3.0, 4.0]), lat=axis, depth=np.zeros((4, 4)))
+    with pytest.raises(ValueError, match="must increase"):
+        Grid(lon=axis, lat=axis[::-1], depth=np.zeros((4, 4)))
+
+
+def test_coarsen_refuses_a_factor_that_leaves_no_grid() -> None:
+    axis = np.arange(4.0)
+    grid = Grid(lon=axis, lat=axis, depth=np.ones((4, 4)))
+    with pytest.raises(ValueError, match="at least 1"):
+        coarsen(grid, 0)
+    with pytest.raises(ValueError, match="fewer than two cells"):
+        coarsen(grid, 3)
 
 
 def _coast() -> Grid:
