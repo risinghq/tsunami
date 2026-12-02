@@ -31,7 +31,7 @@ def _psconvert_works(tmp_path_factory: pytest.TempPathFactory) -> bool:
     probe_dir = tmp_path_factory.mktemp("psconvert-probe")
     try:
         fig = pygmt.Figure()
-        fig.basemap(region=[0, 1, 0, 1], projection="X1c", frame=False)
+        fig.basemap(region=[0, 1, 0, 1], projection="X1c", frame=True)
         fig.savefig(str(probe_dir / "probe.pdf"))
     except pygmt.exceptions.GMTCLibError:
         return False
