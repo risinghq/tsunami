@@ -124,7 +124,8 @@ def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
     assert settings["fgmax"] == dict(
         zip(["west", "east", "south", "north"], map(float, box), strict=True)
     )
-    assert [r["min_level"] for r in settings["regions"]] == [1, 1, 4]
+    levels = [(r["min_level"], r["max_level"]) for r in settings["regions"]]
+    assert levels == [(1, 1), (1, 2), (1, 3), (4, 4)]
     assert (run / "setrun.py").exists()
     for name in settings["topo"]:
         header, _ = _read_topotype3(run / name)
