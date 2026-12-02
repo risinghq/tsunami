@@ -13,6 +13,9 @@ from tsunami.source.geo import Array
 # stores its axes in float64, so a 15 arc-second step is exact to ~1e-12.
 _SPACING_TOL = 1e-9
 
+# The elevation variable's name in GEBCO and in ETOPO 2022.
+_ELEVATION = ("elevation", "z")
+
 
 @dataclass(frozen=True)
 class Grid:
@@ -71,7 +74,7 @@ def coarsen(grid: Grid, factor: int) -> Grid:
     return Grid(lon=lon, lat=lat, depth=blocks)
 
 
-def read_gebco(
+def read_elevation(
     path: Path,
     west: float,
     east: float,
@@ -79,19 +82,23 @@ def read_gebco(
     north: float,
     step: float | None = None,
 ) -> Grid:
-    """Cut a domain from a GEBCO grid in its NetCDF-4 format.
+    """Cut a domain from a global GEBCO or ETOPO 2022 grid in NetCDF-4.
 
     The domain runs eastward from west to east, so west=120 and east=-70 spans
     the Pacific across the antimeridian. Cells whose centres fall inside the
     bounds are read. With a step in degrees, the cut is averaged down to it;
     the step must be a whole multiple of the file's own (15 arc-seconds for
-    GEBCO 2024). Only the window is read from disk.
+    GEBCO 2024, 15, 30 or 60 for ETOPO 2022). Only the window is read from
+    disk.
     """
     if north <= south:
         raise ValueError("north must lie above south")
     west = (west + 180.0) % 360.0 - 180.0
     span = (east - west) % 360.0 or 360.0
     with h5py.File(path, "r") as nc:
+        name = next((v for v in _ELEVATION if v in nc), None)
+        if name is None:
+            raise ValueError(f"{path} holds none of the variables {_ELEVATION}")
         lon = np.asarray(nc["lon"][:], dtype=np.float64)
         lat = np.asarray(nc["lat"][:], dtype=np.float64)
         rows = np.flatnonzero((lat >= south) & (lat <= north))
@@ -106,7 +113,7 @@ def read_gebco(
             )
             if cols.size:
                 c0, c1 = cols[0], cols[-1] + 1
-                elevation = np.asarray(nc["elevation"][r0:r1, c0:c1], np.float64)
+                elevation = np.asarray(nc[name][r0:r1, c0:c1], np.float64)
                 pieces.append((lon[c0:c1] + shift, elevation))
     native = Grid(
         lon=np.concatenate([p[0] for p in pieces]),

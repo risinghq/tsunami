@@ -1,10 +1,10 @@
 # tsunami
 
 `tsunami` turns an earthquake source into the sea-surface uplift that starts a
-tsunami and propagates it across an ocean cut from GEBCO to gauges anywhere. A
-source is a list of rectangular subfaults. Okada's half-space solution gives
-each one's seafloor displacement, and the sum over the list is the source's.
-Units are SI: metres, degrees and seconds.
+tsunami and propagates it across an ocean cut from GEBCO or ETOPO to gauges
+anywhere. A source is a list of rectangular subfaults. Okada's half-space
+solution gives each one's seafloor displacement, and the sum over the list is
+the source's. Units are SI: metres, degrees and seconds.
 
 ## Sources
 
@@ -47,23 +47,24 @@ matters when a source is narrow next to the water depth.
 ## Propagation
 
 ```python
-from tsunami.domain import read_gebco
+from tsunami.domain import read_elevation
 from tsunami.gauges import Gauge
 from tsunami.propagation import propagate
 
 # The Pacific at 4 arc-minutes, across the antimeridian.
-grid = read_gebco(Path("GEBCO_2024.nc"), 120.0, -70.0, -60.0, 60.0, step=4 / 60)
+grid = read_elevation(Path("GEBCO_2024.nc"), 120.0, -70.0, -60.0, 60.0, step=4 / 60)
 seafloor = deformation(subfaults, grid.lon, grid.lat)
 uplift = horizontal_uplift(seafloor, grid.depth, grid.lon, grid.lat)
 gauges = [Gauge("Callao", -77.17, -12.05), Gauge("DART 32412", -86.39, -17.98)]
 result = propagate(grid, uplift, 24 * 3600.0, gauges)
 ```
 
-`read_gebco` reads only the window from a
-[GEBCO grid](https://www.gebco.net/data-products/gridded-bathymetry-data) in its
-NetCDF format and averages it down to `step` degrees, a whole multiple of the
-file's own 15 arc-seconds. The window runs east from `west` to `east`, so a
-Pacific domain crosses the antimeridian without a jump.
+`read_elevation` reads only the window from a
+[GEBCO grid](https://www.gebco.net/data-products/gridded-bathymetry-data) or an
+[ETOPO 2022 grid](https://www.ncei.noaa.gov/products/etopo-global-relief-model)
+in NetCDF and averages it down to `step` degrees, a whole multiple of the file's
+own spacing. The window runs east from `west` to `east`, so a Pacific domain
+crosses the antimeridian without a jump.
 
 A gauge records the nearest sea cell; a harbour gauge on a land cell of a coarse
 grid moves to the closest sea cell within three cells. `result.placements` holds
@@ -103,6 +104,13 @@ separates, leaving the tsunami's window out of the fit, and subtracts them.
 `compare` puts both waveforms on one time grid and returns the arrival and peak
 of each, the lag that best aligns the model with the observation, and the
 correlation and RMS misfit at that lag.
+
+## Worked events
+
+`python -m tsunami.events --bathymetry ETOPO.nc` runs the 2007 Pisco, 2010
+Maule, 2014 Iquique and 2015 Illapel earthquakes from their USGS models and from
+the legacy rectangle, and compares each with the NCEI readings and the recorded
+waveforms. [Worked events](../../docs/events.md) gives the results.
 
 ## Checks
 

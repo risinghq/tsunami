@@ -4,28 +4,36 @@ import h5py
 import numpy as np
 import pytest
 
-from tsunami.domain import Grid, coarsen, read_gebco
+from tsunami.domain import Grid, coarsen, read_elevation
 from tsunami.gauges import Gauge, place
 
 
-@pytest.fixture(scope="module")
-def gebco(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    # A one-degree stand-in for GEBCO's layout: cell-centred lon and lat
-    # axes, int16 elevation by row and column. Each cell's depth encodes its
-    # own indices as 50 * column + row.
-    path = tmp_path_factory.mktemp("gebco") / "gebco.nc"
+def _global(path: Path, variable: str) -> Path:
+    # A one-degree stand-in for GEBCO's and ETOPO's layout: cell-centred lon
+    # and lat axes, int16 elevation by row and column. Each cell's depth
+    # encodes its own indices as 50 * column + row.
     lon = np.arange(-179.5, 180.0, 1.0)
     lat = np.arange(-89.5, 90.0, 1.0)
     col, row = np.meshgrid(np.arange(lon.size), np.arange(lat.size))
     with h5py.File(path, "w") as nc:
         nc["lon"] = lon
         nc["lat"] = lat
-        nc["elevation"] = (-(50 * col + row)).astype(np.int16)
+        nc[variable] = (-(50 * col + row)).astype(np.int16)
     return path
 
 
-def test_a_cut_crosses_the_antimeridian_without_a_jump(gebco: Path) -> None:
-    grid = read_gebco(gebco, west=170.0, east=-170.0, south=-10.0, north=10.0)
+@pytest.fixture(scope="module")
+def gebco(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _global(tmp_path_factory.mktemp("gebco") / "gebco.nc", "elevation")
+
+
+@pytest.mark.parametrize("variable", ["elevation", "z"], ids=["gebco", "etopo"])
+def test_a_cut_crosses_the_antimeridian_without_a_jump(
+    variable: str, tmp_path: Path
+) -> None:
+    path = _global(tmp_path / "global.nc", variable)
+
+    grid = read_elevation(path, west=170.0, east=-170.0, south=-10.0, north=10.0)
 
     np.testing.assert_allclose(grid.lon, np.arange(170.5, 190.0, 1.0))
     np.testing.assert_allclose(grid.lat, np.arange(-9.5, 10.0, 1.0))
@@ -36,7 +44,7 @@ def test_a_cut_crosses_the_antimeridian_without_a_jump(gebco: Path) -> None:
 
 
 def test_a_coarser_step_averages_whole_blocks(gebco: Path) -> None:
-    grid = read_gebco(gebco, -80.0, -70.0, -20.0, -10.0, step=2.0)
+    grid = read_elevation(gebco, -80.0, -70.0, -20.0, -10.0, step=2.0)
 
     # Ten one-degree cells each way make five blocks of two.
     np.testing.assert_allclose(grid.lon, np.arange(-79.0, -70.0, 2.0))
@@ -44,14 +52,20 @@ def test_a_coarser_step_averages_whole_blocks(gebco: Path) -> None:
     # Columns 100 and 101, rows 70 and 71.
     assert grid.depth[0, 0] == pytest.approx(50 * 100.5 + 70.5)
     with pytest.raises(ValueError, match="whole multiple"):
-        read_gebco(gebco, -80.0, -70.0, -20.0, -10.0, step=1.5)
+        read_elevation(gebco, -80.0, -70.0, -20.0, -10.0, step=1.5)
 
 
 def test_an_empty_or_inverted_window_is_refused(gebco: Path) -> None:
     with pytest.raises(ValueError, match="above south"):
-        read_gebco(gebco, -80.0, -70.0, -10.0, -20.0)
+        read_elevation(gebco, -80.0, -70.0, -10.0, -20.0)
     with pytest.raises(ValueError, match="fewer than two rows"):
-        read_gebco(gebco, -80.0, -70.0, 0.1, 0.9)
+        read_elevation(gebco, -80.0, -70.0, 0.1, 0.9)
+
+
+def test_a_file_without_elevation_is_refused(tmp_path: Path) -> None:
+    path = _global(tmp_path / "other.nc", "sst")
+    with pytest.raises(ValueError, match="none of the variables"):
+        read_elevation(path, -80.0, -70.0, -20.0, -10.0)
 
 
 def test_a_grid_needs_matching_evenly_spaced_increasing_axes() -> None:
