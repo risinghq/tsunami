@@ -2,6 +2,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from tsunami.source import read_bodywave, read_fsp
@@ -69,9 +70,9 @@ def test_bodywave_places_each_cell_on_the_fault_plane() -> None:
 
     sin_dip, cos_dip = math.sin(math.radians(21)), math.cos(math.radians(21))
     assert deep.depth == pytest.approx(30e3 + 60e3 * sin_dip)
-    east, north = offsets(deep.lon, deep.lat, -73.641, -16.265)
+    east, north = offsets(np.array([deep.lon]), np.array([deep.lat]), -73.641, -16.265)
     # Down dip is the strike turned clockwise: 309 + 90 = 39 degrees.
-    assert (east, north) == pytest.approx(
+    assert (east[0], north[0]) == pytest.approx(
         (
             60e3 * cos_dip * math.sin(math.radians(39)),
             60e3 * cos_dip * math.cos(math.radians(39)),

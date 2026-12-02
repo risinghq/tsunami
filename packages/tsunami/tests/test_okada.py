@@ -94,7 +94,8 @@ def test_uplift_matches_the_legacy_deform_grid() -> None:
         width,
         slip,
     )
-    i, j = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
+    index = np.arange(n, dtype=np.float64)
+    i, j = np.meshgrid(index, index, indexing="ij")
     east = spacing * (i - i0) - centre_east
     north = spacing * (j - j0) - centre_north
     up = okada(fault, east, north, poisson=poisson).up
