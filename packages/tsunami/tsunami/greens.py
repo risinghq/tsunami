@@ -10,7 +10,10 @@ seismic waveforms. Rake and rupture time are held at each subfault's own.
 
 import dataclasses
 from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
 
 import numpy as np
 
@@ -48,28 +51,98 @@ def greens(
     gauges: Sequence[Gauge],
     *,
     interval: float = 60.0,
+    workers: int = 1,
 ) -> Greens:
     """Propagate a metre of slip on each subfault and record it at the gauges.
 
     Every subfault's uplift is computed on the window around all of them, as
     `surface` does for the whole source, so the synthetic of a slip model
-    equals a run of that model.
+    equals a run of that model. `workers` processes run subfaults at once.
     """
-    columns = []
-    result = None
-    for fault in faults:
-        unit = dataclasses.replace(fault, slip=1.0)
-        uplift = surface(grid, [unit], around=faults)
-        result = propagate(grid, uplift, duration, gauges, interval=interval)
-        columns.append(result.gauges)
-    if result is None:
+    if not faults:
         raise ValueError("no subfaults")
+    run = partial(_unit, grid, list(faults), duration, list(gauges), interval=interval)
+    if workers > 1:
+        with ProcessPoolExecutor(workers) as pool:
+            results = list(pool.map(run, range(len(faults))))
+    else:
+        results = [run(i) for i in range(len(faults))]
+    return Greens(
+        time=results[0].time,
+        heights=np.stack([r.heights[..., 0] for r in results], axis=-1),
+        placements=results[0].placements,
+        dt=results[0].dt,
+    )
+
+
+def _unit(
+    grid: Grid,
+    faults: list[Subfault],
+    duration: float,
+    gauges: list[Gauge],
+    index: int,
+    *,
+    interval: float,
+) -> Greens:
+    # Only the gauge series come back: a run's grids would fill the memory
+    # of a large fault's worth of results.
+    unit = dataclasses.replace(faults[index], slip=1.0)
+    uplift = surface(grid, [unit], around=faults)
+    result = propagate(grid, uplift, duration, gauges, interval=interval)
     return Greens(
         time=result.time,
-        heights=np.stack(columns, axis=-1),
+        heights=result.gauges[..., None],
         placements=result.placements,
         dt=result.dt,
     )
+
+
+def write_greens(path: Path, greens: Greens) -> None:
+    """Save Green's functions to an .npz file that `read_greens` reads back."""
+    placements = greens.placements
+    # Through a handle, so numpy keeps the path as given and adds no suffix.
+    with path.open("wb") as file:
+        np.savez(
+            file,
+            time=greens.time,
+            heights=greens.heights,
+            dt=greens.dt,
+            names=np.array([p.gauge.name for p in placements]),
+            gauges=np.array([(p.gauge.lon, p.gauge.lat) for p in placements]),
+            cells=np.array([(p.row, p.col) for p in placements]),
+            positions=np.array(
+                [(p.lon, p.lat, p.depth, p.distance) for p in placements]
+            ),
+        )
+
+
+def read_greens(path: Path) -> Greens:
+    """Read Green's functions saved by `write_greens`."""
+    with np.load(path) as data:
+        placements = [
+            Placement(
+                gauge=Gauge(str(name), float(gauge[0]), float(gauge[1])),
+                row=int(cell[0]),
+                col=int(cell[1]),
+                lon=float(position[0]),
+                lat=float(position[1]),
+                depth=float(position[2]),
+                distance=float(position[3]),
+            )
+            for name, gauge, cell, position in zip(
+                data["names"],
+                data["gauges"],
+                data["cells"],
+                data["positions"],
+                strict=True,
+            )
+        ]
+        return Greens(
+            time=data["time"],
+            heights=data["heights"],
+            placements=placements,
+            dt=float(data["dt"]),
+        )
 
 
 def fit_slip(greens: Greens, observed: Array, *, damping: float = 0.0) -> Array:
