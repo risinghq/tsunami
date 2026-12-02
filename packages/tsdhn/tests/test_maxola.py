@@ -5,12 +5,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pygmt
 import pytest
 import xarray as xr
-from pygmt.enums import GridRegistration, GridType
 
 from tsdhn.constants import MAXOLA_GRID_KILOMETERS_PER_DEGREE
+from tsdhn.render.gmt import GridRegistration, GridType, pygmt
 from tsdhn.render.maxola import (
     GridConfig,
     StyleConfig,
