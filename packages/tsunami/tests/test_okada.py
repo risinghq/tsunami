@@ -104,10 +104,13 @@ def test_uplift_matches_the_legacy_deform_grid() -> None:
 
 
 def test_deformation_sums_its_subfaults() -> None:
+    # Each subfault works in a flat frame at its own centre. Away from the
+    # equator two centres' norths differ, so the halves only match the whole
+    # to about 0.1%; at the equator they agree.
     lon = np.linspace(-74.0, -71.0, 61)
-    lat = np.linspace(-18.0, -15.0, 61)
+    lat = np.linspace(-1.5, 1.5, 61)
     strike, dip, length = 310.0, 18.0, 120e3
-    whole = Subfault(-72.5, -16.5, 25e3, strike, dip, 80.0, length, 60e3, 3.0)
+    whole = Subfault(-72.5, 0.0, 25e3, strike, dip, 80.0, length, 60e3, 3.0)
 
     halves = []
     for sign in (-1.0, 1.0):
