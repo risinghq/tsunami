@@ -85,11 +85,8 @@ origin = utc("2007-08-15T23:40:57")
 dart = read_dart(fetch(dart_url("32401", 2007), Path("obs/32401t2007.txt.gz")))
 dart = dart.window(utc("2007-08-14"), utc("2007-08-17"))
 wave = detide(dart, exclude=(origin, utc("2007-08-16T06:00")))
-start, end = 0.0, 4 * 3600.0
-fit = compare(
-    wave.seconds_since(origin), wave.height,
-    result.time, result.gauges[:, 1], start, end,
-)
+observed = (wave.seconds_since(origin), wave.height)
+fit = compare(*observed, result.time, result.gauges[:, 1], 0.0, 4 * 3600.0)
 ```
 
 `read_dart` reads an NDBC DART buoy's year of water-column height. Where the
