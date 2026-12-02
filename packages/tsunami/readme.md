@@ -111,6 +111,27 @@ separates, leaving the tsunami's window out of the fit, and subtracts them.
 of each, the lag that best aligns the model with the observation, and the
 correlation and RMS misfit at that lag.
 
+## Far-field phase
+
+```python
+from tsunami.phase import delay
+
+# The model reached DART 32412 after 5.5 hours over about 4 km of ocean.
+corrected = delay(result.time, result.gauges[:, 1], 5.5 * 3600.0, 4000.0)
+```
+
+`propagate` carries every period at `sqrt(g h)` over a rigid floor, so a distant
+gauge sees the model's wave early. Water compressed by its own weight slows
+every period by `g h / (4 a²)`, 0.44% over 4 km (Watada 2013). The floor sags
+under the wave's load, which slows long periods most: by another 0.6% at a
+30-minute period and 3% at three hours over 6 km (Tsai et al. 2013; Abdolali et
+al. 2019). `speed_ratio(period, depth)` gives the combined ratio to `sqrt(g h)`,
+with the floor a half-space of PREM's lower crust. `delay` shifts each frequency
+of a model series by the time it loses over the path, after Watada et al.
+(2014). Pass the travel time from the run and the path's typical depth. The
+water's own frequency dispersion and the change in the earth's gravity are left
+out.
+
 ## Worked events
 
 `python -m tsunami.events --bathymetry ETOPO.nc` runs the 2007 Pisco, 2010
@@ -125,7 +146,15 @@ The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
 bodywave inversion. `propagate` matches the `tsdhn` solver's maximum heights
 within 1 mm, carries a crest east and north at the shallow-water speed at 40°S,
 and lets a wave leave through the edges to within 10% of a domain wide enough
-that nothing comes back. The observation readers run on DART 32401's and the
-NCEI database's records of the 2007 Pisco tsunami, and `detide` recovers a wave
-under a six-constituent tide to within 1 cm from 30 days of record and 2 cm from
-3 days.
+that nothing comes back. It passes the two basic benchmarks of NOAA's tsunami
+model standards (Synolakis et al. 2007): a basin walled by land, with a shelf
+and an island, keeps its displaced volume to rounding over three hours, and
+halving the cell brings a Gaussian hump on a flat sea closer to its exact
+solution, within 2%. The analytical benchmarks run up a beach, which needs a
+moving shoreline; `write_dtopo` hands that work to GeoClaw, which passes them.
+`write_dtopo` writes a file that reads back as GeoClaw reads it, and
+`speed_ratio` gives Watada's 0.44% over 4 km and the elastic slowdown Abdolali
+et al. report from 5 to 180 minutes. The observation readers run on DART 32401's
+and the NCEI database's records of the 2007 Pisco tsunami, and `detide` recovers
+a wave under a six-constituent tide to within 1 cm from 30 days of record and 2
+cm from 3 days.
