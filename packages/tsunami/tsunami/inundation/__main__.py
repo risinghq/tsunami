@@ -29,8 +29,14 @@ CHORRILLOS = (-77.07, -76.95, -12.25, -12.13)
 # Level ratios below ETOPO's 1' cells: 15", 3" and the DEM's 1".
 RATIOS = (4, 5, 3)
 
-# Degrees of 15" bathymetry around the box, where level 3 may refine.
+# Degrees of 15" bathymetry around the box, where level 2 may refine.
+# Outside it the run stays at 1': a near-field wave is tens of kilometres
+# long, and refining the whole domain overflows GeoClaw's 10000 grids.
 APPROACH = 1.25
+
+# Degrees around the box where level 3 may refine. At 3" a wider bay
+# holds millions of cells, all flagged while the near-field wave passes.
+BAY = 0.3
 
 # The fine topography reaches past the box by this share of its size, so
 # the forced level never reads coarser topography at its edge.
@@ -97,8 +103,9 @@ def _setup(args: argparse.Namespace) -> None:
         step=1 / 60,
         ratios=RATIOS,
         regions=(
-            Region(domain, 1, 2),
-            Region(near, 1, 3),
+            Region(domain, 1, 1),
+            Region(near, 1, 2),
+            Region(_grow(box, BAY), 1, 3),
             Region(box, finest, finest, args.start),
         ),
         fgmax=box,
