@@ -7,8 +7,8 @@ Each suite answers a different question.
 | `mise run test:py`          | Do the Python units behave as specified?          | nothing                                                                   |
 | `bun --filter web test`     | Do the web units behave as specified?             | nothing                                                                   |
 | `mise run test:integration` | Do the queue, roles, migrations and backups work? | PostgreSQL, which the task starts; Docker for the backup and expiry tests |
-| `mise run test:golden`      | Did the full pipeline output change?              | GMT and `ttt_client`                                                      |
-| `mise run test:parity`      | Does Python match the MATLAB and Fortran runs?    | `TSDHN_TOOLS_DIR` for Fortran cases                                       |
+| `mise run test:golden`      | Did the full pipeline output change?              | GMT                                                                       |
+| `mise run test:parity`      | Does Python match the MATLAB and Fortran runs?    | `TSDHN_TOOLS_DIR` for Fortran cases; `ttt_client` for travel-time cases   |
 
 `mise run check` runs lint, typecheck, the unit tests and the builds.
 `mise run check:web` runs the web part alone.
@@ -58,7 +58,7 @@ does not answer. It skips when Docker is missing.
 `mise run test:golden` runs the full Python pipeline. It checks output sets,
 fixed-width fingerprints and selected spatial values for a saved scenario. A
 golden result tells you whether the output changed for that scenario. The
-production pipeline needs GMT and `ttt_client`, but not the legacy binaries used
+production pipeline needs GMT, but not the legacy binaries or `ttt_client` used
 by the parity suite. The test writes PDFs through GMT and Ghostscript, so its
 temporary workspace must be under a directory allowed by the container's
 Ghostscript policy; set `TMPDIR` to such a directory when the default is not

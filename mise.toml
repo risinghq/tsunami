@@ -48,13 +48,13 @@ run = "uv run mypy"
 [tasks."test:py"]
 description = "Run the Python tests that need no services and record coverage data"
 env = { NUMBA_DISABLE_JIT = "1" }
-run = "uv run pytest -n auto -m 'not integration' --cov --cov-report="
+run = "uv run pytest -n auto -m 'not integration and not golden' --cov --cov-report="
 
 [tasks."test:integration"]
 description = "Run the database-backed tests on a disposable database; pass -- --coverage to record coverage"
 run = "bash scripts/integration.sh"
 
-# Golden tests need GMT and ttt_client.
+# Golden tests need GMT.
 [tasks."test:golden"]
 description = "Run the golden pipeline test against the real toolchain"
 run = "uv run pytest -m golden packages/tsdhn/tests"

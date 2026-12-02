@@ -67,12 +67,12 @@ maps. The web app and compute API run the same pipeline for many users.
 
 ## Full pipeline
 
-`tsdhn run` also needs GMT and `ttt_client` on `PATH`. `tsdhn doctor` reports
-which of them are missing. On an apt-based system, `scripts/setup.sh` installs
-GMT 6.5.0 or newer and `ttt_client` with `sudo`. It prints its plan and asks
-before it changes anything. It also installs Intel Fortran and compiles the
-parity tools unless you pass `--skip-ifx` or `--skip-tools`. `--help` lists
-every option.
+`tsdhn run` also needs GMT on `PATH`; `tsdhn doctor` reports whether it is
+missing. Travel times come from the `tsdhn-ttt` package in the same process. On
+an apt-based system, `scripts/setup.sh` installs GMT 6.5.0 or newer with `sudo`.
+It prints its plan and asks before it changes anything. It also installs Intel
+Fortran and compiles the parity tools unless you pass `--skip-ifx` or
+`--skip-tools`. `--help` lists every option.
 
 ```sh
 uv run tsdhn run --mw 8.0 --lat -20.5 --lon -70.5

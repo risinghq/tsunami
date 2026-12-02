@@ -21,11 +21,11 @@ SCENARIO = EarthquakeInput(
 # tolerance leaves room for that noise while still catching science changes.
 REL_TOL = 1e-4
 
-SKIP_REASON = "requires gmt + ttt_client on PATH; see mise run test:golden"
+SKIP_REASON = "requires gmt on PATH; see mise run test:golden"
 
 
 def _toolchain_available() -> bool:
-    return shutil.which("gmt") is not None and shutil.which("ttt_client") is not None
+    return shutil.which("gmt") is not None
 
 
 @pytest.fixture(scope="module")
@@ -113,7 +113,7 @@ def test_zmax_a_grd_preserves_spatial_samples(golden_result: SimulationResult) -
 
     assert samples == pytest.approx(
         {
-            (1000, 2): 0.027,
+            (1000, 2): 0.026,
             (1000, 1000): 0.038,
             (1232, 2): 0.038,
             # The Python port produces 0.221 instead of the Fortran value 0.220.
@@ -129,7 +129,7 @@ def test_green_rev_dat_fingerprint(golden_result: SimulationResult) -> None:
     fp = _fingerprint_text(golden_result.outputs.root / "zfolder" / "green_rev.dat")
     assert fp["line_count"] == 1681
     assert fp["value_count"] == 6724
-    assert fp["min"] == pytest.approx(-0.28353207, rel=REL_TOL)
+    assert fp["min"] == pytest.approx(-0.28701099, rel=REL_TOL)
     assert fp["max"] == pytest.approx(28.0, rel=REL_TOL)
     assert fp["mean"] == pytest.approx(3.4998662468186943, rel=REL_TOL)
 
@@ -140,7 +140,7 @@ def test_ttt_max_dat_fingerprint(golden_result: SimulationResult) -> None:
     assert fp["value_count"] == 34
     assert fp["min"] == pytest.approx(0.06, rel=REL_TOL)
     assert fp["max"] == pytest.approx(954.0, rel=REL_TOL)
-    assert fp["mean"] == pytest.approx(444.84117647058827, rel=REL_TOL)
+    assert fp["mean"] == pytest.approx(444.72352941176473, rel=REL_TOL)
 
 
 def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
@@ -185,12 +185,12 @@ def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
     assert int(n_bands) == 1
 
     assert float(z_min) == pytest.approx(0.0, abs=1e-9)
-    assert float(z_max) == pytest.approx(56.8421516418, rel=REL_TOL)
-    assert float(median) == pytest.approx(11.3055953979, rel=REL_TOL)
-    assert float(mad) == pytest.approx(6.00670206013, rel=REL_TOL)
-    assert float(mean) == pytest.approx(11.9470979091, rel=REL_TOL)
-    assert float(stdev) == pytest.approx(6.21503040015, rel=REL_TOL)
-    assert float(rms) == pytest.approx(13.466987178, rel=REL_TOL)
+    assert float(z_max) == pytest.approx(56.8381958008, rel=REL_TOL)
+    assert float(median) == pytest.approx(11.3072080612, rel=REL_TOL)
+    assert float(mad) == pytest.approx(6.00580280857, rel=REL_TOL)
+    assert float(mean) == pytest.approx(11.9470469961, rel=REL_TOL)
+    assert float(stdev) == pytest.approx(6.21290794392, rel=REL_TOL)
+    assert float(rms) == pytest.approx(13.4659626243, rel=REL_TOL)
 
 
 if __name__ == "__main__":

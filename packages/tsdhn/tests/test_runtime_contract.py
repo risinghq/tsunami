@@ -1,6 +1,6 @@
-import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from tsdhn.pipeline.types import ProcessingStep
@@ -15,6 +15,8 @@ from tsdhn.utils.file_utils import (
     prepare_simulation_workspace,
 )
 from tsdhn.utils.processing import process_step
+from tsdhn_ttt import Bathymetry, write_bathymetry
+from tsdhn_ttt.grid import HEADER_SIZE
 
 
 def _create_model_dir(root: Path) -> Path:
@@ -80,24 +82,8 @@ def test_prepare_simulation_workspace_links_only_required_inputs(
     assert not (work_dir / "zfolder" / "green.dat").exists()
 
 
-@pytest.mark.parametrize(
-    ("latitude", "expected_location"),
-    [
-        (-10.0, "210.25/-10.00"),
-        (-9.5, "210.25/-9.50"),
-        (9.5, "210.25/9.50"),
-        (10.0, "210.25/10.00"),
-    ],
-)
-def test_ttt_epicenter_format_matches_ttt_client_widths(
-    latitude: float, expected_location: str
-) -> None:
-    assert ttt_inverso.format_ttt_epicenter(210.25, latitude) == expected_location
-
-
-def test_ttt_inverso_uses_shared_meca_spec_for_epicenter(
+def test_ttt_inverso_starts_the_wavefront_at_the_meca_dat_epicenter(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     working_dir = tmp_path / "ttt"
     working_dir.mkdir()
@@ -105,39 +91,28 @@ def test_ttt_inverso_uses_shared_meca_spec_for_epicenter(
         "210.25 -9.50 10 20 30 40 7.5 210 -9 event\n",
         encoding="utf-8",
     )
-    commands: list[tuple[list[str], Path]] = []
-
-    def fake_resolve(executable: str) -> Path:
-        return Path("/tools") / executable
-
-    def fake_run(
-        args: list[str],
-        *,
-        cwd: Path,
-        check: bool,
-        stdout: int,
-        stderr: int,
-    ) -> subprocess.CompletedProcess[str]:
-        commands.append((args, cwd))
-        return subprocess.CompletedProcess(args, 0)
-
-    monkeypatch.setattr(ttt_inverso, "resolve", fake_resolve)
-    monkeypatch.setattr("tsdhn.render.ttt_inverso.subprocess.run", fake_run)
+    # A 4 km deep ocean, 0.1 degree spacing, longitudes 209.0 to 211.9 and
+    # latitudes -10.5 to -8.5.
+    ocean = Bathymetry(
+        x_min=209.0,
+        x_max=211.9,
+        y_min=-10.5,
+        y_max=-8.5,
+        node_offset=0,
+        depth=np.full((21, 30), -4000.0, dtype=np.float32),
+    )
+    write_bathymetry(working_dir / "cortado.i2", ocean)
 
     ttt_inverso.ttt_inverso_python(working_dir)
 
-    assert commands == [
-        (
-            [
-                "/tools/ttt_client",
-                "cortado.i2",
-                "-E210.25/-9.50",
-                "-Tttt.b",
-                "-VL",
-            ],
-            working_dir,
-        ),
-    ]
+    output = working_dir / "ttt.b"
+    hours = np.fromfile(output, dtype="<f4", offset=HEADER_SIZE).reshape(21, 30)
+    assert b"210.25 -9.5 " in output.read_bytes()[:HEADER_SIZE]
+    # Row 10 is latitude -9.5; columns 12 and 13 hold 210.2 and 210.3.
+    row, column = np.unravel_index(np.argmin(hours), hours.shape)
+    assert row == 10
+    assert column in {12, 13}
+    assert np.isfinite(hours).all()
 
 
 def test_ttt_inverso_keeps_full_meca_dat_validation(tmp_path: Path) -> None:

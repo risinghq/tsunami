@@ -26,7 +26,7 @@ stage.
 | `mecfoc.dat`                   | Candidate focal mechanisms       |
 | `tidal.dat`                    | Virtual-gauge indices            |
 | `pacifico.mat`, `maper1.mat`   | Bathymetry and coastline data    |
-| `ttt_mundo/cortado.i2`         | Bathymetry grid for `ttt_client` |
+| `ttt_mundo/cortado.i2`         | Bathymetry grid for travel times |
 
 `ttt_mundo/pacifico.csh` and `ttt_mundo/make_etopo_i2` record how `cortado.i2`
 was derived from the GEBCO `GridOne.nc` grid. They need `csh` and GMT, and run

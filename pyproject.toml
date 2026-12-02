@@ -60,7 +60,6 @@ known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt"]
 # S603 is suppressed: every subprocess call uses arguments from
 # validated floats, local Path objects, or frozen dataclass fields.
 "packages/tsdhn-parity/tsdhn_parity/adapters/fortran.py" = ["S603"]
-"packages/tsdhn/tsdhn/render/ttt_inverso.py" = ["S603"]
 "packages/tsdhn/tests/test_pipeline_golden.py" = ["S603"]
 "scripts/capture_matlab_fixtures.py" = ["S603"]
 "scripts/ci/changes.py" = ["S603", "S607"]

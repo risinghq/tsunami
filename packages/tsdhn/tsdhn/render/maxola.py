@@ -5,13 +5,11 @@ from importlib.resources import files
 from pathlib import Path
 
 import numpy as np
-import pygmt
 import xarray as xr
 import yaml
-from pygmt.enums import GridRegistration, GridType
-from pygmt.helpers import GMTTempFile
 
 from tsdhn.constants import MAXOLA_GRID_KILOMETERS_PER_DEGREE
+from tsdhn.render.gmt import GMTTempFile, GridRegistration, GridType, pygmt
 from tsdhn.render.meca import read_meca_spec
 
 logger = logging.getLogger(__name__)

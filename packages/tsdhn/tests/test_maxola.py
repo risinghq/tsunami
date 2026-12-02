@@ -5,12 +5,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pygmt
 import pytest
 import xarray as xr
-from pygmt.enums import GridRegistration, GridType
 
 from tsdhn.constants import MAXOLA_GRID_KILOMETERS_PER_DEGREE
+from tsdhn.render.gmt import GridRegistration, GridType, pygmt
 from tsdhn.render.maxola import (
     GridConfig,
     StyleConfig,
@@ -32,7 +31,7 @@ def _psconvert_works(tmp_path_factory: pytest.TempPathFactory) -> bool:
     probe_dir = tmp_path_factory.mktemp("psconvert-probe")
     try:
         fig = pygmt.Figure()
-        fig.basemap(region=[0, 1, 0, 1], projection="X1c", frame=False)
+        fig.basemap(region=[0, 1, 0, 1], projection="X1c", frame=True)
         fig.savefig(str(probe_dir / "probe.pdf"))
     except pygmt.exceptions.GMTCLibError:
         return False

@@ -1,53 +1,27 @@
 import logging
-import subprocess
 from pathlib import Path
 
-from tsdhn.external import resolve
 from tsdhn.render.meca import read_meca_spec
+from tsdhn_ttt import read_bathymetry, travel_times, write_travel_times
 
 logger = logging.getLogger(__name__)
 
 
-def format_ttt_epicenter(longitude: float, latitude: float) -> str:
-    # ttt_client expects fixed-width latitude text with width based on sign/magnitude.
-    if latitude <= -10.0:
-        latitude_format = "{:6.2f}"
-    elif latitude < 0.0:
-        latitude_format = "{:5.2f}"
-    elif latitude < 10.0:
-        latitude_format = "{:4.2f}"
-    else:
-        latitude_format = "{:5.2f}"
-
-    return f"{longitude:6.2f}/{latitude_format.format(latitude)}"
-
-
 def ttt_inverso_python(working_dir: Path) -> None:
-    """Run ttt_client from meca.dat epicenter coordinates."""
+    """Write the travel-time grid `ttt.b` from the meca.dat epicenter."""
     meca_path = working_dir.parent / "meca.dat"
     if not meca_path.exists():
         raise FileNotFoundError(f"Required file {meca_path} not found.")
 
     meca_spec = read_meca_spec(meca_path)
-    loc = format_ttt_epicenter(meca_spec["longitude"], meca_spec["latitude"])
-    logger.info("Formatted location: %s", loc)
-
-    try:
-        # `loc` is a formatted float pair, not user input.
-        subprocess.run(
-            [
-                str(resolve("ttt_client")),
-                "cortado.i2",
-                f"-E{loc}",
-                "-Tttt.b",
-                "-VL",
-            ],
-            cwd=working_dir,
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
-        logger.info("ttt_client executed successfully.")
-    except subprocess.CalledProcessError as e:
-        logger.exception("ttt_client execution failed: %s", e)
-        raise
+    epicenter = (meca_spec["longitude"], meca_spec["latitude"])
+    bathymetry = read_bathymetry(working_dir / "cortado.i2")
+    result = travel_times(bathymetry, *epicenter)
+    write_travel_times(
+        working_dir / "ttt.b",
+        bathymetry,
+        result.hours,
+        epicenter,
+        result.source_slope_s_per_km,
+    )
+    logger.info("Travel times written for epicenter %.2f/%.2f.", *epicenter)

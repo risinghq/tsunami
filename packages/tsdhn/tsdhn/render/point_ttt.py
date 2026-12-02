@@ -1,8 +1,7 @@
 import logging
 from pathlib import Path
 
-import pygmt
-
+from tsdhn.render.gmt import pygmt
 from tsdhn.render.meca import read_meca_spec
 
 logger = logging.getLogger(__name__)
@@ -77,7 +76,7 @@ def generate_ttt_map(working_dir: Path) -> None:
             region=region,
             projection=projection,
             scale="0.29c",
-            compressionfill="black",
+            compression_fill="black",
             convention="mt",
         )
 
