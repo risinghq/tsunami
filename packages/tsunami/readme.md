@@ -44,6 +44,12 @@ pushes up as it moves sideways (Tanioka and Satake 1996). `kajiura_filter`
 smooths the seafloor uplift through the water column (Kajiura 1963), which
 matters when a source is narrow next to the water depth.
 
+`write_dtopo(path, lon, lat, uplift)` writes a seafloor uplift as a
+[GeoClaw](https://www.clawpack.org/dtopo.html) `dtopo_type 3` file, for
+inundation runs this package does not do. Pass the seafloor uplift, with the
+horizontal term if wanted, not the Kajiura-filtered surface: GeoClaw moves the
+water above the seafloor itself.
+
 ## Propagation
 
 ```python
