@@ -1,9 +1,9 @@
 # Worked events
 
 `python -m tsunami.events` runs four Chilean and Peruvian earthquakes from two
-sources each. It compares every run with the NCEI tsunami database and with the
-waveforms that DART buoys and IOC tide gauges recorded. The events live in
-`tsunami/events/catalogue.py`.
+sources each, and Pisco from a third. It compares every run with the NCEI
+tsunami database and with the waveforms that DART buoys and IOC tide gauges
+recorded. The events live in `tsunami/events/catalogue.py`.
 
 | Event       | Mw  | Domain (lon, lat) | Hours | Waveforms                               |
 | ----------- | --- | ----------------- | ----: | --------------------------------------- |
@@ -18,18 +18,22 @@ waveforms that DART buoys and IOC tide gauges recorded. The events live in
 python -m tsunami.events --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc
 ```
 
-With no event names it runs all four. `--source usgs` or `--source rectangle`
-limits the sources, and `--step` sets the grid in arc-minutes (1 by default).
-Downloads go to `--cache`, one folder per event, and are reused: the USGS
-finite-fault file, the NCEI readings and each record. Each run writes
-`--out/EVENT-SOURCE.json` and prints a markdown table.
+With no event names it runs all four. `--source` limits the sources, and
+`--step` sets the grid in arc-minutes (1 by default). Downloads go to `--cache`,
+one folder per event, and are reused: the USGS finite-fault file, the NCEI
+readings and each record. Each run writes `--out/EVENT-SOURCE.json` and prints a
+markdown table.
 
-The two sources are:
+The sources are:
 
 - `usgs`: the USGS finite-fault inversion published for the event.
 - `rectangle`: the single fault the legacy `tsdhn` pipeline uses. Its size and
   slip come from the magnitude through the Papazachos et al. (2004) relations,
   centred on the hypocentre with the event's catalogued strike, dip and rake.
+- `bodywave`: a slip inversion of teleseismic P waves by
+  [bodywave](https://github.com/totallynotdavid/bodywave), for events whose
+  inversion ships in `tsunami/events/bodywave/`. Pisco's is the 60-cell
+  inversion of bodywave's own worked event: Mw 8.11 and 5.9 m peak slip.
 
 ## Comparison
 
@@ -72,6 +76,17 @@ wave without bound: Talcahuano reaches 667 cm against 183 cm recorded, and Juan
 Fernández reaches 820 cm against 12 cm in the NCEI database. Heights at a
 harbour need a nested fine grid and the nonlinear terms. The JSON keeps each
 gauge's cell depth so this can be read off.
+
+bodywave's Pisco slip fits DART 32401 worst of the three sources. Its model
+peaks at 3 cm against 8 cm recorded, its largest swing is a trough, and it
+correlates at 0.52 only at the full ten-minute shift. The USGS model reaches
+0.78 at a 3-minute lag. bodywave centres its plane on the catalogue hypocentre
+at 39 km, and its slip-weighted centre lies 14 km deeper and 50 km closer to the
+coast than the USGS model's. Less of the uplift is under deep water, and the
+DART sees less. Teleseismic P waves fix the moment and the timing of the rupture
+but resolve its depth poorly. The tsunami record resolves the offshore extent,
+so the two belong in one inversion; `tsunami.greens` gives the tsunami's half of
+it.
 
 Gauges inside the source area show a model arrival of 0. Their cell moves with
 the seafloor at the origin: Pisagua and Iquique in 2014, Talcahuano and
