@@ -75,6 +75,35 @@ reflects and the domain's edges let a wave out. It returns the gauge series
 every `interval` seconds, the highest elevation of each cell and the time the
 elevation first passed `threshold` metres.
 
+## Observations
+
+```python
+from tsunami.observations import compare, dart_url, detide, fetch, read_dart, utc
+
+# result: a propagate run whose second gauge sits at DART 32401.
+origin = utc("2007-08-15T23:40:57")
+dart = read_dart(fetch(dart_url("32401", 2007), Path("obs/32401t2007.txt.gz")))
+dart = dart.window(utc("2007-08-14"), utc("2007-08-17"))
+wave = detide(dart, exclude=(origin, utc("2007-08-16T06:00")))
+observed = (wave.seconds_since(origin), wave.height)
+fit = compare(*observed, result.time, result.gauges[:, 1], 0.0, 4 * 3600.0)
+```
+
+`read_dart` reads an NDBC DART buoy's year of water-column height. Where the
+buoy recorded an instant at more than one rate, the finest wins, and 9999 gaps
+drop out. `read_ioc` reads one sensor of a tide gauge from the
+[IOC monitoring facility](https://www.ioc-sealevelmonitoring.org), which keeps
+one- to five-minute readings; UHSLC's hourly products cannot resolve a tsunami.
+`read_readings` takes the tide-gauge and DART readings of an event from the NCEI
+tsunami database: arrival, largest height and period. `fetch` downloads a file
+once to the path given and reuses it after.
+
+`detide` fits a mean, a trend and the tidal constituents the record's length
+separates, leaving the tsunami's window out of the fit, and subtracts them.
+`compare` puts both waveforms on one time grid and returns the arrival and peak
+of each, the lag that best aligns the model with the observation, and the
+correlation and RMS misfit at that lag.
+
 ## Checks
 
 The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
@@ -82,4 +111,7 @@ The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
 bodywave inversion. `propagate` matches the `tsdhn` solver's maximum heights
 within 1 mm, carries a crest east and north at the shallow-water speed at 40°S,
 and lets a wave leave through the edges to within 10% of a domain wide enough
-that nothing comes back.
+that nothing comes back. The observation readers run on DART 32401's and the
+NCEI database's records of the 2007 Pisco tsunami, and `detide` recovers a wave
+under a six-constituent tide to within 1 cm from 30 days of record and 2 cm from
+3 days.
