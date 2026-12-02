@@ -81,7 +81,7 @@ disallow_untyped_defs = true
 
 # These packages ship no type information and have no stub package.
 [[tool.mypy.overrides]]
-module = ["pygmt", "pygmt.*", "rqueue", "rqueue.*"]
+module = ["h5py", "h5py.*", "pygmt", "pygmt.*", "rqueue", "rqueue.*"]
 ignore_missing_imports = true
 
 [tool.diff_cover]

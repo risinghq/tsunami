@@ -1,0 +1,103 @@
+import math
+
+import numpy as np
+
+from tsunami.domain import Grid
+from tsunami.gauges import Gauge, Placement
+from tsunami.propagation import GRAVITY, propagate
+from tsunami.source.geo import EARTH_RADIUS, Array, offsets
+
+
+def _ocean(west: float, east: float, south: float, north: float, step: float) -> Grid:
+    lon = np.arange(west + step / 2, east, step)
+    lat = np.arange(south + step / 2, north, step)
+    return Grid(lon=lon, lat=lat, depth=np.full((lat.size, lon.size), 4000.0))
+
+
+def _hump(grid: Grid, lon0: float, lat0: float, sigma: float) -> Array:
+    lat2, lon2 = np.meshgrid(grid.lat, grid.lon, indexing="ij")
+    east, north = offsets(lon2, lat2, lon0, lat0)
+    return np.exp(-(east**2 + north**2) / (2 * sigma**2))
+
+
+def _distance(placement: Placement, lon0: float, lat0: float) -> float:
+    east, north = offsets(
+        np.array([placement.lon]), np.array([placement.lat]), lon0, lat0
+    )
+    return math.hypot(float(east[0]), float(north[0]))
+
+
+def test_the_crest_travels_east_and_north_at_the_shallow_water_speed() -> None:
+    # At 40 S a degree of longitude is 0.77 of a degree of latitude. The
+    # crest leads r / c by part of the hump's width, so the speed comes from
+    # its travel between gauges 300 and 500 km out along each direction.
+    grid = _ocean(-8.0, 8.0, -47.0, -33.0, 1 / 30)
+    gauges = []
+    for reach in (300e3, 500e3):
+        east = math.degrees(reach / (EARTH_RADIUS * math.cos(math.radians(40.0))))
+        north = math.degrees(reach / EARTH_RADIUS)
+        gauges += [Gauge("east", east, -40.0), Gauge("north", 0.0, -40.0 + north)]
+
+    result = propagate(
+        grid, _hump(grid, 0.0, -40.0, 30e3), 3000.0, gauges, interval=5.0
+    )
+
+    peaks = result.time[np.argmax(result.gauges, axis=0)]
+    out = [_distance(p, 0.0, -40.0) for p in result.placements]
+    speed = math.sqrt(GRAVITY * 4000.0)
+    for near, far in ((0, 2), (1, 3)):
+        travel = (out[far] - out[near]) / (peaks[far] - peaks[near])
+        assert abs(travel - speed) < 0.02 * speed
+
+
+def test_the_open_edges_let_the_wave_leave() -> None:
+    # The same source in a domain twice as wide is the reference; a gauge
+    # 100 km inside the small domain's edge sees what leaves it.
+    small = _ocean(-3.0, 3.0, -3.0, 3.0, 1 / 30)
+    large = _ocean(-9.0, 9.0, -9.0, 9.0, 1 / 30)
+    gauge = [Gauge("edge", 2.1, 0.0)]
+
+    near, far = (
+        propagate(grid, _hump(grid, 0.0, 0.0, 30e3), 3600.0, gauge, interval=10.0)
+        for grid in (small, large)
+    )
+
+    peak = np.abs(far.gauges).max()
+    assert np.abs(near.gauges - far.gauges).max() < 0.1 * peak
+
+
+def test_the_interior_matches_the_dhn_solver() -> None:
+    # tsdhn's kernels run on any array shape but fix the grid's first
+    # latitude, its 4-minute spacing and a 3 s step. Within 3 minutes the
+    # wave stays clear of the edges, where the two radiate differently.
+    from tsdhn import tsunami as dhn
+
+    step = 4 / 60
+    lon = np.arange(160, dtype=np.float64) * step
+    lat = float(dhn._BLATA) + np.arange(60, dtype=np.float64) * step
+    lat2, lon2 = np.meshgrid(
+        np.arange(60, dtype=np.float64), np.arange(160, dtype=np.float64), indexing="ij"
+    )
+    depth = 3000.0 + 20.0 * lon2
+    depth[40:, 100:] = -10.0  # a land corner the wave reaches
+    uplift = np.exp(-(((lon2 - 80) / 6.0) ** 2) - ((lat2 - 30) / 2.0) ** 2)
+    uplift[depth <= 0] = 0.0
+    grid = Grid(lon=lon, lat=lat, depth=depth)
+
+    result = propagate(grid, uplift, 180.0, dt=3.0, interval=3.0)
+
+    h = depth.T.astype(np.float32)
+    rx, cj, xx, yy = dhn._prelim(*dhn._hmn(h))
+    z1 = uplift.T.astype(np.float32)
+    zmax = z1.copy()
+    z2, m1, m2, n1, n2 = (np.zeros_like(h) for _ in range(5))
+    # The DHN loop updates elevation before discharge, so its first step
+    # leaves the uplift as it is: step k there is step k - 1 here.
+    for _ in range(61):
+        dhn._mass(z1, z2, m1, n1, h, rx, cj)
+        dhn._mmnt(z2, m1, m2, n1, n2, h, xx, yy)
+        np.maximum(zmax, z2, out=zmax)
+        z1, z2, m1, m2, n1, n2 = z2, z1, m2, m1, n2, n1
+
+    assert result.dt == 3.0
+    np.testing.assert_allclose(result.zmax, zmax.T, atol=1e-3)
