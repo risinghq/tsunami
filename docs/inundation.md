@@ -52,6 +52,45 @@ Land that the earthquake lowers below the sea counts as flooded: `report`
 subtracts the uplift from the bed GeoClaw records before it decides what was
 land.
 
+## Results
+
+The offshore peak is the linear model's at the 1′ cell. The other columns come
+from GeoClaw. The south is the part of the box below 12.18 S.
+
+|  Mw | Slip (m) | Offshore peak (m) | Flooded (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
+| --: | -------: | ----------------: | ------------: | ----------: | ---------: | -----------------------: |
+| 8.8 |      7.7 |               7.0 |          11.4 |        12.1 |        2.3 |                     10.3 |
+| 8.9 |      9.3 |               7.5 |          12.9 |        13.7 |        2.4 |                     12.2 |
+| 9.0 |     10.8 |               7.9 |          12.1 |        12.0 |        2.3 |                      9.7 |
+
+About 95% of the flooded area is in the south, and the water reaches farthest
+inland there. The deepest water of the whole box is at the foot of the Costa
+Verde cliffs, in the north.
+
+The flood does not grow with magnitude, because each rupture also lowers the
+coast by a different amount. The water level off the southern shore is the 90th
+percentile of the nearshore cells:
+
+|  Mw | Coast lowered by (m) | Water above sea level (m) | Water above the lowered ground (m) |
+| --: | -------------------: | ------------------------: | ---------------------------------: |
+| 8.8 |                  1.1 |                       8.0 |                                9.1 |
+| 8.9 |                  1.6 |                       9.2 |                               10.8 |
+| 9.0 |                  0.5 |                       8.7 |                                9.1 |
+
+## Against Davila et al. (2025)
+
+Davila et al. flood Chorrillos with TUNAMI-N2 on grids nested down to 15 m. The
+third scenario of their rupture 36 reaches 10.1 m deep and 2.5 km inland, and
+the south of Chorrillos floods deepest.
+
+- **Reach:** 2.3 to 2.4 km here, for all three magnitudes.
+- **Depth in the south:** 9.7 to 12.2 m. Mw 8.8 and 9.0 are within 0.4 m of
+  theirs, and Mw 8.9 is 2.1 m deeper.
+- **Where it is deepest:** the Costa Verde here, not the south.
+
+The slip and the ground model differ between the two studies, so the agreement
+does not validate either one.
+
 ## Limits
 
 - Each magnitude is run once, for the uniform-slip scenario highest at
@@ -61,5 +100,5 @@ land.
   ground in the city is higher than the street.
 - Friction is one Manning coefficient, 0.025, on land and sea.
 - The rupture is instantaneous.
-- About 40 flooded cells lie on the edge of the box, so the flood continues a
-  little past it.
+- Between 40 and 47 flooded cells lie on the edge of the box, so the flood
+  continues a little past it.
