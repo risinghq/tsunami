@@ -22,7 +22,7 @@ from tsunami.domain import Grid, read_elevation
 from tsunami.gauges import Gauge
 from tsunami.hazard.__main__ import DOMAIN
 from tsunami.hazard.zone import zone
-from tsunami.initial import window
+from tsunami.initial import surface, window
 from tsunami.propagation import reciprocal
 from tsunami.source import deformation, horizontal_uplift, kajiura_filter
 
@@ -96,6 +96,7 @@ def _source(grid: Grid, repeat: int) -> None:
         ("okada", lambda: deformation([unit], lon, lat)),
         ("horizontal", lambda: horizontal_uplift(seafloor, depth, lon, lat)),
         ("kajiura", lambda: kajiura_filter(lifted, depth, lon, lat)),
+        ("uplift with its tail", lambda: surface(grid, [unit])),
     ]
     print(f"window {depth.shape[0]} x {depth.shape[1]}")
     for name, stage in stages:
