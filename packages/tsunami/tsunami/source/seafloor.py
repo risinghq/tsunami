@@ -40,8 +40,14 @@ def kajiura_filter(
     filtered by 1/cosh(k h). For a depth that varies, the field is filtered at
     `levels` depths spanning the grid's and each cell interpolates between
     the two levels around its own depth. Cells on land keep their uplift. The
-    grid is zero-padded to twice its size so the transform does not wrap.
+    grid is zero-padded to at least twice its size so the transform does not
+    wrap.
     """
+    water = np.clip(depth, 0.0, None)
+    top = float(water.max())
+    if top == 0.0:
+        return np.array(uplift, dtype=np.float64)
+
     ny, nx = uplift.shape
     dx = (
         EARTH_RADIUS
@@ -49,27 +55,40 @@ def kajiura_filter(
         * np.radians(abs(float(lon[1] - lon[0])))
     )
     dy = EARTH_RADIUS * np.radians(abs(float(lat[1] - lat[0])))
-    kx = 2 * np.pi * np.fft.rfftfreq(2 * nx, dx)
-    ky = 2 * np.pi * np.fft.fftfreq(2 * ny, dy)
+    padded = (_fast_length(2 * ny), _fast_length(2 * nx))
+    kx = 2 * np.pi * np.fft.rfftfreq(padded[1], dx)
+    ky = 2 * np.pi * np.fft.fftfreq(padded[0], dy)
     k = np.hypot(ky[:, None], kx[None, :])
-    spectrum = np.fft.rfft2(uplift, s=(2 * ny, 2 * nx))
+    spectrum = np.fft.rfft2(uplift, s=padded)
 
-    water = np.clip(depth, 0.0, None)
-    reference = np.linspace(0.0, float(water.max()), levels)
-    filtered = np.stack(
-        [
-            np.fft.irfft2(spectrum / np.cosh(k * h), s=(2 * ny, 2 * nx))[:ny, :nx]
-            for h in reference
-        ]
-    )
-    if reference[-1] == 0.0:
-        return np.asarray(filtered[0])
+    # Level l lies at depth l * spacing. A cell's weight on a level falls
+    # linearly from 1 at its own depth to 0 a level away, so each cell blends
+    # the two levels around it and a level no cell is near is never filtered.
+    spacing = top / (levels - 1)
+    position = water / spacing
+    out = np.zeros(uplift.shape)
+    step = np.exp(-k * spacing)
+    decay = np.ones_like(k)
+    for level in range(levels):
+        weight = np.clip(1.0 - np.abs(position - level), 0.0, None)
+        if weight.any():
+            # decay is e^-kh at this level's depth h, and
+            # 1/cosh(kh) = 2 e^-kh / (1 + e^-2kh) does not overflow.
+            damping = 2 * decay / (1 + decay * decay)
+            filtered = np.fft.irfft2(spectrum * damping, s=padded)
+            out += weight * filtered[:ny, :nx]
+        decay *= step
+    return out
 
-    position = water / reference[-1] * (levels - 1)
-    below = np.minimum(np.floor(position).astype(int), levels - 2)
-    fraction = position - below
-    rows, cols = np.indices(uplift.shape)
-    return np.asarray(
-        (1 - fraction) * filtered[below, rows, cols]
-        + fraction * filtered[below + 1, rows, cols]
-    )
+
+def _fast_length(n: int) -> int:
+    # The least length from n up whose only prime factors are 2, 3 and 5,
+    # which pocketfft transforms several times faster than a large prime.
+    while True:
+        rest = n
+        for prime in (2, 3, 5):
+            while rest % prime == 0:
+                rest //= prime
+        if rest == 1:
+            return n
+        n += 1
