@@ -51,3 +51,15 @@ grids, because a near-field wave is tens of kilometres long.
 Land that the earthquake lowers below the sea counts as flooded: `report`
 subtracts the uplift from the bed GeoClaw records before it decides what was
 land.
+
+## Limits
+
+- Each magnitude is run once, for the uniform-slip scenario highest at
+  Chorrillos. Stochastic slip raises the rare offshore peaks
+  ([Hazard](hazard.md#stochastic-slip)); its flooding was not run.
+- GLO-30 is a surface model. Buildings and trees raise it, so the modelled
+  ground in the city is higher than the street.
+- Friction is one Manning coefficient, 0.025, on land and sea.
+- The rupture is instantaneous.
+- About 40 flooded cells lie on the edge of the box, so the flood continues a
+  little past it.
