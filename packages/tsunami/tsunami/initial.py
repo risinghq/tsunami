@@ -27,13 +27,11 @@ def surface(
     the domain starts flat. Every step is linear in slip, so on one window
     the uplift of a sum of sources is the sum of their uplifts.
     """
-    window, moved = seafloor(grid, faults, around)
-    depth = np.maximum(window.depth, 0.0)
-    uplift = kajiura_filter(moved, depth, window.lon, window.lat)
+    rows, cols = window(grid, around or faults)
+    part, moved = seafloor(grid, faults, around)
+    depth = np.maximum(part.depth, 0.0)
     out = np.zeros_like(grid.depth)
-    rows = _span(grid.lat, window.lat[0], window.lat[-1])
-    cols = _span(grid.lon, window.lon[0], window.lon[-1])
-    out[rows, cols] = uplift
+    out[rows, cols] = kajiura_filter(moved, depth, part.lon, part.lat)
     return out
 
 
@@ -45,16 +43,21 @@ def seafloor(
     The uplift is Okada's vertical motion plus the horizontal term, before
     any filtering: what a GeoClaw dtopo file holds.
     """
-    window = around or faults
-    reach = MARGIN + max(max(f.length, f.width) for f in window) / (2 * DEGREE)
-    lon = np.array([f.lon for f in window])
-    lat = np.array([f.lat for f in window])
-    cols = _span(grid.lon, lon.min() - reach, lon.max() + reach)
-    rows = _span(grid.lat, lat.min() - reach, lat.max() + reach)
+    rows, cols = window(grid, around or faults)
     part = Grid(lon=grid.lon[cols], lat=grid.lat[rows], depth=grid.depth[rows, cols])
     displacement = deformation(faults, part.lon, part.lat)
     depth = np.maximum(part.depth, 0.0)
     return part, horizontal_uplift(displacement, depth, part.lon, part.lat)
+
+
+def window(grid: Grid, faults: Sequence[Subfault]) -> tuple[slice, slice]:
+    """Return the rows and columns within MARGIN of the subfaults."""
+    reach = MARGIN + max(max(f.length, f.width) for f in faults) / (2 * DEGREE)
+    lon = np.array([f.lon for f in faults])
+    lat = np.array([f.lat for f in faults])
+    cols = _span(grid.lon, lon.min() - reach, lon.max() + reach)
+    rows = _span(grid.lat, lat.min() - reach, lat.max() + reach)
+    return rows, cols
 
 
 def _span(axis: Array, low: float, high: float) -> slice:
