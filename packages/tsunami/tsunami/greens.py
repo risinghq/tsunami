@@ -56,10 +56,10 @@ def greens(
 ) -> Greens:
     """Return the record at each gauge of a metre of slip on each subfault.
 
-    Every subfault's uplift is computed on the window around all of them, as
-    `surface` does for the whole source, so the synthetic of a slip model
-    equals a run of that model. `workers` processes compute uplifts at once.
-    The waves take one run per gauge, however many subfaults there are.
+    Each subfault's uplift is the term `surface` adds for it, so the
+    synthetic of a slip model equals a run of that model. `workers` processes
+    compute uplifts at once. The waves take one run per gauge, however many
+    subfaults there are.
     """
     if not faults:
         raise ValueError("no subfaults")
@@ -90,7 +90,7 @@ def _uplift(
     grid: Grid, faults: list[Subfault], rows: Cells, cols: Cells, index: int
 ) -> Floats:
     unit = dataclasses.replace(faults[index], slip=1.0)
-    return surface(grid, [unit], around=faults)[rows, cols].astype(np.float32)
+    return surface(grid, [unit])[rows, cols].astype(np.float32)
 
 
 def write_greens(path: Path, greens: Greens) -> None:

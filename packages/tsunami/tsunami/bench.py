@@ -84,10 +84,10 @@ def margin(step: float) -> Grid:
 
 def _source(grid: Grid, repeat: int) -> None:
     # A metre of slip on the subfault at the middle of the hazard zone, on
-    # the zone's window, as one Green's function run computes it.
+    # its own window, as one Green's function run computes it.
     faults = zone()
     unit = dataclasses.replace(faults[len(faults) // 2], slip=1.0)
-    rows, cols = window(grid, faults)
+    rows, cols = window(grid, [unit])
     lon, lat = grid.lon[cols], grid.lat[rows]
     depth = np.maximum(grid.depth[rows, cols], 0.0)
     seafloor = deformation([unit], lon, lat)
