@@ -57,9 +57,7 @@ def seafloor(grid: Grid, faults: Sequence[Subfault]) -> tuple[Grid, Array]:
     return part, out
 
 
-def _lift(
-    grid: Grid, fault: Subfault, rows: slice, cols: slice
-) -> tuple[Grid, Array]:
+def _lift(grid: Grid, fault: Subfault, rows: slice, cols: slice) -> tuple[Grid, Array]:
     # The window's grid, with land at zero depth, and the seafloor uplift on it.
     lon, lat = grid.lon[cols], grid.lat[rows]
     depth = np.maximum(grid.depth[rows, cols], 0.0)

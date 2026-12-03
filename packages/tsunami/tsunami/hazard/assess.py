@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 
 from tsunami.greens import Greens
-from tsunami.hazard.occurrence import Rupture
+from tsunami.hazard.occurrence import Ruptures
 from tsunami.hazard.zone import SIZES, Scenario
 from tsunami.source.geo import Array
 from tsunami.source.scaling import RIGIDITY
@@ -86,7 +86,7 @@ class Hazard:
 def assess(
     peaks: Peaks,
     scenarios: Sequence[Scenario],
-    ruptures: Sequence[Rupture],
+    ruptures: Ruptures,
     runs: int,
     thresholds: Array,
     rng: np.random.Generator,
@@ -96,9 +96,8 @@ def assess(
     Each rupture takes one of its scenarios down dip at random, each equally
     likely, and for the stochastic peaks one of its slip realizations.
     """
-    first = np.array([r.first for r in ruptures], dtype=np.int64)
-    sections = np.array([r.last - r.first + 1 for r in ruptures], dtype=np.int64)
-    run = np.array([r.run for r in ruptures], dtype=np.int64)
+    first, run = ruptures.first, ruptures.run
+    sections = ruptures.last - first + 1
     gauges = peaks.uniform.shape[1]
     realizations = peaks.stochastic.shape[1]
 
