@@ -5,7 +5,7 @@ import pytest
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement
-from tsunami.propagation import GRAVITY, propagate, propagate_many
+from tsunami.propagation import GRAVITY, propagate, reciprocal
 from tsunami.source.geo import EARTH_RADIUS, Array, offsets
 
 
@@ -164,25 +164,26 @@ def test_the_interior_matches_the_dhn_solver() -> None:
     np.testing.assert_allclose(result.zmax, zmax.T, atol=1e-3)
 
 
-def test_a_batch_records_what_each_source_records_alone() -> None:
-    # Two sources on a coast with a shelf, so the batch crosses land faces
-    # and both edge kinds; float32 keeps a gauge within a millimetre of a
-    # 1 m source after an hour.
+def test_one_run_per_gauge_records_what_each_source_records_alone() -> None:
+    # A coast with a shelf and an hour's run, so the waves cross land faces
+    # and leave through the edges; the gauges sit at different latitudes.
     grid = _ocean(-3.0, 3.0, -3.0, 3.0, 0.1)
     depth = grid.depth.copy()
     depth[:, :10] = -10.0
     depth[:, 10:20] = np.linspace(20.0, 4000.0, 10)
-    coast = Grid(lon=grid.lon, lat=grid.lat, depth=depth)
-    uplifts = np.stack([_hump(coast, 1.0, 0.5, 30e3), _hump(coast, -1.5, -1.0, 20e3)])
-    gauges = [Gauge("shelf", -1.75, 0.05), Gauge("open", 2.05, -2.05)]
+    coast = Grid(lon=grid.lon, lat=grid.lat + 40.0, depth=depth)
+    uplifts = np.stack([_hump(coast, 1.0, 40.5, 30e3), _hump(coast, -1.5, 39.0, 20e3)])
+    gauges = [Gauge("shelf", -1.75, 40.05), Gauge("open", 2.05, 37.95)]
 
     alone = [propagate(coast, u, 3600.0, gauges).gauges for u in uplifts]
-    batch = propagate_many(coast, uplifts, 3600.0, gauges)
-    single = propagate_many(coast, uplifts, 3600.0, gauges, dtype=np.float32)
+    rows, cols = np.nonzero(coast.wet)
+    together = reciprocal(coast, rows, cols, uplifts[:, rows, cols], 3600.0, gauges)
 
+    peak = np.abs(alone).max()
     for source, series in enumerate(alone):
-        np.testing.assert_array_equal(batch.gauges[..., source], series)
-        np.testing.assert_allclose(single.gauges[..., source], series, atol=1e-3)
+        np.testing.assert_allclose(
+            together.gauges[..., source], series, atol=1e-12 * peak
+        )
 
 
 def test_a_step_past_the_stable_one_or_a_mismatched_uplift_is_refused() -> None:
@@ -194,4 +195,4 @@ def test_a_step_past_the_stable_one_or_a_mismatched_uplift_is_refused() -> None:
     with pytest.raises(ValueError, match="expected"):
         propagate(grid, flat[1:], 60.0)
     with pytest.raises(ValueError, match="expected"):
-        propagate_many(grid, flat, 60.0, [])
+        reciprocal(grid, np.arange(2), np.arange(2), flat, 60.0, [])

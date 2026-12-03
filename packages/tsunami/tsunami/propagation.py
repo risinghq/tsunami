@@ -6,9 +6,9 @@ between them, each advanced from the other half a step apart. Discharge
 through a face with land on either side stays zero, so the coast reflects.
 The outer faces radiate a wave normal to them out of the domain.
 
-`propagate` runs one source and keeps its maxima; `propagate_many` runs a
-batch of sources on the same grid and keeps only their gauge records. Both
-step through a backend from `tsunami.kernels`.
+`propagate` runs one source and keeps its maxima. `reciprocal` returns the
+gauge records of many sources from one run per gauge. Both step through a
+backend from `tsunami.kernels`.
 """
 
 import math
@@ -20,10 +20,10 @@ import numpy.typing as npt
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement, place
-from tsunami.kernels import GRAVITY, Backend, Leapfrog, backend
+from tsunami.kernels import GRAVITY, Cells, Floats, Leapfrog, backend
 from tsunami.source.geo import EARTH_RADIUS, Array
 
-__all__ = ["GRAVITY", "Records", "Result", "propagate", "propagate_many"]
+__all__ = ["GRAVITY", "Records", "Result", "propagate", "reciprocal"]
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ class Result:
 
 @dataclass(frozen=True)
 class Records:
-    """The gauge records of a batch of sources, (samples, gauges, sources)."""
+    """The gauge records of many sources, (samples, gauges, sources)."""
 
     time: Array
     gauges: Array
@@ -95,13 +95,19 @@ def propagate(
         )
     run = _Run(grid, duration, gauges, interval, dt, min_depth)
     stepper = backend(kernel)(
-        run.leapfrog(dtype), uplift[None], track=True, threshold=threshold
+        run.leapfrog(dtype), uplift, track=True, threshold=threshold
     )
-    series = run.record(stepper)
-    surface, zmax, arrival = (field[0] for field in stepper.fields())
+    rows = np.array([p.row for p in run.placements], dtype=np.intp)
+    cols = np.array([p.col for p in run.placements], dtype=np.intp)
+    series = np.empty((run.samples, rows.size))
+    for sample in range(run.samples):
+        if sample:
+            stepper.advance(run.substeps)
+        series[sample] = stepper.sample(rows, cols)
+    surface, zmax, arrival = stepper.fields()
     return Result(
         time=run.time,
-        gauges=series[..., 0],
+        gauges=series,
         placements=run.placements,
         zmax=zmax,
         arrival=arrival,
@@ -110,42 +116,53 @@ def propagate(
     )
 
 
-def propagate_many(
+def reciprocal(
     grid: Grid,
-    uplifts: Array,
+    rows: Cells,
+    cols: Cells,
+    uplifts: Floats,
     duration: float,
     gauges: Sequence[Gauge],
     *,
     interval: float = 60.0,
-    dt: float | None = None,
     min_depth: float = 10.0,
     kernel: str = "cpu",
     dtype: npt.DTypeLike = np.float64,
 ) -> Records:
-    """Propagate a batch of uplifts, shape (sources, lat, lon), together.
+    """Return the gauge records of many sources from one run per gauge.
 
-    Each source runs as `propagate` would run it alone, without its maxima.
-    A batch shares one read of the coefficients per row, which pays only
-    while the batch's state stays in cache; on a hazard grid one source per
-    run is as fast per source (docs/performance.md).
+    uplifts has shape (sources, cells), each source's elevation at the cells
+    in rows and cols and zero elsewhere. Elevation a metre high over an area
+    raises a distant gauge as much as the same volume at the gauge raises
+    that area, and the leapfrog keeps this symmetry to rounding, its
+    radiating edges included. So a source's record is its uplift summed over
+    the field a unit of volume at the gauge spreads, each cell weighted by
+    its area.
     """
-    if uplifts.shape[1:] != grid.depth.shape:
+    if uplifts.shape[1:] != rows.shape:
         raise ValueError(
-            f"uplifts have shape {uplifts.shape}, "
-            f"expected (sources, {grid.depth.shape[0]}, {grid.depth.shape[1]})"
+            f"uplifts have shape {uplifts.shape}, expected (sources, {rows.size})"
         )
-    run = _Run(grid, duration, gauges, interval, dt, min_depth)
-    stepper = backend(kernel)(run.leapfrog(dtype), uplifts, track=False, threshold=0.0)
-    return Records(
-        time=run.time,
-        gauges=run.record(stepper),
-        placements=run.placements,
-        dt=run.dt,
-    )
+    run = _Run(grid, duration, gauges, interval, None, min_depth)
+    leapfrog = run.leapfrog(dtype)
+    # A cell's area, up to a factor every cell shares.
+    area = np.cos(np.radians(grid.lat))
+    records = np.empty((run.samples, len(run.placements), len(uplifts)))
+    for gauge, placement in enumerate(run.placements):
+        impulse = np.zeros_like(grid.depth)
+        impulse[placement.row, placement.col] = 1 / area[placement.row]
+        stepper = backend(kernel)(leapfrog, impulse, track=False, threshold=0.0)
+        for sample in range(run.samples):
+            if sample:
+                stepper.advance(run.substeps)
+            field = stepper.sample(rows, cols) * area[rows]
+            # In the uplifts' precision, or numpy copies them all to convert.
+            records[sample, gauge] = uplifts @ field.astype(uplifts.dtype)
+    return Records(time=run.time, gauges=records, placements=run.placements, dt=run.dt)
 
 
 class _Run:
-    """The time step, gauge cells and sampling a run shares with a batch."""
+    """The time step, gauge cells and sampling of a run."""
 
     def __init__(
         self,
@@ -171,13 +188,3 @@ class _Run:
 
     def leapfrog(self, dtype: npt.DTypeLike) -> Leapfrog:
         return Leapfrog.of(self.grid, self.min_depth, self.dt, np.dtype(dtype))
-
-    def record(self, stepper: Backend) -> Array:
-        rows = np.array([p.row for p in self.placements], dtype=np.intp)
-        cols = np.array([p.col for p in self.placements], dtype=np.intp)
-        series = np.empty((self.samples, rows.size, stepper.sources))
-        series[0] = stepper.sample(rows, cols)
-        for sample in range(1, self.samples):
-            stepper.advance(self.substeps)
-            series[sample] = stepper.sample(rows, cols)
-        return series

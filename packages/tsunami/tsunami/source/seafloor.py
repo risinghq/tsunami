@@ -5,6 +5,8 @@ axes and every field has shape (len(lat), len(lon)). `depth` is water depth in
 metres, positive below sea level.
 """
 
+import math
+
 import numpy as np
 
 from tsunami.source.geo import EARTH_RADIUS, Array
@@ -40,8 +42,8 @@ def kajiura_filter(
     filtered by 1/cosh(k h). For a depth that varies, the field is filtered at
     `levels` depths spanning the grid's and each cell interpolates between
     the two levels around its own depth. Cells on land keep their uplift. The
-    grid is zero-padded to at least twice its size so the transform does not
-    wrap.
+    grid is zero-padded so the transform does not wrap: the filter's reach
+    falls by e^-15 over ten depths.
     """
     water = np.clip(depth, 0.0, None)
     top = float(water.max())
@@ -55,7 +57,10 @@ def kajiura_filter(
         * np.radians(abs(float(lon[1] - lon[0])))
     )
     dy = EARTH_RADIUS * np.radians(abs(float(lat[1] - lat[0])))
-    padded = (_fast_length(2 * ny), _fast_length(2 * nx))
+    padded = (
+        _fast_length(ny + math.ceil(10 * top / dy)),
+        _fast_length(nx + math.ceil(10 * top / dx)),
+    )
     kx = 2 * np.pi * np.fft.rfftfreq(padded[1], dx)
     ky = 2 * np.pi * np.fft.fftfreq(padded[0], dy)
     k = np.hypot(ky[:, None], kx[None, :])
