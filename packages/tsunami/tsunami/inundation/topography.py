@@ -20,6 +20,9 @@ _Index = npt.NDArray[np.intp]
 # Pixel centres of tiles on one lattice agree to this fraction of a cell.
 _LATTICE_TOL = 1e-3
 
+# DeltaDTM maps the ground up to 30 m and gives every higher cell 30 m.
+TERRAIN_TOP = 30.0
+
 
 def mosaic(
     tiles: Sequence[Grid], west: float, east: float, south: float, north: float
@@ -90,8 +93,8 @@ def merge(
     A DEM cell at exactly 0 m is sea and takes the bathymetry interpolated
     to it, at least `shallowest` metres deep: the coarse grid's shore can
     leave land where the DEM shows water. Every other cell is land. It takes
-    the bare ground of `terrain`, on the DEM's cells, where that has a value,
-    and the DEM elsewhere.
+    the bare ground of `terrain`, on the DEM's cells, where that has a value
+    below TERRAIN_TOP, and the DEM elsewhere.
     """
     water = land.depth == 0.0
     ground = land.depth
@@ -103,7 +106,9 @@ def merge(
             )
         ):
             raise ValueError("the terrain is not on the DEM's cells")
-        ground = np.where(np.isnan(terrain.depth), ground, terrain.depth)
+        # False for NaN, so a missing cell keeps the DEM too.
+        mapped = terrain.depth > -TERRAIN_TOP
+        ground = np.where(mapped, terrain.depth, ground)
     depth = np.maximum(bilinear(sea, land.lon[None, :], land.lat[:, None]), shallowest)
     merged = np.where(water, depth, ground)
     if np.isnan(merged).any():

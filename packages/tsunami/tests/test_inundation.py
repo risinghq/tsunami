@@ -61,6 +61,12 @@ def test_dem_sea_takes_bathymetry_and_land_keeps_the_dem() -> None:
     merged = merge(land, sea, _grid(lon, lat, ground))
     np.testing.assert_array_equal(merged.depth, [[40, -3, 1], [-2, 40, 40]])
 
+    # Terrain at its 30 m ceiling says only that the ground is higher.
+    cliff = _grid(lon, lat, np.where(land.depth == -5, -80.0, land.depth))
+    capped = _grid(lon, lat, np.full(land.depth.shape, -30.0))
+    merged = merge(cliff, sea, capped)
+    np.testing.assert_array_equal(merged.depth, [[40, -80, 1], [-2, 40, 40]])
+
     with pytest.raises(ValueError, match="not on the DEM's cells"):
         merge(land, sea, _grid(lon + 0.5, lat, ground))
     hole = _grid(lon, lat, np.where(land.depth == -5, np.nan, land.depth))
