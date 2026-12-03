@@ -12,6 +12,7 @@ python -m tsunami.inundation setup --etopo60 ETOPO_2022_v1_60s_N90W180_bed.nc \
   --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
   --dem Copernicus_DSM_COG_10_S13_00_W077_00_DEM.tif \
         Copernicus_DSM_COG_10_S13_00_W078_00_DEM.tif \
+  --terrain DeltaDTM_v1_1_S13W077.tif DeltaDTM_v1_1_S13W078.tif \
   --greens zone-60s.greens --mw 8.8 --out runs/mw88
 cd runs/mw88 && python setrun.py && xgeoclaw && cd -
 python -m tsunami.inundation report runs/mw88
@@ -20,10 +21,12 @@ python -m tsunami.inundation report runs/mw88 --box -77.07 -76.95 -12.25 -12.18
 
 `setup` picks the uniform-slip scenario of the magnitude that the zone's Green's
 functions give the highest peak at Chorrillos. It writes GeoClaw's input files
-for that scenario into the run directory. `setrun.py` runs under clawpack's
-Python and imports nothing from tsunami. `report` reads GeoClaw's fgmax output
-and prints the flooded area, the deepest water on land and how far inland the
-water reached, as JSON. `--box W E S N` measures only that part of the run.
+for that scenario into the run directory. `--percentile P` gives the same
+rupture random slip with the same moment: of 1000 draws, the one whose peak at
+the port is nearest that percentile. `setrun.py` runs under clawpack's Python
+and imports nothing from tsunami. `report` reads GeoClaw's fgmax output and
+prints the flooded area, the deepest water on land and how far inland the water
+reached, as JSON. `--box W E S N` measures only that part of the run.
 
 A run of 2.5 hours takes about 2 hours on a four-core desk.
 
@@ -42,6 +45,10 @@ ETOPO 2022 gives the topography, at 60″ for the domain and 15″ for levels 2
 and 3. Over the box and a margin of a tenth of its width, land comes from
 Copernicus GLO-30 and sea from ETOPO 15″. GLO-30 sets the sea to 0 m, and ETOPO
 smears the shore over its 15″ cells.
+
+GLO-30 includes buildings and trees. `--terrain` replaces its land with DeltaDTM
+(Pronk et al. 2024), which removes them, on the same cells. DeltaDTM stores all
+ground above 30 m as 30 m, so GLO-30 keeps those cells.
 
 Level 4 is forced over the box from minute 10. The water on land peaks at a
 median of 37 to 39 minutes. The fgmax grid records the maximum depth there at
@@ -102,3 +109,9 @@ does not validate either one.
 - The rupture is instantaneous.
 - Between 40 and 47 flooded cells lie on the edge of the box, so the flood
   continues a little past it.
+
+## References
+
+Pronk, M., Hooijer, A., Eilander, D., Haag, A., de Jong, T., Vousdoukas, M.,
+Vernimmen, R., Ledoux, H. and Eleveld, M. (2024). DeltaDTM: a global coastal
+digital terrain model. Sci. Data, 11, 273. doi:10.1038/s41597-024-03091-9.
