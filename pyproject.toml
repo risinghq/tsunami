@@ -81,7 +81,16 @@ disallow_untyped_defs = true
 
 # These packages ship no type information and have no stub package.
 [[tool.mypy.overrides]]
-module = ["h5py", "h5py.*", "pygmt", "pygmt.*", "rqueue", "rqueue.*"]
+module = [
+    "h5py",
+    "h5py.*",
+    "pygmt",
+    "pygmt.*",
+    "rqueue",
+    "rqueue.*",
+    "clawpack",
+    "clawpack.*",
+]
 ignore_missing_imports = true
 
 [tool.diff_cover]
@@ -103,6 +112,8 @@ omit = [
     "**/tests/*",
     "**/__init__.py",
     "packages/tsdhn/tsdhn/pipeline/registry.py",
+    # Runs under clawpack's Python in a run directory, which the suite lacks.
+    "packages/tsunami/tsunami/inundation/setrun.py",
 ]
 
 [tool.coverage.report]

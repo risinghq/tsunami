@@ -1,0 +1,104 @@
+# Inundation
+
+`python -m tsunami.inundation` floods Chorrillos with GeoClaw for one rupture of
+each magnitude and compares the result with Davila et al. (2025). The hazard's
+sea-surface heights stop at a 1′ cell offshore ([Hazard](hazard.md)). This page
+carries the wave onto land.
+
+## Run
+
+```sh
+python -m tsunami.inundation setup --etopo60 ETOPO_2022_v1_60s_N90W180_bed.nc \
+  --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
+  --dem Copernicus_DSM_COG_10_S13_00_W077_00_DEM.tif \
+        Copernicus_DSM_COG_10_S13_00_W078_00_DEM.tif \
+  --greens zone-60s.greens --mw 8.8 --out runs/mw88
+cd runs/mw88 && python setrun.py && xgeoclaw && cd -
+python -m tsunami.inundation report runs/mw88
+python -m tsunami.inundation report runs/mw88 --box -77.07 -76.95 -12.25 -12.18
+```
+
+`setup` picks the uniform-slip scenario of the magnitude that the zone's Green's
+functions give the highest peak at Chorrillos. It writes GeoClaw's input files
+for that scenario into the run directory. `setrun.py` runs under clawpack's
+Python and imports nothing from tsunami. `report` reads GeoClaw's fgmax output
+and prints the flooded area, the deepest water on land and how far inland the
+water reached, as JSON. `--box W E S N` measures only that part of the run.
+
+A run of 2.5 hours takes about 2 hours on a four-core desk.
+
+## Grids
+
+The run covers the hazard domain, 83-72.5 W and 17.5-7 S, at four levels:
+
+| Level | Cell | Where it may refine                      |
+| ----: | ---: | ---------------------------------------- |
+|     1 |   1′ | the whole domain                         |
+|     2 |  15″ | 1.25° around the Chorrillos box          |
+|     3 |   3″ | 0.3° around the Chorrillos box           |
+|     4 |   1″ | the box, 77.07-76.95 W and 12.25-12.13 S |
+
+ETOPO 2022 gives the topography, at 60″ for the domain and 15″ for levels 2
+and 3. Over the box and a margin of a tenth of its width, land comes from
+Copernicus GLO-30 and sea from ETOPO 15″. GLO-30 sets the sea to 0 m, and ETOPO
+smears the shore over its 15″ cells.
+
+Level 4 is forced over the box from minute 10. The water on land peaks at a
+median of 37 to 39 minutes. The fgmax grid records the maximum depth there at
+1″, about 30 m. Refining the whole domain overflows GeoClaw's limit of 10000
+grids, because a near-field wave is tens of kilometres long.
+
+Land that the earthquake lowers below the sea counts as flooded: `report`
+subtracts the uplift from the bed GeoClaw records before it decides what was
+land.
+
+## Results
+
+The offshore peak is the linear model's at the 1′ cell. The other columns come
+from GeoClaw. The south is the part of the box below 12.18 S.
+
+|  Mw | Slip (m) | Offshore peak (m) | Flooded (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
+| --: | -------: | ----------------: | ------------: | ----------: | ---------: | -----------------------: |
+| 8.8 |      7.7 |               7.0 |          11.4 |        12.1 |        2.3 |                     10.3 |
+| 8.9 |      9.3 |               7.5 |          12.9 |        13.7 |        2.4 |                     12.2 |
+| 9.0 |     10.8 |               7.9 |          12.1 |        12.0 |        2.3 |                      9.7 |
+
+About 95% of the flooded area is in the south, and the water reaches farthest
+inland there. The deepest water of the whole box is at the foot of the Costa
+Verde cliffs, in the north.
+
+The flood does not grow with magnitude, because each rupture also lowers the
+coast by a different amount. The water level off the southern shore is the 90th
+percentile of the nearshore cells:
+
+|  Mw | Coast lowered by (m) | Water above sea level (m) | Water above the lowered ground (m) |
+| --: | -------------------: | ------------------------: | ---------------------------------: |
+| 8.8 |                  1.1 |                       8.0 |                                9.1 |
+| 8.9 |                  1.6 |                       9.2 |                               10.8 |
+| 9.0 |                  0.5 |                       8.7 |                                9.1 |
+
+## Against Davila et al. (2025)
+
+Davila et al. flood Chorrillos with TUNAMI-N2 on grids nested down to 15 m. The
+third scenario of their rupture 36 reaches 10.1 m deep and 2.5 km inland, and
+the south of Chorrillos floods deepest.
+
+- **Reach:** 2.3 to 2.4 km here, for all three magnitudes.
+- **Depth in the south:** 9.7 to 12.2 m. Mw 8.8 and 9.0 are within 0.4 m of
+  theirs, and Mw 8.9 is 2.1 m deeper.
+- **Where it is deepest:** the Costa Verde here, not the south.
+
+The slip and the ground model differ between the two studies, so the agreement
+does not validate either one.
+
+## Limits
+
+- Each magnitude is run once, for the uniform-slip scenario highest at
+  Chorrillos. Stochastic slip raises the rare offshore peaks
+  ([Hazard](hazard.md#stochastic-slip)); its flooding was not run.
+- GLO-30 is a surface model. Buildings and trees raise it, so the modelled
+  ground in the city is higher than the street.
+- Friction is one Manning coefficient, 0.025, on land and sea.
+- The rupture is instantaneous.
+- Between 40 and 47 flooded cells lie on the edge of the box, so the flood
+  continues a little past it.

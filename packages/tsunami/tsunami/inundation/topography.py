@@ -1,0 +1,113 @@
+"""Topography for an inundation run: land from a DEM, sea from bathymetry.
+
+A coastal DEM such as Copernicus GLO-30 gives land heights and sets the sea
+to exactly 0 m. A global grid such as ETOPO 2022 gives depths but smears the
+shore over its 15" cells. `merge` takes each from where it is reliable, and
+`write_topo` writes the result in the format GeoClaw reads.
+"""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import numpy as np
+import numpy.typing as npt
+
+from tsunami.domain import Grid
+from tsunami.source.geo import Array
+
+_Index = npt.NDArray[np.intp]
+
+# Pixel centres of tiles on one lattice agree to this fraction of a cell.
+_LATTICE_TOL = 1e-3
+
+
+def mosaic(
+    tiles: Sequence[Grid], west: float, east: float, south: float, north: float
+) -> Grid:
+    """Cut the cells with centres inside the bounds from tiles on one lattice.
+
+    Every tile must share the first tile's step and lie on its lattice, as
+    the Copernicus tiles do, and the tiles together must cover the window.
+    """
+    if not tiles:
+        raise ValueError("no tiles")
+    first = tiles[0]
+    step = first.dlon
+    lon = _axis(first.lon[0], step, west, east)
+    lat = _axis(first.lat[0], first.dlat, south, north)
+    out = np.full((lat.size, lon.size), np.nan)
+    for tile in tiles:
+        cols = _place(tile.lon, lon, step)
+        rows = _place(tile.lat, lat, first.dlat)
+        out[np.ix_(rows[1], cols[1])] = tile.depth[np.ix_(rows[0], cols[0])]
+    if np.isnan(out).any():
+        raise ValueError("the tiles do not cover the window")
+    return Grid(lon=lon, lat=lat, depth=out)
+
+
+def _axis(start: float, step: float, low: float, high: float) -> Array:
+    first = np.ceil((low - start) / step - _LATTICE_TOL)
+    last = np.floor((high - start) / step + _LATTICE_TOL)
+    return start + np.arange(first, last + 1) * step
+
+
+def _place(axis: Array, target: Array, step: float) -> tuple[_Index, _Index]:
+    # Indices into the tile's axis and the target's of the centres they share.
+    index = (axis - target[0]) / step
+    nearest = np.rint(index)
+    if np.abs(index - nearest).max() > _LATTICE_TOL:
+        raise ValueError("a tile is off the first tile's lattice")
+    inside = (nearest >= 0) & (nearest < target.size)
+    return np.flatnonzero(inside), nearest[inside].astype(int)
+
+
+def bilinear(grid: Grid, lon: Array, lat: Array) -> Array:
+    """Interpolate the grid's depth at points whose lon and lat broadcast.
+
+    Points beyond the outer cell centres take the nearest edge value.
+    """
+    x = np.clip((lon - grid.lon[0]) / grid.dlon, 0, grid.lon.size - 1)
+    y = np.clip((lat - grid.lat[0]) / grid.dlat, 0, grid.lat.size - 1)
+    i = np.minimum(x.astype(int), grid.lon.size - 2)
+    j = np.minimum(y.astype(int), grid.lat.size - 2)
+    fx, fy = x - i, y - j
+    d = grid.depth
+    south = d[j, i] * (1 - fx) + d[j, i + 1] * fx
+    north = d[j + 1, i] * (1 - fx) + d[j + 1, i + 1] * fx
+    out: Array = south * (1 - fy) + north * fy
+    return out
+
+
+def merge(land: Grid, sea: Grid, *, shallowest: float = 1.0) -> Grid:
+    """Take land heights from the DEM and depths at its sea from bathymetry.
+
+    A DEM cell at exactly 0 m is sea and takes the bathymetry interpolated
+    to it, at least `shallowest` metres deep: the coarse grid's shore can
+    leave land where the DEM shows water. Every other cell keeps the DEM.
+    """
+    water = land.depth == 0.0
+    depth = np.maximum(bilinear(sea, land.lon[None, :], land.lat[:, None]), shallowest)
+    return Grid(lon=land.lon, lat=land.lat, depth=np.where(water, depth, land.depth))
+
+
+def write_topo(path: Path, grid: Grid) -> Path:
+    """Write the grid's elevation as GeoClaw topotype 3, in metres up.
+
+    The header names the lower-left cell's centre, so GeoClaw places each
+    value at its cell centre, and rows run from north to south.
+    """
+    if abs(grid.dlon - grid.dlat) > _LATTICE_TOL * grid.dlon:
+        raise ValueError("topotype 3 needs equal steps in lon and lat")
+    header = (
+        f"{grid.lon.size:d} ncols\n"
+        f"{grid.lat.size:d} nrows\n"
+        f"{grid.lon[0]:.12f} xllcenter\n"
+        f"{grid.lat[0]:.12f} yllcenter\n"
+        f"{grid.dlon:.15f} cellsize\n"
+        "-99999 nodata_value\n"
+    )
+    rows = "".join(
+        " ".join(f"{value:.3f}" for value in row) + "\n" for row in -grid.depth[::-1]
+    )
+    path.write_text(header + rows)
+    return path

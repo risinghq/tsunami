@@ -28,15 +28,26 @@ def surface(
     the uplift of a sum of sources is the sum of their uplifts.
     """
     rows, cols = window(grid, around or faults)
-    sub_lon, sub_lat = grid.lon[cols], grid.lat[rows]
-    depth = np.maximum(grid.depth[rows, cols], 0.0)
-    seafloor = deformation(faults, sub_lon, sub_lat)
-    uplift = kajiura_filter(
-        horizontal_uplift(seafloor, depth, sub_lon, sub_lat), depth, sub_lon, sub_lat
-    )
+    part, moved = seafloor(grid, faults, around)
+    depth = np.maximum(part.depth, 0.0)
     out = np.zeros_like(grid.depth)
-    out[rows, cols] = uplift
+    out[rows, cols] = kajiura_filter(moved, depth, part.lon, part.lat)
     return out
+
+
+def seafloor(
+    grid: Grid, faults: Sequence[Subfault], around: Sequence[Subfault] = ()
+) -> tuple[Grid, Array]:
+    """Return the window `surface` works on and the seafloor uplift on it.
+
+    The uplift is Okada's vertical motion plus the horizontal term, before
+    any filtering: what a GeoClaw dtopo file holds.
+    """
+    rows, cols = window(grid, around or faults)
+    part = Grid(lon=grid.lon[cols], lat=grid.lat[rows], depth=grid.depth[rows, cols])
+    displacement = deformation(faults, part.lon, part.lat)
+    depth = np.maximum(part.depth, 0.0)
+    return part, horizontal_uplift(displacement, depth, part.lon, part.lat)
 
 
 def window(grid: Grid, faults: Sequence[Subfault]) -> tuple[slice, slice]:
