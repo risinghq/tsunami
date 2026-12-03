@@ -56,14 +56,16 @@ def greens(
     *,
     interval: float = 60.0,
     workers: int = 1,
-    dtype: npt.DTypeLike = np.float64,
+    dtype: npt.DTypeLike = np.float32,
 ) -> Greens:
     """Propagate a metre of slip on each subfault and record it at the gauges.
 
     Every subfault's uplift is computed on the window around all of them, as
     `surface` does for the whole source, so the synthetic of a slip model
     equals a run of that model. `workers` processes run subfaults at once,
-    each stepping in `dtype`.
+    each stepping in `dtype`. float32 runs a step about twice as fast as
+    float64; over three hours its records differ by about a millionth of
+    their peak (docs/performance.md).
     """
     if not faults:
         raise ValueError("no subfaults")
