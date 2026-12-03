@@ -2,28 +2,14 @@ import json
 import shutil
 from pathlib import Path
 
-import h5py
-import numpy as np
 import pytest
+from pisco_grid import pisco_ocean
 
 from tsunami.events.__main__ import main
 from tsunami.events.catalogue import EVENTS
 from tsunami.events.run import sources
 
 DATA = Path(__file__).parent / "data"
-
-
-def _ocean(path: Path) -> Path:
-    # A half-degree ETOPO-style cut of the Pisco domain: 4000 m of sea west
-    # of 71 W and land east of it, so Arica's gauge moves two cells west.
-    lon = np.arange(-89.75, -67.0, 0.5)
-    lat = np.arange(-24.75, -7.0, 0.5)
-    elevation = np.where(lon < -71.0, -4000, 500) * np.ones((lat.size, 1))
-    with h5py.File(path, "w") as nc:
-        nc["lon"] = lon
-        nc["lat"] = lat
-        nc["z"] = elevation.astype(np.int16)
-    return path
 
 
 def test_an_event_runs_from_cached_inputs_to_a_report(
@@ -42,7 +28,7 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
         [
             "pisco2007",
             "--bathymetry",
-            str(_ocean(tmp_path / "etopo.nc")),
+            str(pisco_ocean(tmp_path / "etopo.nc")),
             "--cache",
             str(tmp_path / "cache"),
             "--out",
