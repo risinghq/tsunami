@@ -80,6 +80,7 @@ run = [
   "bun --filter '*' typecheck",
   "bun --filter '*' test",
   "bun --filter web build",
+  "bun --filter edge build",
 ]
 
 [tasks.check]
