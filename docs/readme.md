@@ -20,6 +20,8 @@
     buoys and tide gauges, from the USGS model and the legacy rectangle.
 12. [Hazard](hazard.md): fifty-year tsunami hazard at the central Peru ports
     with stochastic slip, against Davila et al. (2025).
+13. [Performance](performance.md): the bench, where a run spends its time and
+    the kernel seam.
 
 The root [README](../readme.md) covers installation and a first run.
 [Contributing](../.github/contributing.md) covers the contributor workflow.
