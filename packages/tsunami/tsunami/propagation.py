@@ -5,28 +5,25 @@ the DHN model also uses: elevation at cell centres, discharge on the faces
 between them, each advanced from the other half a step apart. Discharge
 through a face with land on either side stays zero, so the coast reflects.
 The outer faces radiate a wave normal to them out of the domain.
+
+`propagate` runs one source and keeps its maxima; `propagate_many` runs a
+batch of sources on the same grid and keeps only their gauge records. Both
+step through a backend from `tsunami.kernels`.
 """
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import cast
 
-import numba
 import numpy as np
+import numpy.typing as npt
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement, place
+from tsunami.kernels import GRAVITY, Backend, Leapfrog, backend
 from tsunami.source.geo import EARTH_RADIUS, Array
 
-GRAVITY = 9.80665
-
-# Numba lacks type stubs for prange; keep this alias typed for mypy.
-prange = cast("Callable[[int, int], range]", numba.prange)
-
-
-def _jit[F: Callable[..., None]](fn: F) -> F:
-    return cast("F", numba.njit(cache=True, parallel=True)(fn))
+__all__ = ["GRAVITY", "Records", "Result", "propagate", "propagate_many"]
 
 
 @dataclass(frozen=True)
@@ -46,6 +43,16 @@ class Result:
     zmax: Array
     arrival: Array
     surface: Array
+    dt: float
+
+
+@dataclass(frozen=True)
+class Records:
+    """The gauge records of a batch of sources, (samples, gauges, sources)."""
+
+    time: Array
+    gauges: Array
+    placements: list[Placement]
     dt: float
 
 
@@ -70,6 +77,8 @@ def propagate(
     dt: float | None = None,
     min_depth: float = 10.0,
     threshold: float = 0.01,
+    kernel: str = "cpu",
+    dtype: npt.DTypeLike = np.float64,
 ) -> Result:
     """Propagate an instantaneous sea-surface uplift for duration seconds.
 
@@ -77,109 +86,98 @@ def propagate(
     defaults to 0.9 of the stable one and shrinks so that a whole number of
     steps fills each interval. Wet cells shallower than min_depth are
     deepened to it: linear theory breaks down at the shore, and a floor
-    keeps near-dry cells from ringing.
+    keeps near-dry cells from ringing. `kernel` names the backend and
+    `dtype` the precision it steps in.
     """
     if uplift.shape != grid.depth.shape:
         raise ValueError(
             f"uplift has shape {uplift.shape}, expected {grid.depth.shape}"
         )
-    limit = stable_step(grid, min_depth)
-    if dt is None:
-        dt = 0.9 * limit
-    elif dt > limit:
-        raise ValueError(f"dt {dt} s exceeds the stable step {limit:.3f} s")
-    substeps = math.ceil(interval / dt)
-    dt = interval / substeps
-    placements = [place(gauge, grid) for gauge in gauges]
-
-    wet = grid.wet
-    depth = np.where(wet, np.maximum(grid.depth, min_depth), 0.0)
-    z = np.where(wet, uplift, 0.0)
-    m = np.zeros((grid.lat.size, grid.lon.size + 1))
-    n = np.zeros((grid.lat.size + 1, grid.lon.size))
-    zmax = z.copy()
-    arrival = np.where(np.abs(z) > threshold, 0.0, np.nan)
-    mass, gx, gy, edge = _coefficients(grid, depth, dt)
-
-    rows = np.array([p.row for p in placements], dtype=np.int64)
-    cols = np.array([p.col for p in placements], dtype=np.int64)
-    samples = math.floor(duration / interval) + 1
-    series = np.empty((samples, len(placements)))
-    series[0] = z[rows, cols]
-    for sample in range(1, samples):
-        for step in range(substeps):
-            t = ((sample - 1) * substeps + step + 1) * dt
-            _momentum(z, m, n, gx, gy, edge)
-            _mass(z, m, n, *mass)
-            _track(z, zmax, arrival, t, threshold)
-        series[sample] = z[rows, cols]
+    run = _Run(grid, duration, gauges, interval, dt, min_depth)
+    stepper = backend(kernel)(
+        run.leapfrog(dtype), uplift[None], track=True, threshold=threshold
+    )
+    series = run.record(stepper)
+    surface, zmax, arrival = (field[0] for field in stepper.fields())
     return Result(
-        time=np.arange(samples, dtype=np.float64) * interval,
-        gauges=series,
-        placements=placements,
+        time=run.time,
+        gauges=series[..., 0],
+        placements=run.placements,
         zmax=zmax,
         arrival=arrival,
-        surface=z,
-        dt=dt,
+        surface=surface,
+        dt=run.dt,
     )
 
 
-def _coefficients(
-    grid: Grid, depth: Array, dt: float
-) -> tuple[tuple[Array, Array, Array], Array, Array, Array]:
-    phi = np.radians(grid.lat)
-    dlam, dphi = math.radians(grid.dlon), math.radians(grid.dlat)
-    cos_c = np.cos(phi)
-    # Latitudes of the south face of each row and the north face of the last.
-    cos_f = np.cos(np.append(phi - dphi / 2, phi[-1] + dphi / 2))
-    ax = dt / (EARTH_RADIUS * cos_c * dlam)
-    ay = dt / (EARTH_RADIUS * cos_c * dphi)
+def propagate_many(
+    grid: Grid,
+    uplifts: Array,
+    duration: float,
+    gauges: Sequence[Gauge],
+    *,
+    interval: float = 60.0,
+    dt: float | None = None,
+    min_depth: float = 10.0,
+    kernel: str = "cpu",
+    dtype: npt.DTypeLike = np.float64,
+) -> Records:
+    """Propagate a batch of uplifts, shape (sources, lat, lon), together.
 
-    # A face carries discharge only with water on both sides.
-    gx = np.zeros((grid.lat.size, grid.lon.size + 1))
-    both = (depth[:, 1:] > 0) & (depth[:, :-1] > 0)
-    face = GRAVITY * 0.5 * (depth[:, 1:] + depth[:, :-1]) * ax[:, None]
-    gx[:, 1:-1] = np.where(both, face, 0.0)
-    gy = np.zeros((grid.lat.size + 1, grid.lon.size))
-    both = (depth[1:] > 0) & (depth[:-1] > 0)
-    face = GRAVITY * 0.5 * (depth[1:] + depth[:-1]) * dt / (EARTH_RADIUS * dphi)
-    gy[1:-1] = np.where(both, face, 0.0)
-    edge = np.sqrt(GRAVITY * depth)
-    return (ax, ay, cos_f), gx, gy, edge
-
-
-@_jit
-def _momentum(z: Array, m: Array, n: Array, gx: Array, gy: Array, edge: Array) -> None:
-    ny, nx = z.shape
-    for j in prange(0, ny):
-        for i in range(1, nx):
-            m[j, i] -= gx[j, i] * (z[j, i] - z[j, i - 1])
-        # Outward discharge of a wave leaving normal to the edge: c times z.
-        m[j, 0] = -edge[j, 0] * z[j, 0]
-        m[j, nx] = edge[j, nx - 1] * z[j, nx - 1]
-    for j in prange(1, ny):
-        for i in range(nx):
-            n[j, i] -= gy[j, i] * (z[j, i] - z[j - 1, i])
-    for i in prange(0, nx):
-        n[0, i] = -edge[0, i] * z[0, i]
-        n[ny, i] = edge[ny - 1, i] * z[ny - 1, i]
+    Each source runs as `propagate` would run it alone, without its maxima.
+    A batch shares one read of the coefficients per row, which pays only
+    while the batch's state stays in cache; on a hazard grid one source per
+    run is as fast per source (docs/performance.md).
+    """
+    if uplifts.shape[1:] != grid.depth.shape:
+        raise ValueError(
+            f"uplifts have shape {uplifts.shape}, "
+            f"expected (sources, {grid.depth.shape[0]}, {grid.depth.shape[1]})"
+        )
+    run = _Run(grid, duration, gauges, interval, dt, min_depth)
+    stepper = backend(kernel)(run.leapfrog(dtype), uplifts, track=False, threshold=0.0)
+    return Records(
+        time=run.time,
+        gauges=run.record(stepper),
+        placements=run.placements,
+        dt=run.dt,
+    )
 
 
-@_jit
-def _mass(z: Array, m: Array, n: Array, ax: Array, ay: Array, cos_f: Array) -> None:
-    ny, nx = z.shape
-    for j in prange(0, ny):
-        for i in range(nx):
-            z[j, i] -= ax[j] * (m[j, i + 1] - m[j, i]) + ay[j] * (
-                n[j + 1, i] * cos_f[j + 1] - n[j, i] * cos_f[j]
-            )
+class _Run:
+    """The time step, gauge cells and sampling a run shares with a batch."""
 
+    def __init__(
+        self,
+        grid: Grid,
+        duration: float,
+        gauges: Sequence[Gauge],
+        interval: float,
+        dt: float | None,
+        min_depth: float,
+    ) -> None:
+        limit = stable_step(grid, min_depth)
+        if dt is None:
+            dt = 0.9 * limit
+        elif dt > limit:
+            raise ValueError(f"dt {dt} s exceeds the stable step {limit:.3f} s")
+        self.substeps = math.ceil(interval / dt)
+        self.dt = interval / self.substeps
+        self.grid = grid
+        self.min_depth = min_depth
+        self.placements = [place(gauge, grid) for gauge in gauges]
+        self.samples = math.floor(duration / interval) + 1
+        self.time = np.arange(self.samples, dtype=np.float64) * interval
 
-@_jit
-def _track(z: Array, zmax: Array, arrival: Array, t: float, threshold: float) -> None:
-    ny, nx = z.shape
-    for j in prange(0, ny):
-        for i in range(nx):
-            zmax[j, i] = max(zmax[j, i], z[j, i])
-            if np.isnan(arrival[j, i]) and abs(z[j, i]) > threshold:
-                arrival[j, i] = t
+    def leapfrog(self, dtype: npt.DTypeLike) -> Leapfrog:
+        return Leapfrog.of(self.grid, self.min_depth, self.dt, np.dtype(dtype))
+
+    def record(self, stepper: Backend) -> Array:
+        rows = np.array([p.row for p in self.placements], dtype=np.intp)
+        cols = np.array([p.col for p in self.placements], dtype=np.intp)
+        series = np.empty((self.samples, rows.size, stepper.sources))
+        series[0] = stepper.sample(rows, cols)
+        for sample in range(1, self.samples):
+            stepper.advance(self.substeps)
+            series[sample] = stepper.sample(rows, cols)
+        return series
