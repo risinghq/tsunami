@@ -22,6 +22,9 @@ from tsunami.inundation.fgmax import Maxima, flooding, read_fgmax
 from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.run import Box, Layout, Region, write_run
 from tsunami.inundation.topography import merge, mosaic
+from tsunami.source import Subfault
+from tsunami.source.scaling import RIGIDITY
+from tsunami.stochastic import karhunen_loeve
 
 # Chorrillos, from the Morro Solar to La Chira: Davila's flooded coast.
 CHORRILLOS = (-77.07, -76.95, -12.25, -12.13)
@@ -42,6 +45,10 @@ BAY = 0.3
 # the forced level never reads coarser topography at its edge.
 PAD = 0.1
 
+# The random slips a percentile picks from.
+REALIZATIONS = 1000
+SEED = 2024
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m tsunami.inundation")
@@ -50,9 +57,17 @@ def main(argv: list[str] | None = None) -> None:
     setup.add_argument("--etopo60", type=Path, required=True)
     setup.add_argument("--etopo15", type=Path, required=True)
     setup.add_argument("--dem", type=Path, nargs="+", required=True)
+    setup.add_argument(
+        "--terrain", type=Path, nargs="+", help="bare-earth tiles on the DEM's cells"
+    )
     setup.add_argument("--greens", type=Path, required=True)
     setup.add_argument("--port", default="Chorrillos")
     setup.add_argument("--mw", type=float, required=True)
+    setup.add_argument(
+        "--percentile",
+        type=float,
+        help="take the random slip at this percentile of the port's peaks",
+    )
     setup.add_argument("--box", type=float, nargs=4, default=CHORRILLOS)
     setup.add_argument("--hours", type=float, default=2.5)
     setup.add_argument("--start", type=float, default=600.0, help="seconds")
@@ -85,19 +100,53 @@ def worst(greens: Greens, port: str, mw: float) -> tuple[Scenario, float]:
     return best
 
 
+def rough(
+    greens: Greens,
+    port: str,
+    scenario: Scenario,
+    faults: Sequence[Subfault],
+    percentile: float,
+) -> tuple[list[Subfault], float]:
+    """Return the scenario with random slip, and the peak it raises at the port.
+
+    Of REALIZATIONS Karhunen-Loève slips with the uniform slip's moment, it is
+    the one whose peak is nearest the percentile. The seed is fixed, so every
+    percentile picks from the same slips.
+    """
+    size = scenario.size
+    names = [p.gauge.name for p in greens.placements]
+    records = greens.heights[:, names.index(port), scenario.cells]
+    expansion = karhunen_loeve(faults, size.length, size.width)
+    moment = RIGIDITY * size.length * size.width * size.slip
+    rng = np.random.default_rng(SEED)
+    slips = np.array([expansion.sample(rng, moment) for _ in range(REALIZATIONS)])
+    peaks = (records @ slips.T).max(axis=0)
+    at = np.abs(peaks - np.percentile(peaks, percentile)).argmin()
+    chosen = [
+        dataclasses.replace(f, slip=float(s))
+        for f, s in zip(faults, slips[at], strict=True)
+    ]
+    return chosen, float(peaks[at])
+
+
 def _setup(args: argparse.Namespace) -> None:
-    scenario, peak = worst(read_greens(args.greens), args.port, args.mw)
+    greens = read_greens(args.greens)
+    scenario, peak = worst(greens, args.port, args.mw)
     every = zone()
     faults = [
         dataclasses.replace(every[i], slip=scenario.size.slip) for i in scenario.cells
     ]
+    if args.percentile is not None:
+        faults, peak = rough(greens, args.port, scenario, faults, args.percentile)
     domain, box = Box(*DOMAIN), Box(*args.box)
     near = _grow(box, APPROACH)
     # A degree past the domain, so GeoClaw's coarsest topography covers it.
     coarse = read_elevation(args.etopo60, *dataclasses.astuple(_grow(domain, 1.0)))
     window, uplift = seafloor(coarse, faults)
     approach = read_elevation(args.etopo15, *dataclasses.astuple(near))
-    fine = _fine(args.dem, _grow(box, PAD * (box.east - box.west)), approach)
+    fine = _fine(
+        args.dem, args.terrain, _grow(box, PAD * (box.east - box.west)), approach
+    )
     finest = len(RATIOS) + 1
     layout = Layout(
         domain=domain,
@@ -123,6 +172,7 @@ def _setup(args: argparse.Namespace) -> None:
                 "first": scenario.first,
                 "row": scenario.row,
                 "slip": scenario.size.slip,
+                "largest_slip": round(max(f.slip for f in faults), 3),
                 "peak": round(peak, 3),
                 "run": str(args.out),
             }
@@ -130,11 +180,13 @@ def _setup(args: argparse.Namespace) -> None:
     )
 
 
-def _fine(tiles: Sequence[Path], box: Box, sea: Grid) -> Grid:
-    land = mosaic(
-        [read_geotiff(path) for path in tiles], box.west, box.east, box.south, box.north
-    )
-    return merge(land, sea)
+def _fine(
+    dem: Sequence[Path], terrain: Sequence[Path] | None, box: Box, sea: Grid
+) -> Grid:
+    def cut(tiles: Sequence[Path]) -> Grid:
+        return mosaic([read_geotiff(path) for path in tiles], *dataclasses.astuple(box))
+
+    return merge(cut(dem), sea, cut(terrain) if terrain else None)
 
 
 def _grow(box: Box, by: float) -> Box:
