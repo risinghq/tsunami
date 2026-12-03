@@ -29,8 +29,7 @@ SLIP = np.array([2.0, 0.0, 5.0])
 
 @pytest.fixture(scope="module")
 def unit() -> Greens:
-    # In float64, so a sum of records matches a run of the sum to rounding.
-    return greens(GRID, FAULTS, DURATION, GAUGES, dtype=np.float64)
+    return greens(GRID, FAULTS, DURATION, GAUGES)
 
 
 def test_the_synthetic_of_a_slip_model_equals_a_run_of_it(unit: Greens) -> None:
@@ -41,15 +40,13 @@ def test_the_synthetic_of_a_slip_model_equals_a_run_of_it(unit: Greens) -> None:
     np.testing.assert_array_equal(unit.time, run.time)
     peak = np.abs(run.gauges).max()
     assert peak > 0.01
-    np.testing.assert_allclose(unit.synthetic(SLIP), run.gauges, atol=1e-9 * peak)
-    single = greens(GRID, FAULTS, DURATION, GAUGES)
-    np.testing.assert_allclose(single.synthetic(SLIP), run.gauges, atol=1e-5 * peak)
+    np.testing.assert_allclose(unit.synthetic(SLIP), run.gauges, atol=1e-6 * peak)
 
 
 def test_workers_and_a_saved_copy_give_the_same_functions(
     unit: Greens, tmp_path: Path
 ) -> None:
-    parallel = greens(GRID, FAULTS, DURATION, GAUGES, workers=2, dtype=np.float64)
+    parallel = greens(GRID, FAULTS, DURATION, GAUGES, workers=2)
     np.testing.assert_array_equal(parallel.heights, unit.heights)
 
     path = tmp_path / "unit.greens"

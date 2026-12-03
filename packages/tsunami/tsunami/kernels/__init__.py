@@ -1,10 +1,9 @@
 """Backends that step the leapfrog of `tsunami.propagation`.
 
-A backend holds the state of a batch of sources on one grid: elevation at
-cell centres and discharge on the faces, each of shape (sources, ...) with
-the sources on the first axis. It advances them in whole steps and hands
-back gauge samples and, when it tracks them, each cell's maximum and
-arrival. `Leapfrog` holds what every backend needs from the grid.
+A backend holds the state of one source on a grid: elevation at cell centres
+and discharge on the faces. It advances them in whole steps and hands back
+the elevation at chosen cells and, when it tracks them, each cell's maximum
+and arrival. `Leapfrog` holds what every backend needs from the grid.
 """
 
 import math
@@ -82,26 +81,23 @@ class Leapfrog:
 
 
 class Backend(Protocol):
-    """The state of a batch of sources and the steps that advance it."""
-
-    @property
-    def sources(self) -> int: ...
+    """The state of a source and the steps that advance it."""
 
     def advance(self, steps: int) -> None:
-        """Advance every source by `steps` time steps."""
+        """Advance by `steps` time steps."""
 
-    def sample(self, rows: Cells, cols: Cells) -> Array:
-        """Return the elevation at the cells, shape (cells, sources)."""
+    def sample(self, rows: Cells, cols: Cells) -> Floats:
+        """Return the elevation at the cells, in the backend's precision."""
 
     def fields(self) -> tuple[Array, Array, Array]:
-        """Return the elevation, maximum and arrival, (sources, lat, lon).
+        """Return the elevation, maximum and arrival, (lat, lon).
 
         Only a backend made with track=True has the last two.
         """
 
 
-# Make a backend: the coefficients, the uplift (sources, lat, lon), whether
-# to keep each cell's maximum and arrival, and the arrival's threshold.
+# Make a backend: the coefficients, the uplift (lat, lon), whether to
+# keep each cell's maximum and arrival, and the arrival's threshold.
 Factory = Callable[..., Backend]
 
 

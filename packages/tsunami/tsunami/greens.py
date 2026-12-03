@@ -3,28 +3,25 @@
 The linear shallow-water equations, Okada's solution, the horizontal term and
 the Kajiura filter are all linear in slip. A gauge's record of a source is
 then the sum over its subfaults of slip times the record of a metre of slip on
-that subfault alone. One run per subfault gives the matrix that a slip
-inversion against tsunami records fits (Satake 1987), alone or jointly with
-seismic waveforms. Rake and rupture time are held at each subfault's own.
+that subfault alone. These records make the matrix that a slip inversion
+against tsunami records fits (Satake 1987), alone or jointly with seismic
+waveforms. Rake and rupture time are held at each subfault's own.
 """
 
 import dataclasses
-import os
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any
 
-import numba
 import numpy as np
-import numpy.typing as npt
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement
-from tsunami.initial import surface
-from tsunami.propagation import propagate_many
+from tsunami.initial import surface, window
+from tsunami.kernels import Cells, Floats
+from tsunami.propagation import reciprocal
 from tsunami.source import Subfault
 from tsunami.source.geo import Array
 
@@ -56,60 +53,44 @@ def greens(
     *,
     interval: float = 60.0,
     workers: int = 1,
-    dtype: npt.DTypeLike = np.float32,
 ) -> Greens:
-    """Propagate a metre of slip on each subfault and record it at the gauges.
+    """Return the record at each gauge of a metre of slip on each subfault.
 
     Every subfault's uplift is computed on the window around all of them, as
     `surface` does for the whole source, so the synthetic of a slip model
-    equals a run of that model. `workers` processes run subfaults at once,
-    each stepping in `dtype`. float32 runs a step about twice as fast as
-    float64; over three hours its records differ by about a millionth of
-    their peak (docs/performance.md).
+    equals a run of that model. `workers` processes compute uplifts at once.
+    The waves take one run per gauge, however many subfaults there are.
     """
     if not faults:
         raise ValueError("no subfaults")
-    run = partial(
-        _unit, grid, list(faults), duration, list(gauges), interval, np.dtype(dtype)
-    )
+    around = window(grid, faults)
+    inside = np.zeros_like(grid.wet)
+    inside[around] = grid.wet[around]
+    rows, cols = np.nonzero(inside)
+    # float32 holds an uplift to 1e-7 of itself and halves the largest array.
+    uplifts = np.empty((len(faults), rows.size), dtype=np.float32)
+    unit = partial(_uplift, grid, list(faults), rows, cols)
     if workers > 1:
-        # Each run is itself numba-parallel over all cores; split them, or
-        # the workers' threads crowd the cores and each runs slower.
-        threads = max(1, (os.cpu_count() or 1) // workers)
-        with ProcessPoolExecutor(
-            workers, initializer=numba.set_num_threads, initargs=(threads,)
-        ) as pool:
-            results = list(pool.map(run, range(len(faults))))
+        with ProcessPoolExecutor(workers) as pool:
+            for i, uplift in enumerate(pool.map(unit, range(len(faults)))):
+                uplifts[i] = uplift
     else:
-        results = [run(i) for i in range(len(faults))]
+        for i in range(len(faults)):
+            uplifts[i] = unit(i)
+    records = reciprocal(grid, rows, cols, uplifts, duration, gauges, interval=interval)
     return Greens(
-        time=results[0].time,
-        heights=np.stack([r.heights[..., 0] for r in results], axis=-1),
-        placements=results[0].placements,
-        dt=results[0].dt,
+        time=records.time,
+        heights=records.gauges,
+        placements=records.placements,
+        dt=records.dt,
     )
 
 
-def _unit(
-    grid: Grid,
-    faults: list[Subfault],
-    duration: float,
-    gauges: list[Gauge],
-    interval: float,
-    dtype: np.dtype[Any],
-    index: int,
-) -> Greens:
+def _uplift(
+    grid: Grid, faults: list[Subfault], rows: Cells, cols: Cells, index: int
+) -> Floats:
     unit = dataclasses.replace(faults[index], slip=1.0)
-    uplift = surface(grid, [unit], around=faults)
-    result = propagate_many(
-        grid, uplift[None], duration, gauges, interval=interval, dtype=dtype
-    )
-    return Greens(
-        time=result.time,
-        heights=result.gauges,
-        placements=result.placements,
-        dt=result.dt,
-    )
+    return surface(grid, [unit], around=faults)[rows, cols].astype(np.float32)
 
 
 def write_greens(path: Path, greens: Greens) -> None:
