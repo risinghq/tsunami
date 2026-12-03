@@ -47,7 +47,7 @@
     "better-auth": "~1.7.22",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
-    "mdsvex": "^0.12.8",
+    "mdsvex": "^1.1.0",
     "postgres": "^4.1.1",
     "svelte": "^5.58.0",
     "svelte-check": "^4.7.8",
