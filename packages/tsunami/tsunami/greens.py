@@ -19,7 +19,7 @@ import numpy as np
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement
-from tsunami.initial import surface, window
+from tsunami.initial import surface
 from tsunami.kernels import Cells, Floats
 from tsunami.propagation import reciprocal
 from tsunami.source import Subfault
@@ -63,10 +63,7 @@ def greens(
     """
     if not faults:
         raise ValueError("no subfaults")
-    around = window(grid, faults)
-    inside = np.zeros_like(grid.wet)
-    inside[around] = grid.wet[around]
-    rows, cols = np.nonzero(inside)
+    rows, cols = np.nonzero(grid.wet)
     # float32 holds an uplift to 1e-7 of itself and halves the largest array.
     uplifts = np.empty((len(faults), rows.size), dtype=np.float32)
     unit = partial(_uplift, grid, list(faults), rows, cols)
