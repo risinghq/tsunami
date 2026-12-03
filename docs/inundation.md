@@ -84,27 +84,55 @@ percentile of the nearshore cells:
 | 8.9 |                  1.6 |                       9.2 |                               10.8 |
 | 9.0 |                  0.5 |                       8.7 |                                9.1 |
 
+### Bare ground and random slip
+
+The same Mw 8.8 rupture, with DeltaDTM land. Random slip keeps the moment and
+moves it into patches, so the largest slip grows while the average stays 7.7 m.
+
+| Ground   | Slip                    | Largest slip (m) | Offshore peak (m) | Flooded (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
+| -------- | ----------------------- | ---------------: | ----------------: | ------------: | ----------: | ---------: | -----------------------: |
+| GLO-30   | uniform                 |              7.7 |               7.0 |          11.4 |        12.1 |        2.3 |                     10.3 |
+| DeltaDTM | uniform                 |              7.7 |               7.0 |          12.6 |        12.1 |        2.3 |                     10.2 |
+| DeltaDTM | random, 50th percentile |             16.3 |               7.9 |          13.6 |        13.8 |        2.3 |                     11.0 |
+| DeltaDTM | random, 98th percentile |             20.1 |              11.3 |          14.4 |        14.6 |        2.5 |                     10.4 |
+
+- **Bare ground** floods 10% more area and changes no depth or reach by more
+  than 0.15 m. On land up to 15 m high in the south it lies a mean of 0.2 m
+  below GLO-30, and only 15% of that land drops by more than 1 m.
+- **Random slip** floods up to 15% more than uniform slip on the same ground.
+  The 98th percentile raises the offshore peak by 61%, but the reach by 9% and
+  the depth in the south by 3%: the flat southern plain spreads the extra water
+  sideways.
+- **The deepest water stays at the Costa Verde** in every run, at 77.03 W, 12.13
+  S, where the wave stands against the cliffs.
+
+On poseidon, four threads, the three runs took 73, 66 and 56 minutes.
+
 ## Against Davila et al. (2025)
 
 Davila et al. flood Chorrillos with TUNAMI-N2 on grids nested down to 15 m. The
 third scenario of their rupture 36 reaches 10.1 m deep and 2.5 km inland, and
 the south of Chorrillos floods deepest.
 
-- **Reach:** 2.3 to 2.4 km here, for all three magnitudes.
+- **Reach:** 2.3 to 2.4 km here, for all three magnitudes, and 2.5 km for the
+  98th percentile of random slip.
 - **Depth in the south:** 9.7 to 12.2 m. Mw 8.8 and 9.0 are within 0.4 m of
   theirs, and Mw 8.9 is 2.1 m deeper.
-- **Where it is deepest:** the Costa Verde here, not the south.
+- **Where it is deepest:** the Costa Verde here, not the south. Neither bare
+  ground nor random slip moves it. Their 15 m grid may not resolve the narrow
+  beach below the cliffs, or their measure may leave it out; the paper does not
+  say which.
 
 The slip and the ground model differ between the two studies, so the agreement
 does not validate either one.
 
 ## Limits
 
-- Each magnitude is run once, for the uniform-slip scenario highest at
-  Chorrillos. Stochastic slip raises the rare offshore peaks
-  ([Hazard](hazard.md#stochastic-slip)); its flooding was not run.
-- GLO-30 is a surface model. Buildings and trees raise it, so the modelled
-  ground in the city is higher than the street.
+- Each magnitude is run for the uniform-slip scenario highest at Chorrillos.
+  Random slip is run for Mw 8.8 only, at two percentiles.
+- No ground survey checks either terrain model in the box. DeltaDTM lowers the
+  city by little, so either GLO-30 was already near street level or DeltaDTM
+  leaves many buildings in.
 - Friction is one Manning coefficient, 0.025, on land and sea.
 - The rupture is instantaneous.
 - Between 40 and 47 flooded cells lie on the edge of the box, so the flood
