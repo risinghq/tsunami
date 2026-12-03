@@ -1,5 +1,4 @@
 # SvelteKit image for the self-hosted web target.
-# Edge deployments use adapter-auto and these runtime variables.
 #
 # Build context is the repo root. Pass BUN_VERSION as a build argument; the bun
 # version is pinned in mise.toml, and `mise current bun` prints it.
@@ -16,7 +15,6 @@ RUN bun install --frozen-lockfile
 
 COPY libs ./libs
 COPY apps/web ./apps/web
-ENV ADAPTER=node
 # The build only needs syntactically valid runtime variables.
 RUN DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \
     ORIGIN=http://localhost:3000 \
