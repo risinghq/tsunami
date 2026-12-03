@@ -22,6 +22,8 @@
     with stochastic slip, against Davila et al. (2025).
 13. [Performance](performance.md): the bench, where a run spends its time and
     the kernel seam.
+14. [Inundation](inundation.md): Chorrillos flooded with GeoClaw for Mw 8.8 to
+    9.0, against Davila et al. (2025).
 
 The root [README](../readme.md) covers installation and a first run.
 [Contributing](../.github/contributing.md) covers the contributor workflow.
