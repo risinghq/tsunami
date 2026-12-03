@@ -13,17 +13,18 @@ python -m tsunami.hazard --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc \
   --greens zone-60s.greens --workers 7
 ```
 
-The first run propagates a metre of slip on each of the zone's 640 subfaults for
-three hours on a 1′ grid. It saves the gauge records in the file `--greens`
-names. Every later run reads that file and skips propagation.
+The first run computes the record of a metre of slip on each of the zone's 640
+subfaults, three hours long on a 1′ grid, and saves the records in the file
+`--greens` names. Every later run reads that file.
 
-On an 8-core host with other load, the Green's functions took 76 minutes. The
-rest took 3 minutes: the catalogues, 100 slip models for each of 433 scenarios,
-and the exceedance counts. The catalogues are vectorised random draws. Each slip
-model is a matrix product with the saved records, because the linear equations
-make a gauge's record linear in slip. `--workers` splits the cores between
-processes. `--runs`, `--years`, `--realizations` and `--terms` set the sizes
-below. The run writes `--out/hazard.json` and prints the tables.
+On an 8-core host with other load, the Green's functions took 11 minutes
+([Performance](performance.md)). The rest took 3 minutes: the catalogues, 100
+slip models for each of 433 scenarios, and the exceedance counts. The catalogues
+are vectorised random draws. Each slip model is a matrix product with the saved
+records, because the linear equations make a gauge's record linear in slip.
+`--workers` splits the cores between processes. `--runs`, `--years`,
+`--realizations` and `--terms` set the sizes below. The run writes
+`--out/hazard.json` and prints the tables.
 
 ## Model
 
