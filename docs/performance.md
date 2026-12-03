@@ -14,10 +14,11 @@ python -m tsunami.bench --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc \
 ```
 
 The bench times each stage on the hazard domain: Okada's deformation, the
-horizontal term and the Kajiura filter for one subfault on the zone's window,
-then the leapfrog for every precision and thread count given. It prints the best
-of `--repeat` runs. Without `--bathymetry` it builds a synthetic margin, a sea
-floor falling 40 m per km off the coast to 5000 m, so it needs no data.
+horizontal term and the Kajiura filter for one subfault on its own window, the
+whole uplift with its tail over the grid, then the leapfrog for every precision
+and thread count given. It prints the best of `--repeat` runs. Without
+`--bathymetry` it builds a synthetic margin, a sea floor falling 40 m per km off
+the coast to 5000 m, so it needs no data.
 
 Compare timings on one host, single-threaded, with the host otherwise idle.
 Multi-threaded timings on a desk with mixed core types vary by half or more from
@@ -25,20 +26,22 @@ run to run.
 
 ## Where the time goes
 
-On a Core Ultra 7 265K with other load, synthetic margin, 1′ grid of 630 by 630
-cells, window of 576 by 537, one thread:
+On a Core i5-6500, synthetic margin, 1′ grid of 630 by 630 cells, one thread.
+The first three stages run on the subfault's own window of 251 by 251 cells:
 
-| Stage                       | Time         |
-| --------------------------- | ------------ |
-| Okada deformation           | 175 ms       |
-| Horizontal term             | 3 ms         |
-| Kajiura filter              | 122 ms       |
-| Leapfrog, one step, float64 | 0.38–0.50 ms |
-| Leapfrog, one step, float32 | 0.26–0.29 ms |
+| Stage                       | Time    |
+| --------------------------- | ------- |
+| Okada deformation           | 58 ms   |
+| Horizontal term             | 1.4 ms  |
+| Kajiura filter              | 34 ms   |
+| Uplift with its tail        | 119 ms  |
+| Leapfrog, one step, float64 | 1.19 ms |
+| Leapfrog, one step, float32 | 0.65 ms |
 
-A three-hour run takes 2080 steps, about 1 s in float64. The zone's Green's
+A three-hour run takes 2080 steps, about 2.5 s in float64. The zone's Green's
 functions take one uplift per subfault and one run per gauge, so the 640 uplifts
-are nearly all of the work, and Okada's deformation is the largest part.
+are still most of the work. Okada's deformation on the own window is the largest
+part of an uplift, and the tail over the whole grid takes about a fifth.
 
 ## What made it faster
 
@@ -55,6 +58,17 @@ are nearly all of the work, and Okada's deformation is the largest part.
 - **One sweep per step.** The kernel updates each row's discharge and then the
   elevation behind it, so a row is read from memory once. The fields are
   identical to those of two sweeps. One thread gains 15 to 30%.
+- **Each subfault on its own window.** Each Green's function computed its uplift
+  on the zone's whole window. Now a subfault's uplift is computed at the grid's
+  step and filtered on its own window, 2° plus half its size around it. Beyond
+  that window the uplift is a broad subsidence near 1e-5 of the slip that still
+  holds 12 to 18% of its volume. It is computed unfiltered at the centres of
+  blocks about 10 km across, over the whole grid. The zone's window had cut that
+  tail. On a Core i5-6500 with four workers, the zone's Green's functions took
+  152 s, down from 402 s. A reference computed at the grid's step over the whole
+  grid took 479 s. Against it, the hazard scenarios' peaks at the gauges now
+  differ by at most 0.16%, down from 2.9%. A rerun from saved records still
+  takes 21 s.
 
 ## Numba and Rust
 

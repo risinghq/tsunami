@@ -22,7 +22,7 @@ from tsunami.domain import Grid, read_elevation
 from tsunami.gauges import Gauge
 from tsunami.hazard.__main__ import DOMAIN
 from tsunami.hazard.zone import zone
-from tsunami.initial import window
+from tsunami.initial import surface, window
 from tsunami.propagation import reciprocal
 from tsunami.source import deformation, horizontal_uplift, kajiura_filter
 
@@ -84,10 +84,10 @@ def margin(step: float) -> Grid:
 
 def _source(grid: Grid, repeat: int) -> None:
     # A metre of slip on the subfault at the middle of the hazard zone, on
-    # the zone's window, as one Green's function run computes it.
+    # its own window, as one Green's function run computes it.
     faults = zone()
     unit = dataclasses.replace(faults[len(faults) // 2], slip=1.0)
-    rows, cols = window(grid, faults)
+    rows, cols = window(grid, [unit])
     lon, lat = grid.lon[cols], grid.lat[rows]
     depth = np.maximum(grid.depth[rows, cols], 0.0)
     seafloor = deformation([unit], lon, lat)
@@ -96,6 +96,7 @@ def _source(grid: Grid, repeat: int) -> None:
         ("okada", lambda: deformation([unit], lon, lat)),
         ("horizontal", lambda: horizontal_uplift(seafloor, depth, lon, lat)),
         ("kajiura", lambda: kajiura_filter(lifted, depth, lon, lat)),
+        ("uplift with its tail", lambda: surface(grid, [unit])),
     ]
     print(f"window {depth.shape[0]} x {depth.shape[1]}")
     for name, stage in stages:

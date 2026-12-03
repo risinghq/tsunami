@@ -14,7 +14,7 @@ from tsunami.hazard.occurrence import (
     APERIODICITY,
     ELAPSED,
     RECURRENCE,
-    Rupture,
+    Ruptures,
     bpt_cdf,
     simulate,
     yearly,
@@ -64,20 +64,29 @@ def test_catalogues_rupture_each_section_at_its_yearly_rate() -> None:
     runs = 20_000
     ruptures = simulate(np.random.default_rng(5), runs, years=3, gamma=1.0)
 
-    by_year: dict[tuple[int, int], list[Rupture]] = {}
-    for r in ruptures:
-        assert 0 <= r.first <= r.last < 8
-        assert 0 <= r.year < 3
-        by_year.setdefault((r.run, r.year), []).append(r)
+    assert ((ruptures.first >= 0) & (ruptures.last < 8)).all()
+    assert (ruptures.first <= ruptures.last).all()
+    assert ((ruptures.year >= 0) & (ruptures.year < 3)).all()
+    by_year: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    for run, year, first, last in zip(
+        ruptures.run.tolist(),
+        ruptures.year.tolist(),
+        ruptures.first.tolist(),
+        ruptures.last.tolist(),
+        strict=True,
+    ):
+        by_year.setdefault((run, year), []).append((first, last))
     # Ruptures in one year never touch: neighbours join into one.
-    for year in by_year.values():
-        year.sort(key=lambda r: r.first)
-        for a, b in itertools.pairwise(year):
-            assert b.first > a.last + 1
+    for blocks in by_year.values():
+        blocks.sort()
+        for a, b in itertools.pairwise(blocks):
+            assert b[0] > a[1] + 1
     # With a correlation length far under the section spacing, the sections
     # rupture independently, each at its rate for the gap reached in 2024.
+    first_year = ruptures.year == 0
     for section in (0, 3, 7):
-        broke = sum(r.first <= section <= r.last for r in ruptures if r.year == 0)
+        covers = (ruptures.first <= section) & (section <= ruptures.last)
+        broke = int(np.sum(first_year & covers))
         rate = yearly(ELAPSED[section], RECURRENCE[section], APERIODICITY[section])
         spread = math.sqrt(rate * (1 - rate) / runs)
         assert abs(broke / runs - rate) < 4 * spread
@@ -89,11 +98,12 @@ def test_exceedance_counts_ruptures_and_windows() -> None:
     # every position down dip and for every slip realization.
     uniform = np.array([[float(s.size.sections)] for s in every])
     peaks = Peaks(uniform, np.zeros_like(uniform), np.repeat(uniform[:, None], 4, 1))
-    ruptures = [
-        Rupture(run=0, year=3, first=0, last=0),
-        Rupture(run=0, year=9, first=2, last=4),
-        Rupture(run=2, year=1, first=0, last=7),
-    ]
+    ruptures = Ruptures(
+        run=np.array([0, 0, 2]),
+        year=np.array([3, 9, 1]),
+        first=np.array([0, 2, 0]),
+        last=np.array([0, 4, 7]),
+    )
     thresholds = np.array([1.0, 2.5, 8.0])
 
     hazard = assess(peaks, every, ruptures, 3, thresholds, np.random.default_rng(0))

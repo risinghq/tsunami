@@ -19,7 +19,7 @@ import numpy as np
 
 from tsunami.domain import Grid
 from tsunami.gauges import Gauge, Placement
-from tsunami.initial import surface, window
+from tsunami.initial import surface
 from tsunami.kernels import Cells, Floats
 from tsunami.propagation import reciprocal
 from tsunami.source import Subfault
@@ -56,17 +56,14 @@ def greens(
 ) -> Greens:
     """Return the record at each gauge of a metre of slip on each subfault.
 
-    Every subfault's uplift is computed on the window around all of them, as
-    `surface` does for the whole source, so the synthetic of a slip model
-    equals a run of that model. `workers` processes compute uplifts at once.
-    The waves take one run per gauge, however many subfaults there are.
+    Each subfault's uplift is the term `surface` adds for it, so the
+    synthetic of a slip model equals a run of that model. `workers` processes
+    compute uplifts at once. The waves take one run per gauge, however many
+    subfaults there are.
     """
     if not faults:
         raise ValueError("no subfaults")
-    around = window(grid, faults)
-    inside = np.zeros_like(grid.wet)
-    inside[around] = grid.wet[around]
-    rows, cols = np.nonzero(inside)
+    rows, cols = np.nonzero(grid.wet)
     # float32 holds an uplift to 1e-7 of itself and halves the largest array.
     uplifts = np.empty((len(faults), rows.size), dtype=np.float32)
     unit = partial(_uplift, grid, list(faults), rows, cols)
@@ -90,7 +87,7 @@ def _uplift(
     grid: Grid, faults: list[Subfault], rows: Cells, cols: Cells, index: int
 ) -> Floats:
     unit = dataclasses.replace(faults[index], slip=1.0)
-    return surface(grid, [unit], around=faults)[rows, cols].astype(np.float32)
+    return surface(grid, [unit])[rows, cols].astype(np.float32)
 
 
 def write_greens(path: Path, greens: Greens) -> None:

@@ -104,7 +104,10 @@ def run(
     )
     stations = []
     for column, (reading, placement) in enumerate(placed):
-        model = result.gauges[:, column]
+        # A tide gauge stands on the coast and a DART on the sea floor, and
+        # both move with it at the origin, so each records the sea from its
+        # level then.
+        model = result.gauges[:, column] - result.gauges[0, column]
         arrival = _first(result.time, model, threshold)
         record = event.records.get(reading.name)
         fit = None

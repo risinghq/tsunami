@@ -11,8 +11,11 @@ from dataclasses import dataclass
 from statistics import NormalDist
 
 import numpy as np
+import numpy.typing as npt
 
 from tsunami.hazard.zone import SECTIONS
+
+Ints = npt.NDArray[np.int64]
 
 # Their Table 1, sections 1 to 8 from the south: years since the last
 # rupture in 2024, mean recurrence in years and aperiodicity.
@@ -48,13 +51,19 @@ def yearly(elapsed: int, mean: float, alpha: float) -> float:
 
 
 @dataclass(frozen=True)
-class Rupture:
-    """Sections first to last (0 is the southern end) ruptured in one year."""
+class Ruptures:
+    """Sections first to last (0 is the southern end) ruptured in one year.
 
-    run: int
-    year: int
-    first: int
-    last: int
+    One entry per rupture, ordered by run within year within chunk of runs.
+    """
+
+    run: Ints
+    year: Ints
+    first: Ints
+    last: Ints
+
+    def __len__(self) -> int:
+        return self.run.size
 
 
 def simulate(
@@ -64,7 +73,7 @@ def simulate(
     *,
     gamma: float = GAMMA,
     chunk: int = 100_000,
-) -> list[Rupture]:
+) -> Ruptures:
     """Return every rupture in `runs` catalogues of `years` from 2024.
 
     Each year, a section ruptures when the normal CDF of its correlated
@@ -88,30 +97,34 @@ def simulate(
     factor = np.linalg.cholesky(covariance)
     section = np.arange(SECTIONS)
 
-    ruptures = []
+    columns: tuple[list[Ints], ...] = ([], [], [], [])
     for start in range(0, runs, chunk):
         count = min(chunk, runs - start)
         elapsed = np.tile(np.array(ELAPSED), (count, 1))
         for year in range(years):
             z = rng.standard_normal((count, SECTIONS)) @ factor.T
             broken = z < threshold[section, elapsed]
-            ruptures.extend(_blocks(broken, start, year))
+            run, first, last = _blocks(broken)
+            for column, part in zip(
+                columns,
+                (run + start, np.full_like(run, year), first, last),
+                strict=True,
+            ):
+                column.append(part)
             elapsed = np.where(broken, 1, elapsed + 1)
-    return ruptures
+    run, when, first, last = (np.concatenate(column) for column in columns)
+    return Ruptures(run=run, year=when, first=first, last=last)
 
 
-def _blocks(broken: np.ndarray, start: int, year: int) -> list[Rupture]:
-    """Split each run's ruptured sections into runs of neighbours."""
-    out = []
-    for run in np.flatnonzero(broken.any(axis=1)):
-        first = None
-        for s, flag in enumerate([*broken[run], False]):
-            if flag and first is None:
-                first = s
-            elif not flag and first is not None:
-                out.append(Rupture(start + int(run), year, first, s - 1))
-                first = None
-    return out
+def _blocks(broken: npt.NDArray[np.bool_]) -> tuple[Ints, Ints, Ints]:
+    """Return the row, first and last section of each block of neighbours."""
+    edges = np.zeros((broken.shape[0], broken.shape[1] + 2), dtype=np.int8)
+    edges[:, 1:-1] = broken
+    change = np.diff(edges, axis=1)
+    # Row-major order pairs each block's rise with its fall.
+    run, first = np.nonzero(change == 1)
+    _, stop = np.nonzero(change == -1)
+    return run.astype(np.int64), first.astype(np.int64), stop.astype(np.int64) - 1
 
 
 def _quantile(p: float) -> float:

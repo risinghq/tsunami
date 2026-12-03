@@ -17,8 +17,8 @@ The first run computes the record of a metre of slip on each of the zone's 640
 subfaults, three hours long on a 1′ grid, and saves the records in the file
 `--greens` names. Every later run reads that file.
 
-On an 8-core host with other load, the Green's functions took 11 minutes
-([Performance](performance.md)). The rest took 3 minutes: the catalogues, 100
+On a 4-core Core i5-6500 with four workers, the Green's functions took 2.5
+minutes ([Performance](performance.md)). The rest took 21 s: the catalogues, 100
 slip models for each of 433 scenarios, and the exceedance counts. The catalogues
 are vectorised random draws. Each slip model is a matrix product with the saved
 records, because the linear equations make a gauge's record linear in slip.

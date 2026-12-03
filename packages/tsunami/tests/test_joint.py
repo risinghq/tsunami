@@ -91,7 +91,10 @@ def test_rows_combine_into_the_record_of_any_slip_and_rake(
     )
     samples = len(written["observed"])
     time = written["start"] + written["interval"] * np.arange(samples)
-    expected = run.gauges[np.isin(run.time, time), 0]
+    # The buoy records the sea from its level at the origin, which the
+    # uplift's tail has already lowered.
+    assert abs(run.gauges[0, 0]) > 1e-3
+    expected = run.gauges[np.isin(run.time, time), 0] - run.gauges[0, 0]
     assert np.abs(expected).max() > 1e-3
     np.testing.assert_allclose(combined, expected, atol=1e-6)
     # The window opens after the record's seismic spikes, minutes after the

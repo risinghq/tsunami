@@ -23,7 +23,7 @@ def test_the_bench_times_every_stage_and_combination(
         ]
     )
     printed = capsys.readouterr().out
-    for stage in ("okada:", "horizontal:", "kajiura:"):
+    for stage in ("okada:", "horizontal:", "kajiura:", "uplift with its tail:"):
         assert stage in printed, stage
     lines = [line for line in printed.splitlines() if line.startswith("propagate")]
     assert [line.split(":")[0] for line in lines] == [
