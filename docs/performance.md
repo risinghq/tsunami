@@ -79,3 +79,24 @@ source through a row before the next, and loops along contiguous longitudes,
 which the compiler vectorises. A new backend goes in its own module, is named in
 `kernels.backend`, and must pass the batch test in `test_propagation.py`: a
 batch records what each source records alone.
+
+## GPU and NPU
+
+There is no GPU backend, because the CPU beat the integrated GPU on both hosts
+measured. An OpenCL port of the leapfrog, two kernels per step, matched the
+CPU's surface to 2e-6 in float32 and 3e-15 in float64. Time per step on the
+synthetic margin:
+
+| Host              | Precision | iGPU            | CPU, 1 thread | CPU, all threads used |
+| ----------------- | --------- | --------------- | ------------- | --------------------- |
+| Core Ultra 7 265K | float32   | 0.49 ms, Arc    | 0.31 ms       | 0.05 ms, 8 threads    |
+| Core Ultra 7 265K | float64   | 1.07 ms, Arc    | 0.54 ms       | 0.06 ms, 8 threads    |
+| Core i5-6500      | float32   | 0.74 ms, HD 530 | 0.58 ms       | 0.30 ms, 4 threads    |
+| Core i5-6500      | float64   | 1.72 ms, HD 530 | 1.36 ms       | 1.06 ms, 4 threads    |
+
+A discrete GPU has not been measured.
+
+Intel's NPU does not suit the leapfrog. It
+[computes in float16](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html),
+which rounds each value to about one part in 2000, and a three-hour run adds
+2080 small changes to each discharge. WSL also exposes no NPU device.
