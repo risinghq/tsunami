@@ -27,9 +27,8 @@ from tsunami.observations import fetch, read_readings, runups_url
 from tsunami.source import read_plane
 from tsunami.source.geo import Array
 
-# A cell's wave has arrived once the gauge moves from its level at the origin
-# by this share of the largest cell's change. The level at the origin holds the
-# uplift's distant tail, which is there before any wave.
+# A cell's wave has arrived once the gauge moves by this share of the largest
+# cell's change.
 ARRIVAL = 0.01
 
 
@@ -102,10 +101,14 @@ def rows(
         interval=interval,
         workers=workers,
     )
+    # The buoy's sensor moves with the sea floor at the origin, so it records
+    # the sea from its level then. The uplift's distant tail lifts that level
+    # before any wave.
     heights = unit.heights[:, 0, :].T
+    heights = heights - heights[:, :1]
     wave = observed(event, record, cache)
     t = wave.seconds_since(event.origin)
-    change = np.abs(heights - heights[:, :1])
+    change = np.abs(heights)
     reached = change.max(axis=0) > ARRIVAL * change.max()
     start = max(0.0, float(unit.time[np.argmax(reached)]) - LEAD)
     keep = (unit.time >= start) & (unit.time <= t[-1])

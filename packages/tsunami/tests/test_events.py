@@ -7,7 +7,7 @@ from pisco_grid import pisco_ocean
 
 from tsunami.events.__main__ import main
 from tsunami.events.catalogue import EVENTS
-from tsunami.events.run import sources
+from tsunami.events.run import run, sources
 
 DATA = Path(__file__).parent / "data"
 
@@ -70,6 +70,28 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
     printed = capsys.readouterr().out
     assert "## Pisco, Peru, 2007 (Mw 8.0), usgs" in printed
     assert "| D32401 BPR, W-SW OF ARICA, CHILE | dart | 4000 | 60 |" in printed
+
+
+def test_a_gauge_records_the_sea_from_its_level_at_the_origin(
+    tmp_path: Path,
+) -> None:
+    # The uplift's tail moves the sea at every gauge at the origin by more
+    # than a tenth of a millimetre. The gauges move with the ground, so that
+    # is no wave.
+    cache = tmp_path / "pisco2007"
+    cache.mkdir()
+    shutil.copy(DATA / "pisco_runups.json", cache / "runups.json")
+    shutil.copy(DATA / "32401t2007.txt.gz", cache / "32401t2007.txt.gz")
+    outcome = run(
+        EVENTS["pisco2007"],
+        "rectangle",
+        pisco_ocean(tmp_path / "etopo.nc"),
+        cache,
+        step=0.5,
+        threshold=1e-4,
+    )
+    assert outcome.stations
+    assert all(s.model_arrival > 0.0 for s in outcome.stations)
 
 
 def test_bodywave_runs_only_where_an_inversion_ships() -> None:
