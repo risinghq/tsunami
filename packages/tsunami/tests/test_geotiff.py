@@ -38,6 +38,15 @@ def test_read_geotiff_matches_gdal(name: str) -> None:
     np.testing.assert_array_equal(-grid.depth, values[::-1])
 
 
+def test_read_geotiff_reads_zstd_and_leaves_missing_pixels_nan() -> None:
+    # GDAL wrote the same crop with ZSTD and its first pixel, the north-west
+    # corner, set to the file's nodata value.
+    _, values = _ascii_grid(DATA / "glo30.asc")
+    values[0, 0] = np.nan
+    grid = read_geotiff(DATA / "glo30-zstd.tif")
+    np.testing.assert_array_equal(-grid.depth, values[::-1])
+
+
 def test_read_geotiff_refuses_other_files(tmp_path: Path) -> None:
     text = tmp_path / "not.tif"
     text.write_bytes(b"GIF89a")
