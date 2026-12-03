@@ -183,3 +183,11 @@ def test_report_measures_flooding_on_land_dry_before_the_event(
     assert report["reach"] == pytest.approx(5 * metre / 1e3, rel=1e-4)
     assert report["reach_at"] == pytest.approx([7 * step, step])
     assert report["area"] == pytest.approx(13 * metre**2 / 1e6, rel=1e-4)
+
+    # The two northern rows up to column 5: three flooded columns each.
+    part = [-0.5 * step, 5.5 * step, 0.5 * step, 2.5 * step]
+    main(["report", str(tmp_path), "--box", *(f"{edge:.6f}" for edge in part)])
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["area"] == pytest.approx(6 * metre**2 / 1e6, rel=1e-4)
+    assert report["reach"] == pytest.approx(3 * metre / 1e3, rel=1e-4)

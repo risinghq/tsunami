@@ -18,7 +18,7 @@ from tsunami.greens import Greens, read_greens
 from tsunami.hazard.__main__ import DOMAIN
 from tsunami.hazard.zone import Scenario, scenarios, zone
 from tsunami.initial import seafloor
-from tsunami.inundation.fgmax import flooding, read_fgmax
+from tsunami.inundation.fgmax import Maxima, flooding, read_fgmax
 from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.run import Box, Layout, Region, write_run
 from tsunami.inundation.topography import merge, mosaic
@@ -59,11 +59,12 @@ def main(argv: list[str] | None = None) -> None:
     setup.add_argument("--out", type=Path, required=True)
     report = commands.add_parser("report", help="print a finished run's flooding")
     report.add_argument("run", type=Path)
+    report.add_argument("--box", type=float, nargs=4, help="measure only this part")
     args = parser.parse_args(argv)
     if args.command == "setup":
         _setup(args)
     else:
-        _report(args.run)
+        _report(args.run, Box(*args.box) if args.box else None)
 
 
 def worst(greens: Greens, port: str, mw: float) -> tuple[Scenario, float]:
@@ -140,11 +141,25 @@ def _grow(box: Box, by: float) -> Box:
     return Box(box.west - by, box.east + by, box.south - by, box.north + by)
 
 
-def _report(run: Path) -> None:
+def _report(run: Path, box: Box | None) -> None:
     saved = np.load(run / "uplift.npz")
     uplift = Grid(lon=saved["lon"], lat=saved["lat"], depth=saved["up"])
-    result = flooding(read_fgmax(run / "fgmax0001.txt"), uplift)
-    print(json.dumps(dataclasses.asdict(result), indent=2))
+    maxima = read_fgmax(run / "fgmax0001.txt")
+    if box is not None:
+        maxima = _within(maxima, box)
+    print(json.dumps(dataclasses.asdict(flooding(maxima, uplift)), indent=2))
+
+
+def _within(maxima: Maxima, box: Box) -> Maxima:
+    inside = (maxima.lon >= box.west) & (maxima.lon <= box.east)
+    inside &= (maxima.lat >= box.south) & (maxima.lat <= box.north)
+    return Maxima(
+        lon=maxima.lon[inside],
+        lat=maxima.lat[inside],
+        bed=maxima.bed[inside],
+        depth=maxima.depth[inside],
+        arrival=maxima.arrival[inside],
+    )
 
 
 if __name__ == "__main__":
