@@ -56,6 +56,23 @@ def test_dem_sea_takes_bathymetry_and_land_keeps_the_dem() -> None:
     # The 0.2 m the coarse grid gives is raised to the 1 m floor.
     np.testing.assert_array_equal(merged.depth, [[40, -5, 1], [-2, 40, 40]])
 
+    # Bare ground replaces the DEM's land where it has a value, never its sea.
+    ground = np.array([[-9.0, -3.0, np.nan], [np.nan, np.nan, np.nan]])
+    merged = merge(land, sea, _grid(lon, lat, ground))
+    np.testing.assert_array_equal(merged.depth, [[40, -3, 1], [-2, 40, 40]])
+
+    # Terrain at its 30 m ceiling says only that the ground is higher.
+    cliff = _grid(lon, lat, np.where(land.depth == -5, -80.0, land.depth))
+    capped = _grid(lon, lat, np.full(land.depth.shape, -30.0))
+    merged = merge(cliff, sea, capped)
+    np.testing.assert_array_equal(merged.depth, [[40, -80, 1], [-2, 40, 40]])
+
+    with pytest.raises(ValueError, match="not on the DEM's cells"):
+        merge(land, sea, _grid(lon + 0.5, lat, ground))
+    hole = _grid(lon, lat, np.where(land.depth == -5, np.nan, land.depth))
+    with pytest.raises(ValueError, match="misses cells"):
+        merge(hole, sea)
+
 
 def _read_topotype3(path: Path) -> tuple[dict[str, float], np.ndarray]:
     lines = path.read_text().splitlines()
@@ -133,6 +150,18 @@ def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
     saved = np.load(run / "uplift.npz")
     assert saved["up"].shape == (saved["lat"].size, saved["lon"].size)
     assert np.abs(saved["up"]).max() > 1.0
+
+    # Random slip on the same rupture, over bare ground with a missing pixel.
+    terrain = ["--terrain", str(DATA / "glo30-zstd.tif")]
+    peaks = []
+    for percentile in ("10", "90"):
+        rough = ["--percentile", percentile, *terrain]
+        main(["setup", *inputs, "--mw", "9.0", "--box", *box, *rough])
+        drawn = json.loads(capsys.readouterr().out)
+        assert (drawn["first"], drawn["row"]) == (chosen["first"], chosen["row"])
+        assert drawn["largest_slip"] > chosen["slip"]
+        peaks.append(drawn["peak"])
+    assert peaks[0] < chosen["peak"] < peaks[1]
 
     with pytest.raises(ValueError, match="no gauge"):
         main(["setup", *inputs, "--mw", "9.0", "--port", "Nowhere"])

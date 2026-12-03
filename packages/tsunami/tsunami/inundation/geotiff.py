@@ -2,15 +2,17 @@
 
 Copernicus GLO-30 (https://registry.opendata.aws/copernicus-dem/) ships one
 tile per degree as a cloud-optimised GeoTIFF: 1 arc-second float32, Deflate
-with the floating-point predictor, 1024-pixel tiles. This reader covers what
-such files use and refuses the rest: classic TIFF (not BigTIFF) of either byte
-order, strips or tiles, no compression or Deflate, predictor 1 or 3, and a
-georeference by ModelPixelScale and ModelTiepoint. Only the first image is
-read; the overviews after it are skipped.
+with the floating-point predictor, 1024-pixel tiles. DeltaDTM's tiles share its
+lattice and use ZSTD. This reader covers what such files use and refuses the
+rest: classic TIFF (not BigTIFF) of either byte order, strips or tiles, no
+compression, Deflate or ZSTD, predictor 1 or 3, and a georeference by
+ModelPixelScale and ModelTiepoint. Only the first image is read; the overviews
+after it are skipped.
 """
 
 import struct
 import zlib
+from compression import zstd
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +31,9 @@ _TILE_WIDTH, _TILE_LENGTH, _TILE_OFFSETS, _TILE_BYTES = 322, 323, 324, 325
 _PREDICTOR = 317
 _PIXEL_SCALE, _TIEPOINT, _GEOKEYS = 33550, 33922, 34735
 
+# GDAL writes the value that marks a missing pixel here, as text.
+_NODATA = 42113
+
 # GTRasterTypeGeoKey: 1 puts the tiepoint at a pixel's corner, 2 at its centre.
 _RASTER_TYPE, _PIXEL_IS_POINT = 1025, 2
 
@@ -36,6 +41,7 @@ _RASTER_TYPE, _PIXEL_IS_POINT = 1025, 2
 _TYPES = {1: "B", 2: "s", 3: "H", 4: "I", 11: "f", 12: "d", 16: "Q"}
 
 _DEFLATE = (8, 32946)
+_ZSTD = 50000
 _FLOATING_POINT = 3
 
 
@@ -43,7 +49,7 @@ def read_geotiff(path: Path) -> Grid:
     """Return the file's elevations, in metres up, as a Grid of depth.
 
     The axes hold pixel centres and increase; GeoTIFF's first row is the
-    northernmost, so the rows come back flipped.
+    northernmost, so the rows come back flipped. Missing pixels are NaN.
     """
     data = path.read_bytes()
     order = {b"II": "<", b"MM": ">"}.get(data[:2])
@@ -54,7 +60,10 @@ def read_geotiff(path: Path) -> Grid:
     _check(tags, path)
     values = _pixels(data, order, tags, width, length)
     lon, lat = _axes(tags, width, length)
-    return Grid(lon=lon, lat=lat[::-1], depth=-values[::-1].astype(np.float64))
+    depth = -values[::-1].astype(np.float64)
+    if _NODATA in tags:
+        depth[depth == -tags[_NODATA][0]] = np.nan
+    return Grid(lon=lon, lat=lat[::-1], depth=depth)
 
 
 def _directory(data: bytes, order: str, offset: int) -> dict[int, tuple[float, ...]]:
@@ -65,14 +74,15 @@ def _directory(data: bytes, order: str, offset: int) -> dict[int, tuple[float, .
             order + "HHI4s", data, offset + 2 + 12 * i
         )
         code = _TYPES.get(kind)
-        if code is None:
-            continue
-        if code == "s":
+        if code is None or (code == "s" and tag != _NODATA):
             continue
         size = struct.calcsize(code) * n
         if size > 4:
             (start,) = struct.unpack(order + "I", field)
             field = data[start : start + size]
+        if code == "s":
+            tags[tag] = (float(field[:n].rstrip(b"\0 ")),)
+            continue
         tags[tag] = struct.unpack_from(f"{order}{n}{code}", field)
     return tags
 
@@ -83,8 +93,8 @@ def _check(tags: dict[int, tuple[float, ...]], path: Path) -> None:
     kind = tags.get(_FORMAT, (1,))[0]
     if (samples, bits, kind) != (1, 32, 3):
         raise ValueError(f"{path} is not single-band float32")
-    if tags.get(_COMPRESSION, (1,))[0] not in (1, *_DEFLATE):
-        raise ValueError(f"{path} uses a compression other than Deflate")
+    if tags.get(_COMPRESSION, (1,))[0] not in (1, *_DEFLATE, _ZSTD):
+        raise ValueError(f"{path} uses a compression other than Deflate or ZSTD")
     if tags.get(_PREDICTOR, (1,))[0] not in (1, _FLOATING_POINT):
         raise ValueError(f"{path} uses a predictor other than floating point")
 
@@ -106,14 +116,16 @@ def _pixels(
         block_width = width
         block_length = int(tags.get(_ROWS_PER_STRIP, (length,))[0])
         offsets, counts = tags[_STRIP_OFFSETS], tags[_STRIP_BYTES]
-    deflate = tags.get(_COMPRESSION, (1,))[0] in _DEFLATE
+    compression = tags.get(_COMPRESSION, (1,))[0]
     predicted = tags.get(_PREDICTOR, (1,))[0] == _FLOATING_POINT
     across = -(-width // block_width)
     out = np.empty((length, width), dtype=np.float32)
     for index, (offset, count) in enumerate(zip(offsets, counts, strict=True)):
         raw = data[int(offset) : int(offset) + int(count)]
-        if deflate:
+        if compression in _DEFLATE:
             raw = zlib.decompress(raw)
+        elif compression == _ZSTD:
+            raw = zstd.decompress(raw)
         rows = len(raw) // (4 * block_width)
         pixels = np.frombuffer(raw, np.uint8)[: rows * 4 * block_width]
         block = _decode(pixels, rows, block_width, predicted, order)

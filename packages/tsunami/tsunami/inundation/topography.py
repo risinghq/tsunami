@@ -20,6 +20,9 @@ _Index = npt.NDArray[np.intp]
 # Pixel centres of tiles on one lattice agree to this fraction of a cell.
 _LATTICE_TOL = 1e-3
 
+# DeltaDTM maps the ground up to 30 m and gives every higher cell 30 m.
+TERRAIN_TOP = 30.0
+
 
 def mosaic(
     tiles: Sequence[Grid], west: float, east: float, south: float, north: float
@@ -28,6 +31,7 @@ def mosaic(
 
     Every tile must share the first tile's step and lie on its lattice, as
     the Copernicus tiles do, and the tiles together must cover the window.
+    A tile's missing cells stay NaN.
     """
     if not tiles:
         raise ValueError("no tiles")
@@ -35,12 +39,15 @@ def mosaic(
     step = first.dlon
     lon = _axis(first.lon[0], step, west, east)
     lat = _axis(first.lat[0], first.dlat, south, north)
-    out = np.full((lat.size, lon.size), np.nan)
+    out = np.empty((lat.size, lon.size))
+    covered = np.zeros(out.shape, dtype=bool)
     for tile in tiles:
         cols = _place(tile.lon, lon, step)
         rows = _place(tile.lat, lat, first.dlat)
-        out[np.ix_(rows[1], cols[1])] = tile.depth[np.ix_(rows[0], cols[0])]
-    if np.isnan(out).any():
+        cells = np.ix_(rows[1], cols[1])
+        out[cells] = tile.depth[np.ix_(rows[0], cols[0])]
+        covered[cells] = True
+    if not covered.all():
         raise ValueError("the tiles do not cover the window")
     return Grid(lon=lon, lat=lat, depth=out)
 
@@ -78,16 +85,35 @@ def bilinear(grid: Grid, lon: Array, lat: Array) -> Array:
     return out
 
 
-def merge(land: Grid, sea: Grid, *, shallowest: float = 1.0) -> Grid:
+def merge(
+    land: Grid, sea: Grid, terrain: Grid | None = None, *, shallowest: float = 1.0
+) -> Grid:
     """Take land heights from the DEM and depths at its sea from bathymetry.
 
     A DEM cell at exactly 0 m is sea and takes the bathymetry interpolated
     to it, at least `shallowest` metres deep: the coarse grid's shore can
-    leave land where the DEM shows water. Every other cell keeps the DEM.
+    leave land where the DEM shows water. Every other cell is land. It takes
+    the bare ground of `terrain`, on the DEM's cells, where that has a value
+    below TERRAIN_TOP, and the DEM elsewhere.
     """
     water = land.depth == 0.0
+    ground = land.depth
+    if terrain is not None:
+        if terrain.depth.shape != ground.shape or not (
+            np.allclose(terrain.lon, land.lon, atol=_LATTICE_TOL * land.dlon, rtol=0)
+            and np.allclose(
+                terrain.lat, land.lat, atol=_LATTICE_TOL * land.dlat, rtol=0
+            )
+        ):
+            raise ValueError("the terrain is not on the DEM's cells")
+        # False for NaN, so a missing cell keeps the DEM too.
+        mapped = terrain.depth > -TERRAIN_TOP
+        ground = np.where(mapped, terrain.depth, ground)
     depth = np.maximum(bilinear(sea, land.lon[None, :], land.lat[:, None]), shallowest)
-    return Grid(lon=land.lon, lat=land.lat, depth=np.where(water, depth, land.depth))
+    merged = np.where(water, depth, ground)
+    if np.isnan(merged).any():
+        raise ValueError("the DEM misses cells in the window")
+    return Grid(lon=land.lon, lat=land.lat, depth=merged)
 
 
 def write_topo(path: Path, grid: Grid) -> Path:
