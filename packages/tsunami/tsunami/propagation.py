@@ -148,17 +148,26 @@ def reciprocal(
     # A cell's area, up to a factor every cell shares.
     area = np.cos(np.radians(grid.lat))
     records = np.empty((run.samples, len(run.placements), len(uplifts)))
+    # In the uplifts' precision, or numpy copies them all to convert.
+    fields = np.empty((min(_BATCH, run.samples), rows.size), dtype=uplifts.dtype)
     for gauge, placement in enumerate(run.placements):
         impulse = np.zeros_like(grid.depth)
         impulse[placement.row, placement.col] = 1 / area[placement.row]
         stepper = backend(kernel)(leapfrog, impulse, track=False, threshold=0.0)
-        for sample in range(run.samples):
-            if sample:
-                stepper.advance(run.substeps)
-            field = stepper.sample(rows, cols) * area[rows]
-            # In the uplifts' precision, or numpy copies them all to convert.
-            records[sample, gauge] = uplifts @ field.astype(uplifts.dtype)
+        for start in range(0, run.samples, len(fields)):
+            batch = fields[: min(len(fields), run.samples - start)]
+            for i, field in enumerate(batch):
+                if start + i:
+                    stepper.advance(run.substeps)
+                field[:] = stepper.sample(rows, cols) * area[rows]
+            records[start : start + len(batch), gauge] = batch @ uplifts.T
     return Records(time=run.time, gauges=records, placements=run.placements, dt=run.dt)
+
+
+# Samples whose fields one product weighs against every uplift. The uplifts
+# are read from memory once per batch; one product per sample reads them for
+# every sample and spends most of a zone's build doing so.
+_BATCH = 64
 
 
 class _Run:
