@@ -1,6 +1,6 @@
-"""The forecast model: the `tsunami` package's grids in place of the GMT maps.
+"""The forecast model: the `tsunami` package's grids in place of the PDF maps.
 
-The legacy pipeline runs the MATLAB port and draws PDF maps with GMT. The
+The legacy pipeline runs the MATLAB port and draws PDF maps with tidemap. The
 forecast runs `tsunami.scenario` on a cut of the Pacific and writes the
 maximum height, the arrival time and the station records as data a web map
 draws itself.

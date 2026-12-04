@@ -1,21 +1,34 @@
 import logging
-import shutil
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 import numpy as np
-import xarray as xr
 import yaml
 
 from tsdhn.constants import MAXOLA_GRID_KILOMETERS_PER_DEGREE
-from tsdhn.render.gmt import GMTTempFile, GridRegistration, GridType, pygmt
+from tsdhn.render import tidemap
 from tsdhn.render.meca import read_meca_spec
 
 logger = logging.getLogger(__name__)
 
 MAX_WAVE_HEIGHT_METERS = 12.0
 LEGACY_GRID_DECIMALS = 2
+# The legacy map centres a Lambert azimuthal projection here and marks the
+# centre with a cross.
+CENTRE = (210.0, -10.0)
+MAP_WIDTH_MM = 127.0
+# GMT's polar palette over -0.5..0.5 m, clamped: any rise above half a metre
+# shows red.
+HEIGHT_RAMP = ["#0000ff", "#ffffff", "#ff0000"]
+HEIGHT_RANGE = [-0.5, 0.5]
+# GMT `meca -Sa0.23c`: the ball is 2.3 mm across at Mw 5.
+MECA_SCALE_MM = 2.3
+# The legacy map draws each triangle a degree west of its station, offshore.
+STATION_SHIFT_DEGREES = 1.0
+BLACK_PEN = {"width_pt": 0.5, "color": "#000000"}
+BOLD_10 = {"size_pt": 10, "bold": True, "color": "#000000"}
 
 
 @dataclass(frozen=True)
@@ -34,16 +47,22 @@ class GridConfig:
             self.dx / 1000.0 / MAXOLA_GRID_KILOMETERS_PER_DEGREE,
         )
 
+    @property
+    def edges(self) -> tuple[float, float, float, float]:
+        """West, east, south and north edges of the outer cells."""
+        return (
+            self.xllcorner,
+            self.xllcorner + self.ncols * self.cellsize,
+            self.yllcorner,
+            self.yllcorner + self.nrows * self.cellsize,
+        )
 
-@dataclass(frozen=True)
-class StyleConfig:
-    font_primary: str = "10p,Helvetica-Bold,black"
-    font_secondary: str = "12p"
-    tidal_marker: str = "t0.35c"
-    tidal_pen: str = "0.5p,black"
-    tidal_fill: str = "blue"
-    meca_scale: str = "0.23c"
-    coastline_pen: str = "0.5p,black"
+    @property
+    def centres(self) -> tuple[float, float, float, float]:
+        """West, east, south and north centres of the outer cells."""
+        west, east, south, north = self.edges
+        half = self.cellsize / 2
+        return (west + half, east - half, south + half, north - half)
 
 
 @dataclass(frozen=True)
@@ -73,38 +92,8 @@ def load_stations() -> list[TidalStation]:
         raise ValueError(f"Invalid stations configuration: {e!s}") from e
 
 
-def create_cpt_files(work_dir: Path) -> tuple[Path, Path]:
-    """Create GMT color palette tables for depth and wave height."""
-    depth_cpt = work_dir / "depth.cpt"
-    hgt_cpt = work_dir / "hgt.cpt"
-
-    try:
-        with GMTTempFile() as temp_cpt:
-            pygmt.makecpt(cmap="globe", output=temp_cpt.name)
-            shutil.move(temp_cpt.name, depth_cpt)
-
-        with GMTTempFile() as temp_cpt:
-            # Preserve the legacy blue-to-red wave-height scale.
-            pygmt.makecpt(
-                cmap="polar",
-                series="-0.5/0.5/0.01",
-                continuous=True,
-                output=temp_cpt.name,
-            )
-            shutil.move(temp_cpt.name, hgt_cpt)
-
-            with open(hgt_cpt, "a") as f:
-                f.write("B 0 0 255\nF 255 0 0\nN 255 255 255\n")
-
-    except pygmt.exceptions.GMTError as e:
-        logger.error(f"CPT creation failed: {e!s}")
-        raise RuntimeError("CPT generation error") from e
-
-    return depth_cpt, hgt_cpt
-
-
-def process_grid(work_dir: Path, grid_config: GridConfig) -> xr.DataArray:
-    """Normalize the legacy max-height grid into a PyGMT-ready data array."""
+def process_grid(work_dir: Path, grid_config: GridConfig) -> np.ndarray:
+    """The normalised maximum heights, north row first."""
     grid_path = work_dir / "zfolder" / "zmax_a.grd"
 
     if not grid_path.exists():
@@ -113,9 +102,7 @@ def process_grid(work_dir: Path, grid_config: GridConfig) -> xr.DataArray:
 
     try:
         values = np.loadtxt(grid_path, dtype=np.float32)
-        max_height_grid = reshape_model_grid(values, grid_config)
-        normalized_grid = normalize_max_height_grid(max_height_grid)
-        return create_grid_dataarray(normalized_grid, grid_config)
+        return normalize_max_height_grid(reshape_model_grid(values, grid_config))
 
     except (ValueError, OSError) as e:
         logger.error("Grid processing failed: %s", e)
@@ -153,153 +140,95 @@ def normalize_max_height_grid(max_height_grid: np.ndarray) -> np.ndarray:
     )
 
 
-def create_grid_dataarray(data: np.ndarray, grid_config: GridConfig) -> xr.DataArray:
-    """Build a pixel-registered geographic grid for PyGMT."""
-    lon = cell_centers(grid_config.xllcorner, grid_config.ncols, grid_config.cellsize)
-    lat = cell_centers(grid_config.yllcorner, grid_config.nrows, grid_config.cellsize)
-
-    grid = xr.DataArray(
-        np.flipud(data),
-        dims=("lat", "lon"),
-        coords={"lat": lat, "lon": lon},
-        name="z",
-    )
-
-    grid.gmt.registration = GridRegistration.PIXEL
-    grid.gmt.gtype = GridType.GEOGRAPHIC
-    return grid
-
-
-def cell_centers(origin: float, count: int, cellsize: float) -> np.ndarray:
-    return origin + (np.arange(count, dtype=np.float64) + 0.5) * cellsize
-
-
-def add_coastline(fig: pygmt.Figure, style_config: StyleConfig) -> None:
-    fig.coast(
-        shorelines=style_config.coastline_pen,
-        area_thresh=1000,
-        borders=["1/0.5p,black"],
-        resolution="i",
-        land="gray",
-        frame=["WSen", "xa20f10", "ya20f10"],
-    )
-
-
-def add_tidal_stations(
-    fig: pygmt.Figure, stations: list[TidalStation], style_config: StyleConfig
-) -> None:
-    active_stations = [s for s in stations if s.active]
-
-    if not active_stations:
+def station_layer(stations: list[TidalStation]) -> dict[str, Any] | None:
+    active = [s for s in stations if s.active]
+    if not active:
         logger.warning("No active tidal stations found")
-        return
-
-    stations_array = np.array([((s.lon % 360) - 1, s.lat) for s in active_stations])
-
-    try:
-        fig.plot(
-            x=stations_array[:, 0],
-            y=stations_array[:, 1],
-            style=style_config.tidal_marker,
-            pen=style_config.tidal_pen,
-            fill=style_config.tidal_fill,
-        )
-
-        for station in active_stations:
-            fig.text(
-                x=station.lon,
-                y=station.lat,
-                text=station.code,
-                font=style_config.font_primary,
-                justify="LT",
-                offset=station.annotation_offset,
-            )
-    except pygmt.exceptions.GMTError as e:
-        logger.warning(f"Tidal station plotting failed: {e!s}")
+        return None
+    return {
+        "kind": "markers",
+        "shape": "triangle",
+        "size_mm": 3.5,
+        "fill": "#0000ff",
+        "pen": BLACK_PEN,
+        "label": BOLD_10,
+        "points": [
+            {
+                "lon": (s.lon % 360) - STATION_SHIFT_DEGREES,
+                "lat": s.lat,
+                "label": s.code,
+            }
+            for s in active
+        ],
+    }
 
 
-def add_meca_data(fig: pygmt.Figure, work_dir: Path, style_config: StyleConfig) -> None:
+def build_spec(
+    grid_config: GridConfig,
+    grid_path: str,
+    stations: list[TidalStation],
+    meca: dict[str, Any] | None,
+) -> tidemap.Spec:
+    """The maximum-height map, drawn over the grid at `grid_path`."""
+    west, east, south, north = grid_config.edges
+    layers: list[dict[str, Any]] = [
+        {
+            "kind": "grid",
+            "path": grid_path,
+            "ramp": HEIGHT_RAMP,
+            "range": HEIGHT_RANGE,
+            "below": "clamp",
+            "above": "clamp",
+        },
+        {
+            "kind": "coast",
+            "land": "#bebebe",
+            "shore": BLACK_PEN,
+            "borders": BLACK_PEN,
+        },
+    ]
+    markers = station_layer(stations)
+    if markers is not None:
+        layers.append(markers)
+    if meca is not None:
+        layers.append(tidemap.beachball(meca, MECA_SCALE_MM, "#0000ff"))
+    lon, lat = CENTRE
+    layers += [
+        {
+            "kind": "text",
+            "lon": lon,
+            "lat": lat,
+            "text": "+",
+            "font": {"size_pt": 16, "bold": True, "color": "#000000"},
+        },
+        {
+            "kind": "text",
+            "lon": lon,
+            "lat": lat + 20,
+            "text": "PACIFIC OCEAN",
+            "font": BOLD_10,
+        },
+    ]
+    return {
+        "projection": {"kind": "azimuthal", "lon": lon, "lat": lat},
+        "region": {"west": west, "east": east, "south": south, "north": north},
+        "width_mm": MAP_WIDTH_MM,
+        "layers": layers,
+        "frame": {"annotate": 20, "tick": 10, "sides": "WSen"},
+    }
+
+
+def read_meca(work_dir: Path) -> dict[str, Any] | None:
     meca_file = work_dir / "meca.dat"
-
-    if meca_file.exists():
-        try:
-            spec = read_meca_spec(meca_file)
-            fig.meca(
-                spec=spec,
-                scale=style_config.meca_scale,
-                compression_fill="blue",
-                convention="mt",
-            )
-        except Exception as e:
-            logger.warning("Mechanism plot failed: %s", e)
-
-
-def add_legend(fig: pygmt.Figure, style_config: StyleConfig) -> None:
-    fig.text(
-        x=210,
-        y=-10,
-        text="+",
-        font="16p,Helvetica-Bold,black",
-        justify="CM",
-    )
-    fig.text(
-        x=210,
-        y=10,
-        text="PACIFIC OCEAN",
-        font=style_config.font_primary,
-        justify="CB",
-    )
-
-
-def cleanup_files(file_paths: list[Path]) -> None:
-    for path in file_paths:
-        try:
-            path.unlink(missing_ok=True)
-        except (PermissionError, OSError) as e:
-            logger.debug(f"Cleanup failed for {path}: {e!s}")
+    if not meca_file.exists():
+        return None
+    return dict(read_meca_spec(meca_file))
 
 
 def generate_maxola_plot(work_dir: Path) -> None:
     grid_config = GridConfig()
-    style_config = StyleConfig()
-
-    stations = load_stations()
-
-    files_to_cleanup: list[Path] = []
-
-    pygmt.config(
-        MAP_FRAME_TYPE="plain",
-        FONT_ANNOT_PRIMARY=style_config.font_secondary,
-        FONT_LABEL=style_config.font_secondary,
-        FONT_TITLE=style_config.font_secondary,
-        PS_MEDIA="A4",
-    )
-
-    try:
-        depth_cpt, hgt_cpt = create_cpt_files(work_dir)
-        files_to_cleanup.extend([depth_cpt, hgt_cpt])
-
-        max_height_grid = process_grid(work_dir, grid_config)
-
-        fig = pygmt.Figure()
-        fig.shift_origin(xshift="4.2c", yshift="10.0c")
-
-        fig.grdimage(
-            grid=max_height_grid,
-            cmap=hgt_cpt,
-            projection="A210/-10/5.0i",
-        )
-
-        add_coastline(fig, style_config)
-        add_tidal_stations(fig, stations, style_config)
-        add_meca_data(fig, work_dir, style_config)
-        add_legend(fig, style_config)
-
-        fig.savefig(str(work_dir / "maxola.pdf"))
-        logger.info("Tsunami visualization created: %s", work_dir / "maxola")
-
-    except Exception as e:
-        logger.error("Plot generation failed: %s", e)
-        raise
-    finally:
-        cleanup_files(files_to_cleanup)
+    heights = process_grid(work_dir, grid_config)
+    tidemap.write_grid(work_dir / "maxola", heights, grid_config.centres, "m")
+    spec = build_spec(grid_config, "maxola", load_stations(), read_meca(work_dir))
+    tidemap.render(spec, work_dir / "maxola.map.json", work_dir / "maxola.pdf")
+    logger.info("Tsunami visualization created: %s", work_dir / "maxola.pdf")

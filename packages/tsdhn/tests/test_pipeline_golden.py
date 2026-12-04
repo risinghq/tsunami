@@ -1,14 +1,16 @@
 import shutil
 import statistics
-import subprocess
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from tsdhn.domain import EarthquakeInput
 from tsdhn.engine import SimulationResult, run_simulation
+from tsdhn.render import tidemap
+from tsdhn_ttt import read_travel_times
 
 pytestmark = pytest.mark.golden
 
@@ -21,17 +23,13 @@ SCENARIO = EarthquakeInput(
 # tolerance leaves room for that noise while still catching science changes.
 REL_TOL = 1e-4
 
-SKIP_REASON = "requires gmt on PATH; see mise run test:golden"
-
-
-def _toolchain_available() -> bool:
-    return shutil.which("gmt") is not None
-
 
 @pytest.fixture(scope="module")
 def golden_result() -> Iterator[SimulationResult]:
-    if not _toolchain_available():
-        pytest.skip(SKIP_REASON)
+    try:
+        tidemap.binary()
+    except FileNotFoundError:
+        pytest.skip("requires the tidemap binary; see mise run test:golden")
 
     work_root = Path(tempfile.mkdtemp(prefix="tsdhn-golden-"))
     try:
@@ -144,53 +142,26 @@ def test_ttt_max_dat_fingerprint(golden_result: SimulationResult) -> None:
 
 
 def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
-    ttt_mundo_dir = golden_result.outputs.root / "ttt_mundo"
-    result = subprocess.run(
-        [shutil.which("gmt") or "gmt", "grdinfo", "-C", "-L1", "-L2", "ttt.b=bf"],
-        cwd=ttt_mundo_dir,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    # grdinfo -C always prefixes the row with the grid name/path.
-    fields = result.stdout.strip().split("\t")[1:]
-    (
-        x_min,
-        x_max,
-        y_min,
-        y_max,
-        z_min,
-        z_max,
-        x_inc,
-        y_inc,
-        n_columns,
-        n_rows,
-        median,
-        mad,
-        mean,
-        stdev,
-        rms,
-        registration,
-        n_bands,
-    ) = fields
+    grid = read_travel_times(golden_result.outputs.root / "ttt_mundo" / "ttt.b")
+    hours = grid.hours[~np.isnan(grid.hours)].astype(np.float64)
+    median = float(np.median(hours))
 
-    assert (float(x_min), float(x_max)) == pytest.approx((120.0, 300.0))
-    assert (float(y_min), float(y_max)) == pytest.approx((-80.0, 89.0))
-    assert (float(x_inc), float(y_inc)) == pytest.approx(
-        (0.0666666666667, 0.0666666666667)
-    )
-    assert int(n_columns) == 2701
-    assert int(n_rows) == 2536
-    assert int(registration) == 0
-    assert int(n_bands) == 1
+    assert (grid.x_min, grid.x_max) == pytest.approx((120.0, 300.0))
+    assert (grid.y_min, grid.y_max) == pytest.approx((-80.0, 89.0))
+    assert grid.hours.shape == (2536, 2701)
+    assert grid.node_offset == 0
 
-    assert float(z_min) == pytest.approx(0.0, abs=1e-9)
-    assert float(z_max) == pytest.approx(56.8381958008, rel=REL_TOL)
-    assert float(median) == pytest.approx(11.3072080612, rel=REL_TOL)
-    assert float(mad) == pytest.approx(6.00580280857, rel=REL_TOL)
-    assert float(mean) == pytest.approx(11.9470469961, rel=REL_TOL)
-    assert float(stdev) == pytest.approx(6.21290794392, rel=REL_TOL)
-    assert float(rms) == pytest.approx(13.4659626243, rel=REL_TOL)
+    # The values `gmt grdinfo -L1 -L2` reported for this grid. Its L1 scale is
+    # 1.4826 times the median absolute deviation.
+    assert hours.min() == pytest.approx(0.0, abs=1e-9)
+    assert hours.max() == pytest.approx(56.8381958008, rel=REL_TOL)
+    assert median == pytest.approx(11.3072080612, rel=REL_TOL)
+    assert 1.4826 * np.median(np.abs(hours - median)) == pytest.approx(
+        6.00580280857, rel=REL_TOL
+    )
+    assert hours.mean() == pytest.approx(11.9470469961, rel=REL_TOL)
+    assert hours.std(ddof=1) == pytest.approx(6.21290794392, rel=REL_TOL)
+    assert np.sqrt(np.mean(hours**2)) == pytest.approx(13.4659626243, rel=REL_TOL)
 
 
 if __name__ == "__main__":

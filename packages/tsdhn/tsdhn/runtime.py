@@ -1,14 +1,14 @@
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
+from tsdhn.render import tidemap
+
 __all__ = [
     "REQUIRED_MODEL_DIRS",
     "REQUIRED_MODEL_FILES",
-    "SYSTEM_EXECUTABLES",
     "CapabilityStatus",
     "RuntimeContext",
     "check_capabilities",
@@ -27,9 +27,6 @@ REQUIRED_MODEL_FILES: tuple[str, ...] = (
     "bathy/ya.dat",
     "ttt_mundo/cortado.i2",
 )
-
-# Report steps resolve these tools from PATH.
-SYSTEM_EXECUTABLES: tuple[str, ...] = ("gmt",)
 
 
 @dataclass(frozen=True)
@@ -103,34 +100,27 @@ def validate_model_dir(path: Path) -> Path:
     return path
 
 
-def check_capabilities(
-    *,
-    executables: tuple[str, ...] = SYSTEM_EXECUTABLES,
-) -> dict[str, CapabilityStatus]:
-    return {name: _check_executable(name) for name in executables}
+def check_capabilities() -> dict[str, CapabilityStatus]:
+    return {"tidemap": _check_tidemap()}
 
 
-def _check_executable(name: str) -> CapabilityStatus:
-    path = shutil.which(name)
-    if path is None:
-        return CapabilityStatus(
-            name=name,
-            available=False,
-            detail=f"{name} was not found on PATH",
-        )
-    version_text = _read_tool_version(name)
+def _check_tidemap() -> CapabilityStatus:
+    try:
+        path = tidemap.binary()
+    except FileNotFoundError as error:
+        return CapabilityStatus(name="tidemap", available=False, detail=str(error))
     return CapabilityStatus(
-        name=name,
+        name="tidemap",
         available=True,
-        version=version_text,
-        path=path,
+        version=_read_tool_version(path),
+        path=str(path),
     )
 
 
-def _read_tool_version(name: str) -> str | None:
+def _read_tool_version(path: Path) -> str | None:
     try:
         result = subprocess.run(  # noqa: S603
-            [name, "--version"],
+            [path, "--version"],
             check=False,
             capture_output=True,
             text=True,

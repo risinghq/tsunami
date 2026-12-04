@@ -8,7 +8,7 @@ installs the Python and web dependencies from the lockfiles.
 ## Check a change
 
 `mise run check` runs lint, typecheck, the unit tests and the builds. It needs
-no services and no GMT. To run one part, use `mise run lint` (split into
+no services. To run one part, use `mise run lint` (split into
 `lint:py` and `lint:web`), `mise run typecheck:py`, `mise run test:py` or
 `mise run build:py` for the Python part, and `bun --filter '*' typecheck`,
 `bun --filter '*' test` or `bun --filter web build` for the web part.

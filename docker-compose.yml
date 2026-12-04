@@ -70,7 +70,6 @@ services:
       context: .
       dockerfile: deploy/api.Dockerfile
       args:
-        TOOLCHAIN_IMAGE: ${TOOLCHAIN_IMAGE:-ghcr.io/totallynotdavid/tsdhn-toolchain:master}
         UV_VERSION:
     restart: unless-stopped
     depends_on:

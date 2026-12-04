@@ -35,7 +35,6 @@ PROCESSING_PIPELINE: tuple[ProcessingStep, ...] = (
         name="maxola",
         outputs=("maxola.pdf",),
         runner=generate_maxola_plot,
-        required_system_executables=("gmt",),
     ),
     ProcessingStep(
         name="ttt_max",
@@ -55,7 +54,6 @@ TTT_MUNDO_PIPELINE: tuple[ProcessingStep, ...] = (
         name="point_ttt",
         outputs=("ttt.pdf",),
         runner=generate_ttt_map,
-        required_system_executables=("gmt",),
         working_dir="ttt_mundo",
     ),
     ProcessingStep(
