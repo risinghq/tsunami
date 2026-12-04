@@ -3,7 +3,9 @@ import shutil
 import statistics
 import tempfile
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -11,7 +13,9 @@ import pytest
 from tsdhn.domain import EarthquakeInput
 from tsdhn.engine import SimulationResult, run_simulation
 from tsdhn.render import tidemap
-from tsdhn_ttt import TravelTimeGrid, read_travel_times
+from tsdhn.render.arrival_map import draw_arrival_map
+from tsdhn.render.meca import MecaSpec
+from tsdhn_ttt import Bathymetry
 
 pytestmark = pytest.mark.golden
 
@@ -25,16 +29,35 @@ SCENARIO = EarthquakeInput(
 REL_TOL = 1e-4
 
 
+@dataclass(frozen=True)
+class Golden:
+    result: SimulationResult
+    # The bathymetry and arrival hours the pipeline handed the arrival map.
+    bathymetry: Bathymetry
+    hours: np.ndarray
+
+
 @pytest.fixture(scope="module")
-def golden_result() -> Iterator[SimulationResult]:
+def golden() -> Iterator[Golden]:
     try:
         tidemap.binary()
     except FileNotFoundError:
         pytest.skip("requires the tidemap binary; see mise run test:golden")
 
+    drawn: dict[str, Any] = {}
+
+    def recording_draw(
+        work_dir: Path, bathymetry: Bathymetry, hours: np.ndarray, meca: MecaSpec
+    ) -> None:
+        drawn.update(bathymetry=bathymetry, hours=hours)
+        draw_arrival_map(work_dir, bathymetry, hours, meca)
+
     work_root = Path(tempfile.mkdtemp(prefix="tsdhn-golden-"))
     try:
-        yield run_simulation(SCENARIO, work_root, model_dir=MODEL_DIR)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr("tsdhn.legacy.draw_arrival_map", recording_draw)
+            result = run_simulation(SCENARIO, work_root, model_dir=MODEL_DIR)
+        yield Golden(result, drawn["bathymetry"], drawn["hours"])
     finally:
         shutil.rmtree(work_root, ignore_errors=True)
 
@@ -51,10 +74,8 @@ def _fingerprint_text(path: Path) -> dict[str, float | int]:
     }
 
 
-def test_simulation_produces_expected_outputs(
-    golden_result: SimulationResult,
-) -> None:
-    names = {output.name for output in golden_result.outputs.files}
+def test_simulation_produces_expected_outputs(golden: Golden) -> None:
+    names = {output.name for output in golden.result.outputs.files}
     assert names == {
         "input",
         "runtime",
@@ -67,8 +88,8 @@ def test_simulation_produces_expected_outputs(
     }
 
 
-def test_green_dat_fingerprint(golden_result: SimulationResult) -> None:
-    fp = _fingerprint_text(golden_result.outputs.root / "zfolder" / "green.dat")
+def test_green_dat_fingerprint(golden: Golden) -> None:
+    fp = _fingerprint_text(golden.result.outputs.root / "zfolder" / "green.dat")
     assert fp["line_count"] == 1681
     assert fp["value_count"] == 30258
     assert fp["min"] == pytest.approx(-0.22, rel=REL_TOL)
@@ -76,8 +97,8 @@ def test_green_dat_fingerprint(golden_result: SimulationResult) -> None:
     assert fp["mean"] == pytest.approx(46.66686595280587, rel=REL_TOL)
 
 
-def test_zmax_a_grd_fingerprint(golden_result: SimulationResult) -> None:
-    fp = _fingerprint_text(golden_result.outputs.root / "zfolder" / "zmax_a.grd")
+def test_zmax_a_grd_fingerprint(golden: Golden) -> None:
+    fp = _fingerprint_text(golden.result.outputs.root / "zfolder" / "zmax_a.grd")
     assert fp["line_count"] == 2461
     assert fp["value_count"] == 5059816
     assert fp["min"] == pytest.approx(0.0, abs=1e-9)
@@ -85,9 +106,9 @@ def test_zmax_a_grd_fingerprint(golden_result: SimulationResult) -> None:
     assert fp["mean"] == pytest.approx(0.03851133361371243, rel=REL_TOL)
 
 
-def test_zmax_a_grd_preserves_spatial_samples(golden_result: SimulationResult) -> None:
+def test_zmax_a_grd_preserves_spatial_samples(golden: Golden) -> None:
     """Aggregate statistics cannot detect a spatially rearranged grid."""
-    path = golden_result.outputs.root / "zfolder" / "zmax_a.grd"
+    path = golden.result.outputs.root / "zfolder" / "zmax_a.grd"
     samples = {}
     wanted = {(1000, 2), (1000, 1000), (1232, 2), (1232, 2000), (2000, 1000)}
     with path.open() as stream:
@@ -130,16 +151,15 @@ def _authalic(lat: np.ndarray) -> np.ndarray:
     return beta
 
 
-def _cell_areas(grid: TravelTimeGrid) -> np.ndarray:
+def _cell_areas(grid: Bathymetry) -> np.ndarray:
     """Relative node areas, as GMT weights a geographic grid in `grdinfo -L`.
 
     GMT (gmt_stat.c, gmtstat_get_geo_cellarea) takes the cosine of the
     authalic latitude, its default PROJ_AUX_LATITUDE, and halves the first and
     last columns of a gridline-registered grid.
     """
-    ny, nx = grid.hours.shape
-    lat = grid.y_max - np.arange(ny) * (grid.y_max - grid.y_min) / (ny - 1)
-    areas = np.repeat(np.cos(_authalic(lat))[:, None], nx, axis=1)
+    lat = grid.y_max - np.arange(grid.ny) * grid.y_inc
+    areas = np.repeat(np.cos(_authalic(lat))[:, None], grid.nx, axis=1)
     areas[:, [0, -1]] *= 0.5
     return areas
 
@@ -155,16 +175,15 @@ def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     return float(values[k])
 
 
-def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
-    grid = read_travel_times(golden_result.outputs.root / "ttt.b")
-
+def test_arrival_times_fingerprint(golden: Golden) -> None:
+    grid = golden.bathymetry
     assert (grid.x_min, grid.x_max) == pytest.approx((120.0, 300.0))
     assert (grid.y_min, grid.y_max) == pytest.approx((-80.0, 89.0))
-    assert grid.hours.shape == (2536, 2701)
+    assert golden.hours.shape == (2536, 2701)
     assert grid.node_offset == 0
 
-    sea = ~np.isnan(grid.hours)
-    hours = grid.hours[sea].astype(np.float64)
+    sea = ~np.isnan(golden.hours)
+    hours = golden.hours[sea].astype(np.float64)
     w = _cell_areas(grid)[sea]
     median = _weighted_median(hours, w)
     # GMT stores the deviations as float32 before taking their median.
@@ -173,9 +192,10 @@ def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
     n = hours.size
     std = np.sqrt(n * np.sum(w * (hours - mean) ** 2) / (w.sum() * (n - 1)))
 
-    # The values `gmt grdinfo -L1 -L2` reported for this grid. The header
-    # names longitude and latitude, so GMT weighted each node by its area. Its
-    # L1 scale is 1.4826 times the median absolute deviation.
+    # The values `gmt grdinfo -L1 -L2` reported for this grid when the
+    # pipeline wrote it as ttt.b. The header named longitude and latitude, so
+    # GMT weighted each node by its area. Its L1 scale is 1.4826 times the
+    # median absolute deviation.
     assert hours.min() == pytest.approx(0.0, abs=1e-9)
     assert hours.max() == pytest.approx(56.8381958008, rel=REL_TOL)
     assert median == pytest.approx(11.3072080612, rel=REL_TOL)
