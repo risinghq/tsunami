@@ -3,19 +3,15 @@ import os
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from tsdhn.pipeline.types import ProcessingStep
 
 
 @contextlib.contextmanager
 def atomic_write(path: Path) -> Iterator[Path]:
     """Yield a sibling temp path; rename it onto `path` only on clean exit.
 
-    A killed writer must not leave a truncated file that passes the existence
-    check used by resume and skip logic. `os.replace` is atomic on POSIX, so
-    readers see the old file, no file, or the complete new file.
+    A killed writer must not leave a truncated checkpoint for the next run to
+    resume from. `os.replace` is atomic on POSIX, so readers see the old file,
+    no file, or the complete new file.
     """
     tmp_path = path.parent / f"{path.name}.tmp"
     try:
@@ -25,15 +21,6 @@ def atomic_write(path: Path) -> Iterator[Path]:
         raise
     else:
         os.replace(tmp_path, path)
-
-
-def validate_outputs(work_dir: Path, step: ProcessingStep) -> None:
-    """Raise if any of `step`'s declared outputs is absent from `work_dir`."""
-    missing = [name for name in step.outputs if not (work_dir / name).exists()]
-    if missing:
-        raise FileNotFoundError(
-            f"Step '{step.name}' did not produce: {', '.join(missing)}"
-        )
 
 
 def prepare_work_dir(work_dir: Path, *, resume: bool = False) -> None:

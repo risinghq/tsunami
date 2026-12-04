@@ -5,7 +5,6 @@ The executable is the reference for dislocation and for the full
 only the geometry intermediates that share the same convention.
 """
 
-import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -14,7 +13,8 @@ import numpy as np
 
 from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import EarthquakeInput
-from tsdhn.fault_plane import run_fault_plane
+from tsdhn.fault_plane import Hypocentre, fault_plane
+from tsdhn.render.meca import meca_spec
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,
@@ -73,10 +73,7 @@ def _read_slip(path: Path) -> np.ndarray:
 
 def _run(on_checkpoint: OnCheckpoint, **kwargs: Any) -> None:
     calculator = TsunamiCalculator(MODEL_DIR)
-    with tempfile.TemporaryDirectory() as output_dir:
-        response = calculator.calculate_earthquake_parameters(
-            EarthquakeInput(**kwargs), Path(output_dir)
-        )
+    response = calculator.calculate_earthquake_parameters(EarthquakeInput(**kwargs))
     on_checkpoint("pfalla.inp", np.asarray(response.dislocation))
 
 
@@ -109,12 +106,43 @@ def _read_fault_plane_checkpoint(path: Path) -> np.ndarray:
 
 
 def _run_step(on_checkpoint: OnCheckpoint, **kwargs: Any) -> None:
-    with tempfile.TemporaryDirectory(prefix="tsdhn-parity-") as raw_dir:
-        working_dir = Path(raw_dir)
-        _write_hypo_dat(working_dir, kwargs)
-        run_fault_plane(working_dir, MODEL_DIR)
-        for name in _STEP_CHECKPOINTS:
-            on_checkpoint(name, _read_fault_plane_checkpoint(working_dir / name))
+    source = Hypocentre.of(EarthquakeInput(**kwargs))
+    plane = fault_plane(source, MODEL_DIR)
+    w = plane.window
+    meca = meca_spec(source, plane)
+    # Each array lists its values in the order the Fortran file holds them.
+    on_checkpoint(
+        "pfalla.inp",
+        np.asarray(
+            [
+                plane.i0,
+                plane.j0,
+                plane.slip_m,
+                plane.length_m,
+                plane.width_m,
+                plane.strike,
+                plane.dip,
+                plane.rake,
+                plane.top_depth_m,
+            ],
+            dtype=np.float64,
+        ),
+    )
+    on_checkpoint("xyo.dat", np.asarray([w.ids, w.ide, w.jds, w.jde], dtype=np.float64))
+    on_checkpoint(
+        "meca.dat",
+        np.asarray(
+            [
+                meca["longitude"],
+                meca["latitude"],
+                meca["depth"],
+                meca["strike"],
+                meca["dip"],
+                meca["rake"],
+                meca["magnitude"],
+            ]
+        ),
+    )
 
 
 STEP_SPEC = UnitSpec(

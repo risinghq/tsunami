@@ -1,14 +1,10 @@
 """Source parameters and approximate port arrival times."""
 
-import logging
 from collections.abc import Callable
-from dataclasses import dataclass
-from importlib.resources import files
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
-import yaml
 from scipy.interpolate import RegularGridInterpolator
 from scipy.io import loadmat
 
@@ -23,6 +19,7 @@ from tsdhn.domain import (
     TsunamiTravelResponse,
 )
 from tsdhn.runtime import RuntimeContext, validate_model_dir
+from tsdhn.stations import load_stations
 from tsdhn.utils.geo import (
     calculate_distance_to_coast,
     determine_epicenter_location,
@@ -30,8 +27,6 @@ from tsdhn.utils.geo import (
     format_arrival_time,
     to_0_360,
 )
-
-logger = logging.getLogger(__name__)
 
 # Legacy corner formulas use 60 nautical miles per degree.
 NM_CONVERSION = 60 * 1853
@@ -56,23 +51,6 @@ def average_slip(Mw: float, L: float, W: float) -> tuple[float, float]:
     M0 = 10 ** (1.5 * Mw + 9.1)
     D = M0 / (RIGIDITY_N_PER_M2 * (L * 1000) * (W * 1000))
     return M0, D
-
-
-@dataclass(frozen=True)
-class Port:
-    name: str
-    lon: float
-    lat: float
-
-
-def load_ports() -> list[Port]:
-    """Load every station from the shared `tsdhn.data` station list."""
-    with files("tsdhn.data").joinpath("stations.yml").open(encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-    return [
-        Port(name=s["name"], lon=float(s["lon"]), lat=float(s["lat"]))
-        for s in data["stations"]
-    ]
 
 
 def calculate_rectangle_parameters(
@@ -171,156 +149,83 @@ class TsunamiCalculator:
             if model_dir is not None
             else RuntimeContext.resolve().model_dir
         )
-        self.xa: np.ndarray
-        self.ya: np.ndarray
-        self.vlon: np.ndarray | None = None
-        self.vlat: np.ndarray | None = None
-        self.bathymetry: np.ndarray | None = None
-        self.bathy_interpolator: RegularGridInterpolator | None = None
-        self.maper1: np.ndarray | None = None
-        self.mechanism_data: np.ndarray | None = None
-        self.ports: list[Port] | None = None
-        self._ensure_data_loaded()
-
-    def _ensure_data_loaded(self) -> None:
-        self._load_geographic_data()
-        self._load_static_files()
-
-    def _load_geographic_data(self) -> None:
-        try:
-            pacifico_path = self.model_dir / "pacifico.mat"
-            pacifico = loadmat(pacifico_path)
-
-            self.xa = pacifico["xa"].flatten()
-            self.ya = pacifico["ya"].flatten()
-            self.bathymetry = pacifico["A"]
-
-            # Model bathymetry uses 0..360 longitudes; inputs use -180..180.
-            self.vlon = self.xa - 360
-            self.vlat = self.ya
-            if self.vlat[0] > self.vlat[-1]:
-                self.vlat = self.vlat[::-1]
-                self.bathymetry = self.bathymetry[::-1, :]
-
-            self.bathy_interpolator = RegularGridInterpolator(
-                (self.vlat, self.vlon),
-                self.bathymetry,
-                bounds_error=False,
-                fill_value=None,
-            )
-
-            maper1_path = self.model_dir / "maper1.mat"
-            self.maper1 = loadmat(maper1_path)["A"]
-        except Exception as e:
-            logger.exception("Failed to load bathymetric data")
-            raise RuntimeError("Bathymetric data initialization failed") from e
-
-    def _load_static_files(self) -> None:
-        try:
-            mech_path = self.model_dir / "mecfoc.dat"
-            self.mechanism_data = np.loadtxt(mech_path)
-            self.ports = load_ports()
-        except Exception as e:
-            logger.exception("Failed to load static files")
-            raise RuntimeError("Static file initialization failed") from e
+        pacifico = loadmat(self.model_dir / "pacifico.mat")
+        # Model bathymetry uses 0..360 longitudes; inputs use -180..180.
+        lon = pacifico["xa"].flatten() - 360
+        lat = pacifico["ya"].flatten()
+        depth = pacifico["A"]
+        if lat[0] > lat[-1]:
+            lat = lat[::-1]
+            depth = depth[::-1, :]
+        self.bathy_interpolator = RegularGridInterpolator(
+            (lat, lon), depth, bounds_error=False, fill_value=None
+        )
+        self.coast = loadmat(self.model_dir / "maper1.mat")["A"][:, :2]
+        self.mechanism_data = np.loadtxt(self.model_dir / "mecfoc.dat")
+        self.stations = load_stations()
 
     def calculate_earthquake_parameters(
-        self, data: EarthquakeInput, output_dir: Path
+        self, data: EarthquakeInput
     ) -> CalculationResponse:
-        """Calculate source parameters and write hypo.dat for the simulation."""
-        try:
-            L, W = rupture_dimensions(data.Mw)  # km
-            M0, D = average_slip(data.Mw, L, W)  # N*m, m
-
-            if self.mechanism_data is None:
-                raise RuntimeError("Mechanism data not loaded")
-            azimuth, dip = nearest_focal_mechanism(
-                self.mechanism_data, data.lon0, data.lat0
-            )
-
-            rect_params, rect_corners = calculate_rectangle_parameters(
-                L, W, data.lon0, data.lat0, azimuth, dip
-            )
-
-            if self.maper1 is None:
-                raise RuntimeError("Coastal data not loaded")
-
-            distance_to_coast = calculate_distance_to_coast(
-                self.maper1[:, :2], data.lon0, data.lat0
-            )
-
-            if self.bathy_interpolator is None:
-                raise RuntimeError("Bathymetry interpolator not loaded")
-
-            h0 = float(self.bathy_interpolator((data.lat0, data.lon0)))
-
-            location = determine_epicenter_location(h0, distance_to_coast)
-            warning = determine_tsunami_warning(data.Mw, data.h, h0, distance_to_coast)
-
-            self._write_hypo_dat(data, output_dir)
-
-            return CalculationResponse(
-                length=L,
-                width=W,
-                dislocation=D,
-                seismic_moment=M0,
-                tsunami_warning=warning,
-                distance_to_coast=distance_to_coast,
-                azimuth=azimuth,
-                dip=dip,
-                epicenter_location=location,
-                rectangle_parameters=rect_params,
-                rectangle_corners=rect_corners,
-            )
-        except Exception as e:
-            logger.exception("Earthquake parameter calculation failed")
-            raise RuntimeError("Earthquake calculation error") from e
+        L, W = rupture_dimensions(data.Mw)  # km
+        M0, D = average_slip(data.Mw, L, W)  # N*m, m
+        azimuth, dip = nearest_focal_mechanism(
+            self.mechanism_data, data.lon0, data.lat0
+        )
+        rect_params, rect_corners = calculate_rectangle_parameters(
+            L, W, data.lon0, data.lat0, azimuth, dip
+        )
+        distance_to_coast = calculate_distance_to_coast(
+            self.coast, data.lon0, data.lat0
+        )
+        h0 = float(self.bathy_interpolator((data.lat0, data.lon0)))
+        return CalculationResponse(
+            length=L,
+            width=W,
+            dislocation=D,
+            seismic_moment=M0,
+            tsunami_warning=determine_tsunami_warning(
+                data.Mw, data.h, h0, distance_to_coast
+            ),
+            distance_to_coast=distance_to_coast,
+            azimuth=azimuth,
+            dip=dip,
+            epicenter_location=determine_epicenter_location(h0, distance_to_coast),
+            rectangle_parameters=rect_params,
+            rectangle_corners=rect_corners,
+        )
 
     def calculate_tsunami_travel_times(
         self, data: EarthquakeInput
     ) -> TsunamiTravelResponse:
-        try:
-            if self.ports is None:
-                raise RuntimeError("Port data not loaded")
-            if data.hhmm is None:
-                raise RuntimeError("hhmm must be provided")
+        hhmm = cast(str, data.hhmm)
+        dia = cast(str, data.dia)
+        arrival_times: dict[str, str] = {}
+        distances: dict[str, float] = {}
+        time0 = float(hhmm[:2]) + float(hhmm[2:]) / 60  # Decimal hours
 
-            arrival_times: dict[str, str] = {}
-            distances: dict[str, float] = {}
-            time0 = float(data.hhmm[:2]) + float(data.hhmm[2:]) / 60  # Decimal hours
+        for station in self.stations:
+            try:
+                distance, travel_time = self._calculate_travel_time(
+                    data.lon0, data.lat0, station.lon, station.lat, time0
+                )
+                arrival_times[station.name] = format_arrival_time(travel_time, dia)
+                distances[station.name] = distance
+            except ValueError, IndexError:
+                continue
 
-            for port in self.ports:
-                try:
-                    distance, travel_time = self._calculate_travel_time(
-                        data.lon0,
-                        data.lat0,
-                        port.lon,
-                        port.lat,
-                        time0,
-                    )
-
-                    arrival_times[port.name] = format_arrival_time(
-                        travel_time, cast(str, data.dia)
-                    )
-                    distances[port.name] = distance
-                except ValueError, IndexError:
-                    continue
-
-            return TsunamiTravelResponse(
-                arrival_times=arrival_times,
-                distances=distances,
-                epicenter_info={
-                    "date": cast(str, data.dia),
-                    "time": data.hhmm,
-                    "latitude": f"{data.lat0:.2f}",
-                    "longitude": f"{data.lon0:.2f}",
-                    "depth": f"{data.h:.0f}",
-                    "magnitude": f"{data.Mw:.1f}",
-                },
-            )
-        except Exception as e:
-            logger.exception("Travel time calculation failed")
-            raise RuntimeError("Tsunami travel time error") from e
+        return TsunamiTravelResponse(
+            arrival_times=arrival_times,
+            distances=distances,
+            epicenter_info={
+                "date": dia,
+                "time": hhmm,
+                "latitude": f"{data.lat0:.2f}",
+                "longitude": f"{data.lon0:.2f}",
+                "depth": f"{data.h:.0f}",
+                "magnitude": f"{data.Mw:.1f}",
+            },
+        )
 
     def _calculate_travel_time(
         self, lon0: float, lat0: float, port_lon: float, port_lat: float, time0: float
@@ -349,10 +254,6 @@ class TsunamiCalculator:
             # The interpolator takes (lat, lon), while path points are (lon, lat).
             path_points = np.array([lon0, lat0]) + indices * delta * vu
             bath_points = path_points[:, [1, 0]]
-
-            if self.bathy_interpolator is None:
-                raise RuntimeError("Bathymetry interpolator not loaded")
-
             h = np.abs(self.bathy_interpolator(bath_points))
             v = np.sqrt(STANDARD_GRAVITY_M_PER_S2 * h) * 3.6  # Velocity in km/h
 
@@ -372,23 +273,3 @@ class TsunamiCalculator:
                 travel_time = distance / 690 + 0.2
 
         return distance, travel_time + time0
-
-    def _write_hypo_dat(self, data: EarthquakeInput, output_dir: Path) -> None:
-        try:
-            output_dir.mkdir(parents=True, exist_ok=True)
-            hypo_path = output_dir / "hypo.dat"
-            with hypo_path.open("w") as f:
-                f.write(
-                    "\n".join(
-                        [
-                            data.hhmm or "0000",
-                            f"{data.lon0:.2f}",
-                            f"{data.lat0:.2f}",
-                            f"{data.h:.0f}",
-                            f"{data.Mw:.1f}",
-                        ]
-                    )
-                )
-        except Exception as e:
-            logger.exception("Failed to write hypo.dat")
-            raise RuntimeError("Hypo.dat creation failed") from e

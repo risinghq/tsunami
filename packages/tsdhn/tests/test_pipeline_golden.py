@@ -67,17 +67,6 @@ def test_simulation_produces_expected_outputs(
     }
 
 
-def test_pfalla_inp_fingerprint(golden_result: SimulationResult) -> None:
-    fp = _fingerprint_text(golden_result.outputs.root / "pfalla.inp")
-    # The Python port writes one line. The Fortran reader accepts
-    # whitespace-separated fields.
-    assert fp["line_count"] == 1
-    assert fp["value_count"] == 9
-    assert fp["min"] == pytest.approx(8.0, rel=REL_TOL)
-    assert fp["max"] == pytest.approx(575440.2, rel=REL_TOL)
-    assert fp["mean"] == pytest.approx(80605.53208444444, rel=REL_TOL)
-
-
 def test_green_dat_fingerprint(golden_result: SimulationResult) -> None:
     fp = _fingerprint_text(golden_result.outputs.root / "zfolder" / "green.dat")
     assert fp["line_count"] == 1681

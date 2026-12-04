@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -12,7 +13,8 @@ from tsdhn.constants import (
     STANDARD_GRAVITY_M_PER_S2,
     TSUNAMI_SOLVER_EARTH_RADIUS_M,
 )
-from tsdhn.pipeline_version import PIPELINE_VERSION
+from tsdhn.fault_plane import Window
+from tsdhn.fixed_width import rounded_float32
 from tsdhn.utils.file_utils import atomic_write
 
 logger = logging.getLogger(__name__)
@@ -42,11 +44,6 @@ _GG = np.float32(STANDARD_GRAVITY_M_PER_S2)
 _FLUSH = np.float32(1.0e-5)
 
 
-def _read_xyo_dat(path: Path) -> tuple[int, int, int, int]:
-    ids, ide, jds, jde = path.read_text().split()
-    return int(float(ids)), int(float(ide)), int(float(jds)), int(float(jde))
-
-
 def _read_tidal_dat(path: Path) -> tuple[np.ndarray, np.ndarray]:
     # The solver uses gauge indices. Gauge names are metadata only.
     ip = np.empty(NG, dtype=np.int64)
@@ -66,18 +63,6 @@ def _read_grid_a(path: Path) -> np.ndarray:
         raise ValueError(f"Unexpected grid_a.grd shape: {grid.shape}")
     grid[(grid > 0.0) & (grid < 10.0)] = np.float32(10.0)
     return grid
-
-
-def _read_deform_a(path: Path, ids: int, ide: int, jds: int, jde: int) -> np.ndarray:
-    values = np.array(path.read_text().split(), dtype=np.float32)
-    rows = ide - ids + 1
-    cols = jde - jds + 1
-    if values.size != rows * cols:
-        raise ValueError(
-            f"Unexpected deform_a.grd size: {values.size} values, "
-            f"expected {rows}x{cols} for window {ids}:{ide},{jds}:{jde}"
-        )
-    return values.reshape(rows, cols)
 
 
 def _hmn(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -228,174 +213,151 @@ def _mmnt(
                 n2[i, j] = zero
 
 
-def _write_green_dat(path: Path, rows: list[tuple[float, np.ndarray]]) -> None:
-    # Reports read the legacy fixed-width gauge format.
-    with atomic_write(path) as tmp_path, tmp_path.open("w") as handle:
-        for minutes, gauges in rows:
-            handle.write(
-                f"{minutes:7.1f}" + "".join(f"{z:7.3f}" for z in gauges) + "\n"
-            )
+@dataclass(frozen=True)
+class Propagation:
+    """What the propagation leaves for the reports."""
+
+    # Maximum height per cell over the sampled steps, float32, (IA, JA).
+    zmax: np.ndarray
+    # The sampling time of each gauge row, in whole minutes.
+    minutes: np.ndarray
+    # Sea level at each gauge, float64, (len(minutes), NG).
+    gauges: np.ndarray
 
 
-def _write_zmax_a(path: Path, zmxa: np.ndarray) -> None:
-    # Reports read the legacy fixed-width maximum-height grid.
-    with atomic_write(path) as tmp_path:
-        np.savetxt(tmp_path, zmxa, fmt="%8.3f", delimiter="")
-
-
-# Checkpoints contain every time level needed to resume after a worker restart.
+# Bump when the solver changes, so an old checkpoint is not resumed.
+_SOLVER_VERSION = 1
 _CHECKPOINT_INTERVAL = 2000
 
 
-def _checkpoint_path(working_dir: Path) -> Path:
-    return working_dir / "zfolder" / "_checkpoint.npz"
+@dataclass
+class _State:
+    """Every time level needed to resume after a worker restart."""
+
+    k: int  # the last completed step
+    z1: np.ndarray
+    z2: np.ndarray
+    m1: np.ndarray
+    m2: np.ndarray
+    n1: np.ndarray
+    n2: np.ndarray
+    zmax: np.ndarray
+    gauges: list[np.ndarray]
+
+    @classmethod
+    def initial(cls, window: Window, uplift: np.ndarray) -> _State:
+        def zeros() -> np.ndarray:
+            return np.zeros((IA, JA), dtype=np.float32)
+
+        # The first Fortran row and column remain outside the interior update.
+        z1 = zeros()
+        z1[window.slices] = uplift
+        return cls(0, z1, zeros(), zeros(), zeros(), zeros(), zeros(), zeros(), [])
+
+    def save(self, path: Path) -> None:
+        gauges = np.stack(self.gauges) if self.gauges else np.empty((0, NG), np.float32)
+        with atomic_write(path) as tmp_path, tmp_path.open("wb") as handle:
+            np.savez(
+                handle,
+                version=np.int64(_SOLVER_VERSION),
+                k=np.int64(self.k),
+                z1=self.z1,
+                z2=self.z2,
+                m1=self.m1,
+                m2=self.m2,
+                n1=self.n1,
+                n2=self.n2,
+                zmax=self.zmax,
+                gauges=gauges,
+            )
+
+    @classmethod
+    def load(cls, path: Path) -> _State | None:
+        if not path.is_file():
+            return None
+        try:
+            with np.load(path) as data:
+                if int(data["version"]) != _SOLVER_VERSION:
+                    raise ValueError("checkpoint predates a solver change")
+                state = cls(
+                    k=int(data["k"]),
+                    z1=data["z1"],
+                    z2=data["z2"],
+                    m1=data["m1"],
+                    m2=data["m2"],
+                    n1=data["n1"],
+                    n2=data["n2"],
+                    zmax=data["zmax"],
+                    gauges=list(data["gauges"]),
+                )
+                gauge_shape = data["gauges"].shape
+            fields = (state.z1, state.z2, state.m1, state.m2, state.n1, state.n2)
+            for array in (*fields, state.zmax):
+                if array.shape != (IA, JA) or array.dtype != np.float32:
+                    raise ValueError("checkpoint array shape or dtype mismatch")
+            if not 0 <= state.k <= KE:
+                raise ValueError("checkpoint step index out of range")
+            if gauge_shape != (_samples_through(state.k), NG):
+                raise ValueError("checkpoint gauge rows do not match its step")
+        except Exception:
+            logger.warning("tsunami checkpoint %s is unusable, starting over", path)
+            return None
+        return state
 
 
-def _write_checkpoint(
-    path: Path,
-    k: int,
-    z1: np.ndarray,
-    z2: np.ndarray,
-    m1: np.ndarray,
-    m2: np.ndarray,
-    n1: np.ndarray,
-    n2: np.ndarray,
-    zmxa: np.ndarray,
-    gauge_rows: list[tuple[float, np.ndarray]],
-) -> None:
-    gauge_minutes = np.array([minutes for minutes, _ in gauge_rows], dtype=np.float64)
-    gauge_values = (
-        np.stack([gauges for _, gauges in gauge_rows])
-        if gauge_rows
-        else np.empty((0, 0), dtype=np.float32)
-    )
-    with atomic_write(path) as tmp_path, tmp_path.open("wb") as handle:
-        np.savez(
-            handle,
-            pipeline_version=np.int64(PIPELINE_VERSION),
-            k=np.int64(k),
-            z1=z1,
-            z2=z2,
-            m1=m1,
-            m2=m2,
-            n1=n1,
-            n2=n2,
-            zmxa=zmxa,
-            gauge_minutes=gauge_minutes,
-            gauge_values=gauge_values,
-        )
+def _samples_through(k: int) -> int:
+    """How many gauge rows steps 1..k record."""
+    return 0 if k == 0 else (k - 1) // KD + 1
 
 
-type _TsunamiState = tuple[
-    int,  # k, the last fully-completed step
-    np.ndarray,  # z1
-    np.ndarray,  # z2
-    np.ndarray,  # m1
-    np.ndarray,  # m2
-    np.ndarray,  # n1
-    np.ndarray,  # n2
-    np.ndarray,  # zmxa
-    list[tuple[float, np.ndarray]],  # gauge_rows
-]
+def propagate(
+    window: Window, uplift: np.ndarray, model_dir: Path, checkpoint: Path
+) -> Propagation:
+    """Propagate `uplift`, placed at `window`, for KE steps of _DT seconds.
 
-
-def _read_checkpoint(
-    path: Path, *, ia: int, ja: int, n_gauges: int
-) -> _TsunamiState | None:
-    if not path.is_file():
-        return None
-    try:
-        with np.load(path) as data:
-            if int(data["pipeline_version"]) != PIPELINE_VERSION:
-                raise ValueError("checkpoint predates a pipeline version bump")
-            k = int(data["k"])
-            z1, z2 = data["z1"], data["z2"]
-            m1, m2 = data["m1"], data["m2"]
-            n1, n2 = data["n1"], data["n2"]
-            zmxa = data["zmxa"]
-            gauge_minutes = data["gauge_minutes"]
-            gauge_values = data["gauge_values"]
-
-        for array in (z1, z2, m1, m2, n1, n2, zmxa):
-            if array.shape != (ia, ja) or array.dtype != np.float32:
-                raise ValueError("checkpoint array shape/dtype mismatch")
-        if gauge_values.shape[0] and gauge_values.shape[1] != n_gauges:
-            raise ValueError("checkpoint gauge count mismatch")
-        if not (0 <= k <= KE):
-            raise ValueError("checkpoint step index out of range")
-        gauge_rows = list(zip(gauge_minutes.tolist(), gauge_values, strict=True))
-    except Exception:
-        logger.warning(
-            "tsunami checkpoint at %s is unusable, starting from step 0", path
-        )
-        return None
-
-    return k, z1, z2, m1, m2, n1, n2, zmxa, gauge_rows
-
-
-def run_tsunami(working_dir: Path, model_dir: Path) -> None:
-    """Run the tsunami step and write the gauge and maximum-height grids."""
-    zfolder = working_dir / "zfolder"
-    zfolder.mkdir(exist_ok=True)
-
-    ids, ide, jds, jde = _read_xyo_dat(working_dir / "xyo.dat")
+    The state is saved to `checkpoint` every _CHECKPOINT_INTERVAL steps, and a
+    run that finds one there resumes from it. A finished run deletes it.
+    """
     ip, jp = _read_tidal_dat(model_dir / "tidal.dat")
     h = _read_grid_a(model_dir / "bathy" / "grid_a.grd")
-
     hm, hn = _hmn(h)
     rx, cj, xx, yy = _prelim(hm, hn)
 
-    checkpoint_path = _checkpoint_path(working_dir)
-    checkpoint = _read_checkpoint(checkpoint_path, ia=IA, ja=JA, n_gauges=len(ip))
-
-    if checkpoint is not None:
-        start_k, z1, z2, m1, m2, n1, n2, zmxa, gauge_rows = checkpoint
-        logger.info("resuming tsunami run from step %d of %d", start_k, KE)
+    s = _State.load(checkpoint)
+    if s is None:
+        s = _State.initial(window, uplift)
     else:
-        start_k = 0
-        # The first Fortran row and column remain outside the interior update.
-        z1 = np.zeros((IA, JA), dtype=np.float32)
-        z2 = np.zeros((IA, JA), dtype=np.float32)
-        m1 = np.zeros((IA, JA), dtype=np.float32)
-        m2 = np.zeros((IA, JA), dtype=np.float32)
-        n1 = np.zeros((IA, JA), dtype=np.float32)
-        n2 = np.zeros((IA, JA), dtype=np.float32)
-        zmxa = np.zeros((IA, JA), dtype=np.float32)
-
-        # Deformation occupies only the one-based window written by fault_plane.
-        z1[ids - 1 : ide, jds - 1 : jde] = _read_deform_a(
-            working_dir / "deform_a.grd", ids, ide, jds, jde
-        )
-
-        gauge_rows = []
+        logger.info("resuming tsunami run from step %d of %d", s.k, KE)
 
     gauge_i = ip - 1
     gauge_j = jp - 1
-
-    for k in range(start_k + 1, KE + 1):
+    for k in range(s.k + 1, KE + 1):
         kk = k - 1
         if k % 1000 == 0:
             logger.info("tsunami step %d of %d", k, KE)
 
-        _mass(z1, z2, m1, n1, h, rx, cj)
-        _bout(z2, m1, n1, h)
-        _mmnt(z2, m1, m2, n1, n2, h, xx, yy)
+        _mass(s.z1, s.z2, s.m1, s.n1, h, rx, cj)
+        _bout(s.z2, s.m1, s.n1, h)
+        _mmnt(s.z2, s.m1, s.m2, s.n1, s.n2, h, xx, yy)
 
-        # The maximum grid is sampled with gauges, not at every solver step.
+        # The maximum grid is sampled with the gauges, not at every step.
         if kk % KD == 0:
-            gauge_rows.append((kk * float(_DT) / 60.0, z2[gauge_i, gauge_j].copy()))
-            np.maximum(zmxa, z2, out=zmxa)
+            s.gauges.append(s.z2[gauge_i, gauge_j].copy())
+            np.maximum(s.zmax, s.z2, out=s.zmax)
 
         # Boundary radiation has already read the previous momentum buffers.
-        z1, z2 = z2, z1
-        m1, m2 = m2, m1
-        n1, n2 = n2, n1
+        s.z1, s.z2 = s.z2, s.z1
+        s.m1, s.m2 = s.m2, s.m1
+        s.n1, s.n2 = s.n2, s.n1
+        s.k = k
 
         if k % _CHECKPOINT_INTERVAL == 0:
-            _write_checkpoint(
-                checkpoint_path, k, z1, z2, m1, m2, n1, n2, zmxa, gauge_rows
-            )
+            s.save(checkpoint)
 
-    _write_green_dat(zfolder / "green.dat", gauge_rows)
-    _write_zmax_a(zfolder / "zmax_a.grd", zmxa)
-    checkpoint_path.unlink(missing_ok=True)
+    checkpoint.unlink(missing_ok=True)
+    samples = np.arange(len(s.gauges), dtype=np.float64)
+    return Propagation(
+        zmax=rounded_float32(s.zmax, 3).astype(np.float32),
+        minutes=samples * KD * float(_DT) / 60.0,
+        gauges=rounded_float32(np.stack(s.gauges), 3),
+    )

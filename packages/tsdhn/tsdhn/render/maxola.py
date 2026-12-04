@@ -1,15 +1,13 @@
 import logging
-from dataclasses import dataclass
-from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import yaml
 
 from tsdhn.constants import MAXOLA_GRID_KILOMETERS_PER_DEGREE
 from tsdhn.render import tidemap
-from tsdhn.render.meca import read_meca_spec
+from tsdhn.render.meca import MecaSpec
+from tsdhn.stations import Station, load_stations
 
 logger = logging.getLogger(__name__)
 
@@ -31,94 +29,28 @@ BLACK_PEN = {"width_pt": 0.5, "color": "#000000"}
 BOLD_10 = {"size_pt": 10, "bold": True, "color": "#000000"}
 
 
-@dataclass(frozen=True)
-class GridConfig:
-    ncols: int = 2461
-    nrows: int = 2056
-    dx: float = 7412.9951096
-    xllcorner: float = 128.02777778
-    yllcorner: float = -76.00555556
-    cellsize: float = dx / 1000.0 / MAXOLA_GRID_KILOMETERS_PER_DEGREE
-
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "cellsize",
-            self.dx / 1000.0 / MAXOLA_GRID_KILOMETERS_PER_DEGREE,
-        )
-
-    @property
-    def edges(self) -> tuple[float, float, float, float]:
-        """West, east, south and north edges of the outer cells."""
-        return (
-            self.xllcorner,
-            self.xllcorner + self.ncols * self.cellsize,
-            self.yllcorner,
-            self.yllcorner + self.nrows * self.cellsize,
-        )
-
-    @property
-    def centres(self) -> tuple[float, float, float, float]:
-        """West, east, south and north centres of the outer cells."""
-        west, east, south, north = self.edges
-        half = self.cellsize / 2
-        return (west + half, east - half, south + half, north - half)
+# The legacy map places the solver's 240 arc-second cells from this south-west
+# corner, with a cell of 7412.9951096 m at 111.1994 km per degree.
+WEST_EDGE = 128.02777778
+SOUTH_EDGE = -76.00555556
+CELL_DEGREES = 7412.9951096 / 1000.0 / MAXOLA_GRID_KILOMETERS_PER_DEGREE
 
 
-@dataclass(frozen=True)
-class TidalStation:
-    lon: float
-    lat: float
-    code: str
-    name: str
-    active: bool = True
+def cell_centres(shape: tuple[int, ...]) -> tuple[float, float, float, float]:
+    """West, east, south and north centres of a map grid of `shape`."""
+    nrows, ncols = shape
+    half = CELL_DEGREES / 2
+    return (
+        WEST_EDGE + half,
+        WEST_EDGE + ncols * CELL_DEGREES - half,
+        SOUTH_EDGE + half,
+        SOUTH_EDGE + nrows * CELL_DEGREES - half,
+    )
 
 
-def load_stations() -> list[TidalStation]:
-    stations_path = files("tsdhn.data").joinpath("stations.yml")
-    logger.info("Loading stations configuration: %s", stations_path)
-    try:
-        with stations_path.open("r", encoding="utf-8") as f:
-            data = yaml.safe_load(f)
-
-        if not data or "stations" not in data:
-            raise ValueError("Invalid stations configuration: 'stations' key missing")
-
-        return [TidalStation(**station) for station in data["stations"]]
-
-    except (yaml.YAMLError, TypeError, KeyError) as e:
-        logger.error(f"Failed to parse stations configuration: {e!s}")
-        raise ValueError(f"Invalid stations configuration: {e!s}") from e
-
-
-def process_grid(work_dir: Path, grid_config: GridConfig) -> np.ndarray:
-    """The normalised maximum heights, north row first."""
-    grid_path = work_dir / "zfolder" / "zmax_a.grd"
-
-    if not grid_path.exists():
-        logger.error("Grid file missing: %s", grid_path)
-        raise FileNotFoundError(f"Grid file not found: {grid_path}")
-
-    try:
-        values = np.loadtxt(grid_path, dtype=np.float32)
-        return normalize_max_height_grid(reshape_model_grid(values, grid_config))
-
-    except (ValueError, OSError) as e:
-        logger.error("Grid processing failed: %s", e)
-        raise RuntimeError("Grid processing error") from e
-
-
-def reshape_model_grid(values: np.ndarray, grid_config: GridConfig) -> np.ndarray:
-    expected_size = grid_config.ncols * grid_config.nrows
-    if values.size != expected_size:
-        raise ValueError(
-            "Unexpected zmax_a.grd size: "
-            f"expected {expected_size} values from "
-            f"{grid_config.ncols}x{grid_config.nrows} grid, got {values.size}"
-        )
-
-    model_grid = values.reshape((grid_config.ncols, grid_config.nrows), order="F")
-    return np.flipud(model_grid.T)
+def map_grid(zmax: np.ndarray) -> np.ndarray:
+    """The solver's (lon, lat) maximum heights as a map grid, north row first."""
+    return normalize_max_height_grid(np.flipud(zmax.T))
 
 
 def normalize_max_height_grid(max_height_grid: np.ndarray) -> np.ndarray:
@@ -139,7 +71,7 @@ def normalize_max_height_grid(max_height_grid: np.ndarray) -> np.ndarray:
     )
 
 
-def station_layer(stations: list[TidalStation]) -> dict[str, Any] | None:
+def station_layer(stations: list[Station]) -> dict[str, Any] | None:
     active = [s for s in stations if s.active]
     if not active:
         logger.warning("No active tidal stations found")
@@ -162,12 +94,7 @@ def station_layer(stations: list[TidalStation]) -> dict[str, Any] | None:
     }
 
 
-def build_spec(
-    grid_config: GridConfig,
-    grid_path: str,
-    stations: list[TidalStation],
-    meca: dict[str, Any] | None,
-) -> tidemap.Spec:
+def build_spec(grid_path: str, stations: list[Station], meca: MecaSpec) -> tidemap.Spec:
     """The maximum-height map over the grid at `grid_path`, showing the
     hemisphere about the Pacific centre as GMT draws -JA over this grid."""
     layers: list[dict[str, Any]] = [
@@ -189,8 +116,7 @@ def build_spec(
     markers = station_layer(stations)
     if markers is not None:
         layers.append(markers)
-    if meca is not None:
-        layers.append(tidemap.beachball(meca, MECA_SCALE_MM, "#0000ff"))
+    layers.append(tidemap.beachball(meca, MECA_SCALE_MM, "#0000ff"))
     lon, lat = CENTRE
     layers += [
         {
@@ -215,17 +141,10 @@ def build_spec(
     }
 
 
-def read_meca(work_dir: Path) -> dict[str, Any] | None:
-    meca_file = work_dir / "meca.dat"
-    if not meca_file.exists():
-        return None
-    return dict(read_meca_spec(meca_file))
-
-
-def generate_maxola_plot(work_dir: Path) -> None:
-    grid_config = GridConfig()
-    heights = process_grid(work_dir, grid_config)
-    tidemap.write_grid(work_dir / "maxola", heights, grid_config.centres, "m")
-    spec = build_spec(grid_config, "maxola", load_stations(), read_meca(work_dir))
+def generate_maxola_plot(work_dir: Path, zmax: np.ndarray, meca: MecaSpec) -> None:
+    """Draw `maxola.pdf` from the solver's maximum heights."""
+    heights = map_grid(zmax)
+    tidemap.write_grid(work_dir / "maxola", heights, cell_centres(heights.shape), "m")
+    spec = build_spec("maxola", load_stations(), meca)
     tidemap.render(spec, work_dir / "maxola.map.json", work_dir / "maxola.pdf")
     logger.info("Tsunami visualization created: %s", work_dir / "maxola.pdf")

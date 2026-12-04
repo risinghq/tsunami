@@ -1,6 +1,5 @@
 import logging
 import os
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -172,8 +171,7 @@ def calc(
         model_version=model_version,
     )
     calculator = TsunamiCalculator(runtime.model_dir)
-    with tempfile.TemporaryDirectory() as tmp:
-        calculation = calculator.calculate_earthquake_parameters(data, Path(tmp))
+    calculation = calculator.calculate_earthquake_parameters(data)
     travel = calculator.calculate_tsunami_travel_times(data)
 
     console.print(_calculation_table(calculation.model_dump()))

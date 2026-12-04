@@ -42,9 +42,7 @@ class _Calculator:
     def __init__(self, _model_dir: Path) -> None:
         pass
 
-    def calculate_earthquake_parameters(
-        self, _data: object, _output_dir: Path
-    ) -> CalculationResponse:
+    def calculate_earthquake_parameters(self, _data: object) -> CalculationResponse:
         return CALCULATION
 
     def calculate_tsunami_travel_times(self, _data: object) -> TsunamiTravelResponse:

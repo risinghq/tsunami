@@ -2,11 +2,9 @@ import asyncio
 import contextlib
 import json
 import logging
-import tempfile
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from functools import lru_cache, partial
-from pathlib import Path
 from typing import Any
 
 import anyio
@@ -101,10 +99,7 @@ async def create_calculation(data: EarthquakeInput) -> CalculationPreview:
     calculator = get_calculator()
 
     def compute() -> CalculationPreview:
-        # The calculation writes hypo.dat. A temporary directory keeps a preview
-        # from touching any job workspace.
-        with tempfile.TemporaryDirectory() as tmp:
-            calculation = calculator.calculate_earthquake_parameters(data, Path(tmp))
+        calculation = calculator.calculate_earthquake_parameters(data)
         travel_times = calculator.calculate_tsunami_travel_times(data)
         return CalculationPreview(calculation=calculation, travel_times=travel_times)
 

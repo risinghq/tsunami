@@ -1,6 +1,7 @@
-"""Pipeline sequencing and output collection behavior."""
+"""Model dispatch, progress and output collection."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from tsdhn.engine import (
     write_simulation_outputs,
 )
 from tsdhn.forecast import BATHYMETRY
-from tsdhn.pipeline.types import ProcessingStep
+from tsdhn.legacy import STAGES
 from tsdhn.runtime import RuntimeContext
 from tsunami.scenario import NODATA
 
@@ -47,7 +48,7 @@ class _FakeCalculator:
         self.model_dir = model_dir
 
     def calculate_earthquake_parameters(
-        self, data: EarthquakeInput, work_dir: Path
+        self, data: EarthquakeInput
     ) -> CalculationResponse:
         return CALCULATION
 
@@ -57,11 +58,16 @@ class _FakeCalculator:
         return TRAVEL_TIMES
 
 
-def _write_marker(name: str) -> ProcessingStep:
-    def runner(work_dir: Path, _model_dir: Path) -> None:
-        (work_dir / name).write_text("ok\n")
-
-    return ProcessingStep(name=name, outputs=(name,), runner=runner)
+def _fake_legacy(
+    data: EarthquakeInput,
+    model_dir: Path,
+    work_dir: Path,
+    on_stage: Callable[[str], None],
+) -> None:
+    for name in STAGES:
+        on_stage(name)
+    (work_dir / "maxola.pdf").write_bytes(b"%PDF-1.4")
+    (work_dir / "seen.json").write_text(json.dumps([str(work_dir), str(model_dir)]))
 
 
 @pytest.fixture
@@ -84,82 +90,60 @@ def fake_engine(
 
     monkeypatch.setattr(RuntimeContext, "resolve", classmethod(fake_resolve))
     monkeypatch.setattr("tsdhn.engine.TsunamiCalculator", _FakeCalculator)
+    monkeypatch.setattr("tsdhn.engine.run_legacy", _fake_legacy)
+    return SimulationEngine(), tmp_path
 
-    steps = (_write_marker("a.txt"), _write_marker("b.txt"))
-    return SimulationEngine(steps=steps), tmp_path
 
-
-def test_run_executes_steps_in_order_and_reports_progress(
+def test_run_reports_each_legacy_stage_in_order(
     fake_engine: tuple[SimulationEngine, Path],
 ) -> None:
     engine, tmp_path = fake_engine
-    work_dir = tmp_path / "work"
-    work_dir.mkdir()
-    events: list[str] = []
+    events: list[tuple[str, dict[str, Any]]] = []
 
-    def on_progress(message: str, details: dict[str, Any]) -> None:
-        events.append(message)
+    request = SimulationRequest(input=INPUT, work_dir=tmp_path / "work")
+    result = engine.run(request, on_progress=lambda m, d: events.append((m, d)))
 
-    request = SimulationRequest(input=INPUT, work_dir=work_dir)
-    result = engine.run(request, on_progress=on_progress)
-
-    assert (work_dir / "a.txt").is_file()
-    assert (work_dir / "b.txt").is_file()
     assert result.calculation == CALCULATION
     assert result.travel_times == TRAVEL_TIMES
-    assert events == [
+    assert "max_height_map" in result.outputs.by_name()
+    assert [m for m, _ in events] == [
         "Running earthquake calculations",
         "Earthquake calculations complete",
         "Calculating tsunami travel times",
         "Tsunami calculations complete",
-        "Processing a.txt",
-        "Processing b.txt",
+        *(f"Processing {name}" for name in STAGES),
         "Simulation completed successfully",
     ]
+    stages = [d for m, d in events if m.startswith("Processing ")]
+    assert stages[1] == {"step": "deform", "step_index": 2, "total_steps": 7}
 
 
-def test_run_skips_completed_steps_on_resume(
+def test_the_legacy_model_runs_in_the_job_directory_with_the_model_directory(
     fake_engine: tuple[SimulationEngine, Path],
 ) -> None:
     engine, tmp_path = fake_engine
     work_dir = tmp_path / "work"
-    work_dir.mkdir()
 
     engine.run(SimulationRequest(input=INPUT, work_dir=work_dir))
 
-    events: list[str] = []
-    request = SimulationRequest(input=INPUT, work_dir=work_dir, resume=True)
-    engine.run(request, on_progress=lambda message, details: events.append(message))
-
-    assert events == [
-        "Running earthquake calculations",
-        "Earthquake calculations complete",
-        "Calculating tsunami travel times",
-        "Tsunami calculations complete",
-        "Skipping completed step a.txt",
-        "Skipping completed step b.txt",
-        "Simulation completed successfully",
-    ]
+    seen = json.loads((work_dir / "seen.json").read_text())
+    assert seen == [str(work_dir), str(tmp_path / "model")]
 
 
-def test_each_step_runs_in_the_job_directory_with_the_model_directory(
+def test_only_a_resumed_run_keeps_the_job_directory(
     fake_engine: tuple[SimulationEngine, Path],
 ) -> None:
-    _, tmp_path = fake_engine
-    seen: list[tuple[Path, Path]] = []
-
-    def runner(work_dir: Path, model_dir: Path) -> None:
-        seen.append((work_dir, model_dir))
-        (work_dir / "out.txt").write_text("ok\n")
-
-    step = ProcessingStep(name="probe", outputs=("out.txt",), runner=runner)
+    engine, tmp_path = fake_engine
     work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    checkpoint = work_dir / "tsunami.checkpoint.npz"
+    checkpoint.write_bytes(b"state")
 
-    SimulationEngine(steps=(step,)).run(
-        SimulationRequest(input=INPUT, work_dir=work_dir)
-    )
+    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir, resume=True))
+    assert checkpoint.read_bytes() == b"state"
 
-    assert seen == [(work_dir, (tmp_path / "model"))]
+    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir))
+    assert not checkpoint.exists()
 
 
 def test_write_simulation_outputs_always_includes_json_and_csv(tmp_path: Path) -> None:
@@ -217,7 +201,7 @@ def _flat_pacific(path: Path) -> None:
         nc["z"] = np.full((lat.size, lon.size), -4000, dtype=np.int16)
 
 
-def test_a_forecast_runs_the_tsunami_package_instead_of_the_pipeline(
+def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
     fake_engine: tuple[SimulationEngine, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     engine, tmp_path = fake_engine
@@ -227,14 +211,16 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_pipeline(
         _FakeCalculator, "calculate_earthquake_parameters", lambda *a: thrust
     )
     work_dir = tmp_path / "work"
-    work_dir.mkdir()
-    events: list[str] = []
+    events: list[tuple[str, dict[str, Any]]] = []
 
     request = SimulationRequest(input=INPUT, work_dir=work_dir, model="forecast")
-    result = engine.run(request, on_progress=lambda m, d: events.append(m))
+    result = engine.run(request, on_progress=lambda m, d: events.append((m, d)))
 
-    assert not (work_dir / "a.txt").exists()
-    assert "Processing forecast" in events
+    assert not (work_dir / "seen.json").exists()
+    assert (
+        "Processing forecast",
+        {"step": "forecast", "step_index": 1, "total_steps": 1},
+    ) in events
     names = set(result.outputs.by_name())
     assert {"max_height_grid", "arrival_time_grid", "station_records"} <= names
     assert "max_height_map" not in names

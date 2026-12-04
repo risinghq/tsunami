@@ -61,16 +61,16 @@ The engine converts between degrees and distance with several different values.
 They are not one model of the Earth. Each row is a value the code uses today.
 Names are in `packages/tsdhn/tsdhn/constants.py` unless the row says otherwise.
 
-| Value                  | Name and location                                                                           | Used for                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `111.0` km per degree  | `FAULT_PLANE_KILOMETERS_PER_DEGREE`; `model/physical_constants.inc:3` has the same constant | `fault_plane.py` (`_grid_window`, `_recompute_depth`) and the fault origin `xo`, `yo` in `calculator.py`                           |
-| `6371.0` km            | `MEAN_EARTH_RADIUS_KM`, which gives `MEAN_EARTH_KILOMETERS_PER_DEGREE` (111.1949)           | `calculate_distance_to_coast` in `utils/geo.py`: coast distance from the degree distance                                           |
-| `6370.8` km            | `TSUNAMI_MODEL_EARTH_RADIUS_KM`; no counterpart in `model/`                                 | `TsunamiCalculator._calculate_travel_time` in `calculator.py`: spherical distance to each port                                     |
-| `6.37e6` m             | `TSUNAMI_SOLVER_EARTH_RADIUS_M`; `model/physical_constants.inc:2` has the same constant     | `tsunami.py` (`_RT`): the solver's step coefficients                                                                               |
-| `111.1994` km          | `MAXOLA_GRID_KILOMETERS_PER_DEGREE`                                                         | `GridConfig.cellsize` in `render/maxola.py`: `7412.9951096 / 1000 / 111.1994` = 0.066664 degrees, where the solver spacing is 1/15 |
-| `110` km per degree    | literal in `calculator.py` (`_calculate_travel_time`)                                       | Scales the path direction in the integrated arrival-time estimate                                                                  |
-| `7412.9951096` m       | `_DX` in `deform.py`; `GridConfig.dx` in `render/maxola.py`; `DX` at `model/def_oka.f:38`   | Grid spacing of the deformation grid and the maximum-height grid                                                                   |
-| `60 * 1853` m / degree | `NM_CONVERSION` in `calculator.py`                                                          | Converts fault-corner offsets to degrees in the displayed fault outline: sixty nautical miles of 1853 m                            |
+| Value                  | Name and location                                                                           | Used for                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `111.0` km per degree  | `FAULT_PLANE_KILOMETERS_PER_DEGREE`; `model/physical_constants.inc:3` has the same constant | `fault_plane.py` (`_window`, `_top_depth_m`) and the fault origin `xo`, `yo` in `calculator.py`                             |
+| `6371.0` km            | `MEAN_EARTH_RADIUS_KM`, which gives `MEAN_EARTH_KILOMETERS_PER_DEGREE` (111.1949)           | `calculate_distance_to_coast` in `utils/geo.py`: coast distance from the degree distance                                    |
+| `6370.8` km            | `TSUNAMI_MODEL_EARTH_RADIUS_KM`; no counterpart in `model/`                                 | `TsunamiCalculator._calculate_travel_time` in `calculator.py`: spherical distance to each port                              |
+| `6.37e6` m             | `TSUNAMI_SOLVER_EARTH_RADIUS_M`; `model/physical_constants.inc:2` has the same constant     | `tsunami.py` (`_RT`): the solver's step coefficients                                                                        |
+| `111.1994` km          | `MAXOLA_GRID_KILOMETERS_PER_DEGREE`                                                         | `CELL_DEGREES` in `render/maxola.py`: `7412.9951096 / 1000 / 111.1994` = 0.066664 degrees, where the solver spacing is 1/15 |
+| `110` km per degree    | literal in `calculator.py` (`_calculate_travel_time`)                                       | Scales the path direction in the integrated arrival-time estimate                                                           |
+| `7412.9951096` m       | `_DX` in `deform.py`; `CELL_DEGREES` in `render/maxola.py`; `DX` at `model/def_oka.f:38`    | Grid spacing of the deformation grid and the maximum-height grid                                                            |
+| `60 * 1853` m / degree | `NM_CONVERSION` in `calculator.py`                                                          | Converts fault-corner offsets to degrees in the displayed fault outline: sixty nautical miles of 1853 m                     |
 
 The code and the Fortran sources record no origin for these values. Two
 differences stand out. `MAXOLA_GRID_KILOMETERS_PER_DEGREE` differs from the
@@ -79,17 +79,22 @@ solver spacing, and the code does not say why. `model/deform.for:34` computes
 
 ## Fault plane and deformation
 
-The fault-plane stage reads `hypo.dat`, calculates dimensions and slip, selects
-strike and dip, snaps the origin to the bathymetry axes, and writes the
-deformation inputs. It truncates geographic window bounds before selecting the
+The fault-plane stage takes the input as `hypo.dat` held it, calculates
+dimensions and slip, selects strike and dip, and snaps the origin to the
+bathymetry axes. It truncates geographic window bounds before selecting the
 nearest grid cell. It uses a 1.4 window multiplier for magnitudes above 8 and
 2.8 otherwise.
 
 `deform.py` follows the Okada-based `model/def_oka.f` calculation for one
 rectangular segment. Inputs use meters and degrees. The grid spacing is
 `7412.9951096 m` on both axes. The arrays are float32, and singular branches use
-an epsilon of `1e-8`. The exact `deform_a.grd` field layout is documented in
-[`pipeline.md`](pipeline.md), alongside the other stage-file formats.
+an epsilon of `1e-8`.
+
+Each stage hands its results to the next in memory, rounded to the decimals the
+old stage file printed. The rounding is exact, so every stage computes on the
+numbers the Fortran and MATLAB stages read.
+[Pipeline](pipeline.md#rounding-between-stages) lists the rounding of each
+value.
 
 ### Legacy substitutions
 
@@ -98,7 +103,7 @@ Fortran programs, and the Python code reproduces them.
 
 | Rule                                                            | Fortran                                                      | Python                                                                | Effect                                                                                                               |
 | --------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| A negative upper-edge depth becomes 5000 m                      | `model/fault_plane.f90:108-110`                              | `_recompute_depth` in `fault_plane.py`                                | A fault whose upper edge would lie above the surface is placed at 5 km depth. The computed depth is discarded.       |
+| A negative upper-edge depth becomes 5000 m                      | `model/fault_plane.f90:108-110`                              | `_top_depth_m` in `fault_plane.py`                                    | A fault whose upper edge would lie above the surface is placed at 5 km depth. The computed depth is discarded.       |
 | Strike 0 or 360 degrees gets 0.001 degrees added                | `model/def_oka.f:77-78`                                      | `compute_deform_grid` in `deform.py`                                  | A strike of exactly 0 or 360 is computed as 0.001 or 360.001. The code comment says it avoids a singular transform.  |
 | A grid value with an absolute value of 20 m or more is set to 0 | `model/def_oka.f:150-153` (the Fortran also prints the cell) | `clip_anomalous_values` in `deform.py`, which logs a warning per call | The deformation grid never holds a vertical displacement of 20 m or more. The cell becomes 0, not a clamped maximum. |
 
@@ -155,8 +160,8 @@ thresholds (750 km, 1.4 and 3.0 hours) are empirical. Their origin is not
 recorded, and neither the code nor `model/` explains them.
 
 The origin time is added after these rules in decimal hours. The separate
-`ttt_inverso` stage computes the arrival-time grid used by `ttt.pdf` with
-`tsdhn-ttt`.
+`ttt_inverso` stage computes the arrival-time grid used by `ttt.pdf` in memory
+with `tsdhn-ttt`.
 
 ## Report transformations
 

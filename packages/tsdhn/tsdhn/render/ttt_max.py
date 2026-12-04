@@ -6,8 +6,7 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# The green.dat gauge columns, in order, with each station's fourth-root
-# report factor.
+# The solver's gauges, in order, with each station's fourth-root report factor.
 STATION_FACTORS: tuple[tuple[str, float], ...] = (
     ("La Cruz", (12.9 / 14.0) ** 0.25),
     ("Talara", (183.1 / 20.0) ** 0.25),
@@ -45,17 +44,14 @@ MAREOGRAM_SCALES: tuple[tuple[float, float, str], ...] = (
 )
 
 
-def process_tsunami_data(working_dir: Path) -> None:
-    """Plot the report stations of zfolder/green.dat as mareograma.svg."""
-    green_path = working_dir / "zfolder" / "green.dat"
-    try:
-        data = np.loadtxt(green_path, ndmin=2)
-    except OSError as e:
-        raise FileNotFoundError(f"Failed to read green.dat: {e}") from e
+def plot_mareogram(work_dir: Path, minutes: np.ndarray, gauges: np.ndarray) -> None:
+    """Plot the report stations' sea level as `mareograma.svg`.
 
-    hours = data[:, 0] / 60.0
+    `gauges` holds one column per station of STATION_FACTORS, in its order.
+    """
+    hours = minutes / 60.0
     factors = np.array([factor for _name, factor in STATION_FACTORS])
-    heights = data[:, 1 : len(STATION_FACTORS) + 1] * factors
+    heights = gauges * factors
     column = {name: i for i, (name, _factor) in enumerate(STATION_FACTORS)}
 
     largest = float(heights.max())
@@ -65,7 +61,7 @@ def process_tsunami_data(working_dir: Path) -> None:
         if largest <= limit
     )
     series = [(name, heights[:, column[name]]) for name in MAREOGRAM_STATIONS]
-    plot_mareograma(hours, series, working_dir / "mareograma.svg", scale, tick_type)
+    plot_mareograma(hours, series, work_dir / "mareograma.svg", scale, tick_type)
 
 
 def plot_mareograma(

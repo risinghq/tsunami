@@ -1,22 +1,25 @@
 """Compare the Python shallow-water solver with the compiled Fortran output.
 
 This test runs the full integration and is marked for explicit parity runs.
-The output files use fixed-width fields, so the readers below use their
-declared column widths. Tolerances account for output quantization and
-float32 rounding during the integration.
+The Fortran writes fixed-width files, so the readers below use their declared
+column widths; the Python propagation holds the same rounding in memory.
+Tolerances account for output quantization and float32 rounding during the
+integration.
 """
 
 import shutil
 import tempfile
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from tsdhn.deform import run_deform
-from tsdhn.fault_plane import run_fault_plane
-from tsdhn.tsunami import run_tsunami
+from tsdhn.deform import uplift
+from tsdhn.domain import EarthquakeInput
+from tsdhn.fault_plane import FaultPlane, Hypocentre, fault_plane
+from tsdhn.tsunami import propagate
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,
@@ -51,67 +54,44 @@ _READERS: dict[str, Callable[[Path], np.ndarray]] = {
 
 _CHECKPOINTS = ("zfolder/green.dat", "zfolder/zmax_a.grd")
 
-# Build each scenario's initial condition once and reuse it for both adapters.
-_chained: dict[str, Path] = {}
-
 
 def _read_checkpoint(path: Path) -> np.ndarray:
     return _READERS[path.name](path)
 
 
-def _write_hypo_dat(working_dir: Path, params: dict[str, Any]) -> None:
-    (working_dir / "hypo.dat").write_text(
-        "\n".join(
-            [
-                str(params["hhmm"]),
-                f"{params['lon0']:.2f}",
-                f"{params['lat0']:.2f}",
-                f"{params['h']:.0f}",
-                f"{params['Mw']:.1f}",
-            ]
-        )
-    )
+@cache
+def _source(
+    Mw: float, h: float, lat0: float, lon0: float, hhmm: str, dia: str
+) -> tuple[FaultPlane, np.ndarray]:
+    """Build each case's fault plane and uplift once for both adapters."""
+    data = EarthquakeInput(Mw=Mw, h=h, lat0=lat0, lon0=lon0, hhmm=hhmm, dia=dia)
+    plane = fault_plane(Hypocentre.of(data), MODEL_DIR)
+    return plane, uplift(plane)
 
 
-def _params_key(params: dict[str, Any]) -> str:
-    return repr(sorted(params.items()))
-
-
-def _chained_inputs(params: dict[str, Any]) -> Path:
-    """Return the shared fault-plane and deformation inputs for a case."""
-    key = _params_key(params)
-    if key not in _chained:
-        workspace = Path(tempfile.mkdtemp(prefix="tsdhn-parity-tsunami-chain-"))
-        _write_hypo_dat(workspace, params)
-        run_fault_plane(workspace, MODEL_DIR)
-        run_deform(workspace)
-        _chained[key] = workspace
-    return _chained[key]
-
-
-def _seed_tsunami_workspace(params: dict[str, Any], working_dir: Path) -> None:
-    chained = _chained_inputs(params)
+def _prepare(case: Case, working_dir: Path) -> None:
+    plane, sea_floor = _source(**case.params)
+    w = plane.window
     (working_dir / "bathy").mkdir(parents=True, exist_ok=True)
     (working_dir / "zfolder").mkdir(exist_ok=True)
     shutil.copy2(
         MODEL_DIR / "bathy" / "grid_a.grd", working_dir / "bathy" / "grid_a.grd"
     )
     shutil.copy2(MODEL_DIR / "tidal.dat", working_dir / "tidal.dat")
-    shutil.copy2(chained / "deform_a.grd", working_dir / "deform_a.grd")
-    shutil.copy2(chained / "xyo.dat", working_dir / "xyo.dat")
-
-
-def _prepare(case: Case, working_dir: Path) -> None:
-    _seed_tsunami_workspace(dict(case.params), working_dir)
+    # tsunami.f90 reads the uplift and its window in the formats deform.f90
+    # and fault_plane.f90 wrote them.
+    np.savetxt(working_dir / "deform_a.grd", sea_floor, fmt="%9.3f", delimiter="")
+    (working_dir / "xyo.dat").write_text(f"{w.ids} {w.ide} {w.jds} {w.jde}\n")
 
 
 def _run(on_checkpoint: OnCheckpoint, **kwargs: Any) -> None:
+    plane, sea_floor = _source(**kwargs)
     with tempfile.TemporaryDirectory(prefix="tsdhn-parity-tsunami-") as raw_dir:
-        working_dir = Path(raw_dir)
-        _seed_tsunami_workspace(kwargs, working_dir)
-        run_tsunami(working_dir, MODEL_DIR)
-        for name in _CHECKPOINTS:
-            on_checkpoint(name, _read_checkpoint(working_dir / name))
+        waves = propagate(
+            plane.window, sea_floor, MODEL_DIR, Path(raw_dir) / "checkpoint.npz"
+        )
+    on_checkpoint("zfolder/green.dat", np.column_stack([waves.minutes, waves.gauges]))
+    on_checkpoint("zfolder/zmax_a.grd", waves.zmax.astype(np.float64))
 
 
 LEGACY = FortranBinaryAdapter(

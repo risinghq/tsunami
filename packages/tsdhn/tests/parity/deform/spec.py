@@ -1,15 +1,17 @@
 """Compare the Python Okada port with the compiled Fortran output.
 
-Both sides write F9.3 grids, so the comparison reads the formatted files.
-The explicit tolerance accounts for float32 rounding and the 0.001 output
-quantization.
+The Fortran writes an F9.3 grid; the Python uplift holds the same millimetre
+rounding in memory. The explicit tolerance accounts for float32 rounding and
+the 0.001 output quantization.
 """
 
-import tempfile
 from pathlib import Path
 from typing import Any
 
-from tsdhn.deform import clip_anomalous_values, compute_deform_grid, write_deform_grid
+import numpy as np
+
+from tsdhn.deform import uplift
+from tsdhn.fault_plane import FaultPlane, Window
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,
@@ -83,11 +85,20 @@ LEGACY = FortranBinaryAdapter(
 
 
 def _run(on_checkpoint: OnCheckpoint, **kwargs: Any) -> None:
-    grid = clip_anomalous_values(compute_deform_grid(**kwargs))
-    with tempfile.TemporaryDirectory(prefix="tsdhn-parity-deform-") as raw_dir:
-        path = Path(raw_dir) / "deform_a.grd"
-        write_deform_grid(path, grid)
-        on_checkpoint("deform_a.grd", _READ_GRID(path))
+    p = kwargs
+    plane = FaultPlane(
+        i0=p["I0"],
+        j0=p["J0"],
+        slip_m=p["D0"],
+        length_m=p["L0"],
+        width_m=p["W0"],
+        strike=p["TH"],
+        dip=p["DL"],
+        rake=p["RD"],
+        top_depth_m=p["HH"],
+        window=Window(ids=p["IDS"], ide=p["IDE"], jds=p["JDS"], jde=p["JDE"]),
+    )
+    on_checkpoint("deform_a.grd", uplift(plane).astype(np.float64))
 
 
 SPEC = UnitSpec(

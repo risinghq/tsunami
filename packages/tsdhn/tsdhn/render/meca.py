@@ -1,37 +1,32 @@
-from pathlib import Path
 from typing import TypedDict
+
+from tsdhn.fault_plane import FaultPlane, Hypocentre
+from tsdhn.fixed_width import rounded
+from tsdhn.utils.geo import to_0_360
+
+__all__ = ["MecaSpec", "meca_spec"]
 
 
 class MecaSpec(TypedDict):
-    longitude: float
+    """The focal mechanism the maps draw, at the epicentre."""
+
+    longitude: float  # degrees, 0..360
     latitude: float
-    depth: float
+    depth: float  # km
     strike: float
     dip: float
     rake: float
     magnitude: float
-    plot_longitude: float
-    plot_latitude: float
-    event_name: str
 
 
-def read_meca_spec(meca_file: Path) -> MecaSpec:
-    with meca_file.open("r") as f:
-        line = f.readline().strip()
-    values = line.split()
-    if len(values) != 10:
-        raise ValueError(f"Meca file {meca_file} does not contain exactly 10 values.")
-
-    spec: MecaSpec = {
-        "longitude": float(values[0]),
-        "latitude": float(values[1]),
-        "depth": float(values[2]),
-        "strike": float(values[3]),
-        "dip": float(values[4]),
-        "rake": float(values[5]),
-        "magnitude": float(values[6]),
-        "plot_longitude": float(values[7]),
-        "plot_latitude": float(values[8]),
-        "event_name": f"s{values[9]}" if not values[9].startswith("s") else values[9],
+def meca_spec(source: Hypocentre, plane: FaultPlane) -> MecaSpec:
+    """The mechanism at two decimals, as `meca.dat` gave it to the maps."""
+    return {
+        "longitude": rounded(to_0_360(source.lon), 2),
+        "latitude": rounded(source.lat, 2),
+        "depth": rounded(source.depth_km, 2),
+        "strike": rounded(plane.strike, 2),
+        "dip": rounded(plane.dip, 2),
+        "rake": rounded(plane.rake, 2),
+        "magnitude": rounded(source.mw, 2),
     }
-    return spec

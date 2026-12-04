@@ -1,9 +1,8 @@
-from pathlib import Path
-
 import numpy as np
 import pytest
 
 import tsdhn.deform as deform_module
+from tsdhn.fault_plane import FaultPlane, Window
 
 
 def test_clip_anomalous_values_uses_greater_equal_threshold() -> None:
@@ -56,26 +55,6 @@ def test_ustrike_fz_handles_ret_singular() -> None:
     assert np.all(np.isfinite(fz))
 
 
-def _read_fixed_width_9(path: Path) -> np.ndarray:
-    # Independent reimplementation (not tsdhn_parity's reader) so this
-    # round-trip test doesn't share a bug with the code it's checking.
-    return np.array(
-        [
-            [float(line[i : i + 9]) for i in range(0, len(line), 9)]
-            for line in path.read_text().splitlines()
-        ]
-    )
-
-
-def test_write_deform_grid_round_trips_fixed_width_9(tmp_path: Path) -> None:
-    grid = np.array([[1.5, -0.001, 123.457], [0.02, -12.3, 0.0]], dtype=np.float32)
-    path = tmp_path / "deform_a.grd"
-    deform_module.write_deform_grid(path, grid)
-    read_back = _read_fixed_width_9(path)
-    assert read_back.shape == grid.shape
-    np.testing.assert_allclose(read_back, grid, atol=5e-4)
-
-
 def test_compute_deform_grid_alaska_1964_shape() -> None:
     grid = deform_module.compute_deform_grid(
         I0=1180,
@@ -120,23 +99,34 @@ def test_compute_deform_grid_accepts_a_zero_strike() -> None:
     assert np.all(np.isfinite(grid))
 
 
-def test_run_deform_reads_workspace_inputs_and_clips_output(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_uplift_clips_outliers_and_rounds_to_the_millimetre(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    (tmp_path / "pfalla.inp").write_text(
-        "1180 1987 11.96 575439.9 144543.9 247 8 90 1941.7\n",
-        encoding="utf-8",
+    plane = FaultPlane(
+        i0=1180,
+        j0=1987,
+        slip_m=11.96,
+        length_m=575439.9,
+        width_m=144543.9,
+        strike=247.0,
+        dip=8.0,
+        rake=90.0,
+        top_depth_m=1941.7,
+        window=Window(ids=1, ide=2, jds=1, jde=2),
     )
-    (tmp_path / "xyo.dat").write_text("1 2 1 2\n", encoding="utf-8")
-    monkeypatch.setattr(
-        deform_module,
-        "compute_deform_grid",
-        lambda **kwargs: np.array([[19.5, 20.0], [-20.0, -19.5]], dtype=np.float32),
-    )
+    seen: dict[str, float] = {}
 
-    deform_module.run_deform(tmp_path)
+    def fake_grid(**kwargs: float) -> np.ndarray:
+        seen.update(kwargs)
+        return np.array([[19.5004, 20.0], [-20.0, -0.0126]], dtype=np.float32)
 
-    np.testing.assert_allclose(
-        np.loadtxt(tmp_path / "deform_a.grd"),
-        [[19.5, 0.0], [0.0, -19.5]],
+    monkeypatch.setattr(deform_module, "compute_deform_grid", fake_grid)
+
+    result = deform_module.uplift(plane)
+
+    assert result.dtype == np.float32
+    np.testing.assert_array_equal(
+        result, np.array([[19.5, 0.0], [0.0, -0.013]], dtype=np.float32)
     )
+    assert (seen["IDS"], seen["IDE"], seen["JDS"], seen["JDE"]) == (1, 2, 1, 2)
+    assert (seen["I0"], seen["J0"], seen["HH"]) == (1180, 1987, 1941.7)
