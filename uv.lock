@@ -1375,15 +1375,15 @@ wheels = [
 
 [[package]]
 name = "tidemap"
-version = "0.2.0"
+version = "0.2.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/36/d9/696671b3d319865b8d6c94ca9a74205131928aa26f962536ea71e408e07e/tidemap-0.2.0.tar.gz", hash = "sha256:396906b75eb8bf81fc10458f782299d88163224e7ada389a3ee2c427563da11e", size = 2329485, upload-time = "2026-12-04T10:59:13.268Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/63/8eccd5ca0936c04fae7e56a88ab8bb5415c94df023309bbddb6a4ada12d5/tidemap-0.2.1.tar.gz", hash = "sha256:bb7906760a821d5eb93a7c48fe5be9f6f5478dc4e3a7bb00fcb80a21ca83bcc0", size = 2330420, upload-time = "2026-12-04T14:26:55.651Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/a4/bf8d1ffbcba6a4d39371f02b6703a8234a343b93194734b20627866f745c/tidemap-0.2.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:6d43c3d01249cd46819952d77c970fb08644e923243632e0b02dae8036aabd05", size = 4562742, upload-time = "2026-12-04T10:59:05.417Z" },
-    { url = "https://files.pythonhosted.org/packages/3e/81/5ffe8d3bcc788e9ed75dd34c1955e3decbe8b7cf90de60e96238457134fe/tidemap-0.2.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:c9b175423df3a0119c06350b80032f262ed032021543d57de51045650cd47a27", size = 4472606, upload-time = "2026-12-04T10:59:07.159Z" },
-    { url = "https://files.pythonhosted.org/packages/5c/2f/d3cea0da99c043ed4f71b232f77277caeecd73c3fea01a9e426b050fbb64/tidemap-0.2.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:d490f42d1ede7c40138e2ac4e80c183cf60cec0de5eb0723c61521299be2d5a3", size = 4523273, upload-time = "2026-12-04T10:59:08.756Z" },
-    { url = "https://files.pythonhosted.org/packages/80/ec/ddffdbbba46b5175a996779bb20553dc430e96bbfa69d5a830569487227a/tidemap-0.2.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:d7a3fc9aa3b43dc9a1cb719bb08fdb841667540b9f02d7628c9d9b6265fa1ee6", size = 4649213, upload-time = "2026-12-04T10:59:09.985Z" },
-    { url = "https://files.pythonhosted.org/packages/ae/26/033dd9d0b43b45c9201a8f156507f1bcb1045d0b705d287ff5cd58d99722/tidemap-0.2.0-py3-none-win_amd64.whl", hash = "sha256:b265324d1ed03dbfc3fef4555cb639f05baaefcc300bd0008228997abc59c9c2", size = 4631543, upload-time = "2026-12-04T10:59:11.365Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/39/252c6b3bb336d4772f4c6f573a09e30bc283652b473bfc92d722a18e0f9c/tidemap-0.2.1-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:217e5af9b1f08cf3e1904b039d758be26489ee2cd3371a54650febd4efb0af65", size = 4564154, upload-time = "2026-12-04T14:26:46.115Z" },
+    { url = "https://files.pythonhosted.org/packages/93/4f/99b5130ef76e18b9cfb09a18b465a0c99b83f6f8cb3a6bd9182c4a426e15/tidemap-0.2.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:499cfef6f58a3f0d3dcf6e6bd3e8242c4ccb703e516a75008c01e804bb058361", size = 4474242, upload-time = "2026-12-04T14:26:48.114Z" },
+    { url = "https://files.pythonhosted.org/packages/43/19/91f9715f1f41a0d551ddeb1134eae7a8e5bb17ed8c499418c135d6158abe/tidemap-0.2.1-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:bf8249e781e0ceeb50d9233aac178f3b2c968fcab3fd5bcecafa035eb8c994b3", size = 4524608, upload-time = "2026-12-04T14:26:49.686Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/22/75ecc140b8e60074e597b5f138474a59d8e67be96500e2e5d76bcdb3cc3c/tidemap-0.2.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b1875c7a8c33caeac130998ecaa643e39bc474f799bb5c3fbc3b1d9dabb54124", size = 4651078, upload-time = "2026-12-04T14:26:51.673Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/4c/811e4b653dfc9758040e9ffde8e23fdf6eacd42f3af416d5c1b0eb533a0d/tidemap-0.2.1-py3-none-win_amd64.whl", hash = "sha256:e0854c611af0ad879e69aeff86b4284756621be6e63b7dad36c4284806730409", size = 4633706, upload-time = "2026-12-04T14:26:53.45Z" },
 ]
 
 [[package]]
@@ -1420,7 +1420,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "rich", specifier = ">=15.0.0" },
     { name = "scipy", specifier = ">=1.18.1" },
-    { name = "tidemap", specifier = ">=0.2.0" },
+    { name = "tidemap", specifier = ">=0.2.1" },
     { name = "tsdhn-ttt", editable = "packages/tsdhn-ttt" },
     { name = "tsunami", editable = "packages/tsunami" },
     { name = "typer", specifier = ">=0.28.0" },
