@@ -201,64 +201,10 @@ jobs:
   # packages. Only a push to master writes the build cache (warm-image-cache):
   # a cache written on a pull request is visible to that branch alone, and a
   # few of them fill the repository's cache quota.
-  build-toolchain-image:
-    name: Build candidate Docker (toolchain)
-    needs: [changes, build-sdist-wheels]
-    if: needs.changes.outputs.images == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE_REGISTRY }}/tsdhn-toolchain
-          tags: |
-            type=raw,value=${{ env.CANDIDATE_TAG }}
-
-      - name: Build and push candidate
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/toolchain.Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=toolchain
-          platforms: linux/amd64
-          # The api and development caches follow this image's digest. An
-          # attestation changes that digest, so only tag runs add one.
-          provenance: ${{ github.ref_type == 'tag' }}
-          sbom: ${{ github.ref_type == 'tag' }}
-
-      - name: Attest candidate image
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ env.IMAGE_REGISTRY }}/tsdhn-toolchain
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-          show-summary: false
-
   build-app-images:
     name: Build candidate Docker (${{ matrix.target }})
-    needs: [build-sdist-wheels, build-toolchain-image]
+    needs: [changes, build-sdist-wheels]
+    if: needs.changes.outputs.images == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -281,10 +227,6 @@ jobs:
             image: tsdhn-backup
             dockerfile: deploy/backup.Dockerfile
             cache_scope: backup
-          - target: development
-            image: tsdhn-dev
-            dockerfile: .devcontainer/Dockerfile
-            cache_scope: dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -305,9 +247,6 @@ jobs:
                       ;;
                   web)
                       echo "BUN_VERSION=$(mise current bun)"
-                      ;;
-                  development)
-                      echo "TOOLCHAIN_IMAGE=$IMAGE_REGISTRY/tsdhn-toolchain:$CANDIDATE_TAG"
                       ;;
               esac
               echo "EOF"
@@ -434,13 +373,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-    services:
-      registry:
-        image: mirror.gcr.io/library/registry:2
-        ports:
-          - 5000:5000
-    env:
-      TOOLCHAIN_IMAGE: localhost:5000/tsdhn-toolchain:warm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -456,21 +388,6 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          driver-opts: network=host
-
-      - name: Build toolchain image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/toolchain.Dockerfile
-          push: true
-          tags: ${{ env.TOOLCHAIN_IMAGE }}
-          cache-from: type=gha,scope=toolchain
-          cache-to: type=gha,mode=max,scope=toolchain
-          platforms: linux/amd64
-          provenance: false
-          sbom: false
 
       - name: Build api image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -482,19 +399,6 @@ jobs:
             UV_VERSION=${{ steps.tools.outputs.uv }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
-          platforms: linux/amd64
-          provenance: false
-
-      - name: Build development image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: .devcontainer/Dockerfile
-          outputs: type=cacheonly
-          build-args: |
-            TOOLCHAIN_IMAGE=${{ env.TOOLCHAIN_IMAGE }}
-          cache-from: type=gha,scope=dev
-          cache-to: type=gha,mode=max,scope=dev
           platforms: linux/amd64
           provenance: false
 
@@ -531,7 +435,7 @@ jobs:
       packages: write
       id-token: write
     env:
-      IMAGES: tsdhn-toolchain tsdhn-api tsdhn-web tsdhn-backup tsdhn-dev
+      IMAGES: tsdhn-api tsdhn-web tsdhn-backup
     steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

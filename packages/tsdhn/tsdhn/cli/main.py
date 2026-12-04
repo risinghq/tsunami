@@ -151,8 +151,7 @@ def doctor(
         console.print(f"model: [red]missing[/red] {e}")
         raise typer.Exit(1) from e
     console.print(
-        f"model {runtime.model_version}: "
-        f"[green]available[/green] {runtime.model_dir}"
+        f"model {runtime.model_version}: [green]available[/green] {runtime.model_dir}"
     )
 
 

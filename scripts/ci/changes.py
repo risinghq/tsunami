@@ -20,7 +20,6 @@ IMAGE_INPUTS = (
     ".github/workflows/release.yml",
     ".github/release-notes.md",
     "deploy/*",
-    ".devcontainer/Dockerfile",
     "docker-compose*.yml",
     ".dockerignore",
     # The Dockerfiles copy these files or read their build arguments.

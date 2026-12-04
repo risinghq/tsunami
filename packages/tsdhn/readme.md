@@ -10,7 +10,7 @@ installation and a first run.
 | ---------------------- | ------------------------------------------------ |
 | `tsdhn assets install` | Download and install the versioned model data    |
 | `tsdhn assets status`  | Print the install state of a model version       |
-| `tsdhn doctor`         | Report the model data and external tools         |
+| `tsdhn doctor`         | Report whether the model data resolves           |
 | `tsdhn calc`           | Preview source parameters and port arrival times |
 | `tsdhn run`            | Run the complete pipeline                        |
 

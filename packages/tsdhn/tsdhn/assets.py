@@ -19,7 +19,7 @@ __all__ = [
     "model_version_for_package",
 ]
 
-DEFAULT_RELEASE_REPOSITORY = "totallynotdavid/tsdhn"
+DEFAULT_RELEASE_REPOSITORY = "totallynotdavid/tsunami"
 
 
 def model_version_for_package(package_version: str | None = None) -> str:

@@ -16,7 +16,7 @@ mise run install
 uv run tsdhn assets install
 ```
 
-`uv run tsdhn doctor` reports the model data and the external tools.
+`uv run tsdhn doctor` reports whether the model data resolves.
 
 ## Example
 
@@ -68,11 +68,11 @@ maps. The web app and compute API run the same pipeline for many users.
 ## Full pipeline
 
 `tsdhn run` draws its maps with [tidemap](https://github.com/risinghq/tidemap),
-which installs with the package as a wheel; `tsdhn doctor` reports whether it
-is missing. Travel times come from the `tsdhn-ttt` package in the same process.
-`scripts/setup.sh` installs Intel Fortran and compiles the parity tools, which
-only the parity suite uses. It prints its plan and asks before it changes
-anything. `--help` lists every option.
+which installs with the package as a wheel. Travel times come from the
+`tsdhn-ttt` package in the same process. `scripts/setup.sh` installs Intel
+Fortran and compiles the parity tools, which only the parity suite uses. It
+prints its plan and asks before it changes anything. `--help` lists every
+option.
 
 ```sh
 uv run tsdhn run --mw 8.0 --lat -20.5 --lon -70.5

@@ -25,8 +25,7 @@ None known.
 Python package: `uv pip install tsdhn==0.3.0` (Python 3.14 or newer), then
 `tsdhn assets install` to fetch the matching model bundle.
 
-Containers: pull `ghcr.io/totallynotdavid/tsdhn-api:v0.3.0`, `tsdhn-web:v0.3.0`,
-`tsdhn-backup:v0.3.0` and `tsdhn-toolchain:v0.3.0`, then follow
-`docs/deploy.md`.
+Containers: pull `ghcr.io/totallynotdavid/tsdhn-api:v0.3.0`, `tsdhn-web:v0.3.0`
+and `tsdhn-backup:v0.3.0`, then follow `docs/deploy.md`.
 
-Report problems at <https://github.com/totallynotdavid/tsdhn/issues>.
+Report problems at <https://github.com/totallynotdavid/tsunami/issues>.

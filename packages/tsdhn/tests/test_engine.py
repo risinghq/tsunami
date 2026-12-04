@@ -155,7 +155,9 @@ def test_each_step_runs_in_the_job_directory_with_the_model_directory(
     step = ProcessingStep(name="probe", outputs=("out.txt",), runner=runner)
     work_dir = tmp_path / "work"
 
-    SimulationEngine(steps=(step,)).run(SimulationRequest(input=INPUT, work_dir=work_dir))
+    SimulationEngine(steps=(step,)).run(
+        SimulationRequest(input=INPUT, work_dir=work_dir)
+    )
 
     assert seen == [(work_dir, (tmp_path / "model"))]
 

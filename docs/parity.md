@@ -44,7 +44,8 @@ mise run test:parity
 ```
 
 Python cases and the saved MATLAB traces need no extra tools. Fortran cases need
-the compiled programs in `TSDHN_TOOLS_DIR` and are skipped without them.
+the programs `scripts/setup.sh` compiles into `TSDHN_TOOLS_DIR` (mise sets it to
+`.tsdhn/tools`) and are skipped without them.
 
 The tsunami comparison gives both solvers the same fault-plane and deformation
 inputs, so it isolates propagation. It does not compare two complete production

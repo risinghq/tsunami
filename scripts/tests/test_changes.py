@@ -108,7 +108,6 @@ def test_other_events_run_the_code_checks_even_for_docs(repo, event):
 IMAGE_PATHS = [
     ["deploy/api.Dockerfile"],
     ["deploy/backup/tsdhn-backup"],
-    [".devcontainer/Dockerfile"],
     ["uv.lock"],
     ["bun.lock"],
     ["mise.toml"],

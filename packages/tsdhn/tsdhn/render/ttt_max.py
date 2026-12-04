@@ -125,9 +125,7 @@ def process_tsunami_data(working_dir: Path) -> None:
         for limit, scale, tick_type in MAREOGRAM_SCALES
         if maxmax <= limit
     )
-    plot_mareograma(
-        green_rev_path, working_dir / "mareograma.svg", scale, tick_type
-    )
+    plot_mareograma(green_rev_path, working_dir / "mareograma.svg", scale, tick_type)
 
     logger.info("Successfully created ttt_max.dat")
 

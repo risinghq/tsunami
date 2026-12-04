@@ -142,7 +142,7 @@ def test_ttt_max_dat_fingerprint(golden_result: SimulationResult) -> None:
 
 
 def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
-    grid = read_travel_times(golden_result.outputs.root / "ttt_mundo" / "ttt.b")
+    grid = read_travel_times(golden_result.outputs.root / "ttt.b")
     hours = grid.hours[~np.isnan(grid.hours)].astype(np.float64)
     median = float(np.median(hours))
 

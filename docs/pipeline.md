@@ -13,19 +13,18 @@ or to a stage's outputs therefore reruns the stage.
 
 ## Stage map
 
-| Stage          | Reads                                              | Writes                                                   | Output use                            |
-| -------------- | -------------------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
-| `fault_plane`  | `hypo.dat`, mechanism and bathymetry inputs        | `pfalla.inp`, `xyo.dat`, `meca.dat`                      | Fault geometry and deformation inputs |
-| `deform`       | `pfalla.inp`, `xyo.dat`                            | `deform_a.grd`                                           | Initial sea-surface displacement      |
-| `tsunami`      | bathymetry, deformation, and tide inputs           | `zfolder/green.dat`, `zfolder/zmax_a.grd`                | Sampled gauges and maximum elevation  |
-| `maxola`       | `zfolder/zmax_a.grd`, mechanism and station inputs | `maxola.pdf`                                             | Maximum-height display map            |
-| `ttt_max`      | `zfolder/green.dat`                                | `zfolder/green_rev.dat`, `ttt_max.dat`, `mareograma.svg` | Corrected station reports             |
-| `ttt_inverso`  | mechanism and travel-time grid inputs              | `ttt_mundo/ttt.b`                                        | Arrival-time grid                     |
-| `point_ttt`    | `ttt_mundo/ttt.b` and map inputs                   | `ttt_mundo/ttt.pdf`                                      | Arrival-time map                      |
-| `copy_ttt_pdf` | `ttt_mundo/ttt.pdf`                                | `ttt.pdf`                                                | Root-level arrival-time report        |
+| Stage         | Reads                                              | Writes                                                   | Output use                            |
+| ------------- | -------------------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
+| `fault_plane` | `hypo.dat`, mechanism and bathymetry inputs        | `pfalla.inp`, `xyo.dat`, `meca.dat`                      | Fault geometry and deformation inputs |
+| `deform`      | `pfalla.inp`, `xyo.dat`                            | `deform_a.grd`                                           | Initial sea-surface displacement      |
+| `tsunami`     | bathymetry, deformation, and tide inputs           | `zfolder/green.dat`, `zfolder/zmax_a.grd`                | Sampled gauges and maximum elevation  |
+| `maxola`      | `zfolder/zmax_a.grd`, mechanism and station inputs | `maxola.pdf`                                             | Maximum-height display map            |
+| `ttt_max`     | `zfolder/green.dat`                                | `zfolder/green_rev.dat`, `ttt_max.dat`, `mareograma.svg` | Corrected station reports             |
+| `ttt_inverso` | `meca.dat` and the model's `ttt_mundo/cortado.i2`  | `ttt.b`                                                  | Arrival-time grid                     |
+| `point_ttt`   | `ttt.b`, `meca.dat` and `ttt_mundo/cortado.i2`     | `ttt.pdf`                                                | Arrival-time map                      |
 
-The first five stages run in the run root. The travel-time map stages use
-`ttt_mundo`.
+Every stage writes into the run directory and reads the model directory in
+place; nothing from the model is copied or linked into a run.
 
 ## Forecast model
 
