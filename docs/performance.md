@@ -31,17 +31,18 @@ The first three stages run on the subfault's own window of 251 by 251 cells:
 
 | Stage                       | Time    |
 | --------------------------- | ------- |
-| Okada deformation           | 58 ms   |
+| Okada deformation           | 20 ms   |
 | Horizontal term             | 1.4 ms  |
 | Kajiura filter              | 34 ms   |
-| Uplift with its tail        | 119 ms  |
+| Uplift with its tail        | 72 ms   |
 | Leapfrog, one step, float64 | 1.19 ms |
 | Leapfrog, one step, float32 | 0.65 ms |
 
 A three-hour run takes 2080 steps, about 2.5 s in float64. The zone's Green's
 functions take one uplift per subfault and one run per gauge, so the 640 uplifts
-are still most of the work. Okada's deformation on the own window is the largest
-part of an uplift, and the tail over the whole grid takes about a fifth.
+and the five runs take about the same time. The Kajiura filter on the own window
+is now the largest part of an uplift, and the tail over the whole grid takes
+about a quarter.
 
 ## What made it faster
 
@@ -69,6 +70,23 @@ part of an uplift, and the tail over the whole grid takes about a fifth.
   grid took 479 s. Against it, the hazard scenarios' peaks at the gauges now
   differ by at most 0.16%, down from 2.9%. A rerun from saved records still
   takes 21 s.
+- **Records read in batches.** `reciprocal` weighed each sample's field against
+  all 640 uplifts in its own product, so the 610 MB of uplifts were read from
+  memory once per sample. It now keeps 64 samples' fields and weighs them in one
+  product, which reads the uplifts once per batch.
+- **The build sent to each worker once.** A worker used to receive the grid
+  with every subfault. Now the pool hands it to each worker when it starts.
+- **Okada compiled.** numba compiles Okada's equations into one loop over the
+  points, with the four corners and three dislocations summed in registers
+  instead of whole-window temporaries. The terms are the same; the results agree
+  with the numpy version to 5e-15 of the peak, opening, vertical and
+  surface-breaking faults included. On the i5-6500 the evaluation fell from 63
+  to 20 ms per window.
+
+  With these three changes, the zone's Green's functions take 68 s on the
+  i5-6500 with four workers, against 156 s for the previous version run back to
+  back under the same load. The records agree to float32 rounding: at most
+  7.8e-8 m, 3e-6 of the peak.
 
 ## Numba and Rust
 
