@@ -74,6 +74,12 @@ def coarsen(grid: Grid, factor: int) -> Grid:
     return Grid(lon=lon, lat=lat, depth=blocks)
 
 
+def spacing(path: Path) -> float:
+    """Return the longitude step of a GEBCO or ETOPO 2022 file, in degrees."""
+    with h5py.File(path, "r") as nc:
+        return float(nc["lon"][1] - nc["lon"][0])
+
+
 def read_elevation(
     path: Path,
     west: float,
