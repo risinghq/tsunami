@@ -14,29 +14,47 @@
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
   import Field from "#lib/components/ui/Field.svelte";
   import { type Estimate, isStale, requestEstimate, shownResult } from "#lib/estimate.js";
-  import { earthquakeSchema } from "#lib/schema/earthquake.js";
+  import { type EarthquakeForm, earthquakeSchema } from "#lib/schema/earthquake.js";
+  import type { Model } from "#lib/schema/model.js";
+  import { simulationSchema } from "#lib/schema/simulation.js";
 
   let { data } = $props();
   // Pass only the initial form value. superForm handles later server updates.
   const { form, errors, enhance, submitting, message } = superForm(untrack(() => data.form), {
-    validators: zod4Client(earthquakeSchema),
+    validators: zod4Client(simulationSchema),
     validationMethod: "oninput",
     resetForm: false,
   });
 
+  const MODEL_CHOICES: { value: Model; title: string; text: string }[] = [
+    {
+      value: "forecast",
+      title: "Pronóstico",
+      text: "En minutos. Mapas interactivos y mareogramas en la página.",
+    },
+    {
+      value: "legacy",
+      title: "DHN",
+      text: "Cerca de una hora. El procedimiento del DHN, con informe en PDF.",
+    },
+  ];
+
   let estimate = $state<Estimate>({ state: "incomplete" });
   let retry = $state(0);
 
-  const parsed = $derived(earthquakeSchema.safeParse($form));
+  // A string, so a change of model alone leaves it equal and asks for no new
+  // estimate.
+  const quakeKey = $derived(JSON.stringify(earthquakeSchema.safeParse($form).data ?? null));
+  const quake = $derived(JSON.parse(quakeKey) as EarthquakeForm | null);
 
   $effect(() => {
     void retry;
-    if (!parsed.success) {
+    if (!quake) {
       estimate = { state: "incomplete" };
       return;
     }
     const last = untrack(() => shownResult(estimate));
-    return requestEstimate(parsed.data, last, (next) => (estimate = next));
+    return requestEstimate(quake, last, (next) => (estimate = next));
   });
 
   // The newest result, or the previous one dimmed while an edit is pending.
@@ -53,8 +71,7 @@
       : null,
   );
 
-  // Enter in a number field moves nobody forward and would start an hour-long
-  // job, so only Ctrl or Cmd with Enter submits from the keyboard.
+  // Enter in a number field moves nobody forward and would start a job, so only Ctrl or Cmd with Enter submits from the keyboard.
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== "Enter") return;
     const target = event.target as HTMLElement;
@@ -78,7 +95,7 @@
   <!-- The handler only reacts to keys pressed inside the form's own inputs. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form method="POST" use:enhance onkeydown={onKeydown} novalidate class="form">
-    <SectionLabel index={1} total={2} title="Sismo" />
+    <SectionLabel index={1} total={3} title="Sismo" />
     <div class="block fields">
       <Field label="Magnitud (Mw)" hint="De 6.5 a 9.5" error={$errors.magnitude}>
         {#snippet children(props)}
@@ -147,7 +164,7 @@
       </div>
     </div>
 
-    <SectionLabel index={2} total={2} title="Estimado" id="estimate-title" />
+    <SectionLabel index={2} total={3} title="Estimado" id="estimate-title" />
     <section aria-labelledby="estimate-title" aria-live="polite" class="block estimate">
       {#if estimate.state === "loading"}
         <p class="t-body-sm calculating"><DotSpinner /> Calculando…</p>
@@ -191,8 +208,22 @@
       {/if}
     </section>
 
+    <SectionLabel index={3} total={3} title="Modelo" id="model-title" />
+    <div role="radiogroup" aria-labelledby="model-title" class="block models">
+      {#each MODEL_CHOICES as choice (choice.value)}
+        <label class="choice">
+          <input type="radio" name="model" value={choice.value} bind:group={$form.model} />
+          <span class="choice-text">
+            <strong class="t-body-md">{choice.title}</strong>
+            <span class="t-body-sm muted">{choice.text}</span>
+          </span>
+        </label>
+      {/each}
+    </div>
+
     <p class="t-body-sm muted note">
-      Tarda cerca de una hora. Puede cerrar la página; el progreso queda en Simulaciones.
+      {$form.model === "forecast" ? "Tarda unos minutos." : "Tarda cerca de una hora."}
+      Puede cerrar la página; el progreso queda en Simulaciones.
       <span class="shortcut">Ctrl + Enter inicia la simulación desde un campo.</span>
     </p>
     <div class="submit">
@@ -250,6 +281,36 @@
 
   .wide {
     grid-column: span 2;
+  }
+
+  .models {
+    display: grid;
+    gap: 8px;
+  }
+
+  .choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .choice:has(input:checked) {
+    border-color: var(--heat-100);
+  }
+
+  .choice input {
+    margin-top: 4px;
+    accent-color: var(--heat-100);
+  }
+
+  .choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
   .estimate {

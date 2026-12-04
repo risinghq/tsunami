@@ -9,6 +9,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
     id: "sim-1",
     userId: "user-1",
     params: { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, dia: "09", hhmm: "2105" },
+    model: "legacy",
     createdAt: new Date("2026-10-09T21:05:00Z"),
     submissionError: null,
     status: "completed",

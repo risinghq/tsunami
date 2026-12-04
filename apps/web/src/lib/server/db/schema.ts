@@ -1,6 +1,8 @@
 import { relations, sql } from "drizzle-orm";
 import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
+import { MODELS } from "#lib/schema/model.js";
+
 import { user } from "./auth.schema";
 
 export const simulation = pgTable(
@@ -11,6 +13,8 @@ export const simulation = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     params: jsonb("params").notNull(),
+    // Rows from before the forecast model ran the DHN pipeline.
+    model: text("model", { enum: MODELS }).notNull().default("legacy"),
     submissionError: text("submission_error"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .default(sql`now()`)

@@ -1,0 +1,1 @@
+ALTER TABLE "simulation" ADD COLUMN "model" text DEFAULT 'legacy' NOT NULL;

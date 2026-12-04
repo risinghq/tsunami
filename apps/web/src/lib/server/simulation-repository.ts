@@ -14,6 +14,7 @@ const simulationDetailsSelection = {
   id: simulation.id,
   userId: simulation.userId,
   params: simulation.params,
+  model: simulation.model,
   createdAt: simulation.createdAt,
   submissionError: simulation.submissionError,
   computeStatus: computeJob.status,

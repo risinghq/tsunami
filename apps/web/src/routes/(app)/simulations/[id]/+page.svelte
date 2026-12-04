@@ -4,16 +4,19 @@
   import type { components } from "@tsdhn/api-client";
 
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
+  import ForecastMap from "#lib/components/ForecastMap.svelte";
   import Map from "#lib/components/Map.svelte";
   import PageHeader from "#lib/components/PageHeader.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
+  import StationRecords from "#lib/components/StationRecords.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
+  import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
   import { formatCoordinates, formatDate, formatMagnitude, formatWhen } from "#lib/format.js";
   import { followJob } from "#lib/job-stream.js";
   import type { EarthquakeInput } from "#lib/schema/earthquake.js";
@@ -73,6 +76,11 @@
   const OTHER_OUTPUTS: Record<string, [label: string, kind: string]> = {
     travel_times_csv: ["Tiempos de arribo", "CSV"],
     travel_times_json: ["Tiempos de arribo", "JSON"],
+    max_height_grid: ["Grilla de altura máxima", "u16"],
+    max_height_grid_header: ["Cabecera de la grilla de altura", "JSON"],
+    arrival_time_grid: ["Grilla de tiempos de arribo", "u16"],
+    arrival_time_grid_header: ["Cabecera de la grilla de arribo", "JSON"],
+    station_records: ["Registros por estación", "JSON"],
     calculation: ["Parámetros de la fuente", "JSON"],
     input: ["Datos de entrada", "JSON"],
     runtime: ["Entorno de ejecución", "JSON"],
@@ -115,6 +123,28 @@
     };
   });
 
+  let forecast = $state<Forecast | null>(null);
+  let forecastError = $state<string | null>(null);
+
+  // A string, so a new `live` object with the same outputs does not fetch again.
+  const forecastBase = $derived(
+    live.status === "completed" && !data.sim.outputsExpiredAt && isForecast(live.outputs)
+      ? `/simulations/${data.sim.id}/outputs`
+      : null,
+  );
+
+  $effect(() => {
+    forecast = null;
+    forecastError = null;
+    if (!forecastBase) return;
+    let current = true;
+    loadForecast(fetch, forecastBase).then(
+      (loaded) => current && (forecast = loaded),
+      (error: Error) => current && (forecastError = error.message),
+    );
+    return () => (current = false);
+  });
+
   const eventLabel = $derived(
     `Sismo del día ${when.dia} a las ${when.hhmm.slice(0, 2)}:${when.hhmm.slice(2)} UTC`,
   );
@@ -123,7 +153,10 @@
   const showResults = $derived(!canResubmit(live.status) && live.status === "completed");
   const hasArrivals = $derived(arrivals.length > 0 && !!live.travelTimes);
   // Include only rendered sections in the total.
-  const sectionCount = $derived((inProgress || showResults ? 1 : 0) + (hasArrivals ? 1 : 0));
+  const sectionCount = $derived(
+    (inProgress || showResults ? 1 : 0) + (forecast ? 1 : 0) + (hasArrivals ? 1 : 0),
+  );
+  const stationsIndex = $derived((inProgress || showResults ? 1 : 0) + 1);
   const arrivalsIndex = $derived(sectionCount);
 </script>
 
@@ -201,7 +234,8 @@
           ></div>
         </div>
         <p class="t-body-sm muted progress-note">
-          Tarda cerca de una hora. Puede cerrar la página; el avance queda en Simulaciones.
+          {data.sim.model === "forecast" ? "Tarda unos minutos." : "Tarda cerca de una hora."}
+          Puede cerrar la página; el avance queda en Simulaciones.
           {#if reconnecting}<span class="warn"> Reconectando…</span>{/if}
           {#if lostStream}
             <span class="warn">
@@ -251,6 +285,16 @@
             </div>
           {/if}
         {/if}
+        {#if forecastError}
+          <div class="block"><Alert tone="error">No se pudieron leer los mapas: {forecastError}</Alert></div>
+        {/if}
+      </section>
+    {/if}
+
+    {#if forecast}
+      <SectionLabel index={stationsIndex} total={sectionCount} title="Estaciones" id="stations-title" />
+      <section aria-labelledby="stations-title" class="block">
+        <StationRecords records={forecast.stations} />
       </section>
     {/if}
 
@@ -275,17 +319,21 @@
   </div>
 
   <div class="mapcol">
-    <Map
-      lat={params.lat0}
-      lon={params.lon0}
-      {faultCorners}
-      interactive={false}
-      zoom={5}
-      class="h-60 lg:h-96"
-    />
-    <p class="t-body-sm muted caption">
-      {faultCorners ? "Epicentro y plano de falla (rectángulo naranja)." : "Epicentro."}
-    </p>
+    {#if forecast}
+      <ForecastMap {forecast} lat={params.lat0} lon={params.lon0} {faultCorners} />
+    {:else}
+      <Map
+        lat={params.lat0}
+        lon={params.lon0}
+        {faultCorners}
+        interactive={false}
+        zoom={5}
+        class="h-60 lg:h-96"
+      />
+      <p class="t-body-sm muted caption">
+        {faultCorners ? "Epicentro y plano de falla (rectángulo naranja)." : "Epicentro."}
+      </p>
+    {/if}
   </div>
 </div>
 

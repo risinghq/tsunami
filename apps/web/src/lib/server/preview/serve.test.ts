@@ -139,7 +139,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
   });
 
   it("shows a queued, a running, a completed, a failed and an unsent simulation", async () => {
-    const labels = ["Lista", "En curso", "En cola", "Falló", "No se envió", "Lista"];
+    const labels = ["Lista", "En curso", "En cola", "Falló", "No se envió", "Lista", "Lista"];
     const pages = await Promise.all(
       SEEDED.map(async ({ id }) => {
         const response = await get(`/simulations/${id}`);

@@ -10,6 +10,7 @@ import { submitSimulation } from "./submit-simulation";
 const SIM = {
   id: "sim-1",
   params: { Mw: 8.0 },
+  model: "forecast" as const,
   submissionError: "earlier failure",
 };
 
@@ -31,14 +32,14 @@ describe("submitSimulation", () => {
     mocks.recordSubmissionFailure.mockResolvedValue(undefined);
   });
 
-  it("submits with the simulation id and clears an earlier failure", async () => {
+  it("submits with the simulation id and model and clears an earlier failure", async () => {
     const api = client();
     api.POST.mockResolvedValue({ data: { simulation_id: "sim-1" }, error: undefined });
 
     await expect(submitSimulation(SIM, api as never, repository())).resolves.toEqual({ ok: true });
 
     expect(api.POST).toHaveBeenCalledWith("/api/v1/jobs", {
-      body: { simulation_id: "sim-1", input: SIM.params, model: "legacy" },
+      body: { simulation_id: "sim-1", input: SIM.params, model: "forecast" },
     });
     expect(mocks.clearSubmissionFailure).toHaveBeenCalledWith("sim-1");
     expect(mocks.recordSubmissionFailure).not.toHaveBeenCalled();
@@ -49,7 +50,11 @@ describe("submitSimulation", () => {
     api.POST.mockResolvedValue({ data: { simulation_id: "sim-1" }, error: undefined });
 
     await expect(
-      submitSimulation({ id: SIM.id, params: SIM.params }, api as never, repository()),
+      submitSimulation(
+        { id: SIM.id, params: SIM.params, model: SIM.model },
+        api as never,
+        repository(),
+      ),
     ).resolves.toEqual({ ok: true });
 
     expect(mocks.clearSubmissionFailure).not.toHaveBeenCalled();

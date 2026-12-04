@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { loadForecast } from "#lib/forecast.js";
+import { valueAt } from "#lib/forecast-grid.js";
 import { simulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
@@ -146,11 +148,43 @@ describe("compute stub", () => {
     const response = await call(`/api/v1/jobs/${COMPLETED}/outputs/max_height_map`);
     expect(response.status).toBe(307);
     const location = response.headers.get("location") ?? "";
-    expect(location).toBe(`${FILES_PREFIX}max_height_map`);
+    expect(location).toBe(`${FILES_PREFIX}${COMPLETED}/max_height_map`);
 
-    const file = stub.file(location);
+    const file = await stub.file(location);
     expect(file.headers.get("content-type")).toBe("application/pdf");
     expect((await file.text()).startsWith("%PDF-")).toBe(true);
+  });
+
+  it("completes a forecast submission with grids centred on its epicentre", async () => {
+    const simulation_id = crypto.randomUUID();
+    const input = { Mw: 8.6, h: 20, lat0: -13.4, lon0: -77.8, dia: "10", hhmm: "1230" };
+    await call("/api/v1/jobs", {
+      method: "POST",
+      body: JSON.stringify({ simulation_id, input, model: "forecast" }),
+    });
+    const seen = await frames(simulation_id);
+    expect(seen.at(-1)?.outputs).toContain("max_height_grid");
+    expect(seen.at(-1)?.outputs).not.toContain("max_height_map");
+
+    const follow = async (url: string) => {
+      const path = new URL(url).pathname.slice(COMPUTE_STUB_PREFIX.length);
+      const response = await call(path);
+      return stub.file(response.headers.get("location") ?? "");
+    };
+    const forecast = await loadForecast(
+      (url) => follow(String(url)),
+      `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`,
+    );
+    const { header } = forecast.height;
+    expect(header.west).toBeLessThan(input.lon0);
+    expect(header.east).toBeGreaterThan(input.lon0);
+    expect(valueAt(forecast.height, input.lon0, input.lat0)).toBeGreaterThan(1);
+    expect(forecast.stations.stations.map((station) => station.name)).toContain("Callao");
+  });
+
+  it("serves no file for an output the job does not have", async () => {
+    const response = await stub.file(`${FILES_PREFIX}${COMPLETED}/max_height_grid`);
+    expect(response.status).toBe(404);
   });
 
   it("answers 404 for an unknown job and an unknown output", async () => {
