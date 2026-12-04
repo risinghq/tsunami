@@ -52,7 +52,9 @@ The report stages use GMT, and travel times come from `tsdhn-ttt`.
 | `mareograma.svg`     | Selected station series after report scaling   |
 
 The run collects `maxola.pdf`, `ttt.pdf` and `mareograma.svg` only when the
-report stages produced them.
+report stages produced them. A run of the forecast model writes grids and
+station records under `forecast/` instead
+([Pipeline](../../docs/pipeline.md#forecast-model)).
 
 [Pipeline](../../docs/pipeline.md) describes the raw solver files and the report
 transformations. [Science](../../docs/science.md) states the numerical rules.

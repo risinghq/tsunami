@@ -178,6 +178,20 @@ it. The release workflow publishes `tsdhn-api`, `tsdhn-web`, `tsdhn-backup` and
 No image contains the TTT SDK, whose licence forbids distributing it
 ([Licence](#licence)). The pipeline computes travel times with `tsdhn-ttt`.
 
+### Forecast bathymetry
+
+The forecast model reads `model/bathy/pacific-etopo-60s.nc`: NOAA ETOPO 2022 60
+arc-second bedrock elevation, cropped to 130°E to 62°W and 60°S to 65°N by
+`tsunami.domain.crop`. At 150 MB it is kept out of git, as the asset of the
+[`data-pacific-etopo-60s`](https://github.com/totallynotdavid/tsunami/releases/tag/data-pacific-etopo-60s)
+release, whose tag does not start the release workflow. The API image adds it
+with its SHA-256, so a changed file fails the build. On a host that runs the
+worker outside the image, `mise run model:bathy` downloads and checks it. A
+legacy job does not read it.
+
+To replace it, publish the new crop under a new `data-` tag and change the URL
+and checksum in `deploy/api.Dockerfile` and `mise.toml` together.
+
 ### Configure
 
 Secrets live in one file outside the repository, readable by root only. Create

@@ -35,3 +35,6 @@ hypo.dat
 
 # Local scientific toolchain (written by scripts/setup.sh)
 .tsdhn/
+
+# Release asset; `mise run model:bathy` downloads it
+model/bathy/pacific-etopo-60s.nc

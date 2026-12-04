@@ -129,6 +129,15 @@ run = "uv audit --locked --preview-features audit-command"
 description = "Regenerate the TypeScript API client from the FastAPI schema"
 run = "bun run scripts/gen-client.ts"
 
+[tasks."model:bathy"]
+description = "Download the forecast model's Pacific bathymetry into model/bathy"
+run = """
+curl -fL --retry 3 -o model/bathy/pacific-etopo-60s.nc \
+  https://github.com/totallynotdavid/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc
+echo "1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d988025  model/bathy/pacific-etopo-60s.nc" \
+  | sha256sum -c
+"""
+
 [tasks."capture:matlab"]
 description = "Capture MATLAB checkpoints; see scripts/capture_matlab_fixtures.py"
 run = "uv run python scripts/capture_matlab_fixtures.py"
