@@ -16,3 +16,15 @@ htmlcov
 **/__pycache__
 *.log
 apps/web/bun.lock
+# The image reads only the model's data files. The Fortran sources and build
+# scripts serve the parity suite, and api.Dockerfile adds the forecast
+# bathymetry from its release.
+model/Makefile
+model/*.f
+model/*.f90
+model/*.for
+model/*.inc
+model/readme.md
+model/ttt_mundo/make_etopo_i2
+model/ttt_mundo/pacifico.csh
+model/bathy/pacific-etopo-60s.nc

@@ -13,15 +13,15 @@ or to a stage's outputs therefore reruns the stage.
 
 ## Stage map
 
-| Stage         | Reads                                              | Writes                                                   | Output use                            |
-| ------------- | -------------------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
-| `fault_plane` | `hypo.dat`, mechanism and bathymetry inputs        | `pfalla.inp`, `xyo.dat`, `meca.dat`                      | Fault geometry and deformation inputs |
-| `deform`      | `pfalla.inp`, `xyo.dat`                            | `deform_a.grd`                                           | Initial sea-surface displacement      |
-| `tsunami`     | bathymetry, deformation, and tide inputs           | `zfolder/green.dat`, `zfolder/zmax_a.grd`                | Sampled gauges and maximum elevation  |
-| `maxola`      | `zfolder/zmax_a.grd`, mechanism and station inputs | `maxola.pdf`                                             | Maximum-height display map            |
-| `ttt_max`     | `zfolder/green.dat`                                | `zfolder/green_rev.dat`, `ttt_max.dat`, `mareograma.svg` | Corrected station reports             |
-| `ttt_inverso` | `meca.dat` and the model's `ttt_mundo/cortado.i2`  | `ttt.b`                                                  | Arrival-time grid                     |
-| `point_ttt`   | `ttt.b`, `meca.dat` and `ttt_mundo/cortado.i2`     | `ttt.pdf`                                                | Arrival-time map                      |
+| Stage         | Reads                                              | Writes                                    | Output use                            |
+| ------------- | -------------------------------------------------- | ----------------------------------------- | ------------------------------------- |
+| `fault_plane` | `hypo.dat`, mechanism and bathymetry inputs        | `pfalla.inp`, `xyo.dat`, `meca.dat`       | Fault geometry and deformation inputs |
+| `deform`      | `pfalla.inp`, `xyo.dat`                            | `deform_a.grd`                            | Initial sea-surface displacement      |
+| `tsunami`     | bathymetry, deformation, and tide inputs           | `zfolder/green.dat`, `zfolder/zmax_a.grd` | Sampled gauges and maximum elevation  |
+| `maxola`      | `zfolder/zmax_a.grd`, mechanism and station inputs | `maxola.pdf`                              | Maximum-height display map            |
+| `ttt_max`     | `zfolder/green.dat`                                | `mareograma.svg`                          | Corrected station reports             |
+| `ttt_inverso` | `meca.dat` and the model's `ttt_mundo/cortado.i2`  | `ttt.b`                                   | Arrival-time grid                     |
+| `point_ttt`   | `ttt.b`, `meca.dat` and `ttt_mundo/cortado.i2`     | `ttt.pdf`                                 | Arrival-time map                      |
 
 Every stage writes into the run directory and reads the model directory in
 place; nothing from the model is copied or linked into a run.
@@ -162,18 +162,16 @@ the final fixed-width outputs.
 
 ## Raw values and reports
 
-| File                    | Value type             | Transformation                                 |
-| ----------------------- | ---------------------- | ---------------------------------------------- |
-| `deform_a.grd`          | Quantized stage output | Three decimal places                           |
-| `zfolder/green.dat`     | Sampled solver values  | Every 60 seconds, three decimal places         |
-| `zfolder/zmax_a.grd`    | Sampled solver maximum | Every 60 seconds, three decimal places         |
-| `zfolder/green_rev.dat` | Report values          | Station-specific empirical factors             |
-| `ttt_max.dat`           | Report summary         | Corrected station values                       |
-| `mareograma.svg`        | Report plot            | Corrected station values and display scale     |
-| `maxola.pdf`            | Display map            | Grid values rescaled to a 12 m display maximum |
+| File                 | Value type             | Transformation                                 |
+| -------------------- | ---------------------- | ---------------------------------------------- |
+| `deform_a.grd`       | Quantized stage output | Three decimal places                           |
+| `zfolder/green.dat`  | Sampled solver values  | Every 60 seconds, three decimal places         |
+| `zfolder/zmax_a.grd` | Sampled solver maximum | Every 60 seconds, three decimal places         |
+| `mareograma.svg`     | Report plot            | Corrected station values and display scale     |
+| `maxola.pdf`         | Display map            | Grid values rescaled to a 12 m display maximum |
 
-Use `zfolder/green.dat` and `zfolder/zmax_a.grd` for solver values. The PDF,
-SVG, and corrected station files are report products.
+Use `zfolder/green.dat` and `zfolder/zmax_a.grd` for solver values. The PDF and
+SVG files are report products.
 
 ## Resume behavior
 

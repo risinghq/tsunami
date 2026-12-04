@@ -19,16 +19,7 @@ export const DEMO_USER = {
 
 /** The steps the real worker reports for each model, in order. */
 export const STEPS: Record<Model, readonly string[]> = {
-  legacy: [
-    "fault_plane",
-    "deform",
-    "tsunami",
-    "maxola",
-    "ttt_max",
-    "ttt_inverso",
-    "point_ttt",
-    "copy_ttt_pdf",
-  ],
+  legacy: ["fault_plane", "deform", "tsunami", "maxola", "ttt_max", "ttt_inverso", "point_ttt"],
   forecast: ["forecast"],
 };
 

@@ -15,8 +15,8 @@ It does not show that the reference is physically right.
 | Python checkpoints                   | Saved MATLAB traces     | Selected intermediate values                  |
 
 `model/deform.for` is a different, Mansinha-Smylie deformation model. The
-comparison uses `model/def_oka.f`, which `scripts/setup.sh` and `model/Makefile`
-build as `deform`.
+comparison uses `model/def_oka.f`, which `scripts/build-parity-tools.sh` and
+`model/Makefile` build as `deform`.
 
 ## Preserved behavior
 
@@ -44,8 +44,18 @@ mise run test:parity
 ```
 
 Python cases and the saved MATLAB traces need no extra tools. Fortran cases need
-the programs `scripts/setup.sh` compiles into `TSDHN_TOOLS_DIR` (mise sets it to
-`.tsdhn/tools`) and are skipped without them.
+the programs `scripts/build-parity-tools.sh` compiles into `TSDHN_TOOLS_DIR`
+(mise sets it to `.tsdhn/tools`) and are skipped without them.
+
+Travel-time cases run NOAA's `ttt_client` from the TTT SDK and are skipped where
+it is not installed. The SDK licence, `doc/TTTSDK_license.txt`, forbids
+distributing it, so no repository file or image contains it:
+
+> Users of the TTT SDK may build their own application by linking to the TTT
+> SDK. They may also use the ttt_client executable; output from this tool may be
+> used with GMT to make various maps. The TTT SDK and associated files may not
+> be distributed; interested parties should contact ITIC/NOAA for further
+> details.
 
 The tsunami comparison gives both solvers the same fault-plane and deformation
 inputs, so it isolates propagation. It does not compare two complete production

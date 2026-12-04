@@ -41,20 +41,3 @@ def prepare_work_dir(work_dir: Path, *, resume: bool = False) -> None:
     if work_dir.exists() and not resume:
         shutil.rmtree(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
-
-
-def sanitize_for_log(value: str) -> str:
-    """Log values cannot contain control characters that could forge entries."""
-    if value is None:
-        return "None"
-
-    value_str = str(value)
-
-    sanitized = value_str.replace("\n", "\\n").replace("\r", "\\r")
-
-    # Log fields are capped so malicious ids cannot flood API logs.
-    max_length = 100
-    if len(sanitized) > max_length:
-        sanitized = sanitized[:max_length] + "..."
-
-    return sanitized

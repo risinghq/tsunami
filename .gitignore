@@ -33,7 +33,7 @@ hypo.dat
 *.npy
 *.log
 
-# Local scientific toolchain (written by scripts/setup.sh)
+# Compiled parity programs (written by scripts/build-parity-tools.sh)
 .tsdhn/
 
 # Release asset; `mise run model:bathy` downloads it

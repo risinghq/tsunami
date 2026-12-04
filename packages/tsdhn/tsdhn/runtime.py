@@ -4,14 +4,13 @@ from importlib.metadata import version
 from pathlib import Path
 
 __all__ = [
-    "REQUIRED_MODEL_DIRS",
     "REQUIRED_MODEL_FILES",
     "RuntimeContext",
+    "missing_model_files",
     "resolve_model_dir",
     "validate_model_dir",
 ]
 
-REQUIRED_MODEL_DIRS: tuple[str, ...] = ("bathy", "ttt_mundo")
 REQUIRED_MODEL_FILES: tuple[str, ...] = (
     "pacifico.mat",
     "maper1.mat",
@@ -66,15 +65,12 @@ def resolve_model_dir(
     )
 
 
+def missing_model_files(path: Path) -> list[str]:
+    return [name for name in REQUIRED_MODEL_FILES if not (path / name).is_file()]
+
+
 def validate_model_dir(path: Path) -> Path:
-    missing_dirs = [
-        dirname for dirname in REQUIRED_MODEL_DIRS if not (path / dirname).is_dir()
-    ]
-    missing_files = [
-        filename for filename in REQUIRED_MODEL_FILES if not (path / filename).is_file()
-    ]
-    if missing_dirs or missing_files:
-        missing = [f"{dirname}/" for dirname in missing_dirs] + missing_files
+    if missing := missing_model_files(path):
         raise RuntimeError(
             f"Invalid TSDHN model directory '{path}'. Missing: {', '.join(missing)}"
         )

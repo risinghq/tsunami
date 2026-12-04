@@ -20,7 +20,7 @@ SCENARIO = EarthquakeInput(
     Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, hhmm="0000", dia="23"
 )
 
-# The toolchain produces small floating-point differences between runs. This
+# Float32 sums can round differently across CPUs and library builds. This
 # tolerance leaves room for that noise while still catching science changes.
 REL_TOL = 1e-4
 
@@ -122,24 +122,6 @@ def test_zmax_a_grd_preserves_spatial_samples(golden_result: SimulationResult) -
         },
         rel=REL_TOL,
     )
-
-
-def test_green_rev_dat_fingerprint(golden_result: SimulationResult) -> None:
-    fp = _fingerprint_text(golden_result.outputs.root / "zfolder" / "green_rev.dat")
-    assert fp["line_count"] == 1681
-    assert fp["value_count"] == 6724
-    assert fp["min"] == pytest.approx(-0.28701099, rel=REL_TOL)
-    assert fp["max"] == pytest.approx(28.0, rel=REL_TOL)
-    assert fp["mean"] == pytest.approx(3.4998662468186943, rel=REL_TOL)
-
-
-def test_ttt_max_dat_fingerprint(golden_result: SimulationResult) -> None:
-    fp = _fingerprint_text(golden_result.outputs.root / "ttt_max.dat")
-    assert fp["line_count"] == 17
-    assert fp["value_count"] == 34
-    assert fp["min"] == pytest.approx(0.06, rel=REL_TOL)
-    assert fp["max"] == pytest.approx(954.0, rel=REL_TOL)
-    assert fp["mean"] == pytest.approx(444.72352941176473, rel=REL_TOL)
 
 
 # WGS-84 first eccentricity.

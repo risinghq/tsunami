@@ -19,38 +19,11 @@ def write_green(work_dir: Path, talara_peak: float) -> None:
     np.savetxt(work_dir / "zfolder" / "green.dat", data)
 
 
-def test_ttt_max_lists_each_station_first_arrival_and_scaled_peak(
-    tmp_path: Path,
-) -> None:
-    write_green(tmp_path, 0.5)
-
-    process_tsunami_data(tmp_path)
-
-    rows = (tmp_path / "ttt_max.dat").read_text().splitlines()
-    assert len(rows) == STATIONS
-    assert rows[0] == "   0.0  0.00"
-    arrival, peak = rows[1].split()
-    assert float(arrival) == 11.0
-    assert float(peak) == pytest.approx(0.5 * TALARA_FACTOR, abs=0.005)
-
-
-def test_green_rev_holds_hours_and_the_scaled_report_stations(tmp_path: Path) -> None:
-    write_green(tmp_path, 0.5)
-
-    process_tsunami_data(tmp_path)
-
-    rev = np.loadtxt(tmp_path / "zfolder" / "green_rev.dat")
-    assert rev.shape == (STEPS, 4)
-    assert rev[60, 0] == pytest.approx(1.0)
-    assert rev[10, 1] == pytest.approx(0.5 * TALARA_FACTOR)
-    assert not rev[:, 2:].any()
-
-
 @pytest.mark.parametrize(
     ("talara_peak", "top_tick"),
     [(0.05, ">0.1</text>"), (0.5, ">1</text>"), (10.0, ">5</text>")],
 )
-def test_mareogram_panel_range_follows_the_largest_peak(
+def test_mareogram_panel_range_follows_the_largest_scaled_peak(
     tmp_path: Path, talara_peak: float, top_tick: str
 ) -> None:
     write_green(tmp_path, talara_peak)
@@ -63,6 +36,27 @@ def test_mareogram_panel_range_follows_the_largest_peak(
     for station in ("Talara", "Callao", "Matarani"):
         assert f">{station}</text>" in svg
     assert top_tick in svg
+    assert sorted(path.name for path in tmp_path.rglob("*")) == [
+        "green.dat",
+        "mareograma.svg",
+        "zfolder",
+    ]
+
+
+def test_the_talara_panel_plots_the_scaled_height_against_hours(
+    tmp_path: Path,
+) -> None:
+    # 0.5 m times the Talara factor is 0.87 m, inside the 1 m panel range.
+    write_green(tmp_path, 0.5)
+
+    process_tsunami_data(tmp_path)
+
+    svg = (tmp_path / "mareograma.svg").read_text()
+    talara = svg.split('<polyline points="')[1].split('"')[0].split()
+    # Plot width 620 px over 28 h; panel 120 px over +-1 m, top at 28 px.
+    x = 72 + (10 / 60) / 28 * 620
+    y = 28 + (1 - 0.5 * TALARA_FACTOR) / 2 * 120
+    assert talara[10] == f"{x:.2f},{y:.2f}"
 
 
 def test_a_missing_green_dat_is_reported(tmp_path: Path) -> None:

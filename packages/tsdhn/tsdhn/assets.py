@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 from typing import Any, cast
 from urllib.parse import urlparse
 
-from tsdhn.runtime import REQUIRED_MODEL_DIRS, REQUIRED_MODEL_FILES, validate_model_dir
+from tsdhn.runtime import missing_model_files, validate_model_dir
 
 __all__ = [
     "DEFAULT_RELEASE_REPOSITORY",
@@ -58,7 +58,7 @@ class ModelStore:
 
     def status(self, model_version: str) -> dict[str, Any]:
         path = self.dataset_dir(model_version)
-        missing = _missing_model_entries(path)
+        missing = missing_model_files(path)
         return {
             "version": model_version,
             "path": str(path),
@@ -114,18 +114,6 @@ def _default_data_root() -> Path:
     return Path.home() / ".local" / "share" / "tsdhn"
 
 
-def _missing_model_entries(path: Path) -> list[str]:
-    missing_dirs = [
-        f"{dirname}/"
-        for dirname in REQUIRED_MODEL_DIRS
-        if not (path / dirname).is_dir()
-    ]
-    missing_files = [
-        filename for filename in REQUIRED_MODEL_FILES if not (path / filename).is_file()
-    ]
-    return missing_dirs + missing_files
-
-
 def _download(url: str, destination: Path) -> None:
     parsed = urlparse(url)
     if parsed.scheme != "https":
@@ -166,10 +154,10 @@ def _extract_model_archive(archive: Path, target: Path) -> None:
 
 
 def _find_model_root(root: Path) -> Path:
-    if not _missing_model_entries(root):
+    if not missing_model_files(root):
         return root
     candidates = [path for path in root.iterdir() if path.is_dir()]
-    if len(candidates) == 1 and not _missing_model_entries(candidates[0]):
+    if len(candidates) == 1 and not missing_model_files(candidates[0]):
         return candidates[0]
     manifest = root / "manifest.json"
     if manifest.is_file():
@@ -177,7 +165,7 @@ def _find_model_root(root: Path) -> Path:
         if isinstance(data, dict) and isinstance(data.get("model_root"), str):
             model_root = cast(str, data["model_root"])
             candidate = root / model_root
-            if not _missing_model_entries(candidate):
+            if not missing_model_files(candidate):
                 return candidate
     raise RuntimeError(
         "Downloaded archive does not contain a valid TSDHN model dataset"

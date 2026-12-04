@@ -45,10 +45,12 @@ deploy/                   Container images, edge Worker and production Compose f
 docs/                     Project manual
 libs/api-client/          Generated TypeScript client
 model/                    Model inputs and Fortran reference programs
-packages/tsdhn/           Simulation engine and researcher CLI
+packages/tsdhn/           Simulation engine, its two models and researcher CLI
+packages/tsunami/         Okada sources, propagation, observations and hazard
+packages/tsdhn-ttt/       Travel-time grids from a bathymetry grid
 packages/api/             FastAPI service and worker
 packages/tsdhn-parity/    Comparison with MATLAB and Fortran output
-scripts/                  Setup, generation, database, and end-to-end tasks
+scripts/                  Parity tools, generation, database, and end-to-end tasks
 docker-compose.yml        Local service stack
 mise.toml                 Project tasks
 ```
@@ -202,6 +204,10 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | Deformation                             | `packages/tsdhn/tsdhn/deform.py`            |
 | Propagation and checkpoints             | `packages/tsdhn/tsdhn/tsunami.py`           |
 | Report transformations                  | `packages/tsdhn/tsdhn/render/`              |
+| PDF maps through the tidemap binary     | `packages/tsdhn/tsdhn/render/tidemap.py`    |
+| Forecast model                          | `packages/tsdhn/tsdhn/forecast.py`          |
+| Travel-time grids                       | `packages/tsdhn-ttt/tsdhn_ttt/`             |
+| Sources, propagation and scenarios      | `packages/tsunami/tsunami/`                 |
 | Stage order                             | `packages/tsdhn/tsdhn/pipeline/registry.py` |
 | Run setup and output collection         | `packages/tsdhn/tsdhn/engine.py`            |
 | Model resolution and validation         | `packages/tsdhn/tsdhn/runtime.py`           |

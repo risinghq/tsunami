@@ -69,10 +69,10 @@ maps. The web app and compute API run the same pipeline for many users.
 
 `tsdhn run` draws its maps with [tidemap](https://github.com/risinghq/tidemap),
 which installs with the package as a wheel. Travel times come from the
-`tsdhn-ttt` package in the same process. `scripts/setup.sh` installs Intel
-Fortran and compiles the parity tools, which only the parity suite uses. It
-prints its plan and asks before it changes anything. `--help` lists every
-option.
+`tsdhn-ttt` package in the same process. `scripts/build-parity-tools.sh`
+installs Intel Fortran and compiles the parity tools, which only the parity
+suite uses. It prints its plan and asks before it changes anything. `--help`
+lists every option.
 
 ```sh
 uv run tsdhn run --mw 8.0 --lat -20.5 --lon -70.5

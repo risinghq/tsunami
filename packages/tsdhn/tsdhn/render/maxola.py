@@ -72,7 +72,6 @@ class TidalStation:
     code: str
     name: str
     active: bool = True
-    annotation_offset: str = "0.1c"
 
 
 def load_stations() -> list[TidalStation]:
