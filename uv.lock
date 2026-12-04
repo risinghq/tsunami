@@ -1508,6 +1508,11 @@ dev = [
     { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "scipy-stubs" },
+    { name = "tsdhn" },
+    { name = "tsdhn-api" },
+    { name = "tsdhn-parity" },
+    { name = "tsdhn-ttt" },
+    { name = "tsunami" },
     { name = "types-pyyaml" },
 ]
 
@@ -1527,6 +1532,11 @@ dev = [
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff", specifier = ">=0.17.4" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
+    { name = "tsdhn", editable = "packages/tsdhn" },
+    { name = "tsdhn-api", editable = "packages/api" },
+    { name = "tsdhn-parity", editable = "packages/tsdhn-parity" },
+    { name = "tsdhn-ttt", editable = "packages/tsdhn-ttt" },
+    { name = "tsunami", editable = "packages/tsunami" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261103" },
 ]
 
