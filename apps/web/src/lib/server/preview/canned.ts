@@ -1,7 +1,11 @@
 import type { components } from "@tsdhn/api-client";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { Model } from "#lib/schema/model.js";
 import type { StoredOutput } from "#lib/server/db/compute.js";
+
+import { forecastFiles } from "./forecast-files.js";
+import { haversineKm, PORTS, WAVE_KM_PER_HOUR } from "./ports.js";
 
 type Calculation = components["schemas"]["CalculationResponse"];
 type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
@@ -13,19 +17,31 @@ export const DEMO_USER = {
   password: "demo-preview",
 };
 
-/** The steps the real worker reports, in order. */
-export const STEPS = [
-  "fault_plane",
-  "deform",
-  "tsunami",
-  "maxola",
-  "ttt_max",
-  "ttt_inverso",
-  "point_ttt",
-  "copy_ttt_pdf",
-] as const;
+/** The steps the real worker reports for each model, in order. */
+export const STEPS: Record<Model, readonly string[]> = {
+  legacy: [
+    "fault_plane",
+    "deform",
+    "tsunami",
+    "maxola",
+    "ttt_max",
+    "ttt_inverso",
+    "point_ttt",
+    "copy_ttt_pdf",
+  ],
+  forecast: ["forecast"],
+};
 
-export const OUTPUTS: Record<string, { filename: string; content_type: string; body: string }> = {
+export interface CannedFile {
+  filename: string;
+  content_type: string;
+  body: string | Uint8Array<ArrayBuffer>;
+}
+
+const COMMON = ["input", "runtime", "calculation", "travel_times_json", "travel_times_csv"];
+const MAPS = ["max_height_map", "arrival_time_map", "mareogram"];
+
+const OUTPUTS: Record<string, CannedFile> = {
   input: { filename: "input.json", content_type: "application/json", body: '{"preview":true}\n' },
   runtime: {
     filename: "runtime.json",
@@ -64,8 +80,15 @@ export const OUTPUTS: Record<string, { filename: string; content_type: string; b
   },
 };
 
-export function storedOutputs(): StoredOutput[] {
-  return Object.entries(OUTPUTS).map(([name, output]) => ({
+/** The files a finished job of this model and input leaves, by output name. */
+export function filesFor(model: Model, input: EarthquakeInput): Record<string, CannedFile> {
+  const common = Object.fromEntries(COMMON.map((name) => [name, OUTPUTS[name]]));
+  if (model === "forecast") return { ...common, ...forecastFiles(input) };
+  return { ...common, ...Object.fromEntries(MAPS.map((name) => [name, OUTPUTS[name]])) };
+}
+
+export function storedOutputs(model: Model, input: EarthquakeInput): StoredOutput[] {
+  return Object.entries(filesFor(model, input)).map(([name, output]) => ({
     name,
     key: `preview/${name}`,
     filename: output.filename,
@@ -96,28 +119,7 @@ function minimalPdf(text: string): string {
   return body;
 }
 
-// Ports along the Peruvian and northern Chilean coast, as in the engine's station list.
-const PORTS: [name: string, lat: number, lon: number][] = [
-  ["Talara", -4.5751, -81.2827],
-  ["Salaverry", -8.2279, -78.9818],
-  ["Callao", -12.0689, -77.1667],
-  ["Pisco", -13.8061, -76.2919],
-  ["San Juan", -15.3556, -75.1603],
-  ["Matarani", -17.001, -72.1088],
-  ["Ilo", -17.6445, -71.3486],
-  ["Arica", -18.4758, -70.3232],
-];
-
 const KM_PER_DEGREE = 111.2;
-const WAVE_KM_PER_HOUR = 700;
-
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const rad = Math.PI / 180;
-  const a =
-    Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
-    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(a));
-}
 
 function warningFor(magnitude: number, depth: number): string {
   if (depth > 60 || magnitude < 7) return "El epicentro esta en el Mar y NO genera Tsunami";

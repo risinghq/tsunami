@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { Model } from "#lib/schema/model.js";
 import { computeJob } from "#lib/server/db/compute.js";
 import * as schema from "#lib/server/db/schema.js";
 import type { NewSimulation } from "#lib/server/db/schema.js";
@@ -48,6 +49,7 @@ interface Seeded {
   /** Minutes before now that the user submitted it. */
   ago: number;
   input: Omit<EarthquakeInput, "dia" | "hhmm">;
+  model?: Model;
   job:
     | { status: "completed"; minutes: number }
     | { status: "running"; stepIndex: number }
@@ -100,6 +102,13 @@ export const SEEDED: Seeded[] = [
     input: { Mw: 7.8, h: 10, lat0: -10.1, lon0: -79.6 },
     job: { status: "completed", minutes: 48 },
   },
+  {
+    id: "00000000-0000-4000-8000-000000000007",
+    ago: 40,
+    input: { Mw: 8.6, h: 20, lat0: -13.4, lon0: -77.8 },
+    model: "forecast",
+    job: { status: "completed", minutes: 4 },
+  },
 ];
 
 /** The event time the engine takes as input: UTC day and "HHMM". */
@@ -111,7 +120,8 @@ function eventFields(when: Date): Pick<EarthquakeInput, "dia" | "hhmm"> {
   };
 }
 
-function seededRows({ id, ago, input: partial, job }: Seeded, now: number) {
+function seededRows({ id, ago, input: partial, model = "legacy", job }: Seeded, now: number) {
+  const steps = STEPS[model];
   const createdAt = new Date(now - ago * MINUTE);
   const input: EarthquakeInput = {
     ...partial,
@@ -121,6 +131,7 @@ function seededRows({ id, ago, input: partial, job }: Seeded, now: number) {
     id,
     userId: DEMO_USER.id,
     params: input,
+    model,
     createdAt,
     submissionError: job.status === "submission_failed" ? job.error : null,
   };
@@ -129,7 +140,7 @@ function seededRows({ id, ago, input: partial, job }: Seeded, now: number) {
   const started = new Date(createdAt.getTime() + MINUTE);
   const base = { id: crypto.randomUUID(), simulationId: id };
   const computed = {
-    totalSteps: STEPS.length,
+    totalSteps: steps.length,
     calculation: calculationFor(input),
     travelTimes: travelTimesFor(input),
     startedAt: started,
@@ -144,7 +155,7 @@ function seededRows({ id, ago, input: partial, job }: Seeded, now: number) {
         ...base,
         ...computed,
         status: "running",
-        step: STEPS[job.stepIndex - 1],
+        step: steps[job.stepIndex - 1],
         stepIndex: job.stepIndex,
       };
       break;
@@ -153,7 +164,7 @@ function seededRows({ id, ago, input: partial, job }: Seeded, now: number) {
         ...base,
         ...computed,
         status: "failed",
-        step: STEPS[2],
+        step: steps[2],
         stepIndex: 3,
         error: job.error,
         finishedAt: new Date(createdAt.getTime() + 20 * MINUTE),
@@ -164,9 +175,9 @@ function seededRows({ id, ago, input: partial, job }: Seeded, now: number) {
         ...base,
         ...computed,
         status: "completed",
-        step: STEPS[STEPS.length - 1],
-        stepIndex: STEPS.length,
-        outputs: storedOutputs(),
+        step: steps.at(-1),
+        stepIndex: steps.length,
+        outputs: storedOutputs(model, input),
         finishedAt: new Date(createdAt.getTime() + job.minutes * MINUTE),
       };
       break;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Map as MapLibre, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
-  import type { GeoJSONSource } from "maplibre-gl";
+  import type { GeoJSONSource, ImageSource, LngLatBoundsLike } from "maplibre-gl";
   import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
   import "maplibre-gl/dist/maplibre-gl.css";
   import type { FeatureCollection } from "geojson";
@@ -13,10 +13,19 @@
     lon: number;
   }
 
+  /** A painted grid and the lon, lat of its NW, NE, SE and SW image corners. */
+  export interface GridImage {
+    image: ImageData;
+    corners: [number, number][];
+  }
+
   let {
     lat = $bindable(-20.5),
     lon = $bindable(-70.5),
     faultCorners = null,
+    grid = null,
+    points = [],
+    onpointer,
     interactive = true,
     zoom = 4,
     class: klass = "",
@@ -24,6 +33,11 @@
     lat?: number | null;
     lon?: number | null;
     faultCorners?: Corner[] | null;
+    /** Drawn under the fault; the view fits it the first time it arrives. */
+    grid?: GridImage | null;
+    points?: Corner[];
+    /** The point under the pointer, or null when the pointer leaves the map. */
+    onpointer?: (point: Corner | null) => void;
     /** Click or drag the marker to move the epicenter. */
     interactive?: boolean;
     zoom?: number;
@@ -37,6 +51,47 @@
   let failed = $state(false);
 
   const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
+  let fitted = false;
+
+  function pointData(): FeatureCollection {
+    return {
+      type: "FeatureCollection",
+      features: points.map((p) => ({
+        type: "Feature",
+        properties: {},
+        geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+      })),
+    };
+  }
+
+  function showGrid(next: GridImage | null) {
+    if (!map) return;
+    const source = map.getSource("grid") as ImageSource | undefined;
+    if (!next) {
+      if (source) {
+        map.removeLayer("grid");
+        map.removeSource("grid");
+      }
+      return;
+    }
+    const coordinates = next.corners as ImageSource["coordinates"];
+    if (source) {
+      source.updateImage({ image: next.image, coordinates });
+    } else {
+      // An image source may start empty and take its pixels from updateImage.
+      map.addSource("grid", { type: "image", coordinates } as never);
+      map.addLayer(
+        { id: "grid", type: "raster", source: "grid", paint: { "raster-fade-duration": 0 } },
+        "fault-fill",
+      );
+      (map.getSource("grid") as ImageSource).updateImage({ image: next.image });
+    }
+    if (!fitted) {
+      fitted = true;
+      const [[west, north], , [east, south]] = next.corners;
+      map.fitBounds([west, south, east, north] as LngLatBoundsLike, { padding: 16, duration: 0 });
+    }
+  }
 
   function faultData(): FeatureCollection {
     if (!faultCorners || faultCorners.length < 3) return empty;
@@ -92,8 +147,26 @@
         source: "fault",
         paint: { "line-color": accent, "line-width": 2 },
       });
+      map!.addSource("points", { type: "geojson", data: pointData() });
+      map!.addLayer({
+        id: "points",
+        type: "circle",
+        source: "points",
+        paint: {
+          "circle-radius": 4,
+          "circle-color": "#ffffff",
+          "circle-stroke-color": "#1a1a1a",
+          "circle-stroke-width": 1.5,
+        },
+      });
       ready = true;
     });
+
+    map.on("mousemove", (e) => {
+      const point = e.lngLat.wrap();
+      onpointer?.({ lon: point.lng, lat: point.lat });
+    });
+    map.on("mouseout", () => onpointer?.(null));
 
     return () => map?.remove();
   });
@@ -105,6 +178,16 @@
   $effect(() => {
     const data = faultData();
     if (ready) (map?.getSource("fault") as GeoJSONSource | undefined)?.setData(data);
+  });
+
+  $effect(() => {
+    const data = pointData();
+    if (ready) (map?.getSource("points") as GeoJSONSource | undefined)?.setData(data);
+  });
+
+  $effect(() => {
+    const next = grid;
+    if (ready) showGrid(next);
   });
 </script>
 

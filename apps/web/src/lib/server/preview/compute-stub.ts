@@ -2,11 +2,13 @@ import { isDeepStrictEqual } from "node:util";
 
 import { and, eq, inArray } from "drizzle-orm";
 
+import { isForecast } from "#lib/forecast.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { Model } from "#lib/schema/model.js";
 import { computeJob, type ComputeJob } from "#lib/server/db/compute.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
-import { calculationFor, OUTPUTS, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
+import { calculationFor, filesFor, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
 import { jobInput } from "./job-input.js";
 
 export const COMPUTE_STUB_PREFIX = "/_preview/compute";
@@ -69,18 +71,18 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
       );
   }
 
-  function run(simulationId: string, input: EarthquakeInput): void {
+  function run(simulationId: string, input: EarthquakeInput, model: Model): void {
     const calculation = calculationFor(input);
     const travelTimes = travelTimesFor(input);
     const tooDeep = input.h > DEEPEST_SOURCE_KM;
-    const steps = tooDeep ? STEPS.slice(0, FAILING_STEP) : STEPS;
+    const steps = tooDeep ? STEPS[model].slice(0, FAILING_STEP) : STEPS[model];
 
     const stages: (() => Partial<ComputeJob>)[] = [
       () => ({ status: "running", startedAt: new Date() }),
       ...steps.map((step, index) => () => ({
         step,
         stepIndex: index + 1,
-        totalSteps: STEPS.length,
+        totalSteps: STEPS[model].length,
         calculation,
         travelTimes,
       })),
@@ -90,7 +92,11 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
             error: `RuntimeError: the source at ${input.h} km is deeper than ${DEEPEST_SOURCE_KM} km and makes no tsunami (preview failure)`,
             finishedAt: new Date(),
           })
-        : () => ({ status: "completed", outputs: storedOutputs(), finishedAt: new Date() }),
+        : () => ({
+            status: "completed",
+            outputs: storedOutputs(model, input),
+            finishedAt: new Date(),
+          }),
     ];
     stages.forEach((stage, index) => {
       const timer = setTimeout(() => void update(simulationId, stage()), (index + 1) * stepMs);
@@ -102,6 +108,7 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     const body = (await request.json().catch(() => null)) as {
       simulation_id?: unknown;
       input?: unknown;
+      model?: unknown;
     } | null;
     if (typeof body?.simulation_id !== "string" || !isInput(body.input)) {
       return json({ detail: "simulation_id and input are required" }, 422);
@@ -110,6 +117,7 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
       simulation_id: string;
       input: EarthquakeInput;
     };
+    const model: Model = body.model === "forecast" ? "forecast" : "legacy";
     const created = await db.transaction(async (tx) => {
       const inserted = await tx
         .insert(computeJob)
@@ -120,7 +128,7 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
       return inserted.length > 0;
     });
     if (created) {
-      run(simulationId, input);
+      run(simulationId, input, model);
       return json({ simulation_id: simulationId, status: "queued" }, 201);
     }
 
@@ -188,16 +196,30 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     const job = /^\/api\/v1\/jobs\/([^/]+)\/(events|outputs\/([^/]+))$/.exec(path);
     if (job && request.method === "GET") {
       const [, simulationId, , name] = job;
-      if (!(await jobOf(simulationId))) return json({ detail: "Job not found" }, 404);
+      const found = await jobOf(simulationId);
+      if (!found) return json({ detail: "Job not found" }, 404);
       if (name === undefined) return events(simulationId);
-      if (!(name in OUTPUTS)) return json({ detail: "Output not found" }, 404);
-      return new Response(null, { status: 307, headers: { location: `${FILES_PREFIX}${name}` } });
+      if (!found.outputs?.some((output) => output.name === name)) {
+        return json({ detail: "Output not found" }, 404);
+      }
+      const location = `${FILES_PREFIX}${simulationId}/${name}`;
+      return new Response(null, { status: 307, headers: { location } });
     }
     return json({ detail: "Not found" }, 404);
   }
 
-  function file(pathname: string): Response {
-    const output = OUTPUTS[pathname.slice(FILES_PREFIX.length)];
+  /** A job's file, made again from its input, as the stub keeps no files. */
+  async function file(pathname: string): Promise<Response> {
+    const [simulationId, name] = pathname.slice(FILES_PREFIX.length).split("/");
+    const found = await jobOf(simulationId).catch(() => undefined);
+    const [stored] = found
+      ? await db.select().from(jobInput).where(eq(jobInput.simulationId, simulationId))
+      : [];
+    const names = (found?.outputs ?? []).map((output) => output.name);
+    const output =
+      stored && names.includes(name)
+        ? filesFor(isForecast(names) ? "forecast" : "legacy", stored.input)[name]
+        : undefined;
     if (!output) return json({ detail: "Not found" }, 404);
     return new Response(output.body, {
       headers: {
