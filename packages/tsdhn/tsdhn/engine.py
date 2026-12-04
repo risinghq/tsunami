@@ -16,7 +16,7 @@ from tsdhn.forecast import forecast_step
 from tsdhn.pipeline.registry import DEFAULT_PIPELINE
 from tsdhn.pipeline.types import ProcessingStep
 from tsdhn.runtime import RuntimeContext
-from tsdhn.utils.file_utils import prepare_simulation_workspace
+from tsdhn.utils.file_utils import prepare_work_dir
 from tsdhn.utils.processing import is_step_complete, process_step
 
 __all__ = [
@@ -27,14 +27,8 @@ __all__ = [
     "SimulationRequest",
     "SimulationResult",
     "run_simulation",
-    "step_directory",
     "write_simulation_outputs",
 ]
-
-
-def step_directory(work_dir: Path, step: ProcessingStep) -> Path:
-    """Where `step` runs: the job work_dir, or a subdirectory of it."""
-    return work_dir / step.working_dir if step.working_dir else work_dir
 
 
 ProgressCallback = Callable[[str, dict[str, Any]], None]
@@ -106,9 +100,7 @@ class SimulationEngine:
             model_version=request.model_version,
         )
         calculator = TsunamiCalculator(runtime.model_dir)
-        prepare_simulation_workspace(
-            runtime.model_dir, request.work_dir, resume=request.resume
-        )
+        prepare_work_dir(request.work_dir, resume=request.resume)
 
         on_progress("Running earthquake calculations", {})
         calculation = calculator.calculate_earthquake_parameters(
@@ -130,10 +122,7 @@ class SimulationEngine:
         steps = self._steps(request, calculation, runtime.model_dir)
         total_steps = len(steps)
         for index, step in enumerate(steps, start=1):
-            step_dir = step_directory(request.work_dir, step)
-            step_dir.mkdir(parents=True, exist_ok=True)
-
-            if request.resume and is_step_complete(step, step_dir):
+            if request.resume and is_step_complete(step, request.work_dir):
                 on_progress(
                     f"Skipping completed step {step.name}",
                     {
@@ -148,7 +137,7 @@ class SimulationEngine:
                 f"Processing {step.name}",
                 {"step": step.name, "step_index": index, "total_steps": total_steps},
             )
-            process_step(step, step_dir)
+            process_step(step, request.work_dir, runtime.model_dir)
 
         outputs = write_simulation_outputs(
             request=request,
@@ -206,15 +195,6 @@ def write_simulation_outputs(
         {
             "model_dir": str(runtime.model_dir),
             "model_version": runtime.model_version,
-            "capabilities": {
-                name: {
-                    "available": status.available,
-                    "version": status.version,
-                    "path": status.path,
-                    "detail": status.detail,
-                }
-                for name, status in runtime.capabilities.items()
-            },
         },
     )
 

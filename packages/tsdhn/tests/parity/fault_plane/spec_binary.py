@@ -15,7 +15,6 @@ import numpy as np
 from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import EarthquakeInput
 from tsdhn.fault_plane import run_fault_plane
-from tsdhn.utils.file_utils import prepare_simulation_workspace
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,
@@ -55,8 +54,14 @@ def _write_hypo_dat(working_dir: Path, params: Mapping[str, Any]) -> None:
     )
 
 
+# fault_plane.f90 opens these model files relative to its working directory.
+FORTRAN_INPUTS = ("mecfoc.dat", "bathy/xa.dat", "bathy/ya.dat")
+
+
 def _prepare(case: Case, working_dir: Path) -> None:
-    prepare_simulation_workspace(MODEL_DIR, working_dir)
+    for name in FORTRAN_INPUTS:
+        (working_dir / name).parent.mkdir(parents=True, exist_ok=True)
+        (working_dir / name).symlink_to(MODEL_DIR / name)
     _write_hypo_dat(working_dir, case.params)
 
 
@@ -106,9 +111,8 @@ def _read_fault_plane_checkpoint(path: Path) -> np.ndarray:
 def _run_step(on_checkpoint: OnCheckpoint, **kwargs: Any) -> None:
     with tempfile.TemporaryDirectory(prefix="tsdhn-parity-") as raw_dir:
         working_dir = Path(raw_dir)
-        prepare_simulation_workspace(MODEL_DIR, working_dir)
         _write_hypo_dat(working_dir, kwargs)
-        run_fault_plane(working_dir)
+        run_fault_plane(working_dir, MODEL_DIR)
         for name in _STEP_CHECKPOINTS:
             on_checkpoint(name, _read_fault_plane_checkpoint(working_dir / name))
 

@@ -7,8 +7,8 @@ from tsdhn.pipeline.types import ProcessingStep
 from tsdhn.utils.file_utils import atomic_write
 
 
-def _write_output(working_dir: Path) -> None:
-    (working_dir / "out.txt").write_text("done\n")
+def _write_output(work_dir: Path, _model_dir: Path) -> None:
+    (work_dir / "out.txt").write_text("done\n")
 
 
 def _make_step(name: str = "toy") -> ProcessingStep:
@@ -21,7 +21,7 @@ def test_is_step_complete_false_before_running(tmp_path: Path) -> None:
 
 def test_process_step_marks_step_complete(tmp_path: Path) -> None:
     step = _make_step()
-    processing_module.process_step(step, tmp_path)
+    processing_module.process_step(step, tmp_path, tmp_path)
 
     assert (tmp_path / "out.txt").is_file()
     assert processing_module.is_step_complete(step, tmp_path)
@@ -38,14 +38,14 @@ def test_process_step_raises_when_a_declared_output_is_missing(
     )
 
     with pytest.raises(FileNotFoundError, match=r"never_written\.txt"):
-        processing_module.process_step(step, tmp_path)
+        processing_module.process_step(step, tmp_path, tmp_path)
 
     assert not processing_module.is_step_complete(step, tmp_path)
 
 
 def test_is_step_complete_false_if_output_deleted_after_marker(tmp_path: Path) -> None:
     step = _make_step()
-    processing_module.process_step(step, tmp_path)
+    processing_module.process_step(step, tmp_path, tmp_path)
     (tmp_path / "out.txt").unlink()
 
     assert not processing_module.is_step_complete(step, tmp_path)
@@ -55,7 +55,7 @@ def test_is_step_complete_false_on_pipeline_version_bump(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     step = _make_step()
-    processing_module.process_step(step, tmp_path)
+    processing_module.process_step(step, tmp_path, tmp_path)
     assert processing_module.is_step_complete(step, tmp_path)
 
     monkeypatch.setattr(processing_module, "PIPELINE_VERSION", 999)
@@ -65,7 +65,7 @@ def test_is_step_complete_false_on_pipeline_version_bump(
 
 def test_is_step_complete_false_for_different_step_outputs(tmp_path: Path) -> None:
     step = _make_step()
-    processing_module.process_step(step, tmp_path)
+    processing_module.process_step(step, tmp_path, tmp_path)
 
     changed_step = ProcessingStep(
         name=step.name,

@@ -333,14 +333,14 @@ def _read_checkpoint(
     return k, z1, z2, m1, m2, n1, n2, zmxa, gauge_rows
 
 
-def run_tsunami(working_dir: Path) -> None:
+def run_tsunami(working_dir: Path, model_dir: Path) -> None:
     """Run the tsunami step and write the gauge and maximum-height grids."""
     zfolder = working_dir / "zfolder"
     zfolder.mkdir(exist_ok=True)
 
     ids, ide, jds, jde = _read_xyo_dat(working_dir / "xyo.dat")
-    ip, jp = _read_tidal_dat(working_dir / "tidal.dat")
-    h = _read_grid_a(working_dir / "bathy" / "grid_a.grd")
+    ip, jp = _read_tidal_dat(model_dir / "tidal.dat")
+    h = _read_grid_a(model_dir / "bathy" / "grid_a.grd")
 
     hm, hn = _hmn(h)
     rx, cj, xx, yy = _prelim(hm, hn)

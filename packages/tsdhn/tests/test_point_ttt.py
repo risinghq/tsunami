@@ -7,12 +7,13 @@ import numpy as np
 import pytest
 
 from tsdhn.render.point_ttt import generate_ttt_map
+from tsdhn.render.ttt_inverso import WORLD_BATHYMETRY
 from tsdhn_ttt import Bathymetry, write_bathymetry, write_travel_times
 
 MECA_LINE = "-77.5 -12.0 10 329 14 98 8.5 0 0 event\n"
 
 
-def _write_run(work_dir: Path) -> None:
+def _write_run(work_dir: Path, model_dir: Path) -> None:
     # A coarse Pacific 4 km deep, with land at its western column, and a wave
     # that reaches each node one hour per 10 degrees east of 120.
     lon = np.linspace(120.0, 300.0, 37)
@@ -23,16 +24,18 @@ def _write_run(work_dir: Path) -> None:
     hours = np.broadcast_to((lon - 120.0) / 10.0, depth.shape).astype(np.float32)
     hours = np.where(np.isnan(depth), np.nan, hours)
     work_dir.mkdir()
-    write_bathymetry(work_dir / "cortado.i2", bathymetry)
+    world = model_dir / WORLD_BATHYMETRY
+    world.parent.mkdir(parents=True)
+    write_bathymetry(world, bathymetry)
     write_travel_times(work_dir / "ttt.b", bathymetry, hours, (-77.5, -12.0), 4.88)
-    (work_dir.parent / "meca.dat").write_text(MECA_LINE, encoding="utf-8")
+    (work_dir / "meca.dat").write_text(MECA_LINE, encoding="utf-8")
 
 
 def test_generate_ttt_map_draws_a_pdf_from_the_model_grids(tmp_path: Path) -> None:
-    work_dir = tmp_path / "ttt_mundo"
-    _write_run(work_dir)
+    work_dir = tmp_path / "work"
+    _write_run(work_dir, tmp_path / "model")
 
-    generate_ttt_map(work_dir)
+    generate_ttt_map(work_dir, tmp_path / "model")
 
     assert (work_dir / "ttt.pdf").read_bytes().startswith(b"%PDF")
     header = json.loads((work_dir / "map-ttt.json").read_text())
@@ -47,8 +50,8 @@ def test_generate_ttt_map_draws_a_pdf_from_the_model_grids(tmp_path: Path) -> No
 
 
 def test_generate_ttt_map_names_a_missing_input(tmp_path: Path) -> None:
-    work_dir = tmp_path / "ttt_mundo"
+    work_dir = tmp_path / "work"
     work_dir.mkdir()
 
     with pytest.raises(FileNotFoundError, match=r"cortado\.i2"):
-        generate_ttt_map(work_dir)
+        generate_ttt_map(work_dir, tmp_path / "model")

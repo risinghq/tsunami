@@ -16,7 +16,7 @@ from tsdhn.assets import ModelStore, model_version_for_package
 from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import EarthquakeInput
 from tsdhn.engine import run_simulation
-from tsdhn.runtime import RuntimeContext, check_capabilities
+from tsdhn.runtime import RuntimeContext
 
 app = typer.Typer(
     add_completion=False,
@@ -141,32 +141,19 @@ def assets_install(
 def doctor(
     model_dir: ModelDirOpt = None, model_version: ModelVersionOpt = None
 ) -> None:
+    """Report whether the model dataset resolves; exit 1 when it does not."""
     try:
         runtime = RuntimeContext.resolve(
             model_dir=model_dir,
             model_version=model_version,
         )
-        model_status = "available"
-        model_detail = str(runtime.model_dir)
     except Exception as e:
-        runtime = None
-        model_status = "missing"
-        model_detail = str(e)
-
-    table = Table(title="TSDHN runtime")
-    table.add_column("Capability")
-    table.add_column("Status")
-    table.add_column("Detail")
-    table.add_row("model", model_status, model_detail)
-
-    capabilities = runtime.capabilities if runtime is not None else check_capabilities()
-    for capability in capabilities.values():
-        table.add_row(
-            capability.name,
-            "available" if capability.available else "missing",
-            capability.version or capability.path or capability.detail or "",
-        )
-    console.print(table)
+        console.print(f"model: [red]missing[/red] {e}")
+        raise typer.Exit(1) from e
+    console.print(
+        f"model {runtime.model_version}: "
+        f"[green]available[/green] {runtime.model_dir}"
+    )
 
 
 @app.command()

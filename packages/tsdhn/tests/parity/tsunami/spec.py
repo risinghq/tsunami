@@ -17,7 +17,6 @@ import numpy as np
 from tsdhn.deform import run_deform
 from tsdhn.fault_plane import run_fault_plane
 from tsdhn.tsunami import run_tsunami
-from tsdhn.utils.file_utils import prepare_simulation_workspace
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,
@@ -83,9 +82,8 @@ def _chained_inputs(params: dict[str, Any]) -> Path:
     key = _params_key(params)
     if key not in _chained:
         workspace = Path(tempfile.mkdtemp(prefix="tsdhn-parity-tsunami-chain-"))
-        prepare_simulation_workspace(MODEL_DIR, workspace)
         _write_hypo_dat(workspace, params)
-        run_fault_plane(workspace)
+        run_fault_plane(workspace, MODEL_DIR)
         run_deform(workspace)
         _chained[key] = workspace
     return _chained[key]
@@ -111,7 +109,7 @@ def _run(on_checkpoint: OnCheckpoint, **kwargs: Any) -> None:
     with tempfile.TemporaryDirectory(prefix="tsdhn-parity-tsunami-") as raw_dir:
         working_dir = Path(raw_dir)
         _seed_tsunami_workspace(kwargs, working_dir)
-        run_tsunami(working_dir)
+        run_tsunami(working_dir, MODEL_DIR)
         for name in _CHECKPOINTS:
             on_checkpoint(name, _read_checkpoint(working_dir / name))
 

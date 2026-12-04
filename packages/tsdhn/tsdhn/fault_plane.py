@@ -108,22 +108,22 @@ def _write_meca_dat(
         tmp_path.write_text(f"{fields} 0 0 {hhmm}\n")
 
 
-def run_fault_plane(working_dir: Path) -> None:
-    """Read the workspace inputs and write the fault-plane files."""
+def run_fault_plane(working_dir: Path, model_dir: Path) -> None:
+    """Read `hypo.dat` and the model's grid, write the fault-plane files."""
     hhmm, lon0, lat0, zep_km, mw = _read_hypo_dat(working_dir / "hypo.dat")
     xep = to_0_360(lon0)
 
     l_km, w_km = rupture_dimensions(mw)
     _, dislocation_m = average_slip(mw, l_km, w_km)
 
-    mecfoc = np.loadtxt(working_dir / "mecfoc.dat")
+    mecfoc = np.loadtxt(model_dir / "mecfoc.dat")
     az, dip = nearest_focal_mechanism(mecfoc, lon0, lat0)
 
     rect_params, _ = calculate_rectangle_parameters(l_km, w_km, lon0, lat0, az, dip)
     xo, yo = float(rect_params["xo"]), float(rect_params["yo"])
 
-    xa = np.loadtxt(working_dir / "bathy/xa.dat")
-    ya = np.loadtxt(working_dir / "bathy/ya.dat")
+    xa = np.loadtxt(model_dir / "bathy/xa.dat")
+    ya = np.loadtxt(model_dir / "bathy/ya.dat")
 
     if xep < xa[0]:
         raise RuntimeError(

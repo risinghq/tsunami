@@ -12,7 +12,6 @@ from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResp
 from tsdhn.engine import (
     SimulationEngine,
     SimulationRequest,
-    step_directory,
     write_simulation_outputs,
 )
 from tsdhn.forecast import BATHYMETRY
@@ -59,8 +58,8 @@ class _FakeCalculator:
 
 
 def _write_marker(name: str) -> ProcessingStep:
-    def runner(working_dir: Path) -> None:
-        (working_dir / name).write_text("ok\n")
+    def runner(work_dir: Path, _model_dir: Path) -> None:
+        (work_dir / name).write_text("ok\n")
 
     return ProcessingStep(name=name, outputs=(name,), runner=runner)
 
@@ -81,14 +80,10 @@ def fake_engine(
         return RuntimeContext(
             model_dir=model_dir or (tmp_path / "model"),
             model_version="test",
-            capabilities={},
         )
 
     monkeypatch.setattr(RuntimeContext, "resolve", classmethod(fake_resolve))
     monkeypatch.setattr("tsdhn.engine.TsunamiCalculator", _FakeCalculator)
-    monkeypatch.setattr(
-        "tsdhn.engine.prepare_simulation_workspace", lambda *a, **k: None
-    )
 
     steps = (_write_marker("a.txt"), _write_marker("b.txt"))
     return SimulationEngine(steps=steps), tmp_path
@@ -147,18 +142,26 @@ def test_run_skips_completed_steps_on_resume(
     ]
 
 
-def test_step_directory_uses_working_dir_override(tmp_path: Path) -> None:
-    plain = ProcessingStep(name="plain", outputs=(), runner=lambda wd: None)
-    nested = ProcessingStep(
-        name="nested", outputs=(), runner=lambda wd: None, working_dir="sub"
-    )
+def test_each_step_runs_in_the_job_directory_with_the_model_directory(
+    fake_engine: tuple[SimulationEngine, Path],
+) -> None:
+    _, tmp_path = fake_engine
+    seen: list[tuple[Path, Path]] = []
 
-    assert step_directory(tmp_path, plain) == tmp_path
-    assert step_directory(tmp_path, nested) == tmp_path / "sub"
+    def runner(work_dir: Path, model_dir: Path) -> None:
+        seen.append((work_dir, model_dir))
+        (work_dir / "out.txt").write_text("ok\n")
+
+    step = ProcessingStep(name="probe", outputs=("out.txt",), runner=runner)
+    work_dir = tmp_path / "work"
+
+    SimulationEngine(steps=(step,)).run(SimulationRequest(input=INPUT, work_dir=work_dir))
+
+    assert seen == [(work_dir, (tmp_path / "model"))]
 
 
 def test_write_simulation_outputs_always_includes_json_and_csv(tmp_path: Path) -> None:
-    runtime = RuntimeContext(model_dir=tmp_path, model_version="test", capabilities={})
+    runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
     request = SimulationRequest(input=INPUT, work_dir=tmp_path)
 
     outputs = write_simulation_outputs(
@@ -184,7 +187,7 @@ def test_write_simulation_outputs_always_includes_json_and_csv(tmp_path: Path) -
 def test_write_simulation_outputs_includes_render_outputs_only_when_present(
     tmp_path: Path,
 ) -> None:
-    runtime = RuntimeContext(model_dir=tmp_path, model_version="test", capabilities={})
+    runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
     request = SimulationRequest(input=INPUT, work_dir=tmp_path)
     (tmp_path / "maxola.pdf").write_bytes(b"%PDF-1.4")
 
