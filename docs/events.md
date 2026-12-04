@@ -81,8 +81,8 @@ gauge's cell depth so this can be read off.
 
 bodywave's Pisco slip fits DART 32401 worst of the three sources. Its model
 peaks at 3 cm against 8 cm recorded, its largest swing is a trough, and it
-correlates at 0.52 only at the full ten-minute shift. The USGS model reaches
-0.78 at a 3-minute lag. bodywave centres its plane on the catalogue hypocentre
+correlates at 0.51 only at the full ten-minute shift. The USGS model reaches
+0.79 at a 3-minute lag. bodywave centres its plane on the catalogue hypocentre
 at 39 km, and its slip-weighted centre lies 14 km deeper and 50 km closer to the
 coast than the USGS model's. Less of the uplift is under deep water, and the
 DART sees less. Teleseismic P waves fix the moment and the timing of the rupture
@@ -99,15 +99,15 @@ mean is off.
 
 | Buoy weight |   Mw | Rake | P variance | Buoy r | Buoy peak (cm) |
 | ----------: | ---: | ---: | ---------: | -----: | -------------: |
-|           0 | 8.11 |   59 |      0.273 |   0.34 |            2.8 |
-|           1 | 8.11 |   59 |      0.275 |   0.49 |            2.4 |
-|           3 | 8.15 |   58 |      0.299 |   0.68 |            2.9 |
-|          10 | 8.23 |   49 |      0.383 |   0.73 |            3.9 |
+|           0 | 8.11 |   59 |      0.273 |   0.36 |            2.6 |
+|           1 | 8.11 |   59 |      0.276 |   0.53 |            2.1 |
+|           3 | 8.14 |   60 |      0.301 |   0.73 |            3.1 |
+|          10 | 8.17 |   59 |      0.380 |   0.77 |            4.0 |
 
-At weight 3 the moment rises to 2.11e21 N m, near the USGS Mww of 2.24e21, and
+At weight 3 the moment rises to 2.05e21 N m, near the USGS Mww of 2.24e21, and
 the buoy's correlation doubles while the P misfit grows by a tenth. Weight 10
-adds little at the buoy, turns the rake 10° and costs the P fit 40%. Every
-weight leaves the modelled peak at half the record's or less.
+raises the moment to 2.30e21 N m but adds little at the buoy and costs the P fit
+40%. Every weight leaves the modelled peak below three quarters of the record's.
 
 Gauges inside the source area show a model arrival of a few minutes, once the
 uplift under them starts to move: Pisagua and Iquique in 2014, Talcahuano and
