@@ -12,7 +12,6 @@ import dataclasses
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -66,14 +65,17 @@ def greens(
     rows, cols = np.nonzero(grid.wet)
     # float32 holds an uplift to 1e-7 of itself and halves the largest array.
     uplifts = np.empty((len(faults), rows.size), dtype=np.float32)
-    unit = partial(_uplift, grid, list(faults), rows, cols)
+    job = _Job(grid, list(faults), rows, cols)
     if workers > 1:
-        with ProcessPoolExecutor(workers) as pool:
-            for i, uplift in enumerate(pool.map(unit, range(len(faults)))):
+        # The job goes to each worker once, not with every subfault.
+        with ProcessPoolExecutor(workers, initializer=_start, initargs=(job,)) as pool:
+            chunk = max(1, len(faults) // (4 * workers))
+            computed = pool.map(_worker_uplift, range(len(faults)), chunksize=chunk)
+            for i, uplift in enumerate(computed):
                 uplifts[i] = uplift
     else:
         for i in range(len(faults)):
-            uplifts[i] = unit(i)
+            uplifts[i] = job.uplift(i)
     records = reciprocal(grid, rows, cols, uplifts, duration, gauges, interval=interval)
     return Greens(
         time=records.time,
@@ -83,11 +85,33 @@ def greens(
     )
 
 
-def _uplift(
-    grid: Grid, faults: list[Subfault], rows: Cells, cols: Cells, index: int
-) -> Floats:
-    unit = dataclasses.replace(faults[index], slip=1.0)
-    return surface(grid, [unit])[rows, cols].astype(np.float32)
+@dataclass(frozen=True)
+class _Job:
+    """The uplifts of a build: each subfault's at the wet cells rows, cols."""
+
+    grid: Grid
+    faults: list[Subfault]
+    rows: Cells
+    cols: Cells
+
+    def uplift(self, index: int) -> Floats:
+        unit = dataclasses.replace(self.faults[index], slip=1.0)
+        return surface(self.grid, [unit])[self.rows, self.cols].astype(np.float32)
+
+
+# The job of a worker process, set once when the pool starts it.
+_job: _Job | None = None
+
+
+def _start(job: _Job) -> None:
+    global _job
+    _job = job
+
+
+def _worker_uplift(index: int) -> Floats:
+    if _job is None:
+        raise RuntimeError("worker started without a job")
+    return _job.uplift(index)
 
 
 def write_greens(path: Path, greens: Greens) -> None:

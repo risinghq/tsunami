@@ -5,12 +5,16 @@ half-space. Bull. Seismol. Soc. Am., 75(4), 1135-1154. Equations (25)-(30)
 give the displacements; the frame below is his: x along strike, y normal to
 it with the fault rising toward +y, the origin above the lower edge's end where
 the strike starts.
+
+numba compiles the equations into one loop over the points, which sums the
+four corners and the three kinds of dislocation without a temporary array.
 """
 
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+import numba
 import numpy as np
 
 from tsunami.source.geo import Array, offsets
@@ -20,8 +24,6 @@ from tsunami.source.subfault import Subfault
 # metres; cos(dip) below _COS_EPS uses the vertical-fault limits of (29).
 _EPS = 1e-6
 _COS_EPS = 1e-6
-
-type Components = tuple[Array, Array, Array]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,45 +43,33 @@ def okada(
     The offsets are taken from the point on the surface above the subfault's
     centre; its `lon` and `lat` are not used.
     """
+    east, north = np.broadcast_arrays(
+        np.asarray(east, dtype=np.float64), np.asarray(north, dtype=np.float64)
+    )
     strike = math.radians(subfault.strike)
     dip = math.radians(subfault.dip)
-    sd, cd = math.sin(dip), math.cos(dip)
-    length, width = subfault.length, subfault.width
-
-    along = east * math.sin(strike) + north * math.cos(strike)
-    across = -east * math.cos(strike) + north * math.sin(strike)
-    x = along + 0.5 * length
-    y = across + 0.5 * width * cd
-    bottom = subfault.depth + 0.5 * width * sd
-    p = y * cd + bottom * sd
-    q = y * sd - bottom * cd
-
-    mu_ratio = 1.0 - 2.0 * poisson
-    corners = (
-        (1.0, _kernels(x, p, q, sd, cd, mu_ratio)),
-        (-1.0, _kernels(x, p - width, q, sd, cd, mu_ratio)),
-        (-1.0, _kernels(x - length, p, q, sd, cd, mu_ratio)),
-        (1.0, _kernels(x - length, p - width, q, sd, cd, mu_ratio)),
-    )
     rake = math.radians(subfault.rake)
-    weights = (
+    out = np.empty((3, east.size))
+    _displace(
+        np.ascontiguousarray(east).ravel(),
+        np.ascontiguousarray(north).ravel(),
+        math.sin(strike),
+        math.cos(strike),
+        math.sin(dip),
+        math.cos(dip),
+        subfault.length,
+        subfault.width,
+        subfault.depth,
+        1.0 - 2.0 * poisson,
         -subfault.slip * math.cos(rake) / (2 * math.pi),
         -subfault.slip * math.sin(rake) / (2 * math.pi),
         subfault.opening / (2 * math.pi),
+        out,
     )
-    ux = np.zeros_like(x)
-    uy = np.zeros_like(x)
-    uz = np.zeros_like(x)
-    for sign, kernels in corners:
-        for weight, (kx, ky, kz) in zip(weights, kernels, strict=True):
-            ux += sign * weight * kx
-            uy += sign * weight * ky
-            uz += sign * weight * kz
-
     return Displacement(
-        east=ux * math.sin(strike) - uy * math.cos(strike),
-        north=ux * math.cos(strike) + uy * math.sin(strike),
-        up=uz,
+        east=out[0].reshape(east.shape),
+        north=out[1].reshape(east.shape),
+        up=out[2].reshape(east.shape),
     )
 
 
@@ -109,64 +99,110 @@ def deformation(
     return Displacement(east=east, north=north, up=up)
 
 
-def _kernels(
-    xi: Array, eta: Array, q: Array, sd: float, cd: float, mu_ratio: float
-) -> tuple[Components, Components, Components]:
-    """Okada's strike-slip, dip-slip and tensile terms at one corner.
+# numpy's error model: a division by zero at an exact singular point gives an
+# infinity, as the guards above expect, instead of raising.
+@numba.njit(cache=True, error_model="numpy")
+def _displace(
+    east: Array,
+    north: Array,
+    ss: float,
+    cs: float,
+    sd: float,
+    cd: float,
+    length: float,
+    width: float,
+    depth: float,
+    mu_ratio: float,
+    strike_slip: float,
+    dip_slip: float,
+    tensile: float,
+    out: Array,
+) -> None:
+    # out[:, k] is the east, north and up displacement at point k. The
+    # weights are each dislocation's amount over 2 pi, signed as in (25)-(27).
+    weights = (strike_slip, dip_slip, tensile)
+    bottom = depth + 0.5 * width * sd
+    for k in range(east.size):
+        x = east[k] * ss + north[k] * cs + 0.5 * length
+        y = -east[k] * cs + north[k] * ss + 0.5 * width * cd
+        p = y * cd + bottom * sd
+        q = y * sd - bottom * cd
+        # Chinnery's notation: f(x, p) - f(x, p - W) - f(x - L, p) + f(x - L, p - W).
+        ux0, uy0, uz0 = _corner(x, p, q, sd, cd, mu_ratio, weights)
+        ux1, uy1, uz1 = _corner(x, p - width, q, sd, cd, mu_ratio, weights)
+        ux2, uy2, uz2 = _corner(x - length, p, q, sd, cd, mu_ratio, weights)
+        ux3, uy3, uz3 = _corner(x - length, p - width, q, sd, cd, mu_ratio, weights)
+        ux = ux0 - ux1 - ux2 + ux3
+        uy = uy0 - uy1 - uy2 + uy3
+        out[0, k] = ux * ss - uy * cs
+        out[1, k] = ux * cs + uy * ss
+        out[2, k] = uz0 - uz1 - uz2 + uz3
 
-    `mu_ratio` is mu/(lambda+mu), which equals 1 - 2 nu.
-    """
-    r = np.sqrt(xi * xi + eta * eta + q * q)
-    x = np.sqrt(xi * xi + q * q)
+
+@numba.njit(cache=True, error_model="numpy")
+def _corner(
+    xi: float,
+    eta: float,
+    q: float,
+    sd: float,
+    cd: float,
+    mu_ratio: float,
+    weights: tuple[float, float, float],
+) -> tuple[float, float, float]:
+    # Okada's strike-slip, dip-slip and tensile terms at one corner, weighted
+    # and summed. mu_ratio is mu/(lambda+mu), which equals 1 - 2 nu.
+    r = math.sqrt(xi * xi + eta * eta + q * q)
+    x = math.sqrt(xi * xi + q * q)
     y_tilde = eta * cd + q * sd
     d_tilde = eta * sd - q * cd
 
-    with np.errstate(divide="ignore", invalid="ignore"):
-        eta_singular = np.abs(r + eta) < _EPS
-        log_re = np.where(eta_singular, -np.log(r - eta), np.log(r + eta))
-        inv_re = np.where(eta_singular, 0.0, 1.0 / (r + eta))
-        inv_rx = np.where(np.abs(r + xi) < _EPS, 0.0, 1.0 / (r + xi))
-        theta = np.where(np.abs(q) < _EPS, 0.0, np.arctan(xi * eta / (q * r)))
-        rd = r + d_tilde
+    if abs(r + eta) < _EPS:
+        log_re = -math.log(r - eta)
+        inv_re = 0.0
+    else:
+        log_re = math.log(r + eta)
+        inv_re = 1.0 / (r + eta)
+    inv_rx = 0.0 if abs(r + xi) < _EPS else 1.0 / (r + xi)
+    theta = 0.0 if abs(q) < _EPS else math.atan(xi * eta / (q * r))
+    rd = r + d_tilde
 
-        if cd > _COS_EPS:
-            i5 = np.where(
-                np.abs(xi) < _EPS,
-                0.0,
+    if cd > _COS_EPS:
+        if abs(xi) < _EPS:
+            i5 = 0.0
+        else:
+            i5 = (
                 mu_ratio
                 * 2.0
                 / cd
-                * np.arctan(
+                * math.atan(
                     (eta * (x + q * cd) + x * (r + x) * sd) / (xi * (r + x) * cd)
-                ),
+                )
             )
-            i4 = mu_ratio / cd * (np.log(rd) - sd * log_re)
-            i3 = mu_ratio * (y_tilde / (cd * rd) - log_re) + sd / cd * i4
-            i1 = mu_ratio * (-xi / (cd * rd)) - sd / cd * i5
-        else:
-            i1 = -0.5 * mu_ratio * xi * q / rd**2
-            i3 = 0.5 * mu_ratio * (eta / rd + y_tilde * q / rd**2 - log_re)
-            i4 = -mu_ratio * q / rd
-            i5 = -mu_ratio * xi * sd / rd
-        i2 = -mu_ratio * log_re - i3
+        i4 = mu_ratio / cd * (math.log(rd) - sd * log_re)
+        i3 = mu_ratio * (y_tilde / (cd * rd) - log_re) + sd / cd * i4
+        i1 = mu_ratio * (-xi / (cd * rd)) - sd / cd * i5
+    else:
+        i1 = -0.5 * mu_ratio * xi * q / rd**2
+        i3 = 0.5 * mu_ratio * (eta / rd + y_tilde * q / rd**2 - log_re)
+        i4 = -mu_ratio * q / rd
+        i5 = -mu_ratio * xi * sd / rd
+    i2 = -mu_ratio * log_re - i3
 
-        rre = inv_re / r
-        rrx = inv_rx / r
+    rre = inv_re / r
+    rrx = inv_rx / r
+    strike_slip, dip_slip, tensile = weights
+    ux = strike_slip * (xi * q * rre + theta + i1 * sd) + dip_slip * (
+        q / r - i3 * sd * cd
+    )
+    uy = strike_slip * (y_tilde * q * rre + q * cd * inv_re + i2 * sd) + dip_slip * (
+        y_tilde * q * rrx + cd * theta - i1 * sd * cd
+    )
+    uz = strike_slip * (d_tilde * q * rre + q * sd * inv_re + i4 * sd) + dip_slip * (
+        d_tilde * q * rrx + sd * theta - i5 * sd * cd
+    )
+    if tensile != 0.0:
         shear = xi * q * rre - theta
-
-    strike_slip = (
-        xi * q * rre + theta + i1 * sd,
-        y_tilde * q * rre + q * cd * inv_re + i2 * sd,
-        d_tilde * q * rre + q * sd * inv_re + i4 * sd,
-    )
-    dip_slip = (
-        q / r - i3 * sd * cd,
-        y_tilde * q * rrx + cd * theta - i1 * sd * cd,
-        d_tilde * q * rrx + sd * theta - i5 * sd * cd,
-    )
-    tensile = (
-        q * q * rre - i3 * sd * sd,
-        -d_tilde * q * rrx - sd * shear - i1 * sd * sd,
-        y_tilde * q * rrx + cd * shear - i5 * sd * sd,
-    )
-    return strike_slip, dip_slip, tensile
+        ux += tensile * (q * q * rre - i3 * sd * sd)
+        uy += tensile * (-d_tilde * q * rrx - sd * shear - i1 * sd * sd)
+        uz += tensile * (y_tilde * q * rrx + cd * shear - i5 * sd * sd)
+    return ux, uy, uz

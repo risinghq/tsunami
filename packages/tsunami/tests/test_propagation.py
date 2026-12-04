@@ -175,9 +175,12 @@ def test_one_run_per_gauge_records_what_each_source_records_alone() -> None:
     uplifts = np.stack([_hump(coast, 1.0, 40.5, 30e3), _hump(coast, -1.5, 39.0, 20e3)])
     gauges = [Gauge("shelf", -1.75, 40.05), Gauge("open", 2.05, 37.95)]
 
-    alone = [propagate(coast, u, 3600.0, gauges).gauges for u in uplifts]
+    # Sampled every 30 s, so the records span more than one batch of fields.
+    alone = [propagate(coast, u, 3600.0, gauges, interval=30.0).gauges for u in uplifts]
     rows, cols = np.nonzero(coast.wet)
-    together = reciprocal(coast, rows, cols, uplifts[:, rows, cols], 3600.0, gauges)
+    together = reciprocal(
+        coast, rows, cols, uplifts[:, rows, cols], 3600.0, gauges, interval=30.0
+    )
 
     peak = np.abs(alone).max()
     for source, series in enumerate(alone):
