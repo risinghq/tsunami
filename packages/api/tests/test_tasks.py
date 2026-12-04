@@ -60,6 +60,8 @@ def _row(
         "id": job_id,
         "simulation_id": simulation_id,
         "status": status.value,
+        # Not the default, so a task that drops the row's model shows it.
+        "model": "forecast",
         "input_params": INPUT.model_dump(mode="json"),
     }
 
@@ -170,9 +172,10 @@ async def test_run_simulation_task_completes_and_removes_the_workspace(
         current_work_dir: Path,
         *,
         resume: bool,
+        model: str,
         on_progress: Any,
     ) -> object:
-        events.append(("run", (data, current_work_dir, resume)))
+        events.append(("run", (data, current_work_dir, resume, model)))
         on_progress("Processing tsunami", {"step": "tsunami"})
         return result
 
@@ -182,7 +185,7 @@ async def test_run_simulation_task_completes_and_removes_the_workspace(
 
     assert events == [
         ("started", (job_id, simulation_id, 1)),
-        ("run", (INPUT, work_dir, True)),
+        ("run", (INPUT, work_dir, True, "forecast")),
         (
             "progress",
             (job_id, simulation_id, "Processing tsunami", {"step": "tsunami"}),

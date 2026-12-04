@@ -1,8 +1,11 @@
 """Pipeline sequencing and output collection behavior."""
 
+import json
 from pathlib import Path
 from typing import Any
 
+import h5py
+import numpy as np
 import pytest
 
 from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResponse
@@ -12,8 +15,10 @@ from tsdhn.engine import (
     step_directory,
     write_simulation_outputs,
 )
+from tsdhn.forecast import BATHYMETRY
 from tsdhn.pipeline.types import ProcessingStep
 from tsdhn.runtime import CapabilityStatus, RuntimeContext
+from tsunami.scenario import NODATA
 
 INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-10.0, lon0=280.0, hhmm="0000", dia="00")
 
@@ -195,3 +200,57 @@ def test_write_simulation_outputs_includes_render_outputs_only_when_present(
     assert "max_height_map" in by_name
     assert "arrival_time_map" not in by_name
     assert "mareogram" not in by_name
+
+
+def _flat_pacific(path: Path) -> None:
+    # A half-degree ocean 4 km deep around Peru, in ETOPO's layout.
+    lon = np.arange(-94.75, -60.0, 0.5)
+    lat = np.arange(-29.75, 5.0, 0.5)
+    path.parent.mkdir(parents=True)
+    with h5py.File(path, "w") as nc:
+        nc["lon"] = lon
+        nc["lat"] = lat
+        nc["z"] = np.full((lat.size, lon.size), -4000, dtype=np.int16)
+
+
+def test_a_forecast_runs_the_tsunami_package_instead_of_the_pipeline(
+    fake_engine: tuple[SimulationEngine, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine, tmp_path = fake_engine
+    _flat_pacific(tmp_path / "model" / BATHYMETRY)
+    thrust = CALCULATION.model_copy(update={"azimuth": 328.0, "dip": 18.0})
+    monkeypatch.setattr(
+        _FakeCalculator, "calculate_earthquake_parameters", lambda *a: thrust
+    )
+    needed: list[tuple[str, ...]] = []
+    monkeypatch.setattr("tsdhn.engine.ensure_executables", needed.append)
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    events: list[str] = []
+
+    request = SimulationRequest(input=INPUT, work_dir=work_dir, model="forecast")
+    result = engine.run(request, on_progress=lambda m, d: events.append(m))
+
+    assert needed == [()]
+    assert not (work_dir / "a.txt").exists()
+    assert "Processing forecast" in events
+    names = set(result.outputs.by_name())
+    assert {"max_height_grid", "arrival_time_grid", "station_records"} <= names
+    assert "max_height_map" not in names
+    header = json.loads((work_dir / "forecast" / "zmax.json").read_text())
+    stations = json.loads((work_dir / "forecast" / "stations.json").read_text())
+    assert stations["scenario"]["strike"] == 328.0
+    assert stations["scenario"]["depth"] == 10_000.0
+    assert stations["skipped"] == []
+    # An Mw 8 thrust under 4 km of water lifts the sea by most of a metre.
+    assert 0.1 < header["scale"] * (NODATA - 1) < 5.0
+
+
+def test_a_forecast_without_its_bathymetry_names_the_missing_file(
+    fake_engine: tuple[SimulationEngine, Path],
+) -> None:
+    engine, tmp_path = fake_engine
+    request = SimulationRequest(input=INPUT, work_dir=tmp_path / "w", model="forecast")
+
+    with pytest.raises(FileNotFoundError, match=r"pacific-etopo-60s\.nc"):
+        engine.run(request)

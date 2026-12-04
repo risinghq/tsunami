@@ -4,7 +4,7 @@ import h5py
 import numpy as np
 import pytest
 
-from tsunami.domain import Grid, coarsen, read_elevation
+from tsunami.domain import Grid, coarsen, crop, read_elevation
 from tsunami.gauges import Gauge, place
 
 
@@ -41,6 +41,23 @@ def test_a_cut_crosses_the_antimeridian_without_a_jump(
     assert grid.depth[0, 0] == 50 * 350 + 80
     assert grid.depth[0, -1] == 50 * 9 + 80
     assert grid.depth[-1, 9] == 50 * 359 + 99
+
+
+def test_a_crop_gives_the_global_files_grid_inside_its_window(
+    gebco: Path, tmp_path: Path
+) -> None:
+    # The crop runs from 150 E to 150 W, so its longitudes pass 180.
+    crop(gebco, tmp_path / "pacific.nc", 150.0, -150.0, -30.0, 30.0)
+    for west, east in ((160.0, 175.0), (170.0, -170.0), (-175.0, -160.0)):
+        whole = read_elevation(gebco, west, east, -20.0, 20.0, step=2.0)
+        part = read_elevation(
+            tmp_path / "pacific.nc", west, east, -20.0, 20.0, step=2.0
+        )
+        np.testing.assert_array_equal(part.lon, whole.lon)
+        np.testing.assert_array_equal(part.lat, whole.lat)
+        np.testing.assert_array_equal(part.depth, whole.depth)
+    with pytest.raises(ValueError, match="no column"):
+        read_elevation(tmp_path / "pacific.nc", -80.0, -70.0, -20.0, -10.0)
 
 
 def test_a_coarser_step_averages_whole_blocks(gebco: Path) -> None:

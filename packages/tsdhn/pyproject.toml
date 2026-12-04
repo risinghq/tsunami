@@ -19,6 +19,7 @@ dependencies = [
     "rich>=15.0.0",
     "xarray>=2026.9.0",
     "tsdhn-ttt",
+    "tsunami",
 ]
 
 [project.scripts]

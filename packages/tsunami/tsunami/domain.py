@@ -88,15 +88,53 @@ def read_elevation(
     north: float,
     step: float | None = None,
 ) -> Grid:
-    """Cut a domain from a global GEBCO or ETOPO 2022 grid in NetCDF-4.
+    """Cut a domain from a GEBCO or ETOPO 2022 grid in NetCDF-4.
 
     The domain runs eastward from west to east, so west=120 and east=-70 spans
     the Pacific across the antimeridian. Cells whose centres fall inside the
     bounds are read. With a step in degrees, the cut is averaged down to it;
     the step must be a whole multiple of the file's own (15 arc-seconds for
     GEBCO 2024, 15, 30 or 60 for ETOPO 2022). Only the window is read from
-    disk.
+    disk. The file may be global or a `crop` of one.
     """
+    lon, lat, elevation = _cut(path, west, east, south, north)
+    native = Grid(lon=lon, lat=lat, depth=-elevation.astype(np.float64))
+    if step is None:
+        return native
+    factor = round(step / native.dlon)
+    if factor < 1 or abs(factor * native.dlon - step) > _SPACING_TOL:
+        raise ValueError(
+            f"step {step} is not a whole multiple of the file's {native.dlon}"
+        )
+    return coarsen(native, factor)
+
+
+def crop(
+    source: Path, target: Path, west: float, east: float, south: float, north: float
+) -> None:
+    """Write the window of a GEBCO or ETOPO 2022 grid to a smaller file.
+
+    The crop keeps the source's values and type, so `read_elevation` gives the
+    same grid from either file inside the window. Its longitudes increase
+    without a jump, past 180 when it crosses the antimeridian.
+    """
+    lon, lat, elevation = _cut(source, west, east, south, north)
+    with h5py.File(target, "w") as nc:
+        nc["lon"] = lon
+        nc["lat"] = lat
+        nc.create_dataset(
+            "z",
+            data=elevation,
+            chunks=(min(512, lat.size), min(512, lon.size)),
+            compression="gzip",
+            shuffle=True,
+        )
+
+
+def _cut(
+    path: Path, west: float, east: float, south: float, north: float
+) -> tuple[Array, Array, Array]:
+    """Return the longitudes, latitudes and elevation inside the bounds."""
     if north <= south:
         raise ValueError("north must lie above south")
     west = (west + 180.0) % 360.0 - 180.0
@@ -112,25 +150,20 @@ def read_elevation(
             raise ValueError("the window holds fewer than two rows")
         r0, r1 = rows[0], rows[-1] + 1
         pieces: list[tuple[Array, Array]] = []
-        for shift in (0.0, 360.0):
+        # A global file's longitudes lie in [-180, 180), a crop's may run past
+        # 180; the shifts bring either onto the window's.
+        for shift in (-360.0, 0.0, 360.0):
             cols = np.flatnonzero(
                 (lon + shift >= west - _SPACING_TOL)
                 & (lon + shift <= west + span + _SPACING_TOL)
             )
             if cols.size:
                 c0, c1 = cols[0], cols[-1] + 1
-                elevation = np.asarray(nc[name][r0:r1, c0:c1], np.float64)
-                pieces.append((lon[c0:c1] + shift, elevation))
-    native = Grid(
-        lon=np.concatenate([p[0] for p in pieces]),
-        lat=lat[r0:r1],
-        depth=-np.concatenate([p[1] for p in pieces], axis=1),
+                pieces.append((lon[c0:c1] + shift, nc[name][r0:r1, c0:c1]))
+    if not pieces:
+        raise ValueError(f"{path} holds no column inside the window")
+    return (
+        np.concatenate([p[0] for p in pieces]),
+        lat[r0:r1],
+        np.concatenate([p[1] for p in pieces], axis=1),
     )
-    if step is None:
-        return native
-    factor = round(step / native.dlon)
-    if factor < 1 or abs(factor * native.dlon - step) > _SPACING_TOL:
-        raise ValueError(
-            f"step {step} is not a whole multiple of the file's {native.dlon}"
-        )
-    return coarsen(native, factor)

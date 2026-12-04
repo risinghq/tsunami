@@ -1467,6 +1467,7 @@ dependencies = [
     { name = "rich" },
     { name = "scipy" },
     { name = "tsdhn-ttt" },
+    { name = "tsunami" },
     { name = "typer" },
     { name = "xarray" },
 ]
@@ -1481,6 +1482,7 @@ requires-dist = [
     { name = "rich", specifier = ">=15.0.0" },
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "tsdhn-ttt", editable = "packages/tsdhn-ttt" },
+    { name = "tsunami", editable = "packages/tsunami" },
     { name = "typer", specifier = ">=0.28.0" },
     { name = "xarray", specifier = ">=2026.9.0" },
 ]

@@ -74,6 +74,10 @@ async def test_create_or_get_job_is_idempotent_and_rejects_changed_input(
         await repository.create_or_get_job(
             data=changed, simulation_id=simulation_id, defer=unreached
         )
+    with pytest.raises(ValueError, match="different input"):
+        await repository.create_or_get_job(
+            data=INPUT, simulation_id=simulation_id, defer=unreached, model="forecast"
+        )
 
     persisted = await repository.get_job_status(simulation_id)
     assert persisted["status"] == "queued"

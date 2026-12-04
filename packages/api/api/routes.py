@@ -123,6 +123,7 @@ async def create_job(req: JobRequest) -> JobCreated:
             data=req.input,
             simulation_id=simulation_id,
             defer=enqueue_simulation,
+            model=req.model,
         )
     except ValueError as e:
         raise HTTPException(
