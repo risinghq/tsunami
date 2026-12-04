@@ -19,9 +19,9 @@ vi.mock("#lib/server/submit-simulation.js", () => ({
 vi.mock("#lib/schema/earthquake.js", () => ({
   defaultEarthquake: () => ({}),
   earthquakeFromInput: () => ({}),
-  earthquakeSchema: {},
   toEarthquakeInput: mocks.toEarthquakeInput,
 }));
+vi.mock("#lib/schema/simulation.js", () => ({ simulationSchema: {} }));
 vi.mock("sveltekit-superforms", () => ({
   message: mocks.message,
   superValidate: mocks.superValidate,
@@ -40,10 +40,11 @@ const INPUT = {
   dia: "30",
   hhmm: "0445",
 };
-const FORM = { valid: true, data: { magnitude: 8.0 } };
+const FORM = { valid: true, data: { magnitude: 8.0, model: "forecast" } };
 const SIM = {
   id: "sim-1",
   params: INPUT,
+  model: "legacy",
   status: "submission_failed",
 };
 
@@ -108,7 +109,7 @@ describe("new simulation action", () => {
     mocks.message.mockImplementation((form, text, options) => ({ form, text, options }));
   });
 
-  it("persists and submits valid input before redirecting", async () => {
+  it("persists and submits valid input on the chosen model before redirecting", async () => {
     await expectRedirect(
       newActions.default(newContext() as never),
       `/simulations/${SIMULATION_ID}`,
@@ -118,9 +119,10 @@ describe("new simulation action", () => {
       id: SIMULATION_ID,
       userId: "user-1",
       params: INPUT,
+      model: "forecast",
     });
     expect(mocks.submitSimulation).toHaveBeenCalledWith(
-      { id: SIMULATION_ID, params: INPUT },
+      { id: SIMULATION_ID, params: INPUT, model: "forecast" },
       expect.anything(),
       expect.objectContaining({ createSimulation: mocks.createSimulation }),
     );

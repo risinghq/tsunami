@@ -8,6 +8,7 @@ const SIM: SimulationDetails = {
   id: "sim-1",
   userId: "user-1",
   params: null,
+  model: "legacy",
   createdAt: new Date(),
   submissionError: null,
   status: "completed",

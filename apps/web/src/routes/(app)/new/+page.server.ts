@@ -6,9 +6,9 @@ import {
   defaultEarthquake,
   type EarthquakeInput,
   earthquakeFromInput,
-  earthquakeSchema,
   toEarthquakeInput,
 } from "#lib/schema/earthquake.js";
+import { type SimulationForm, simulationSchema } from "#lib/schema/simulation.js";
 import { computeClient } from "#lib/server/compute-api.js";
 import { submitSimulation } from "#lib/server/submit-simulation.js";
 
@@ -20,11 +20,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     from && locals.user
       ? await locals.simulationRepository.getSimulation(locals.user.id, from)
       : undefined;
-  const values = past
-    ? earthquakeFromInput(past.params as EarthquakeInput, past.createdAt)
-    : defaultEarthquake();
+  const values: SimulationForm = past
+    ? { ...earthquakeFromInput(past.params as EarthquakeInput, past.createdAt), model: past.model }
+    : { ...defaultEarthquake(), model: "forecast" };
 
-  return { form: await superValidate(values, zod4(earthquakeSchema)) };
+  return { form: await superValidate(values, zod4(simulationSchema)) };
 };
 
 export const actions: Actions = {
@@ -32,21 +32,23 @@ export const actions: Actions = {
     const user = locals.user;
     if (!user) redirect(303, "/login");
 
-    const form = await superValidate(request, zod4(earthquakeSchema));
+    const form = await superValidate(request, zod4(simulationSchema));
     if (!form.valid) return fail(400, { form });
 
     const input = toEarthquakeInput(form.data);
+    const { model } = form.data;
     const simulationId = crypto.randomUUID();
 
     await locals.simulationRepository.createSimulation({
       id: simulationId,
       userId: user.id,
       params: input,
+      model,
     });
 
     const client = computeClient(fetch);
     const submission = await submitSimulation(
-      { id: simulationId, params: input },
+      { id: simulationId, params: input, model },
       client,
       locals.simulationRepository,
     );

@@ -6,6 +6,7 @@ const BASE = {
   id: "sim-1",
   userId: "user-1",
   params: { Mw: 8.0 },
+  model: "forecast",
   createdAt: new Date("2026-01-01T00:00:00Z"),
   submissionError: null,
   computeStatus: null,

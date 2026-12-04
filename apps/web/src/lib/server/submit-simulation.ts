@@ -1,6 +1,7 @@
 import type { TsdhnClient } from "@tsdhn/api-client";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { Model } from "#lib/schema/model.js";
 import type { SimulationRepository } from "#lib/server/simulation-repository.js";
 
 type SubmissionRepository = Pick<
@@ -14,7 +15,7 @@ function errorMessage(error: unknown): string {
 }
 
 export async function submitSimulation(
-  sim: { id: string; params: unknown; submissionError?: string | null },
+  sim: { id: string; params: unknown; model: Model; submissionError?: string | null },
   client: TsdhnClient,
   repository: SubmissionRepository,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -25,7 +26,7 @@ export async function submitSimulation(
       body: {
         simulation_id: sim.id,
         input: sim.params as EarthquakeInput,
-        model: "legacy",
+        model: sim.model,
       },
     });
   } catch (error) {

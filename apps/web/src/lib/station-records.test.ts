@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import { chartAmplitude, parseStationRecords, seriesPath } from "./station-records";
+
+const CALLAO = {
+  name: "Callao",
+  lon: -77.17,
+  lat: -12.07,
+  cell: { lon: -77.18, lat: -12.07, depth: 12, distance: 900 },
+  arrival: 1260,
+  peak: 0.88,
+  series: [0, 0.4, -0.2],
+};
+
+describe("parseStationRecords", () => {
+  it("reads the worker's document", () => {
+    const records = parseStationRecords({
+      scenario: { mw: 8 },
+      time: [0, 60, 120],
+      stations: [CALLAO],
+      skipped: ["Inland"],
+    });
+    expect(records.stations[0].peak).toBe(0.88);
+    expect(records.skipped).toEqual(["Inland"]);
+  });
+
+  it("rejects a record whose length differs from the times", () => {
+    expect(() => parseStationRecords({ time: [0, 60], stations: [CALLAO] })).toThrow(/Callao/);
+  });
+});
+
+describe("seriesPath", () => {
+  it("draws time to the right and sea level up from the middle", () => {
+    const path = seriesPath([0, 60, 120], [0, 0.5, -0.5], {
+      width: 120,
+      height: 100,
+      duration: 120,
+      amplitude: 0.5,
+    });
+    expect(path).toBe("M0.0 50.0L60.0 0.0L120.0 100.0");
+  });
+});
+
+describe("chartAmplitude", () => {
+  it("rounds the largest swing up to 1, 2 or 5 of its decade", () => {
+    expect(chartAmplitude([0, 0.88, -0.3])).toBe(1);
+    expect(chartAmplitude([0, -1.3])).toBe(2);
+    expect(chartAmplitude([0.03])).toBeCloseTo(0.05);
+    expect(chartAmplitude([0])).toBeCloseTo(0.01);
+  });
+});

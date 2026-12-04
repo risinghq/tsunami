@@ -1,9 +1,11 @@
+import type { Model } from "#lib/schema/model.js";
 import type { StoredOutput } from "#lib/server/db/compute.js";
 
 export type SimulationDetails = {
   id: string;
   userId: string;
   params: unknown;
+  model: Model;
   createdAt: Date;
   submissionError: string | null;
   status: string;
@@ -25,6 +27,7 @@ type SimulationDetailsRow = {
   id: unknown;
   userId: unknown;
   params: unknown;
+  model: unknown;
   createdAt: unknown;
   submissionError: unknown;
   computeStatus: unknown;
@@ -50,6 +53,7 @@ export function toSimulationDetails(row: SimulationDetailsRow): SimulationDetail
     id: row.id as string,
     userId: row.userId as string,
     params: row.params,
+    model: row.model as Model,
     createdAt: row.createdAt as Date,
     submissionError,
     status: computeStatus ?? (submissionError ? "submission_failed" : "submitting"),

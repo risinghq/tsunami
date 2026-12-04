@@ -5,6 +5,12 @@ export function formatCoordinates(lat: number, lon: number): string {
   return `${Math.abs(lat).toFixed(1)}°${ns} ${Math.abs(lon).toFixed(1)}°${ew}`;
 }
 
+/** A sea level in centimetres below a metre, as tide gauge readings are given. */
+export function formatHeight(metres: number): string {
+  if (Math.abs(metres) < 1) return `${Math.round(metres * 100)} cm`;
+  return `${metres.toFixed(2)} m`;
+}
+
 export function formatMagnitude(mw: number): string {
   return mw.toFixed(1);
 }

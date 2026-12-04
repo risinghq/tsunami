@@ -1,0 +1,191 @@
+/**
+ * The forecast's maximum height and arrival time grids, as the worker writes
+ * them: little-endian u16 values in rows from north to south, beside a JSON
+ * header. `value × scale` is metres or seconds; `nodata` marks land and cells
+ * the wave never reached.
+ */
+export interface GridHeader {
+  /** Bounds of the cell centres, in degrees. West may be on 0..360. */
+  west: number;
+  east: number;
+  south: number;
+  north: number;
+  width: number;
+  height: number;
+  scale: number;
+  nodata: number;
+  unit: "m" | "s";
+}
+
+export interface Grid {
+  header: GridHeader;
+  values: Uint16Array;
+}
+
+type Point = [lon: number, lat: number];
+
+const NUMBERS = ["west", "east", "south", "north", "width", "height", "scale", "nodata"] as const;
+
+export function parseGrid(header: unknown, bytes: ArrayBuffer): Grid {
+  const h = header as Record<string, unknown> | null;
+  if (
+    !h ||
+    NUMBERS.some((key) => typeof h[key] !== "number") ||
+    !["m", "s"].includes(h.unit as string)
+  ) {
+    throw new Error("The grid header is incomplete");
+  }
+  const parsed = h as unknown as GridHeader;
+  if (
+    parsed.width < 2 ||
+    parsed.height < 2 ||
+    bytes.byteLength !== parsed.width * parsed.height * 2
+  ) {
+    throw new Error("The grid does not match its header");
+  }
+  // Every browser is little-endian, as the file is.
+  return { header: parsed, values: new Uint16Array(bytes) };
+}
+
+function steps({ west, east, south, north, width, height }: GridHeader) {
+  return { dx: (east - west) / (width - 1), dy: (north - south) / (height - 1) };
+}
+
+/**
+ * The grid's outer edges as an image's corners, clockwise from the north-west.
+ * Longitudes are moved to start in -180..180 and grow eastward from there, so
+ * a grid across the antimeridian runs past 180, which MapLibre accepts.
+ */
+export function gridCorners(header: GridHeader): [Point, Point, Point, Point] {
+  const { dx, dy } = steps(header);
+  const west = wrap(header.west - dx / 2);
+  const east = west + (header.east - header.west) + dx;
+  const north = header.north + dy / 2;
+  const south = header.south - dy / 2;
+  return [
+    [west, north],
+    [east, north],
+    [east, south],
+    [west, south],
+  ];
+}
+
+function wrap(lon: number): number {
+  return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
+/** The value of the cell nearest to a point, in metres or seconds, or null off the sea. */
+export function valueAt({ header, values }: Grid, lon: number, lat: number): number | null {
+  const { dx, dy } = steps(header);
+  // Distance east of the westmost centre, on any longitude convention.
+  let east = (((lon - header.west) % 360) + 360) % 360;
+  if (east > 360 - dx / 2) east -= 360;
+  const col = Math.round(east / dx);
+  const row = Math.round((header.north - lat) / dy);
+  if (col < 0 || col >= header.width || row < 0 || row >= header.height) return null;
+  const raw = values[row * header.width + col];
+  return raw === header.nodata ? null : raw * header.scale;
+}
+
+/** The largest value on the grid, in metres or seconds; 0 for an empty grid. */
+export function gridMax({ header, values }: Grid): number {
+  let top = 0;
+  for (const raw of values) if (raw !== header.nodata && raw > top) top = raw;
+  return top * header.scale;
+}
+
+/** The value below which `fraction` of the sea cells lie. */
+export function gridQuantile({ header, values }: Grid, fraction: number): number {
+  const counts = new Uint32Array(header.nodata);
+  let total = 0;
+  for (const raw of values) {
+    if (raw === header.nodata) continue;
+    counts[raw]++;
+    total++;
+  }
+  if (total === 0) return 0;
+  const target = fraction * total;
+  let seen = 0;
+  for (let raw = 0; raw < counts.length; raw++) {
+    seen += counts[raw];
+    if (seen >= target) return raw * header.scale;
+  }
+  return gridMax({ header, values });
+}
+
+export type Rgb = [r: number, g: number, b: number];
+
+/** Evenly spaced colour stops from the bottom of a scale to its top. */
+export interface Ramp {
+  stops: Rgb[];
+}
+
+// ColorBrewer RdYlBu, reversed: calm sea blue, the largest waves red.
+export const HEIGHT_RAMP: Ramp = {
+  stops: [
+    [44, 123, 182],
+    [171, 217, 233],
+    [255, 255, 191],
+    [253, 174, 97],
+    [215, 25, 28],
+  ],
+};
+
+// ColorBrewer RdPu, reversed: the first waves dark, the last pale.
+export const ARRIVAL_RAMP: Ramp = {
+  stops: [
+    [73, 0, 106],
+    [174, 1, 126],
+    [247, 104, 161],
+    [252, 197, 192],
+    [255, 247, 243],
+  ],
+};
+
+/** The colour a fraction 0..1 of the way up the ramp. */
+export function colorAt({ stops }: Ramp, fraction: number): Rgb {
+  const at = Math.min(1, Math.max(0, fraction)) * (stops.length - 1);
+  const low = Math.min(Math.floor(at), stops.length - 2);
+  const t = at - low;
+  const [a, b] = [stops[low], stops[low + 1]];
+  return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as Rgb;
+}
+
+/** A CSS gradient of the ramp from left to right, for a legend. */
+export function rampGradient(ramp: Ramp): string {
+  const last = ramp.stops.length - 1;
+  const stops = ramp.stops.map(([r, g, b], i) => `rgb(${r} ${g} ${b}) ${(i / last) * 100}%`);
+  return `linear-gradient(to right, ${stops.join(", ")})`;
+}
+
+export interface PaintOptions {
+  ramp: Ramp;
+  /** The value at the top of the ramp, in metres or seconds. */
+  top: number;
+  /** Leave cells above `top` clear instead of giving them the top colour. */
+  clearAbove?: boolean;
+  /** 0 to 255. */
+  alpha?: number;
+}
+
+/** RGBA pixels for the grid, one per cell, north row first. Land is clear. */
+export function paintGrid(
+  { header, values }: Grid,
+  { ramp, top, clearAbove = false, alpha = 210 }: PaintOptions,
+): Uint8ClampedArray<ArrayBuffer> {
+  const pixels = new Uint8ClampedArray(values.length * 4);
+  const lut = Array.from({ length: 256 }, (_, i) => colorAt(ramp, i / 255));
+  // The top in stored units, so the loop does not scale every cell.
+  const rawTop = top / header.scale;
+  for (let i = 0; i < values.length; i++) {
+    const raw = values[i];
+    if (raw === header.nodata || (clearAbove && raw > rawTop)) continue;
+    const [r, g, b] = lut[rawTop > 0 ? Math.min(255, Math.round((raw / rawTop) * 255)) : 255];
+    const p = i * 4;
+    pixels[p] = r;
+    pixels[p + 1] = g;
+    pixels[p + 2] = b;
+    pixels[p + 3] = alpha;
+  }
+  return pixels;
+}
