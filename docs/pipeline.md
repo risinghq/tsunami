@@ -8,15 +8,18 @@ memory.
 
 ## Stage map
 
-| Stage         | Takes                                            | Gives                               | Files written                                         |
-| ------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------- |
-| `fault_plane` | The input, mechanism and bathymetry axes         | Fault plane, grid window, mechanism | None                                                  |
-| `deform`      | Fault plane                                      | Initial sea-surface displacement    | None                                                  |
-| `tsunami`     | Displacement, bathymetry and gauge points        | Gauge records and maximum elevation | `zfolder/green.dat`, `zfolder/zmax_a.grd`, checkpoint |
-| `maxola`      | Maximum elevation, mechanism and stations        | Maximum-height display map          | `maxola.pdf`                                          |
-| `ttt_max`     | Gauge records                                    | Corrected station reports           | `mareograma.svg`                                      |
-| `ttt_inverso` | Epicentre and the model's `ttt_mundo/cortado.i2` | Arrival-time grid                   | None                                                  |
-| `point_ttt`   | Arrival-time grid, bathymetry and mechanism      | Arrival-time map                    | `ttt.pdf`                                             |
+| Stage            | Takes                                            | Gives                               | Files written                                         |
+| ---------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------- |
+| `fault_plane`    | The input, mechanism and bathymetry axes         | Fault plane, grid window, mechanism | None                                                  |
+| `uplift`         | Fault plane                                      | Initial sea-surface displacement    | None                                                  |
+| `propagation`    | Displacement, bathymetry and gauge points        | Gauge records and maximum elevation | `zfolder/green.dat`, `zfolder/zmax_a.grd`, checkpoint |
+| `max_height_map` | Maximum elevation, mechanism and stations        | Maximum-height display map          | `maxola.pdf`                                          |
+| `mareogram`      | Gauge records                                    | Corrected station reports           | `mareograma.svg`                                      |
+| `arrival_times`  | Epicentre and the model's `ttt_mundo/cortado.i2` | Arrival-time grid                   | None                                                  |
+| `arrival_map`    | Arrival-time grid, bathymetry and mechanism      | Arrival-time map                    | `ttt.pdf`                                             |
+
+The worker reports these names as the job's `step`. The output files keep the
+names DHN researchers know from the old pipeline.
 
 The map stages also leave the grids and map specs they draw from
 (`maxola.map.json`, `ttt.map.json`) beside their PDFs. Every stage reads the

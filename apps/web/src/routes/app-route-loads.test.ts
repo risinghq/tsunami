@@ -66,7 +66,7 @@ const PAST = {
   status: "running",
   params: { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
   calculation: { tsunami_warning: "alerta de tsunami" },
-  step: "tsunami",
+  step: "propagation",
   stepIndex: 3,
   totalSteps: 8,
 };

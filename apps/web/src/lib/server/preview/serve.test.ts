@@ -190,7 +190,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
     const { value } = await reader.read();
     await reader.cancel();
     const frame = JSON.parse(new TextDecoder().decode(value).replace(/^data: /, ""));
-    expect(frame).toMatchObject({ status: "running", step: "tsunami", step_index: 3 });
+    expect(frame).toMatchObject({ status: "running", step: "propagation", step_index: 3 });
   });
 
   it("streams a download from the file the stub serves", async () => {

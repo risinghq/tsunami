@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from tsdhn.constants import MAXOLA_GRID_KILOMETERS_PER_DEGREE
+from tsdhn.constants import MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE
 from tsdhn.render import tidemap
 from tsdhn.render.meca import MecaSpec
 from tsdhn.stations import Station, load_stations
@@ -33,7 +33,7 @@ BOLD_10 = {"size_pt": 10, "bold": True, "color": "#000000"}
 # corner, with a cell of 7412.9951096 m at 111.1994 km per degree.
 WEST_EDGE = 128.02777778
 SOUTH_EDGE = -76.00555556
-CELL_DEGREES = 7412.9951096 / 1000.0 / MAXOLA_GRID_KILOMETERS_PER_DEGREE
+CELL_DEGREES = 7412.9951096 / 1000.0 / MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE
 
 
 def cell_centres(shape: tuple[int, ...]) -> tuple[float, float, float, float]:
@@ -141,7 +141,7 @@ def build_spec(grid_path: str, stations: list[Station], meca: MecaSpec) -> tidem
     }
 
 
-def generate_maxola_plot(work_dir: Path, zmax: np.ndarray, meca: MecaSpec) -> None:
+def draw_max_height_map(work_dir: Path, zmax: np.ndarray, meca: MecaSpec) -> None:
     """Draw `maxola.pdf` from the solver's maximum heights."""
     heights = map_grid(zmax)
     tidemap.write_grid(work_dir / "maxola", heights, cell_centres(heights.shape), "m")

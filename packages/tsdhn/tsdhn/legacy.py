@@ -12,10 +12,10 @@ from tsdhn.deform import uplift
 from tsdhn.domain import EarthquakeInput
 from tsdhn.fault_plane import Hypocentre, fault_plane
 from tsdhn.fixed_width import write_gauges, write_max_heights
-from tsdhn.render.maxola import generate_maxola_plot
+from tsdhn.render.arrival_map import draw_arrival_map
+from tsdhn.render.mareogram import plot_mareogram
+from tsdhn.render.max_height_map import draw_max_height_map
 from tsdhn.render.meca import meca_spec
-from tsdhn.render.point_ttt import generate_ttt_map
-from tsdhn.render.ttt_max import plot_mareogram
 from tsdhn.tsunami import propagate
 from tsdhn_ttt import read_bathymetry, travel_times
 
@@ -23,12 +23,12 @@ __all__ = ["CHECKPOINT", "STAGES", "WORLD_BATHYMETRY", "run_legacy"]
 
 STAGES = (
     "fault_plane",
-    "deform",
-    "tsunami",
-    "maxola",
-    "ttt_max",
-    "ttt_inverso",
-    "point_ttt",
+    "uplift",
+    "propagation",
+    "max_height_map",
+    "mareogram",
+    "arrival_times",
+    "arrival_map",
 )
 
 WORLD_BATHYMETRY = "ttt_mundo/cortado.i2"
@@ -57,24 +57,24 @@ def run_legacy(
     plane = fault_plane(source, model_dir)
     meca = meca_spec(source, plane)
 
-    on_stage("deform")
+    on_stage("uplift")
     sea_floor = uplift(plane)
 
-    on_stage("tsunami")
+    on_stage("propagation")
     waves = propagate(plane.window, sea_floor, model_dir, work_dir / CHECKPOINT)
     (work_dir / SOLVER_DIR).mkdir(exist_ok=True)
     write_gauges(work_dir / SOLVER_DIR / "green.dat", waves.minutes, waves.gauges)
     write_max_heights(work_dir / SOLVER_DIR / "zmax_a.grd", waves.zmax)
 
-    on_stage("maxola")
-    generate_maxola_plot(work_dir, waves.zmax, meca)
+    on_stage("max_height_map")
+    draw_max_height_map(work_dir, waves.zmax, meca)
 
-    on_stage("ttt_max")
+    on_stage("mareogram")
     plot_mareogram(work_dir, waves.minutes, waves.gauges)
 
-    on_stage("ttt_inverso")
+    on_stage("arrival_times")
     bathymetry = read_bathymetry(model_dir / WORLD_BATHYMETRY)
     arrival = travel_times(bathymetry, meca["longitude"], meca["latitude"])
 
-    on_stage("point_ttt")
-    generate_ttt_map(work_dir, bathymetry, arrival.hours, meca)
+    on_stage("arrival_map")
+    draw_arrival_map(work_dir, bathymetry, arrival.hours, meca)

@@ -48,7 +48,7 @@ describe("simulation summary", () => {
 
   it("reports progress only while the simulation moves", () => {
     const running = summarize(
-      sim({ status: "running", step: "deform", stepIndex: 2, totalSteps: 8 }),
+      sim({ status: "running", step: "uplift", stepIndex: 2, totalSteps: 8 }),
     );
 
     expect(running.progress).toMatchObject({

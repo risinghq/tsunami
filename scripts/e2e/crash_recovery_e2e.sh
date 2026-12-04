@@ -100,7 +100,7 @@ scenario_crash_and_requeue() {
     echo "--- Scenario 1: kill worker mid-tsunami, expect auto-requeue + checkpoint resume ---"
 
     submit_simulation "$CRASH_SIMULATION_ID"
-    wait_for_step "$CRASH_SIMULATION_ID" "tsunami" 600
+    wait_for_step "$CRASH_SIMULATION_ID" "propagation" 600
     echo "In tsunami step; waiting ${TSUNAMI_CHECKPOINT_WAIT_SECONDS}s for checkpoints to accumulate"
     sleep "$TSUNAMI_CHECKPOINT_WAIT_SECONDS"
 
@@ -216,7 +216,7 @@ scenario_transient_retry() {
     submit_simulation "$TRANSIENT_SIMULATION_ID"
     # The upload follows the last step within seconds, and stopping storage
     # takes longer than that, so storage goes down while the engine still runs.
-    wait_for_step "$TRANSIENT_SIMULATION_ID" "tsunami" 600
+    wait_for_step "$TRANSIENT_SIMULATION_ID" "propagation" 600
     echo "In tsunami step; stopping storage so finalize's upload fails"
     docker compose stop storage
 

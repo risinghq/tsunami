@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tsdhn.render.arrival_map import draw_arrival_map
 from tsdhn.render.meca import MecaSpec
-from tsdhn.render.point_ttt import generate_ttt_map
 from tsdhn_ttt import Bathymetry
 
 MECA: MecaSpec = {
@@ -21,7 +21,7 @@ MECA: MecaSpec = {
 }
 
 
-def test_generate_ttt_map_draws_a_pdf_from_the_arrival_hours(tmp_path: Path) -> None:
+def test_draw_arrival_map_draws_a_pdf_from_the_arrival_hours(tmp_path: Path) -> None:
     # A coarse Pacific 4 km deep, with land at its western column, and a wave
     # that reaches each node one hour per 10 degrees east of 120.
     lon = np.linspace(120.0, 300.0, 37)
@@ -32,7 +32,7 @@ def test_generate_ttt_map_draws_a_pdf_from_the_arrival_hours(tmp_path: Path) -> 
     hours = np.broadcast_to((lon - 120.0) / 10.0, depth.shape)
     hours = np.where(np.isnan(depth), np.nan, hours)
 
-    generate_ttt_map(tmp_path, bathymetry, hours, MECA)
+    draw_arrival_map(tmp_path, bathymetry, hours, MECA)
 
     assert (tmp_path / "ttt.pdf").read_bytes().startswith(b"%PDF")
     header = json.loads((tmp_path / "map-ttt.json").read_text())

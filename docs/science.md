@@ -61,19 +61,19 @@ The engine converts between degrees and distance with several different values.
 They are not one model of the Earth. Each row is a value the code uses today.
 Names are in `packages/tsdhn/tsdhn/constants.py` unless the row says otherwise.
 
-| Value                  | Name and location                                                                           | Used for                                                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `111.0` km per degree  | `FAULT_PLANE_KILOMETERS_PER_DEGREE`; `model/physical_constants.inc:3` has the same constant | `fault_plane.py` (`_window`, `_top_depth_m`) and the fault origin `xo`, `yo` in `calculator.py`                             |
-| `6371.0` km            | `MEAN_EARTH_RADIUS_KM`, which gives `MEAN_EARTH_KILOMETERS_PER_DEGREE` (111.1949)           | `calculate_distance_to_coast` in `utils/geo.py`: coast distance from the degree distance                                    |
-| `6370.8` km            | `TSUNAMI_MODEL_EARTH_RADIUS_KM`; no counterpart in `model/`                                 | `TsunamiCalculator._calculate_travel_time` in `calculator.py`: spherical distance to each port                              |
-| `6.37e6` m             | `TSUNAMI_SOLVER_EARTH_RADIUS_M`; `model/physical_constants.inc:2` has the same constant     | `tsunami.py` (`_RT`): the solver's step coefficients                                                                        |
-| `111.1994` km          | `MAXOLA_GRID_KILOMETERS_PER_DEGREE`                                                         | `CELL_DEGREES` in `render/maxola.py`: `7412.9951096 / 1000 / 111.1994` = 0.066664 degrees, where the solver spacing is 1/15 |
-| `110` km per degree    | literal in `calculator.py` (`_calculate_travel_time`)                                       | Scales the path direction in the integrated arrival-time estimate                                                           |
-| `7412.9951096` m       | `_DX` in `deform.py`; `CELL_DEGREES` in `render/maxola.py`; `DX` at `model/def_oka.f:38`    | Grid spacing of the deformation grid and the maximum-height grid                                                            |
-| `60 * 1853` m / degree | `NM_CONVERSION` in `calculator.py`                                                          | Converts fault-corner offsets to degrees in the displayed fault outline: sixty nautical miles of 1853 m                     |
+| Value                  | Name and location                                                                                | Used for                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `111.0` km per degree  | `FAULT_PLANE_KILOMETERS_PER_DEGREE`; `model/physical_constants.inc:3` has the same constant      | `fault_plane.py` (`_window`, `_top_depth_m`) and the fault origin `xo`, `yo` in `calculator.py`                                     |
+| `6371.0` km            | `MEAN_EARTH_RADIUS_KM`, which gives `MEAN_EARTH_KILOMETERS_PER_DEGREE` (111.1949)                | `calculate_distance_to_coast` in `utils/geo.py`: coast distance from the degree distance                                            |
+| `6370.8` km            | `TSUNAMI_MODEL_EARTH_RADIUS_KM`; no counterpart in `model/`                                      | `TsunamiCalculator._calculate_travel_time` in `calculator.py`: spherical distance to each port                                      |
+| `6.37e6` m             | `TSUNAMI_SOLVER_EARTH_RADIUS_M`; `model/physical_constants.inc:2` has the same constant          | `tsunami.py` (`_RT`): the solver's step coefficients                                                                                |
+| `111.1994` km          | `MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE`                                                           | `CELL_DEGREES` in `render/max_height_map.py`: `7412.9951096 / 1000 / 111.1994` = 0.066664 degrees, where the solver spacing is 1/15 |
+| `110` km per degree    | literal in `calculator.py` (`_calculate_travel_time`)                                            | Scales the path direction in the integrated arrival-time estimate                                                                   |
+| `7412.9951096` m       | `_DX` in `deform.py`; `CELL_DEGREES` in `render/max_height_map.py`; `DX` at `model/def_oka.f:38` | Grid spacing of the deformation grid and the maximum-height grid                                                                    |
+| `60 * 1853` m / degree | `NM_CONVERSION` in `calculator.py`                                                               | Converts fault-corner offsets to degrees in the displayed fault outline: sixty nautical miles of 1853 m                             |
 
 The code and the Fortran sources record no origin for these values. Two
-differences stand out. `MAXOLA_GRID_KILOMETERS_PER_DEGREE` differs from the
+differences stand out. `MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE` differs from the
 solver spacing, and the code does not say why. `model/deform.for:34` computes
 `240 * 1853 / 60`, which is 7412.0, not 7412.9951096.
 
@@ -160,14 +160,14 @@ thresholds (750 km, 1.4 and 3.0 hours) are empirical. Their origin is not
 recorded, and neither the code nor `model/` explains them.
 
 The origin time is added after these rules in decimal hours. The separate
-`ttt_inverso` stage computes the arrival-time grid used by `ttt.pdf` in memory
+`arrival_times` stage computes the arrival-time grid used by `ttt.pdf` in memory
 with `tsdhn-ttt`.
 
 ## Report transformations
 
-`maxola` flips and rescales the sampled maximum grid so the largest displayed
-value is 12 m. `ttt_max` applies station-specific fourth-root factors before it
-plots the mareogram. The factors are listed in
-`packages/tsdhn/tsdhn/render/ttt_max.py`; their origin is not recorded. Neither
-transformation changes the solver values in `zfolder/green.dat` or
+`max_height_map` flips and rescales the sampled maximum grid so the largest
+displayed value is 12 m. `mareogram` applies station-specific fourth-root
+factors before it plots the gauge records. The factors are listed in
+`packages/tsdhn/tsdhn/render/mareogram.py`; their origin is not recorded.
+Neither transformation changes the solver values in `zfolder/green.dat` or
 `zfolder/zmax_a.grd`.
