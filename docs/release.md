@@ -62,8 +62,8 @@ images on a local registry and fills the cache. It pushes no image to GHCR and
 promotes none. Pull requests, manual runs and tag runs read the cache and do not
 write it.
 
-The development image starts from the toolchain image, and its cache follows
-the toolchain's digest. A buildx attestation changes the digest of an identical
+The development image starts from the toolchain image, and its cache follows the
+toolchain's digest. A buildx attestation changes the digest of an identical
 rebuild, so the toolchain image carries one only on a tag run.
 
 ## Publish to PyPI
