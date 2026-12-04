@@ -24,7 +24,7 @@ log_error() { printf "error: %s\n" "$1" >&2; }
 
 usage() {
     cat <<EOF
-Usage: scripts/setup.sh [options]
+Usage: scripts/build-parity-tools.sh [options]
 
 Options:
   --yes              Run without confirmation prompts.

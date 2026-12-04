@@ -161,8 +161,8 @@ The origin time is added after these rules in decimal hours. The separate
 ## Report transformations
 
 `maxola` flips and rescales the sampled maximum grid so the largest displayed
-value is 12 m. `ttt_max` applies station-specific fourth-root factors before
-writing corrected series and summaries. The factors are listed in
+value is 12 m. `ttt_max` applies station-specific fourth-root factors before it
+plots the mareogram. The factors are listed in
 `packages/tsdhn/tsdhn/render/ttt_max.py`; their origin is not recorded. Neither
 transformation changes the solver values in `zfolder/green.dat` or
 `zfolder/zmax_a.grd`.

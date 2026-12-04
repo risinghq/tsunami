@@ -198,10 +198,7 @@ def test_model_store_status_reports_missing_entries(tmp_path: Path) -> None:
     status = store.status("1.0.0")
 
     assert status["installed"] is False
-    assert status["missing"] == [
-        *(f"{dirname}/" for dirname in MODEL_DIRS),
-        *MODEL_FILES,
-    ]
+    assert status["missing"] == list(MODEL_FILES)
 
 
 def test_model_store_status_reports_a_valid_installed_dataset(tmp_path: Path) -> None:

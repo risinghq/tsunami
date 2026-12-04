@@ -45,7 +45,7 @@ DEFAULT_PIPELINE: tuple[ProcessingStep, ...] = (
     ),
     ProcessingStep(
         name="ttt_max",
-        outputs=("zfolder/green_rev.dat", "ttt_max.dat", "mareograma.svg"),
+        outputs=("mareograma.svg",),
         runner=_work_only(process_tsunami_data),
     ),
     ProcessingStep(

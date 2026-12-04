@@ -6,6 +6,31 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
+# The green.dat gauge columns, in order, with each station's fourth-root
+# report factor.
+STATION_FACTORS: tuple[tuple[str, float], ...] = (
+    ("La Cruz", (12.9 / 14.0) ** 0.25),
+    ("Talara", (183.1 / 20.0) ** 0.25),
+    ("Paita", (50.0 / 210.0) ** 0.25),
+    ("Pimentel", (26.2 / 54.0) ** 0.25),
+    ("Salaverry", (247.1 / 24.0) ** 0.25),
+    ("Chimbote", (51.7 / 28.0) ** 0.25),
+    ("Huarmey", (69.7 / 14.0) ** 0.25),
+    ("Huacho", (148.9 / 12.0) ** 0.25),
+    ("Callao", (76.0 / 16.0) ** 0.25),
+    ("Cerro Azul", (125.4 / 12.0) ** 0.25),
+    ("Pisco", (25.0 / 36.0) ** 0.25),
+    ("San Juan", (222.2 / 8.0) ** 0.25),
+    ("Atico", (163.5 / 84.0) ** 0.25),
+    ("Camana", (46.1 / 350.0) ** 0.25),
+    ("Matarani", (313.4 / 112.0) ** 0.25),
+    ("Ilo", (455.9 / 26.0) ** 0.25),
+    ("Arica", (48.0 / 10.0) ** 0.25),
+)
+
+# The stations the mareogram shows.
+MAREOGRAM_STATIONS = ("Talara", "Callao", "Matarani")
+
 # (largest station peak in m, panel half-range in m, tick spacing) for the
 # mareogram, first match wins.
 MAREOGRAM_SCALES: tuple[tuple[float, float, str], ...] = (
@@ -21,128 +46,36 @@ MAREOGRAM_SCALES: tuple[tuple[float, float, str], ...] = (
 
 
 def process_tsunami_data(working_dir: Path) -> None:
-    """Generate wave-height summary files and the mareogram plot."""
-    logger.info("Processing tsunami wave height and timing data...")
+    """Plot the report stations of zfolder/green.dat as mareograma.svg."""
     green_path = working_dir / "zfolder" / "green.dat"
-    green_rev_path = working_dir / "zfolder" / "green_rev.dat"
-
-    m = 1681
-
-    station_names = [
-        "cruz",
-        "tala",
-        "pait",
-        "pime",
-        "sala",
-        "chim",
-        "huar",
-        "huac",
-        "cala",
-        "cerr",
-        "pisc",
-        "juan",
-        "atic",
-        "cama",
-        "mata",
-        "iloo",
-        "aric",
-    ]
-
-    station_data = {name: np.zeros(m) for name in station_names}
-
-    logger.info("Reading green.dat...")
     try:
-        data = np.loadtxt(green_path)
-    except Exception as e:
-        logger.error(f"Error reading green.dat: {e}")
+        data = np.loadtxt(green_path, ndmin=2)
+    except OSError as e:
         raise FileNotFoundError(f"Failed to read green.dat: {e}") from e
 
-    tiem = data[:, 0]
-    for i, name in enumerate(station_names):
-        station_data[name] = data[:, i + 1]
+    hours = data[:, 0] / 60.0
+    factors = np.array([factor for _name, factor in STATION_FACTORS])
+    heights = data[:, 1 : len(STATION_FACTORS) + 1] * factors
+    column = {name: i for i, (name, _factor) in enumerate(STATION_FACTORS)}
 
-    scaling_factors = {
-        "cruz": (12.9 / 14.0) ** (0.25),
-        "tala": (183.1 / 20.0) ** (0.25),
-        "pait": (50.0 / 210.0) ** (0.25),
-        "pime": (26.2 / 54.0) ** (0.25),
-        "sala": (247.1 / 24.0) ** (0.25),
-        "chim": (51.7 / 28.0) ** (0.25),
-        "huar": (69.7 / 14.0) ** (0.25),
-        "huac": (148.9 / 12.0) ** (0.25),
-        "cala": (76.0 / 16.0) ** (0.25),
-        "cerr": (125.4 / 12.0) ** (0.25),
-        "pisc": (25.0 / 36.0) ** (0.25),
-        "juan": (222.2 / 8.0) ** (0.25),
-        "atic": (163.5 / 84.0) ** (0.25),
-        "cama": (46.1 / 350.0) ** (0.25),
-        "mata": (313.4 / 112.0) ** (0.25),
-        "iloo": (455.9 / 26.0) ** (0.25),
-        "aric": (48.0 / 10.0) ** (0.25),
-    }
-
-    for name, factor in scaling_factors.items():
-        station_data[name] = factor * station_data[name]
-
-    logger.info("Writing green_rev.dat...")
-    with open(green_rev_path, "w") as f:
-        for k in range(m):
-            time_val = tiem[k] / 60.0
-            tala_val = station_data["tala"][k]
-            cala_val = station_data["cala"][k]
-            mata_val = station_data["mata"][k]
-            f.write(
-                f"{time_val:12.6f} {fortran_float_format(tala_val)} {fortran_float_format(cala_val)} {fortran_float_format(mata_val)}\n"
-            )
-
-    first_nonzero = {}
-    max_values = {}
-    for name in station_names:
-        nonzero_indices = np.where(station_data[name] > 0.0)[0]
-        first_nonzero[name] = nonzero_indices[0] + 1 if nonzero_indices.size > 0 else 0
-        max_values[name] = np.max(station_data[name])
-
-    logger.info("Writing ttt_max.dat...")
-    with open(working_dir / "ttt_max.dat", "w") as f:
-        for name in station_names:
-            index_val = float(first_nonzero[name])
-            max_val = max_values[name]
-            f.write(f"{index_val:6.1f}{max_val:6.2f}\n")
-
-    maxmax = max(max_values.values())
-    logger.info(f"Maximum wave height: {maxmax}")
-
+    largest = float(heights.max())
     scale, tick_type = next(
         (scale, tick_type)
         for limit, scale, tick_type in MAREOGRAM_SCALES
-        if maxmax <= limit
+        if largest <= limit
     )
-    plot_mareograma(green_rev_path, working_dir / "mareograma.svg", scale, tick_type)
-
-    logger.info("Successfully created ttt_max.dat")
-
-
-def fortran_float_format(value: float) -> str:
-    """Format floats for the legacy Fortran input parser."""
-    if abs(value) < 1e-12:
-        return "  0.0000000E+00"
-    formatted = f"{value:17.7E}"
-    return formatted.replace("e", "E")
+    series = [(name, heights[:, column[name]]) for name in MAREOGRAM_STATIONS]
+    plot_mareograma(hours, series, working_dir / "mareograma.svg", scale, tick_type)
 
 
 def plot_mareograma(
-    green_rev: Path, output: Path, scale: float, tick_type: str
+    times: np.ndarray,
+    stations: list[tuple[str, np.ndarray]],
+    output: Path,
+    scale: float,
+    tick_type: str,
 ) -> None:
-    """Generate the SVG mareogram used by the report."""
-    logger.info(f"Plotting mareograma with scale={scale}, tick_type={tick_type}")
-    data = np.loadtxt(green_rev)
-    times = data[:, 0]
-    stations = [
-        ("Talara", data[:, 1]),
-        ("Callao", data[:, 2]),
-        ("Matarani", data[:, 3]),
-    ]
-
+    """Write one panel per station series, time in hours, height in m."""
     width = 720
     height = 560
     margin_left = 72

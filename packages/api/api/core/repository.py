@@ -21,7 +21,6 @@ from api.core.lifecycle import JOB_ID_RE, TERMINAL_STATUSES
 from api.core.storage import iso, output_store
 from tsdhn.domain import EarthquakeInput, JobStatus, Model
 from tsdhn.engine import SimulationResult
-from tsdhn.utils.file_utils import sanitize_for_log
 
 __all__ = [
     "StoredOutput",
@@ -204,14 +203,9 @@ async def create_or_get_job(
 
 
 async def get_job_status(simulation_id: str) -> dict[str, Any]:
-    try:
-        simulation_uuid = as_uuid(simulation_id)
-        async with acquire() as conn:
-            row = _decode(await conn.fetchrow(SELECT_BY_SIMULATION_ID, simulation_uuid))
-    except Exception as e:
-        logger.error("Job lookup failed for %s: %s", sanitize_for_log(simulation_id), e)
-        raise ValueError("Invalid or unknown job ID") from e
-
+    simulation_uuid = as_uuid(simulation_id)
+    async with acquire() as conn:
+        row = _decode(await conn.fetchrow(SELECT_BY_SIMULATION_ID, simulation_uuid))
     if row is None:
         raise ValueError("Invalid or unknown job ID")
     return status_from_row(row)

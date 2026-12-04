@@ -4,7 +4,7 @@ uv = "0.13.7"
 bun = "1.4.4"
 postgres = "18.7"
 
-# scripts/setup.sh compiles the Fortran parity programs into TSDHN_TOOLS_DIR;
+# scripts/build-parity-tools.sh compiles the Fortran parity programs into TSDHN_TOOLS_DIR;
 # the parity cases that need them skip while it is empty.
 [env]
 TSDHN_MODEL_DIR = "{{config_root}}/model"

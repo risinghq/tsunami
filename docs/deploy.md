@@ -175,9 +175,6 @@ Set the reference to `ghcr.io/totallynotdavid/tsdhn-api@sha256:<digest>` to pin
 it. The release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup`
 to GHCR.
 
-No image contains the TTT SDK, whose licence forbids distributing it
-([Licence](#licence)). The pipeline computes travel times with `tsdhn-ttt`.
-
 ### Forecast bathymetry
 
 The forecast model reads `model/bathy/pacific-etopo-60s.nc`: NOAA ETOPO 2022 60
@@ -638,7 +635,7 @@ only reads the backup bucket. A successful run ends like this:
 ```text
 2026-10-16T14:48:58Z restored 1 compute jobs and 9 objects
 == job b6e1f5a0-2c1b-4a7c-9c7a-3f7b6a5d9e11
-{ "status": "completed", "step": "copy_ttt_pdf", ... }
+{ "status": "completed", "step": "point_ttt", ... }
 == output input: 96 bytes
 == restore drill passed
 ```
@@ -678,7 +675,6 @@ submission, the progress stream and every download went through the web port.
 | --------------------------------------- | ------------------------------------------------- |
 | `up -d` with images present, to healthy | 58 s                                              |
 | Queued to finished                      | 12 min 40 s (the worker started 2 s after submit) |
-| Steps in the progress stream            | 8 (`total_steps`)                                 |
 | Peak memory, worker                     | 554 MiB (`docker stats`), 809 MiB cgroup peak     |
 | Peak memory, API, storage, PostgreSQL   | 141, 189 and 91 MiB                               |
 | Peak memory, web                        | 42 MiB                                            |
@@ -698,17 +694,3 @@ submission, the progress stream and every download went through the web port.
 A job queued with the worker stopped held its stream open through web for 1800
 seconds. The API then closed it cleanly: 90 keepalive comments, 20 seconds
 apart, and no gap longer than that.
-
-### Licence
-
-The TTT SDK licence, `doc/TTTSDK_license.txt` in the SDK, reads:
-
-> Users of the TTT SDK may build their own application by linking to the TTT
-> SDK. They may also use the ttt_client executable; output from this tool may be
-> used with GMT to make various maps. The TTT SDK and associated files may not
-> be distributed; interested parties should contact ITIC/NOAA for further
-> details.
-
-Publishing an image that contains the SDK is distribution, so the images leave
-it out. The `tsdhn-ttt` parity tests run `ttt_client` only where a developer
-installed it on their own host.

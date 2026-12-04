@@ -69,8 +69,7 @@ ENV TSDHN_HOST=0.0.0.0 \
     TSDHN_S3_SECRET_KEY=tsdhn-local-secret \
     TSDHN_S3_BUCKET=tsdhn-results \
     TSDHN_MODEL_DIR=/app/model \
-    TSDHN_JOBS_DIR=/var/tmp/jobs \
-    HOME=/var/tmp
+    TSDHN_JOBS_DIR=/var/tmp/jobs
 
 USER appuser
 

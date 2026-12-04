@@ -13,7 +13,7 @@ tests compare the Python engine with. The engine does not run the programs.
 | `deform.for`      | Mansinha-Smylie deformation, not used by the comparison          |
 
 `make -C model OUT=<directory>` builds `def_oka.f` as `deform`, `fault_plane`
-and `tsunami` with Intel `ifx`. `scripts/setup.sh` installs the compiler and
+and `tsunami` with Intel `ifx`. `scripts/build-parity-tools.sh` installs the compiler and
 runs that command. [Parity](../docs/parity.md) maps each program to its Python
 stage.
 

@@ -500,7 +500,7 @@ async def test_record_failure_never_overwrites_a_finished_job(queue: Queue) -> N
             compute_job_id,
             simulation_id,
             TransientInfraError("output upload failed"),
-            step="copy_ttt_pdf",
+            step="point_ttt",
             will_retry=True,
             attempt=1,
         )
@@ -509,7 +509,7 @@ async def test_record_failure_never_overwrites_a_finished_job(queue: Queue) -> N
             compute_job_id,
             simulation_id,
             RuntimeError("bad epicenter"),
-            step="copy_ttt_pdf",
+            step="point_ttt",
             will_retry=False,
             attempt=1,
         )

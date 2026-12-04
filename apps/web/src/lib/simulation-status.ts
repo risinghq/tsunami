@@ -41,7 +41,6 @@ const STEP_LABEL: Record<string, string> = {
   ttt_max: "Mareogramas por puerto",
   ttt_inverso: "Grilla de tiempos de arribo",
   point_ttt: "Mapa de tiempos de arribo",
-  copy_ttt_pdf: "Archivos finales",
   forecast: "Propagación del tsunami",
 };
 
