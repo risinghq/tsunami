@@ -38,7 +38,7 @@ describe("submitSimulation", () => {
     await expect(submitSimulation(SIM, api as never, repository())).resolves.toEqual({ ok: true });
 
     expect(api.POST).toHaveBeenCalledWith("/api/v1/jobs", {
-      body: { simulation_id: "sim-1", input: SIM.params },
+      body: { simulation_id: "sim-1", input: SIM.params, model: "legacy" },
     });
     expect(mocks.clearSubmissionFailure).toHaveBeenCalledWith("sim-1");
     expect(mocks.recordSubmissionFailure).not.toHaveBeenCalled();

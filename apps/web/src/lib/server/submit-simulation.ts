@@ -25,6 +25,7 @@ export async function submitSimulation(
       body: {
         simulation_id: sim.id,
         input: sim.params as EarthquakeInput,
+        model: "legacy",
       },
     });
   } catch (error) {
