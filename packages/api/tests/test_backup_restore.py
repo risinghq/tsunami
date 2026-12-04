@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import asyncpg
-import docker_lab
 import httpx2
 import psycopg
 import pytest
@@ -30,6 +29,7 @@ from docker_lab import (
     S3_SECRET,
     Lab,
     Service,
+    require_docker,
 )
 from fastapi import FastAPI
 from rqueue import migrations
@@ -48,7 +48,7 @@ from tsdhn.runtime import RuntimeContext
 
 pytestmark = pytest.mark.integration
 
-docker_lab.require_docker()
+require_docker()
 
 # Appears only in a job's stored output, so it shows up in the backup bucket
 # only if the backup leaks plaintext.

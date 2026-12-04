@@ -125,7 +125,7 @@ async def test_failure_keeps_server_paths_out_of_the_client_status(
             raise FileNotFoundError(f"[Errno 2] No such file or directory: '{path}'")
         except FileNotFoundError as exc:
             await record_failure(
-                cast("asyncpg.Connection", conn),
+                cast(asyncpg.Connection, conn),
                 uuid.uuid4(),
                 uuid.uuid4(),
                 exc,

@@ -65,4 +65,5 @@ def test_log_slip_correlates_farther_along_strike_than_down_dip() -> None:
     # 20 km and 10 km steps, give exp(-1/6) = 0.85 against exp(-1/4) = 0.78.
     # Leaving out the largest mode lowers both, to about 0.75 and 0.64.
     assert along > down + 0.05
-    assert 0.5 < down < along < 0.85
+    assert down > 0.5
+    assert along < 0.85

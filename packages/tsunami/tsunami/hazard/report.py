@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from tsunami import markdown
 from tsunami.hazard.assess import Exceedance, Hazard, Peaks
 from tsunami.hazard.zone import SIZES, Scenario
 from tsunami.source.geo import Array
@@ -68,52 +69,74 @@ def tables(report: dict[str, Any]) -> str:
     lines = [
         f"{report['runs']} catalogues of {years} years, {report['ruptures']} ruptures.",
         "",
-        f"| Sections | Mw | Share of ruptures | At least one in {years} years |",
-        "| ---: | ---: | ---: | ---: |",
+        *markdown.table(
+            ["Sections", "Mw", "Share of ruptures", f"At least one in {years} years"],
+            [
+                [
+                    str(size["sections"]),
+                    str(size["mw"]),
+                    f"{100 * size['share']:.2f}",
+                    f"{100 * size['at_least_one']:.2f}",
+                ]
+                for size in report["sizes"]
+            ],
+        ),
     ]
-    for size in report["sizes"]:
-        lines.append(
-            f"| {size['sections']} | {size['mw']} | {100 * size['share']:.2f} "
-            f"| {100 * size['at_least_one']:.2f} |"
-        )
+    peak_header = [
+        "Mw",
+        "Uniform median",
+        "Uniform max",
+        "Time",
+        "KL median",
+        "KL p95",
+        "KL max",
+    ]
     for port in ports:
-        lines += [
-            "",
-            f"Peaks at {port}: uniform slip (median, highest and its time) "
-            "and Karhunen-Loève slip (median, 95th percentile, highest).",
-            "",
-            "| Mw | Uniform median | Uniform max | Time | KL median | KL p95 "
-            "| KL max |",
-            "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-        ]
+        rows = []
         for size in report["sizes"]:
             p = size["ports"][port]
-            lines.append(
-                f"| {size['mw']} | {p['uniform_median']:.2f} "
-                f"| {p['uniform_max']:.2f} | {p['uniform_max_time'] / 60:.0f} "
-                f"| {p['stochastic_median']:.2f} | {p['stochastic_p95']:.2f} "
-                f"| {p['stochastic_max']:.2f} |"
+            rows.append(
+                [
+                    str(size["mw"]),
+                    f"{p['uniform_median']:.2f}",
+                    f"{p['uniform_max']:.2f}",
+                    f"{p['uniform_max_time'] / 60:.0f}",
+                    f"{p['stochastic_median']:.2f}",
+                    f"{p['stochastic_p95']:.2f}",
+                    f"{p['stochastic_max']:.2f}",
+                ]
             )
+        caption = (
+            f"Peaks at {port}: uniform slip (median, highest and its time) "
+            "and Karhunen-Loève slip (median, 95th percentile, highest)."
+        )
+        lines += ["", caption, "", *markdown.table(peak_header, rows)]
     thresholds = report["thresholds"]
+    exceedance_header = [
+        "Port",
+        *(f"≥ {h:g} m" for h in thresholds),
+        *(f"≥ {h:g} m in {years} y" for h in thresholds),
+    ]
     for slip, label in (("uniform", "uniform slip"), ("stochastic", "KL slip")):
         exceedance = report["exceedance"][slip]
+        rows = [
+            [
+                port,
+                *(f"{100 * p:.1f}" for p in exceedance[port]["per_rupture"]),
+                *(f"{100 * p:.1f}" for p in exceedance[port]["in_window"]),
+            ]
+            for port in ports
+        ]
+        caption = (
+            f"Exceedance with {label}: per rupture (Davila eq. 11) and in "
+            f"{years} years."
+        )
         lines += [
             "",
-            f"Exceedance with {label}: per rupture (Davila eq. 11) and in "
-            f"{years} years.",
+            caption,
             "",
-            "| Port | "
-            + " | ".join(f"≥ {h:g} m" for h in thresholds)
-            + " | "
-            + " | ".join(f"≥ {h:g} m in {years} y" for h in thresholds)
-            + " |",
-            "| --- |" + " ---: |" * (2 * len(thresholds)),
+            *markdown.table(exceedance_header, rows, text_columns=1),
         ]
-        for port in ports:
-            row = exceedance[port]
-            cells = [f"{100 * p:.1f}" for p in row["per_rupture"]]
-            cells += [f"{100 * p:.1f}" for p in row["in_window"]]
-            lines.append(f"| {port} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 

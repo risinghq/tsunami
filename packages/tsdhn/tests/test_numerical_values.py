@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 
-import tsdhn.calculator as calculator_module
 from tsdhn.calculator import TsunamiCalculator, load_ports
 from tsdhn.domain import CalculationResponse, EarthquakeInput
 
@@ -122,7 +121,7 @@ def test_travel_time_uses_standard_gravity(
     args = (-77.0, -12.0, -77.1667, -12.06888, 0.0)
     _, standard_time = calculator._calculate_travel_time(*args)
 
-    monkeypatch.setattr(calculator_module, "STANDARD_GRAVITY_M_PER_S2", 1.0)
+    monkeypatch.setattr("tsdhn.calculator.STANDARD_GRAVITY_M_PER_S2", 1.0)
     _, lower_gravity_time = calculator._calculate_travel_time(*args)
 
     assert lower_gravity_time > standard_time

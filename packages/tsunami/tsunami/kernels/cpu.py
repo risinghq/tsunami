@@ -16,7 +16,7 @@ from tsunami.kernels import Cells, Floats, Leapfrog
 from tsunami.source.geo import Array
 
 # Numba lacks type stubs for prange; keep this alias typed for mypy.
-prange = cast("Callable[[int], range]", numba.prange)
+prange = cast(Callable[[int], range], numba.prange)
 
 
 class Cpu:

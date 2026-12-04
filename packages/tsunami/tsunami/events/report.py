@@ -4,6 +4,7 @@ import dataclasses
 import math
 from typing import Any
 
+from tsunami import markdown
 from tsunami.events.run import Outcome, Station
 
 
@@ -31,33 +32,38 @@ def table(outcome: Outcome) -> str:
     the JSON only: background noise of a centimetre or more trips the
     threshold at the start of most comparison windows.
     """
-    lines = [
-        "| Gauge | Kind | Depth (m) | Arrival NCEI | Arrival model "
-        "| Height NCEI | Peak model | Peak record | Lag | Correlation | RMS |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    header = [
+        "Gauge",
+        "Kind",
+        "Depth (m)",
+        "Arrival NCEI",
+        "Arrival model",
+        "Height NCEI",
+        "Peak model",
+        "Peak record",
+        "Lag",
+        "Correlation",
+        "RMS",
     ]
+    rows = []
     for s in outcome.stations:
         fit = s.fit
-        lines.append(
-            "| "
-            + " | ".join(
-                [
-                    s.name,
-                    s.kind,
-                    f"{s.placement.depth:.0f}",
-                    _minutes(s.ncei_arrival),
-                    _minutes(s.model_arrival),
-                    _cm(s.ncei_height),
-                    _cm(fit.peak_model if fit else s.model_height),
-                    _cm(fit.peak_observed) if fit else "",
-                    _minutes(fit.lag) if fit else "",
-                    f"{fit.correlation:.2f}" if fit else "",
-                    _cm(fit.rms) if fit else "",
-                ]
-            )
-            + " |"
+        rows.append(
+            [
+                s.name,
+                s.kind,
+                f"{s.placement.depth:.0f}",
+                _minutes(s.ncei_arrival),
+                _minutes(s.model_arrival),
+                _cm(s.ncei_height),
+                _cm(fit.peak_model if fit else s.model_height),
+                _cm(fit.peak_observed) if fit else "",
+                _minutes(fit.lag) if fit else "",
+                f"{fit.correlation:.2f}" if fit else "",
+                _cm(fit.rms) if fit else "",
+            ]
         )
-    return "\n".join(lines)
+    return "\n".join(markdown.table(header, rows, text_columns=2))
 
 
 def _station(station: Station) -> dict[str, Any]:
