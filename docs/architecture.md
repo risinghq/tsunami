@@ -197,22 +197,22 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 
 ### Engine
 
-| Behavior                                | Code                                        |
-| --------------------------------------- | ------------------------------------------- |
-| Source parameters and arrival estimates | `packages/tsdhn/tsdhn/calculator.py`        |
-| Fault geometry and input files          | `packages/tsdhn/tsdhn/fault_plane.py`       |
-| Deformation                             | `packages/tsdhn/tsdhn/deform.py`            |
-| Propagation and checkpoints             | `packages/tsdhn/tsdhn/tsunami.py`           |
-| Report transformations                  | `packages/tsdhn/tsdhn/render/`              |
-| PDF maps through the tidemap binary     | `packages/tsdhn/tsdhn/render/tidemap.py`    |
-| Forecast model                          | `packages/tsdhn/tsdhn/forecast.py`          |
-| Travel-time grids                       | `packages/tsdhn-ttt/tsdhn_ttt/`             |
-| Sources, propagation and scenarios      | `packages/tsunami/tsunami/`                 |
-| Stage order                             | `packages/tsdhn/tsdhn/pipeline/registry.py` |
-| Run setup and output collection         | `packages/tsdhn/tsdhn/engine.py`            |
-| Model resolution and validation         | `packages/tsdhn/tsdhn/runtime.py`           |
-| Versioned model installation            | `packages/tsdhn/tsdhn/assets.py`            |
-| Researcher commands                     | `packages/tsdhn/tsdhn/cli/`                 |
+| Behavior                                | Code                                     |
+| --------------------------------------- | ---------------------------------------- |
+| Source parameters and arrival estimates | `packages/tsdhn/tsdhn/calculator.py`     |
+| Fault geometry and input files          | `packages/tsdhn/tsdhn/fault_plane.py`    |
+| Deformation                             | `packages/tsdhn/tsdhn/deform.py`         |
+| Propagation and checkpoints             | `packages/tsdhn/tsdhn/tsunami.py`        |
+| Report transformations                  | `packages/tsdhn/tsdhn/render/`           |
+| PDF maps through the tidemap binary     | `packages/tsdhn/tsdhn/render/tidemap.py` |
+| Forecast model                          | `packages/tsdhn/tsdhn/forecast.py`       |
+| Travel-time grids                       | `packages/tsdhn-ttt/tsdhn_ttt/`          |
+| Sources, propagation and scenarios      | `packages/tsunami/tsunami/`              |
+| Legacy stages and their order           | `packages/tsdhn/tsdhn/legacy.py`         |
+| Run setup and output collection         | `packages/tsdhn/tsdhn/engine.py`         |
+| Model resolution and validation         | `packages/tsdhn/tsdhn/runtime.py`        |
+| Versioned model installation            | `packages/tsdhn/tsdhn/assets.py`         |
+| Researcher commands                     | `packages/tsdhn/tsdhn/cli/`              |
 
 ### Compute service
 

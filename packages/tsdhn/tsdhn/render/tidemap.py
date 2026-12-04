@@ -13,6 +13,8 @@ from typing import Any
 
 import numpy as np
 
+from tsdhn.render.meca import MecaSpec
+
 NODATA = 65535
 _LEVELS = NODATA - 1
 
@@ -81,9 +83,9 @@ def render(spec: Spec, spec_path: Path, output: Path) -> None:
         raise RuntimeError(msg)
 
 
-def beachball(meca: dict[str, Any], scale_mm: float, fill: str) -> dict[str, Any]:
-    """A beachball layer sized as GMT's `meca -Sa`: `scale_mm` at Mw 5."""
-    layer: dict[str, Any] = {
+def beachball(meca: MecaSpec, scale_mm: float, fill: str) -> dict[str, Any]:
+    """A beachball on the epicentre, sized as GMT's `meca -Sa`: `scale_mm` at Mw 5."""
+    return {
         "kind": "beachball",
         "lon": meca["longitude"],
         "lat": meca["latitude"],
@@ -93,7 +95,3 @@ def beachball(meca: dict[str, Any], scale_mm: float, fill: str) -> dict[str, Any
         "size_mm": scale_mm * meca["magnitude"] / 5.0,
         "fill": fill,
     }
-    # meca.dat writes 0 0 for a ball drawn on the epicentre.
-    if meca["plot_longitude"] or meca["plot_latitude"]:
-        layer["at"] = [meca["plot_longitude"], meca["plot_latitude"]]
-    return layer

@@ -1,30 +1,26 @@
 # Simulation pipeline
 
-This guide follows one researcher run from its input files to its reports. The
-engine validates the model directory, prepares a run directory, and executes the
-registered stages in order. On resume, a stage is skipped only when its
-completion marker matches the stage fingerprint and every declared output
-exists.
-
-A finished stage leaves `.{stage}.complete` in its directory. The marker holds
-the first 16 hex digits of the SHA-256 of
-`PIPELINE_VERSION:{stage}:{declared outputs}`. A change to the pipeline version
-or to a stage's outputs therefore reruns the stage.
+This guide follows one researcher run from its input to its reports. The engine
+validates the model directory, prepares a run directory, and runs the model's
+stages in order. The legacy model's stages are listed in `STAGES` in
+`packages/tsdhn/tsdhn/legacy.py`, and each one hands its results to the next in
+memory.
 
 ## Stage map
 
-| Stage         | Reads                                              | Writes                                    | Output use                            |
-| ------------- | -------------------------------------------------- | ----------------------------------------- | ------------------------------------- |
-| `fault_plane` | `hypo.dat`, mechanism and bathymetry inputs        | `pfalla.inp`, `xyo.dat`, `meca.dat`       | Fault geometry and deformation inputs |
-| `deform`      | `pfalla.inp`, `xyo.dat`                            | `deform_a.grd`                            | Initial sea-surface displacement      |
-| `tsunami`     | bathymetry, deformation, and tide inputs           | `zfolder/green.dat`, `zfolder/zmax_a.grd` | Sampled gauges and maximum elevation  |
-| `maxola`      | `zfolder/zmax_a.grd`, mechanism and station inputs | `maxola.pdf`                              | Maximum-height display map            |
-| `ttt_max`     | `zfolder/green.dat`                                | `mareograma.svg`                          | Corrected station reports             |
-| `ttt_inverso` | `meca.dat` and the model's `ttt_mundo/cortado.i2`  | `ttt.b`                                   | Arrival-time grid                     |
-| `point_ttt`   | `ttt.b`, `meca.dat` and `ttt_mundo/cortado.i2`     | `ttt.pdf`                                 | Arrival-time map                      |
+| Stage         | Takes                                            | Gives                               | Files written                                         |
+| ------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------- |
+| `fault_plane` | The input, mechanism and bathymetry axes         | Fault plane, grid window, mechanism | None                                                  |
+| `deform`      | Fault plane                                      | Initial sea-surface displacement    | None                                                  |
+| `tsunami`     | Displacement, bathymetry and gauge points        | Gauge records and maximum elevation | `zfolder/green.dat`, `zfolder/zmax_a.grd`, checkpoint |
+| `maxola`      | Maximum elevation, mechanism and stations        | Maximum-height display map          | `maxola.pdf`                                          |
+| `ttt_max`     | Gauge records                                    | Corrected station reports           | `mareograma.svg`                                      |
+| `ttt_inverso` | Epicentre and the model's `ttt_mundo/cortado.i2` | Arrival-time grid                   | None                                                  |
+| `point_ttt`   | Arrival-time grid, bathymetry and mechanism      | Arrival-time map                    | `ttt.pdf`                                             |
 
-Every stage writes into the run directory and reads the model directory in
-place; nothing from the model is copied or linked into a run.
+The map stages also leave the grids and map specs they draw from
+(`maxola.map.json`, `ttt.map.json`) beside their PDFs. Every stage reads the
+model directory in place; nothing from the model is copied or linked into a run.
 
 ## Forecast model
 
@@ -48,136 +44,75 @@ Pacific crop of ETOPO 2022 at 1' ([Deploy](deploy.md#forecast-bathymetry)).
 
 A forecast job writes no PDF or SVG; the web app draws the grids itself.
 
-## Input and intermediate files
+## Rounding between stages
 
-`hypo.dat` stores origin time, longitude, latitude, hypocentral depth, and
-moment magnitude. `pfalla.inp` stores one-based grid indices, slip, fault
-dimensions, angles, and top-edge depth. `xyo.dat` stores one-based inclusive
-grid bounds. `meca.dat` is a fixed-width mechanism record whose longitude uses
-the `0..360` frame.
+The Fortran and MATLAB stages passed their results through fixed-width text
+files. Each stage now rounds a value to the decimals its file held, so the next
+stage computes on the same numbers it once read. `tsdhn/fixed_width.py` does the
+rounding.
 
-### `pfalla.inp`
+| Value                         | Old file       | Rounded to                                    |
+| ----------------------------- | -------------- | --------------------------------------------- |
+| Epicentre longitude, latitude | `hypo.dat`     | Two decimals                                  |
+| Hypocentral depth             | `hypo.dat`     | Whole kilometres                              |
+| Moment magnitude              | `hypo.dat`     | One decimal                                   |
+| Mechanism for the maps        | `meca.dat`     | Two decimals, longitude in the `0..360` frame |
+| Sea-surface displacement      | `deform_a.grd` | Three decimals, float32                       |
+| Maximum elevation             | `zmax_a.grd`   | Three decimals, float32                       |
+| Gauge elevation               | `green.dat`    | Three decimals                                |
 
-The fault-plane writer emits one whitespace-separated record with nine fields.
-The current Python writer uses variable-width numeric text, not a fixed-width
-format; the Fortran readers use list-directed input and accept the same layout.
+The fault plane keeps the values `pfalla.inp` held: one-based grid indices,
+slip, length and width in metres, strike, dip, a rake of 90° and the top-edge
+depth in metres. Its grid window is the one-based inclusive bounds `xyo.dat`
+held.
 
-| Position | Field | Unit or format                            |
-| -------- | ----- | ----------------------------------------- |
-| 1        | `I0`  | One-based full-grid column index, integer |
-| 2        | `J0`  | One-based full-grid row index, integer    |
-| 3        | `D0`  | Average dislocation, meters               |
-| 4        | `L0`  | Fault length along strike, meters         |
-| 5        | `W0`  | Fault width down dip, meters              |
-| 6        | `ST`  | Strike, degrees                           |
-| 7        | `DI`  | Dip, degrees                              |
-| 8        | `SL`  | Rake, degrees; the active writer uses 90  |
-| 9        | `HH`  | Top-edge depth, meters                    |
+## Solver outputs
 
-The field order is therefore:
+The tsunami stage writes its two results in the layouts DHN researchers read.
+`tsdhn/fixed_width.py` owns both formats.
 
-```text
-I0 J0 D0 L0 W0 ST DI SL HH
-```
+`zfolder/green.dat` has one row per sample, a row every 20 solver steps, or 60
+seconds. Each row is the time in minutes from the origin as `F7.1`, then the
+elevation in metres at each of the 17 virtual gauges as `F7.3`.
+[Science](science.md#propagation) lists the step and sampling constants. The
+Fortran declaration `(F7.1, 100F7.3)` only reserved room for 100 gauges.
 
-The deformation reader consumes all nine fields. A legacy sample may wrap the
-record across display lines, but whitespace separates the fields.
-
-### `xyo.dat`
-
-The writer emits four whitespace-separated integer fields with variable width:
-
-```text
-IDS IDE JDS JDE
-```
-
-They are one-based inclusive full-grid bounds of the deformation window.
-
-### `meca.dat`
-
-`meca.dat` is one fixed-width record written with the Fortran layout
-`(7f7.2 A5 A4)`. The record has these fields:
-
-| Columns | Value                                       | Format or unit  |
-| ------- | ------------------------------------------- | --------------- |
-| 1-7     | Longitude in the `0..360` frame             | `F7.2`          |
-| 8-14    | Latitude                                    | `F7.2`, degrees |
-| 15-21   | Hypocentral depth                           | `F7.2`, km      |
-| 22-28   | Strike                                      | `F7.2`, degrees |
-| 29-35   | Dip                                         | `F7.2`, degrees |
-| 36-42   | Rake                                        | `F7.2`, degrees |
-| 43-49   | Moment magnitude                            | `F7.2`          |
-| 50-54   | Two zero-valued plotting coordinates, `0 0` | `A5`            |
-| 55-58   | Event time `hhmm`                           | `A4`            |
-
-The record has ten whitespace-separated values when read as text, even though
-the two plotting values share the `A5` field.
-
-### `deform_a.grd`
-
-`deform_a.grd` contains one fixed-width `%9.3f` displacement field per grid
-cell. There are `JDE - JDS + 1` values per row and `IDE - IDS + 1` rows for the
-window in `xyo.dat`. Fields have no separator beyond their nine-column width,
-and values are in meters. The tsunami reader parses all fields as float32 and
-rejects a file whose value count does not equal that window size.
-
-### `green.dat`
-
-The active Python writer emits one seven-column time field followed by one
-seven-column elevation field per actual gauge. With the current 17 gauges, each
-row has the layout `(F7.1, 17F7.3)`. Time is minutes from the origin with one
-decimal place, and each virtual-gauge elevation is in meters with three decimal
-places. The solver writes a row every 20 solver steps, or 60 seconds.
-[Science](science.md#propagation) lists the step and sampling constants.
-
-The legacy Fortran declaration is `(F7.1, 100F7.3)`. It reserves capacity for
-100 elevation fields, but it is not the active Python-written layout.
-
-`zmax_a.grd` contains the greatest positive elevation seen at each 60-second
-sample. It is not updated at every solver step.
-
-### Tsunami checkpoint
-
-`zfolder/_checkpoint.npz` stores `pipeline_version`, the last fully completed
-step `k`, the two elevation buffers `z1` and `z2`, the two momentum buffers `m1`
-and `m2`, the two discharge buffers `n1` and `n2`, the sampled maximum grid
-`zmxa`, and the sampled `gauge_minutes` and `gauge_values` rows. The current
-checkpoint interval is 2,000 solver steps.
-
-The tsunami reader accepts a checkpoint only when all of these checks pass:
-
-1. `pipeline_version` equals `PIPELINE_VERSION` from
-   `packages/tsdhn/tsdhn/pipeline_version.py`.
-2. Each of `z1`, `z2`, `m1`, `m2`, `n1`, `n2`, and `zmxa` has shape `(IA, JA)`
-   and dtype `float32`.
-3. If `gauge_values` has rows, its second dimension equals the current gauge
-   count.
-4. `k` is between zero and `KE`, inclusive.
-5. The saved gauge minutes and gauge rows can be paired one-to-one.
-
-Missing, unreadable, stale-version, wrong-shape, wrong-dtype, wrong-gauge,
-out-of-range, or mismatched gauge-row checkpoints are logged as unusable and the
-run starts at step zero. A successful run removes the checkpoint after writing
-the final fixed-width outputs.
-
-## Raw values and reports
+`zfolder/zmax_a.grd` has one row of the solver grid per line, 2461 rows, with
+one `F8.3` field per cell and no separator beyond the field width. Each value is
+the greatest positive elevation over the 60-second samples, not over every
+solver step.
 
 | File                 | Value type             | Transformation                                 |
 | -------------------- | ---------------------- | ---------------------------------------------- |
-| `deform_a.grd`       | Quantized stage output | Three decimal places                           |
 | `zfolder/green.dat`  | Sampled solver values  | Every 60 seconds, three decimal places         |
 | `zfolder/zmax_a.grd` | Sampled solver maximum | Every 60 seconds, three decimal places         |
 | `mareograma.svg`     | Report plot            | Corrected station values and display scale     |
 | `maxola.pdf`         | Display map            | Grid values rescaled to a 12 m display maximum |
 
-Use `zfolder/green.dat` and `zfolder/zmax_a.grd` for solver values. The PDF and
-SVG files are report products.
+Use the two `zfolder` files for solver values. The PDF and SVG files are report
+products.
 
 ## Resume behavior
 
-The tsunami checkpoint is written after a buffer swap, so a resumed run starts
-at a complete step. Change `PIPELINE_VERSION` when the meaning or order of the
-saved state changes.
+Only the tsunami stage saves state, because it is the only long one. Every 2,000
+solver steps it writes `tsunami.checkpoint.npz` in the run directory. The file
+holds a solver version, the last completed step `k`, the elevation buffers `z1`
+and `z2`, the momentum buffers `m1` and `m2`, the discharge buffers `n1` and
+`n2`, the sampled maximum `zmax`, and the gauge rows sampled so far. It is
+written after a buffer swap, so a resumed run starts at a complete step.
+
+A resumed run reruns the short stages and continues the solver from the
+checkpoint. The solver accepts a checkpoint only when all of these hold:
+
+1. Its version equals `_SOLVER_VERSION` in `packages/tsdhn/tsdhn/tsunami.py`.
+2. Each grid has shape `(IA, JA)` and dtype `float32`.
+3. `k` is between zero and `KE`, inclusive.
+4. It holds exactly the gauge rows that steps 1 to `k` sample, one column per
+   gauge.
+
+Otherwise it logs the checkpoint as unusable and starts at step zero. A finished
+run deletes the checkpoint. Bump `_SOLVER_VERSION` when the meaning or order of
+the saved state changes.
 
 The engine runs the tsunami stage in a workspace that can be reused after a
 worker restart. The compute service's workspace lock and job rules are in

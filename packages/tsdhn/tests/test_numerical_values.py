@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from tsdhn.calculator import TsunamiCalculator, load_ports
+from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import CalculationResponse, EarthquakeInput
+from tsdhn.stations import load_stations
 
 
 @pytest.fixture(scope="module")
@@ -55,11 +56,8 @@ expected_corners = [
 def calc_result(
     calculator: TsunamiCalculator,
     input_data: EarthquakeInput,
-    tmp_path_factory: pytest.TempPathFactory,
 ) -> CalculationResponse:
-    return calculator.calculate_earthquake_parameters(
-        input_data, tmp_path_factory.mktemp("calc")
-    )
+    return calculator.calculate_earthquake_parameters(input_data)
 
 
 @pytest.mark.parametrize("param,expected", list(expected_basic.items()))
@@ -93,8 +91,8 @@ def test_rectangle_corners(
     )
 
 
-def test_load_ports_reads_shared_station_list() -> None:
-    ports = {port.name: port for port in load_ports()}
+def test_load_stations_reads_the_shared_station_list() -> None:
+    ports = {station.name: station for station in load_stations()}
 
     assert len(ports) == 17
     assert ports["Callao"].lon == pytest.approx(-77.1667)

@@ -1,11 +1,11 @@
 """Okada-based vertical-displacement port of `model/def_oka.f`."""
 
 import logging
-from pathlib import Path
 
 import numpy as np
 
-from tsdhn.utils.file_utils import atomic_write
+from tsdhn.fault_plane import FaultPlane
+from tsdhn.fixed_width import rounded_float32
 
 logger = logging.getLogger(__name__)
 
@@ -194,54 +194,25 @@ def clip_anomalous_values(grid: np.ndarray, threshold: float = 20.0) -> np.ndarr
     return np.asarray(np.where(anomalous, np.float32(0.0), grid), dtype=np.float32)
 
 
-def write_deform_grid(path: Path, grid: np.ndarray) -> None:
-    """Write the fixed-width grid consumed by the legacy tsunami step."""
-    with atomic_write(path) as tmp_path:
-        np.savetxt(tmp_path, grid, fmt="%9.3f", delimiter="")
+def uplift(plane: FaultPlane) -> np.ndarray:
+    """The sea-floor uplift in metres over `plane.window`, as float32.
 
-
-def _parse_pfalla_inp(
-    path: Path,
-) -> tuple[int, int, float, float, float, float, float, float, float]:
-    # List-directed Fortran output may wrap a record, so parse tokens globally.
-    tokens = path.read_text().split()
-    i0, j0, d0, l0, w0, th, dl, rd, hh = tokens[:9]
-    return (
-        int(float(i0)),
-        int(float(j0)),
-        float(d0),
-        float(l0),
-        float(w0),
-        float(th),
-        float(dl),
-        float(rd),
-        float(hh),
-    )
-
-
-def _parse_xyo_dat(path: Path) -> tuple[int, int, int, int]:
-    ids, ide, jds, jde = path.read_text().split()
-    return int(float(ids)), int(float(ide)), int(float(jds)), int(float(jde))
-
-
-def run_deform(working_dir: Path) -> None:
-    """Read fault-plane files and write the deformation grid."""
-    I0, J0, D0, L0, W0, TH, DL, RD, HH = _parse_pfalla_inp(working_dir / "pfalla.inp")
-    IDS, IDE, JDS, JDE = _parse_xyo_dat(working_dir / "xyo.dat")
+    Each value is rounded to the millimetre `deform_a.grd` held.
+    """
+    w = plane.window
     grid = compute_deform_grid(
-        I0=I0,
-        J0=J0,
-        D0=D0,
-        L0=L0,
-        W0=W0,
-        TH=TH,
-        DL=DL,
-        RD=RD,
-        HH=HH,
-        IDS=IDS,
-        IDE=IDE,
-        JDS=JDS,
-        JDE=JDE,
+        I0=plane.i0,
+        J0=plane.j0,
+        D0=plane.slip_m,
+        L0=plane.length_m,
+        W0=plane.width_m,
+        TH=plane.strike,
+        DL=plane.dip,
+        RD=plane.rake,
+        HH=plane.top_depth_m,
+        IDS=w.ids,
+        IDE=w.ide,
+        JDS=w.jds,
+        JDE=w.jde,
     )
-    grid = clip_anomalous_values(grid)
-    write_deform_grid(working_dir / "deform_a.grd", grid)
+    return rounded_float32(clip_anomalous_values(grid), 3).astype(np.float32)

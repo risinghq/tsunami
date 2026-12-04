@@ -42,7 +42,7 @@ in this order:
 The path to `GridOne.nc` is the only line to edit: the `BATHYFILE0` variable at
 the top of `pacifico.csh`. The checked-in `cortado.i2` is used as is.
 
-A run writes `pfalla.inp`, `xyo.dat`, `meca.dat` and `zfolder/*` to its run
-directory, so they are not tracked here. The tests read sample `meca.dat`,
-`pfalla.inp` and `deform_a.grd` files from `packages/tsdhn/tests/data/`.
-[Pipeline](../docs/pipeline.md) gives the formats.
+A run writes its results to its run directory, so they are not tracked here.
+The tests compare the fault plane with sample `meca.dat` and `pfalla.inp` files
+in `packages/tsdhn/tests/data/`. [Pipeline](../docs/pipeline.md) gives the
+formats.

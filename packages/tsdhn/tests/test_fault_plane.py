@@ -3,116 +3,83 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tsdhn.domain import EarthquakeInput
 from tsdhn.fault_plane import (
-    _grid_window,
-    _recompute_depth,
-    _write_meca_dat,
-    _write_pfalla_inp,
-    _write_xyo_dat,
-    run_fault_plane,
+    Hypocentre,
+    Window,
+    _top_depth_m,
+    _window,
+    fault_plane,
 )
+from tsdhn.render.meca import meca_spec
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 TEST_DATA_DIR = Path(__file__).parent / "data"
+ALASKA_1964 = Hypocentre(lon=-156.0, lat=56.0, depth_km=12.0, mw=9.0)
 
 
-def test_grid_window_truncates_target_before_snapping() -> None:
+def test_the_hypocentre_keeps_the_decimals_hypo_dat_held() -> None:
+    data = EarthquakeInput(
+        Mw=8.06, h=12.6, lat0=-12.345, lon0=-77.126, hhmm="0000", dia="01"
+    )
+
+    assert Hypocentre.of(data) == Hypocentre(
+        lon=-77.13, lat=-12.35, depth_km=13.0, mw=8.1
+    )
+
+
+def test_window_truncates_target_before_snapping() -> None:
     # The legacy integer window truncates the target before snapping it to a
     # grid cell. A fine grid makes truncation distinguishable from rounding.
-    xa = np.array([9.0, 10.0, 11.0, 12.0])
-    ya = np.array([9.0, 10.0, 11.0, 12.0])
-    ids, ide, jds, jde = _grid_window(xa, ya, xep=10.9, yep=10.9, l_km=0.0, mw=9.0)
-    assert (ids, ide, jds, jde) == (2, 2, 2, 2)
-
-
-def test_recompute_depth_clamps_negative_to_5000() -> None:
-    h_m = _recompute_depth(
-        lon0=-156.0, lat0=56.0, xo=-153.36, yo=56.42, zep_km=0.1, az=247.0, dip=8.0
-    )
-    assert h_m == pytest.approx(5000.0)
-
-
-def test_write_pfalla_inp_is_nine_whitespace_tokens(tmp_path: Path) -> None:
-    path = tmp_path / "pfalla.inp"
-    _write_pfalla_inp(
-        path, 1180, 1987, 11.96, 575439.9, 144543.9, 247.0, 8.0, 90.0, 1941.7
-    )
-    tokens = path.read_text().split()
-    assert len(tokens) == 9
-    assert int(tokens[0]) == 1180
-    assert int(tokens[1]) == 1987
-
-
-def test_write_xyo_dat_writes_the_four_window_indices(tmp_path: Path) -> None:
-    path = tmp_path / "xyo.dat"
-    _write_xyo_dat(path, 1021, 1246, 1861, 2056)
-    assert path.read_text().split() == ["1021", "1246", "1861", "2056"]
-
-
-def test_write_meca_dat_matches_real_captured_format(tmp_path: Path) -> None:
-    path = tmp_path / "meca.dat"
-    _write_meca_dat(path, 204.0, 56.0, 12.0, 247.0, 8.0, 9.0, "0000")
-    real = (TEST_DATA_DIR / "meca.dat").read_text().strip()
-    assert path.read_text().strip() == real
-
-
-def test_run_fault_plane_matches_real_captured_alaska_1964(tmp_path: Path) -> None:
-    (tmp_path / "hypo.dat").write_text(
-        "\n".join(["0000", "-156.00", "56.00", "12", "9.0"])
+    axis = np.array([9.0, 10.0, 11.0, 12.0])
+    assert _window(axis, axis, xep=10.9, yep=10.9, l_km=0.0, mw=9.0) == Window(
+        2, 2, 2, 2
     )
 
-    run_fault_plane(tmp_path, MODEL_DIR)
 
-    (
-        real_i0,
-        real_j0,
-        real_slip,
-        real_l,
-        real_w,
-        real_az,
-        real_dip,
-        real_rake,
-        real_h,
-    ) = (float(t) for t in (TEST_DATA_DIR / "pfalla.inp").read_text().split())
-    (
-        mine_i0,
-        mine_j0,
-        mine_slip,
-        mine_l,
-        mine_w,
-        mine_az,
-        mine_dip,
-        mine_rake,
-        mine_h,
-    ) = (float(t) for t in (tmp_path / "pfalla.inp").read_text().split())
-    assert mine_i0 == real_i0
-    assert mine_j0 == real_j0
-    assert mine_az == real_az
-    assert mine_dip == real_dip
-    assert mine_rake == real_rake
+def test_a_negative_top_depth_becomes_5000_m() -> None:
+    shallow = Hypocentre(lon=-156.0, lat=56.0, depth_km=0.1, mw=9.0)
+
+    depth = _top_depth_m(shallow, xo=-153.36, yo=56.42, strike=247.0, dip=8.0)
+
+    assert depth == 5000.0
+
+
+def test_fault_plane_matches_real_captured_alaska_1964() -> None:
+    plane = fault_plane(ALASKA_1964, MODEL_DIR)
+
+    i0, j0, slip, length, width, strike, dip, rake, top = (
+        float(t) for t in (TEST_DATA_DIR / "pfalla.inp").read_text().split()
+    )
+    assert (plane.i0, plane.j0) == (i0, j0)
+    assert (plane.strike, plane.dip, plane.rake) == (strike, dip, rake)
+    # The capture came from the Fortran, which computes in single precision.
     np.testing.assert_allclose(
-        [mine_slip, mine_l, mine_w, mine_h],
-        [real_slip, real_l, real_w, real_h],
+        [plane.slip_m, plane.length_m, plane.width_m, plane.top_depth_m],
+        [slip, length, width, top],
         rtol=2e-4,
     )
-
-    assert (tmp_path / "xyo.dat").read_text().split() == [
-        "1021",
-        "1246",
-        "1861",
-        "2056",
-    ]
-    assert (tmp_path / "meca.dat").read_text().strip() == (
-        TEST_DATA_DIR / "meca.dat"
-    ).read_text().strip()
+    assert plane.window == Window(ids=1021, ide=1246, jds=1861, jde=2056)
 
 
-def test_run_fault_plane_rejects_an_epicenter_outside_the_grid(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "hypo.dat").write_text(
-        "\n".join(["0000", "-156.00", "56.00", "12", "9.0"])
+def test_the_maps_draw_the_mechanism_meca_dat_held() -> None:
+    meca = meca_spec(ALASKA_1964, fault_plane(ALASKA_1964, MODEL_DIR))
+
+    lon, lat, depth, strike, dip, rake, mw = (
+        float(t) for t in (TEST_DATA_DIR / "meca.dat").read_text().split()[:7]
     )
+    assert meca == {
+        "longitude": lon,
+        "latitude": lat,
+        "depth": depth,
+        "strike": strike,
+        "dip": dip,
+        "rake": rake,
+        "magnitude": mw,
+    }
+
+
+def test_fault_plane_rejects_an_epicenter_outside_the_grid(tmp_path: Path) -> None:
     model_dir = tmp_path / "model"
     (model_dir / "bathy").mkdir(parents=True)
     (model_dir / "mecfoc.dat").symlink_to(MODEL_DIR / "mecfoc.dat")
@@ -120,4 +87,4 @@ def test_run_fault_plane_rejects_an_epicenter_outside_the_grid(
     (model_dir / "bathy" / "xa.dat").write_text("300.0\n301.0\n")
 
     with pytest.raises(RuntimeError, match="outside the computational grid"):
-        run_fault_plane(tmp_path, model_dir)
+        fault_plane(ALASKA_1964, model_dir)

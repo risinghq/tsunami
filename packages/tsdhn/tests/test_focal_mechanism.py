@@ -5,7 +5,7 @@ import pytest
 
 from tsdhn.calculator import TsunamiCalculator, nearest_focal_mechanism
 from tsdhn.domain import EarthquakeInput
-from tsdhn.fault_plane import run_fault_plane
+from tsdhn.fault_plane import Hypocentre, fault_plane
 from tsdhn.utils.geo import to_0_360
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
@@ -54,18 +54,13 @@ def test_nearest_mechanism_treats_the_antimeridian_as_continuous(
     [(56.0, -156.0), (36.0, 142.0), (52.0, 179.9), (52.0, -179.9), (-20.0, -175.0)],
 )
 def test_preview_and_simulation_use_the_same_mechanism(
-    tmp_path: Path, lat0: float, lon0: float
+    lat0: float, lon0: float
 ) -> None:
     data = EarthquakeInput(Mw=8.5, h=20.0, lat0=lat0, lon0=lon0, hhmm="0000", dia="01")
-    preview = TsunamiCalculator(MODEL_DIR).calculate_earthquake_parameters(
-        data, tmp_path
-    )
-    run_fault_plane(tmp_path, MODEL_DIR)
+    preview = TsunamiCalculator(MODEL_DIR).calculate_earthquake_parameters(data)
+    plane = fault_plane(Hypocentre.of(data), MODEL_DIR)
 
-    tokens = (tmp_path / "pfalla.inp").read_text().split()
-    assert (preview.azimuth, preview.dip) == pytest.approx(
-        (float(tokens[5]), float(tokens[6]))
-    )
+    assert (preview.azimuth, preview.dip) == (plane.strike, plane.dip)
 
 
 def test_nearest_mechanism_treats_the_greenwich_meridian_as_continuous() -> None:
@@ -94,12 +89,9 @@ def test_preview_and_simulation_pick_the_mechanism_across_greenwich(
     np.savetxt(model / "bathy/ya.dat", np.arange(-10.0, 10.0, 0.1))
 
     data = EarthquakeInput(Mw=8.0, h=20.0, lat0=0.0, lon0=-1.0, hhmm="0000", dia="01")
-    workspace = tmp_path / "run"
-    workspace.mkdir()
 
-    preview = TsunamiCalculator(model).calculate_earthquake_parameters(data, workspace)
-    run_fault_plane(workspace, model)
+    preview = TsunamiCalculator(model).calculate_earthquake_parameters(data)
+    plane = fault_plane(Hypocentre.of(data), model)
 
-    tokens = (workspace / "pfalla.inp").read_text().split()
     assert (preview.azimuth, preview.dip) == (100.0, 20.0)
-    assert (float(tokens[5]), float(tokens[6])) == (100.0, 20.0)
+    assert (plane.strike, plane.dip) == (100.0, 20.0)

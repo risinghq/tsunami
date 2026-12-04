@@ -113,14 +113,14 @@ attempts (`MAX_ATTEMPTS`), with a 15 second backoff that doubles. Invalid input,
 missing model files and failed scientific steps fail the job at once, because
 repeating them does not change the result.
 
-The engine records its progress in the workspace, so a retry on the same host
-resumes completed work. See [Pipeline](pipeline.md#resume-behavior). The
-workspace stays on the host that wrote it. A retry that another host claims
-finds no checkpoints and starts over.
+The tsunami solver saves its state in the workspace, so a retry on the same host
+continues the solver where it stopped and reruns only the short stages. See
+[Pipeline](pipeline.md#resume-behavior). The workspace stays on the host that
+wrote it. A retry that another host claims finds no checkpoint and starts over.
 
 A worker asked to stop gives its running simulation a short grace period. A
 simulation outlasts that, so it is cancelled and its claim goes back to the
-queue for another worker. That worker resumes from the checkpoints if it runs on
+queue for another worker. That worker resumes from the checkpoint if it runs on
 the same host, and starts over if it does not.
 
 A worker that dies loses its lease, and the queue reclaims the job. When that

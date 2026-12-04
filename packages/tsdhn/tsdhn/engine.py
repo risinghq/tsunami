@@ -12,12 +12,12 @@ from tsdhn.domain import (
     Model,
     TsunamiTravelResponse,
 )
-from tsdhn.forecast import forecast_step
-from tsdhn.pipeline.registry import DEFAULT_PIPELINE
-from tsdhn.pipeline.types import ProcessingStep
+from tsdhn.forecast import STAGES as FORECAST_STAGES
+from tsdhn.forecast import run_forecast
+from tsdhn.legacy import STAGES as LEGACY_STAGES
+from tsdhn.legacy import run_legacy
 from tsdhn.runtime import RuntimeContext
 from tsdhn.utils.file_utils import prepare_work_dir
-from tsdhn.utils.processing import is_step_complete, process_step
 
 __all__ = [
     "OutputFile",
@@ -73,22 +73,6 @@ class SimulationResult:
 
 
 class SimulationEngine:
-    def __init__(self, steps: tuple[ProcessingStep, ...] | None = None) -> None:
-        """`steps` replaces the legacy pipeline; a forecast job ignores it."""
-        self.steps = steps
-
-    def _steps(
-        self,
-        request: SimulationRequest,
-        calculation: CalculationResponse,
-        model_dir: Path,
-    ) -> tuple[ProcessingStep, ...]:
-        if request.model == "forecast":
-            return (forecast_step(request.input, calculation, model_dir),)
-        if self.steps is not None:
-            return self.steps
-        return DEFAULT_PIPELINE
-
     def run(
         self,
         request: SimulationRequest,
@@ -103,10 +87,7 @@ class SimulationEngine:
         prepare_work_dir(request.work_dir, resume=request.resume)
 
         on_progress("Running earthquake calculations", {})
-        calculation = calculator.calculate_earthquake_parameters(
-            request.input,
-            request.work_dir,
-        )
+        calculation = calculator.calculate_earthquake_parameters(request.input)
         on_progress(
             "Earthquake calculations complete",
             {"calculation": calculation.model_dump(mode="json")},
@@ -119,25 +100,26 @@ class SimulationEngine:
             {"travel_times": travel_times.model_dump(mode="json")},
         )
 
-        steps = self._steps(request, calculation, runtime.model_dir)
-        total_steps = len(steps)
-        for index, step in enumerate(steps, start=1):
-            if request.resume and is_step_complete(step, request.work_dir):
-                on_progress(
-                    f"Skipping completed step {step.name}",
-                    {
-                        "step": step.name,
-                        "step_index": index,
-                        "total_steps": total_steps,
-                    },
-                )
-                continue
+        stages = LEGACY_STAGES if request.model == "legacy" else FORECAST_STAGES
 
-            on_progress(
-                f"Processing {step.name}",
-                {"step": step.name, "step_index": index, "total_steps": total_steps},
+        def on_stage(name: str) -> None:
+            details = {
+                "step": name,
+                "step_index": stages.index(name) + 1,
+                "total_steps": len(stages),
+            }
+            on_progress(f"Processing {name}", details)
+
+        if request.model == "legacy":
+            run_legacy(request.input, runtime.model_dir, request.work_dir, on_stage)
+        else:
+            run_forecast(
+                request.input,
+                calculation,
+                runtime.model_dir,
+                request.work_dir,
+                on_stage,
             )
-            process_step(step, request.work_dir, runtime.model_dir)
 
         outputs = write_simulation_outputs(
             request=request,
