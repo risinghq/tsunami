@@ -7,9 +7,8 @@ from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
-import docker_lab
 import pytest
-from docker_lab import BUCKET, S3_KEY, S3_SECRET, Lab, Service
+from docker_lab import BUCKET, S3_KEY, S3_SECRET, Lab, Service, require_docker
 from rqueue import Queue
 
 from api.core import db, repository, tasks
@@ -20,7 +19,7 @@ from tsdhn.domain import EarthquakeInput
 
 pytestmark = pytest.mark.integration
 
-docker_lab.require_docker()
+require_docker()
 
 INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, hhmm="0000", dia="23")
 OUTPUT = {
