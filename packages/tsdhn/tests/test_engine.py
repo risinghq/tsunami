@@ -1,6 +1,8 @@
 """Pipeline sequencing and output collection behavior."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -206,7 +208,7 @@ def _flat_pacific(path: Path) -> None:
     # A half-degree ocean 4 km deep around Peru, in ETOPO's layout.
     lon = np.arange(-94.75, -60.0, 0.5)
     lat = np.arange(-29.75, 5.0, 0.5)
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(path, "w") as nc:
         nc["lon"] = lon
         nc["lat"] = lat
@@ -254,3 +256,44 @@ def test_a_forecast_without_its_bathymetry_names_the_missing_file(
 
     with pytest.raises(FileNotFoundError, match=r"pacific-etopo-60s\.nc"):
         engine.run(request)
+
+
+_NO_GMT_RUN = """
+import sys
+from pathlib import Path
+
+sys.modules["pygmt"] = None  # any import of pygmt now raises ImportError
+
+from tsdhn.domain import EarthquakeInput
+from tsdhn.engine import run_simulation
+
+model_dir, work_dir = Path(sys.argv[1]), Path(sys.argv[2])
+data = EarthquakeInput(Mw=8.0, h=10.0, lat0=-10.0, lon0=-80.0)
+result = run_simulation(data, work_dir, model_dir=model_dir, model="forecast")
+print(sorted(result.outputs.by_name()))
+"""
+
+
+def test_a_forecast_job_runs_on_a_host_without_gmt(tmp_path: Path) -> None:
+    # The repository's model data, with a flat Pacific in place of the 150 MB
+    # release asset.
+    repo_model = Path(__file__).resolve().parents[3] / "model"
+    model_dir = tmp_path / "model"
+    (model_dir / "bathy").mkdir(parents=True)
+    for entry in repo_model.iterdir():
+        if entry.name != "bathy":
+            (model_dir / entry.name).symlink_to(entry)
+    for entry in (repo_model / "bathy").iterdir():
+        if entry.name != Path(BATHYMETRY).name:
+            (model_dir / "bathy" / entry.name).symlink_to(entry)
+    _flat_pacific(model_dir / BATHYMETRY)
+
+    run = subprocess.run(  # noqa: S603  the test's own interpreter and script
+        [sys.executable, "-c", _NO_GMT_RUN, str(model_dir), str(tmp_path / "work")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert run.returncode == 0, run.stderr
+    assert "max_height_grid" in run.stdout

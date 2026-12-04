@@ -80,11 +80,24 @@ class SimulationResult:
 
 class SimulationEngine:
     def __init__(self, steps: tuple[ProcessingStep, ...] | None = None) -> None:
-        if steps is None:
-            from tsdhn.pipeline.registry import DEFAULT_PIPELINE
-
-            steps = DEFAULT_PIPELINE
+        """`steps` replaces the legacy pipeline; a forecast job ignores it."""
         self.steps = steps
+
+    def _steps(
+        self,
+        request: SimulationRequest,
+        calculation: CalculationResponse,
+        model_dir: Path,
+    ) -> tuple[ProcessingStep, ...]:
+        if request.model == "forecast":
+            return (forecast_step(request.input, calculation, model_dir),)
+        if self.steps is not None:
+            return self.steps
+        # Imported here because the legacy registry loads pygmt, which needs
+        # libgmt; a forecast job runs on a host without GMT.
+        from tsdhn.pipeline.registry import DEFAULT_PIPELINE
+
+        return DEFAULT_PIPELINE
 
     def run(
         self,
@@ -118,11 +131,7 @@ class SimulationEngine:
             {"travel_times": travel_times.model_dump(mode="json")},
         )
 
-        steps = (
-            (forecast_step(request.input, calculation, runtime.model_dir),)
-            if request.model == "forecast"
-            else self.steps
-        )
+        steps = self._steps(request, calculation, runtime.model_dir)
         system_executables = tuple(
             executable
             for step in steps
