@@ -162,6 +162,39 @@ functions of the same subfaults.
 on a propagation grid, with the horizontal term and the Kajiura filter, as the
 worked events and `greens` use it.
 
+## Forecast
+
+```sh
+python -m tsunami.scenario --mw 8.0 --lon -76.6 --lat -13.4 --depth 39 \
+  --strike 328 --dip 18 --stations stations.json \
+  --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc --out forecast
+```
+
+A forecast takes what an early-warning form gives: magnitude, epicentre, depth
+in km, and the fault plane. `scaling_rectangle` sizes the source. The domain
+covers the source and every station in `stations.json` (a list of `name`, `lon`
+and `lat`) with 5° of sea around them, across the antimeridian when that is the
+short way. Its step is the finest multiple of the file's own whose grid fits 2.5
+million cells: 1' for the Peruvian margin, 4' for Japan to Peru. The run lasts
+until the first wave could reach the farthest station at 198 m/s, the long-wave
+speed over 4 km of ocean, plus three hours for the shelf and edge waves that
+often bring the largest wave on the Peruvian coast (Ioualalen et al. 2013). A
+station more than three cells from the sea is skipped.
+
+The output is data for an interactive map, not a picture:
+
+- `zmax.u16` and `arrival.u16`: the highest sea in metres and the first time it
+  passed 1 cm, in seconds. Each is little-endian unsigned 16-bit, in rows from
+  north to south, and 65535 marks land or no wave.
+- `zmax.json` and `arrival.json`: the bounds of the cell centres, the shape, and
+  the `scale` that turns a value into metres or seconds.
+- `stations.json`: the sample times and, for each station, its cell, its record
+  from its level at the origin, its arrival and its peak.
+
+For the 2007 Pisco earthquake the forecast runs 4.6 hours on a 1' grid of 1.9
+million cells in a minute on one core. It gives Callao 0.89 m at 22 minutes,
+where the gauge read 1.08 m, and Arica 0.20 m, where it read 0.36 m.
+
 ## Worked events
 
 `python -m tsunami.events --bathymetry ETOPO.nc` runs the 2007 Pisco, 2010
