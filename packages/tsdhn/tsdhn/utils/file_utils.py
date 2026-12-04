@@ -8,16 +8,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from tsdhn.pipeline.types import ProcessingStep
 
-WORKSPACE_DIRS: tuple[str, ...] = ("bathy", "ttt_mundo", "zfolder")
-WORKSPACE_INPUTS: tuple[str, ...] = (
-    "mecfoc.dat",
-    "tidal.dat",
-    "bathy/grid_a.grd",
-    "bathy/xa.dat",
-    "bathy/ya.dat",
-    "ttt_mundo/cortado.i2",
-)
-
 
 @contextlib.contextmanager
 def atomic_write(path: Path) -> Iterator[Path]:
@@ -37,45 +27,20 @@ def atomic_write(path: Path) -> Iterator[Path]:
         os.replace(tmp_path, path)
 
 
-def validate_outputs(working_dir: Path, step: ProcessingStep) -> None:
-    """Raise if any of `step`'s declared outputs is absent from disk.
-
-    Paths are resolved relative to `working_dir`, which is the step's own
-    directory (see ProcessingStep.outputs).
-    """
-    missing = [name for name in step.outputs if not (working_dir / name).exists()]
+def validate_outputs(work_dir: Path, step: ProcessingStep) -> None:
+    """Raise if any of `step`'s declared outputs is absent from `work_dir`."""
+    missing = [name for name in step.outputs if not (work_dir / name).exists()]
     if missing:
         raise FileNotFoundError(
             f"Step '{step.name}' did not produce: {', '.join(missing)}"
         )
 
 
-def prepare_simulation_workspace(
-    model_dir: Path, work_dir: Path, *, resume: bool = False
-) -> None:
-    """Create a clean simulation workspace, unless `resume` is true."""
+def prepare_work_dir(work_dir: Path, *, resume: bool = False) -> None:
+    """Create an empty work_dir, or keep the existing one when `resume` is true."""
     if work_dir.exists() and not resume:
         shutil.rmtree(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
-
-    for dirname in WORKSPACE_DIRS:
-        (work_dir / dirname).mkdir(exist_ok=True)
-
-    for relative_name in WORKSPACE_INPUTS:
-        source = model_dir / relative_name
-        if not source.is_file():
-            raise FileNotFoundError(f"Required model input missing: {source}")
-        destination = work_dir / relative_name
-        if not destination.exists():
-            _link_or_copy(source, destination)
-
-
-def _link_or_copy(source: Path, destination: Path) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        destination.symlink_to(source)
-    except OSError:
-        shutil.copy2(source, destination)
 
 
 def sanitize_for_log(value: str) -> str:

@@ -1,8 +1,6 @@
 {
   "name": "TSDHN",
-  "image": "ghcr.io/totallynotdavid/tsdhn-dev:master",
-  "workspaceFolder": "/app",
-  "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind,consistency=cached",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
 
   "hostRequirements": {
     "cpus": 4,
@@ -10,7 +8,10 @@
     "storage": "32gb"
   },
 
-  "remoteUser": "appuser",
+  "postCreateCommand": "curl -fsSL https://mise.run | sh && ~/.local/bin/mise trust && ~/.local/bin/mise install && ~/.local/bin/mise run install",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/share/mise/shims:/home/vscode/.local/bin:${containerEnv:PATH}"
+  },
 
   "forwardPorts": [8000],
   "portsAttributes": {
@@ -23,16 +24,10 @@
   "customizations": {
     "vscode": {
       "settings": {
-        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
         "editor.formatOnSave": true,
         "[python]": {
           "editor.defaultFormatter": "charliermarsh.ruff"
-        },
-        "terminal.integrated.defaultProfile.linux": "bash",
-        "terminal.integrated.profiles.linux": {
-          "bash": {
-            "path": "/bin/bash"
-          }
         },
         "files.eol": "\n"
       },

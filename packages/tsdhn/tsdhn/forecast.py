@@ -22,12 +22,15 @@ BATHYMETRY = "bathy/pacific-etopo-60s.nc"
 
 FORECAST_DIR = "forecast"
 
-FORECAST_OUTPUTS = (
-    "zmax.u16",
-    "zmax.json",
-    "arrival.u16",
-    "arrival.json",
-    "stations.json",
+FORECAST_OUTPUTS = tuple(
+    f"{FORECAST_DIR}/{name}"
+    for name in (
+        "zmax.u16",
+        "zmax.json",
+        "arrival.u16",
+        "arrival.json",
+        "stations.json",
+    )
 )
 
 # The mecfoc table gives a strike and a dip but no rake. Peru's large
@@ -38,7 +41,7 @@ RAKE = 90.0
 def forecast_step(
     data: EarthquakeInput, calculation: CalculationResponse, model_dir: Path
 ) -> ProcessingStep:
-    """Return the step that runs the forecast into the step's directory.
+    """Return the step that writes the forecast under `FORECAST_DIR`.
 
     The fault plane is the one the calculator took from the mecfoc table.
     """
@@ -56,12 +59,9 @@ def forecast_step(
     )
     stations = [Gauge(port.name, port.lon, port.lat) for port in load_ports()]
 
-    def run(working_dir: Path) -> None:
-        write(forecast(scenario, stations, bathymetry), working_dir)
+    def run(work_dir: Path, _model_dir: Path) -> None:
+        out_dir = work_dir / FORECAST_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        write(forecast(scenario, stations, bathymetry), out_dir)
 
-    return ProcessingStep(
-        name="forecast",
-        outputs=FORECAST_OUTPUTS,
-        runner=run,
-        working_dir=FORECAST_DIR,
-    )
+    return ProcessingStep(name="forecast", outputs=FORECAST_OUTPUTS, runner=run)

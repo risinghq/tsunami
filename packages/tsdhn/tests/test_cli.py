@@ -13,7 +13,7 @@ import tsdhn.cli.main as cli_module
 from tsdhn.assets import ModelDataset
 from tsdhn.domain import CalculationResponse, TsunamiTravelResponse
 from tsdhn.engine import OutputFile, SimulationOutputs, SimulationResult
-from tsdhn.runtime import CapabilityStatus, RuntimeContext
+from tsdhn.runtime import RuntimeContext
 
 RUNNER = CliRunner()
 
@@ -54,7 +54,7 @@ class _Calculator:
 def test_calc_command_prints_source_and_arrival_results(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    runtime = RuntimeContext(model_dir=tmp_path, model_version="test", capabilities={})
+    runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
     monkeypatch.setattr(
         RuntimeContext,
         "resolve",
@@ -96,9 +96,7 @@ def _simulation_result(work_dir: Path) -> SimulationResult:
     return SimulationResult(
         calculation=CALCULATION,
         travel_times=TRAVEL_TIMES,
-        runtime=RuntimeContext(
-            model_dir=work_dir, model_version="test", capabilities={}
-        ),
+        runtime=RuntimeContext(model_dir=work_dir, model_version="test"),
         outputs=SimulationOutputs(
             root=work_dir,
             files=(
@@ -276,21 +274,10 @@ def test_log_records_go_through_the_shared_console(
     assert handler_consoles == [cli_module.console]
 
 
-def _capabilities() -> dict[str, CapabilityStatus]:
-    return {
-        "tidemap": CapabilityStatus(name="tidemap", available=True, version="0.1.0"),
-        "grdmath": CapabilityStatus(name="grdmath", available=True, path="/bin/gm"),
-        "tool": CapabilityStatus(name="tool", available=False, detail="not found"),
-        "bare": CapabilityStatus(name="bare", available=False),
-    }
-
-
-def test_doctor_reports_the_model_and_capabilities_when_the_runtime_resolves(
+def test_doctor_reports_the_resolved_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = RuntimeContext(
-        model_dir=Path("/models/v1"), model_version="v1", capabilities=_capabilities()
-    )
+    runtime = RuntimeContext(model_dir=Path("/models/v1"), model_version="v1")
     monkeypatch.setattr(
         RuntimeContext, "resolve", classmethod(lambda cls, **kwargs: runtime)
     )
@@ -298,34 +285,21 @@ def test_doctor_reports_the_model_and_capabilities_when_the_runtime_resolves(
     result = RUNNER.invoke(cli_module.app, ["doctor"])
 
     assert result.exit_code == 0, result.output
-    rows = {
-        cells[0]: cells[1:]
-        for line in result.output.splitlines()
-        if len(cells := [c.strip() for c in line.split("│")[1:-1]]) == 3
-    }
-    assert rows["model"] == ["available", "/models/v1"]
-    assert rows["tidemap"] == ["available", "0.1.0"]
-    assert rows["grdmath"] == ["available", "/bin/gm"]
-    assert rows["tool"] == ["missing", "not found"]
-    assert rows["bare"] == ["missing", ""]
+    assert "model v1: available /models/v1" in result.output
 
 
-def test_doctor_reports_a_missing_model_and_still_checks_capabilities(
+def test_doctor_fails_when_the_model_is_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def unresolvable(cls: object, /, **_kwargs: object) -> RuntimeContext:
         raise FileNotFoundError("no model here")
 
     monkeypatch.setattr(RuntimeContext, "resolve", classmethod(unresolvable))
-    monkeypatch.setattr(cli_module, "check_capabilities", _capabilities)
 
     result = RUNNER.invoke(cli_module.app, ["doctor"])
 
-    assert result.exit_code == 0, result.output
-    assert "model" in result.output
-    assert "missing" in result.output
-    assert "no model here" in result.output
-    assert "0.1.0" in result.output
+    assert result.exit_code == 1
+    assert "model: missing no model here" in result.output
 
 
 class _RecordingStore:

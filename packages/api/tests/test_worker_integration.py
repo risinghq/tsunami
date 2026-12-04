@@ -53,7 +53,7 @@ def _result(root: Path) -> SimulationResult:
             distances={"PORT": 100.0},
             epicenter_info={"lat": "0.0"},
         ),
-        runtime=RuntimeContext(model_dir=root, model_version="test", capabilities={}),
+        runtime=RuntimeContext(model_dir=root, model_version="test"),
         outputs=SimulationOutputs(
             root=root,
             files=(OutputFile("calculation", output_path, "application/json"),),

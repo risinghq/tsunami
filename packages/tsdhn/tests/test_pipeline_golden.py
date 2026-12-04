@@ -185,7 +185,7 @@ def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
 
 
 def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
-    grid = read_travel_times(golden_result.outputs.root / "ttt_mundo" / "ttt.b")
+    grid = read_travel_times(golden_result.outputs.root / "ttt.b")
 
     assert (grid.x_min, grid.x_max) == pytest.approx((120.0, 300.0))
     assert (grid.y_min, grid.y_max) == pytest.approx((-80.0, 89.0))

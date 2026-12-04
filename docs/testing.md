@@ -87,7 +87,7 @@ Release, a manual run and a tag run every job, and a push to master runs only
 | `CodeQL`, `Dependency audit` (both)                 | Security | any                           |
 | `Preflight`, `Build sdist + wheels`                 | Release  | any pull request              |
 | `Build model asset bundle`, `Create GitHub release` | Release  | any pull request              |
-| `Build candidate Docker` (five), `Compose smoke`    | Release  | an image input                |
+| `Build candidate Docker` (three), `Compose smoke`   | Release  | an image input                |
 | `Promote Docker images`                             | Release  | an image input                |
 | `Warm image caches`                                 | Release  | a push to master, image input |
 

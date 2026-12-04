@@ -27,6 +27,12 @@ tsunami = { workspace = true }
 
 [dependency-groups]
 dev = [
+    # The members, so `uv run` keeps every package and its dependencies installed.
+    "tsdhn",
+    "tsdhn-api",
+    "tsdhn-parity",
+    "tsdhn-ttt",
+    "tsunami",
     "ruff>=0.17.4",
     "mypy>=2.4.1",
     "types-PyYAML>=6.0.12.20261103",

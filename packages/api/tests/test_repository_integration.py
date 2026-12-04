@@ -410,9 +410,7 @@ def _result(tmp_path: Path, output_path: Path) -> SimulationResult:
     return SimulationResult(
         calculation=calculation,
         travel_times=travel_times,
-        runtime=RuntimeContext(
-            model_dir=tmp_path, model_version="test", capabilities={}
-        ),
+        runtime=RuntimeContext(model_dir=tmp_path, model_version="test"),
         outputs=SimulationOutputs(
             root=tmp_path,
             files=(OutputFile("calculation", output_path, "application/json"),),

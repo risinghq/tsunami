@@ -204,7 +204,7 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | Report transformations                  | `packages/tsdhn/tsdhn/render/`              |
 | Stage order                             | `packages/tsdhn/tsdhn/pipeline/registry.py` |
 | Run setup and output collection         | `packages/tsdhn/tsdhn/engine.py`            |
-| Model validation, external tool checks  | `packages/tsdhn/tsdhn/runtime.py`           |
+| Model resolution and validation         | `packages/tsdhn/tsdhn/runtime.py`           |
 | Versioned model installation            | `packages/tsdhn/tsdhn/assets.py`            |
 | Researcher commands                     | `packages/tsdhn/tsdhn/cli/`                 |
 

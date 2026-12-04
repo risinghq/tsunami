@@ -1,17 +1,12 @@
 import os
-import subprocess
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from tsdhn.render import tidemap
-
 __all__ = [
     "REQUIRED_MODEL_DIRS",
     "REQUIRED_MODEL_FILES",
-    "CapabilityStatus",
     "RuntimeContext",
-    "check_capabilities",
     "resolve_model_dir",
     "validate_model_dir",
 ]
@@ -30,19 +25,9 @@ REQUIRED_MODEL_FILES: tuple[str, ...] = (
 
 
 @dataclass(frozen=True)
-class CapabilityStatus:
-    name: str
-    available: bool
-    version: str | None = None
-    path: str | None = None
-    detail: str | None = None
-
-
-@dataclass(frozen=True)
 class RuntimeContext:
     model_dir: Path
     model_version: str
-    capabilities: dict[str, CapabilityStatus]
 
     @classmethod
     def resolve(
@@ -55,11 +40,7 @@ class RuntimeContext:
             model_dir=model_dir,
             model_version=model_version,
         )
-        return cls(
-            model_dir=resolved_model_dir,
-            model_version=resolved_model_version,
-            capabilities=check_capabilities(),
-        )
+        return cls(model_dir=resolved_model_dir, model_version=resolved_model_version)
 
 
 def resolve_model_dir(
@@ -98,35 +79,3 @@ def validate_model_dir(path: Path) -> Path:
             f"Invalid TSDHN model directory '{path}'. Missing: {', '.join(missing)}"
         )
     return path
-
-
-def check_capabilities() -> dict[str, CapabilityStatus]:
-    return {"tidemap": _check_tidemap()}
-
-
-def _check_tidemap() -> CapabilityStatus:
-    try:
-        path = tidemap.binary()
-    except FileNotFoundError as error:
-        return CapabilityStatus(name="tidemap", available=False, detail=str(error))
-    return CapabilityStatus(
-        name="tidemap",
-        available=True,
-        version=_read_tool_version(path),
-        path=str(path),
-    )
-
-
-def _read_tool_version(path: Path) -> str | None:
-    try:
-        result = subprocess.run(  # noqa: S603
-            [path, "--version"],
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-    except Exception:
-        return None
-    output = (result.stdout or result.stderr).strip()
-    return output.splitlines()[0] if output else None

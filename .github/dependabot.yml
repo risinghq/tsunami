@@ -38,7 +38,7 @@ updates:
 
   - package-ecosystem: docker
     directories:
-      - /.devcontainer
+      - /deploy
     schedule:
       interval: weekly
     cooldown:

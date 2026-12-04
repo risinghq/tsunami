@@ -218,7 +218,7 @@ def test_run_tsunami_mini_end_to_end(
     (tmp_path / "xyo.dat").write_text("2 3 2 3\n")
     (tmp_path / "deform_a.grd").write_text("1.0 1.0\n1.0 1.0\n")
 
-    tsunami_module.run_tsunami(tmp_path)
+    tsunami_module.run_tsunami(tmp_path, tmp_path)
 
     green = (tmp_path / "zfolder" / "green.dat").read_text().splitlines()
     assert green == [
@@ -268,7 +268,7 @@ def test_run_tsunami_resumes_from_checkpoint_after_interruption(
     reference_dir = tmp_path / "reference"
     reference_dir.mkdir()
     _write_toy_grid_inputs(reference_dir)
-    tsunami_module.run_tsunami(reference_dir)
+    tsunami_module.run_tsunami(reference_dir, reference_dir)
     reference_green = (reference_dir / "zfolder" / "green.dat").read_text()
     reference_zmax = np.loadtxt(
         reference_dir / "zfolder" / "zmax_a.grd", dtype=np.float32
@@ -299,13 +299,13 @@ def test_run_tsunami_resumes_from_checkpoint_after_interruption(
 
     monkeypatch.setattr(tsunami_module, "_mmnt", flaky_mmnt)
     with pytest.raises(RuntimeError, match="simulated worker crash"):
-        tsunami_module.run_tsunami(resumed_dir)
+        tsunami_module.run_tsunami(resumed_dir, resumed_dir)
 
     checkpoint_path = resumed_dir / "zfolder" / "_checkpoint.npz"
     assert checkpoint_path.is_file()
 
     monkeypatch.setattr(tsunami_module, "_mmnt", real_mmnt)
-    tsunami_module.run_tsunami(resumed_dir)
+    tsunami_module.run_tsunami(resumed_dir, resumed_dir)
 
     assert not checkpoint_path.exists()
     resumed_green = (resumed_dir / "zfolder" / "green.dat").read_text()

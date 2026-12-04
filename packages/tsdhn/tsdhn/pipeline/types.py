@@ -2,22 +2,22 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-type StepFunction = Callable[[Path], None]
+type StepFunction = Callable[[Path, Path], None]
 
 
 @dataclass(frozen=True)
 class ProcessingStep:
     """One unit of the simulation pipeline.
 
-    `outputs` are paths relative to the step's own working directory (the
-    job work_dir, or work_dir/`working_dir` when set). They are checked after
-    the step and included in the completion marker used by resumed runs.
+    The runner takes the job's work_dir and the model directory. It reads model
+    inputs from the model directory and writes only under work_dir. `outputs`
+    are paths relative to work_dir; they are checked after the step and
+    included in the completion marker used by resumed runs.
     """
 
     name: str
     outputs: tuple[str, ...]
     runner: StepFunction
-    working_dir: str | None = None
 
-    def run(self, working_dir: Path) -> None:
-        self.runner(working_dir)
+    def run(self, work_dir: Path, model_dir: Path) -> None:
+        self.runner(work_dir, model_dir)

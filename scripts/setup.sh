@@ -11,7 +11,6 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS_DIR="${TSDHN_TOOLS_DIR:-$ROOT_DIR/.tsdhn/tools}"
-ENV_FILE="$ROOT_DIR/.tsdhn/env"
 
 INSTALL_APT=false
 INSTALL_IFX=false
@@ -211,12 +210,6 @@ if [[ "$BUILD_TOOLS" == true ]]; then
     run "Compiling model executables" make -C "$ROOT_DIR/model" OUT="$TOOLS_DIR"
 fi
 
-mkdir -p "$(dirname "$ENV_FILE")"
-cat > "$ENV_FILE" <<EOF
-TSDHN_MODEL_DIR="$ROOT_DIR/model"
-TSDHN_TOOLS_DIR="$TOOLS_DIR"
-EOF
-
 log_info "Verifying parity tools"
 
 fail=false
@@ -242,5 +235,3 @@ if $fail; then
 fi
 
 log_ok "Parity tool setup complete"
-printf "\nLoad the tool paths with:\n"
-printf "  source %s\n" "$ENV_FILE"

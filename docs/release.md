@@ -1,7 +1,7 @@
 # Release
 
 The `Release` workflow, [`release.yml`](../.github/workflows/release.yml),
-builds the wheels, the model bundle and the five container images. It publishes
+builds the wheels, the model bundle and the three container images. It publishes
 them when you push a tag that matches `v*.*.*`.
 
 ## Cut a release
@@ -34,18 +34,17 @@ notes, which makes it a release pull request. The list of inputs is
 `IMAGE_INPUTS` in [`changes.py`](../scripts/ci/changes.py). The
 [CI table](testing.md#ci) shows which job runs on which change.
 
-| Job                     | What the dry run proves                                      |
-| ----------------------- | ------------------------------------------------------------ |
-| `changes`               | Which jobs this run needs.                                   |
-| `preflight`             | The `pypi` environment exists when PyPI publishing is on.    |
-| `build-sdist-wheels`    | The notes match the package version. `uv publish --dry-run`. |
-| `build-model-assets`    | The model bundle builds.                                     |
-| `build-toolchain-image` | The toolchain image builds and its tools run.                |
-| `build-app-images`      | The API, web, backup and development images build.           |
-| `compose-smoke`         | The candidate images start and pass the smoke test.          |
-| `promote-images`        | Every candidate image exists in the registry.                |
-| `release-notes`         | The notes file and the model bundle are present.             |
-| `warm-image-cache`      | Nothing. It fills the build cache after a push to master.    |
+| Job                  | What the dry run proves                                      |
+| -------------------- | ------------------------------------------------------------ |
+| `changes`            | Which jobs this run needs.                                   |
+| `preflight`          | The `pypi` environment exists when PyPI publishing is on.    |
+| `build-sdist-wheels` | The notes match the package version. `uv publish --dry-run`. |
+| `build-model-assets` | The model bundle builds.                                     |
+| `build-app-images`   | The API, web and backup images build.                        |
+| `compose-smoke`      | The candidate images start and pass the smoke test.          |
+| `promote-images`     | Every candidate image exists in the registry.                |
+| `release-notes`      | The notes file and the model bundle are present.             |
+| `warm-image-cache`   | Nothing. It fills the build cache after a push to master.    |
 
 The image jobs push candidate images, tagged `candidate-<run id>`, because jobs
 on other runners pull them. The tag has no attempt number: a rerun of the failed
@@ -57,14 +56,10 @@ changed no image input.
 
 A build cache written on a pull request is visible to that branch alone. Other
 branches read the default branch's cache. So only a push to master writes it:
-when the push changes an image input, `warm-image-cache` rebuilds the five
+when the push changes an image input, `warm-image-cache` rebuilds the three
 images on a local registry and fills the cache. It pushes no image to GHCR and
 promotes none. Pull requests, manual runs and tag runs read the cache and do not
 write it.
-
-The development image starts from the toolchain image, and its cache follows the
-toolchain's digest. A buildx attestation changes the digest of an identical
-rebuild, so the toolchain image carries one only on a tag run.
 
 ## Publish to PyPI
 

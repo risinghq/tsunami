@@ -11,7 +11,6 @@ from tsdhn.fault_plane import (
     _write_xyo_dat,
     run_fault_plane,
 )
-from tsdhn.utils.file_utils import prepare_simulation_workspace
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 TEST_DATA_DIR = Path(__file__).parent / "data"
@@ -58,12 +57,11 @@ def test_write_meca_dat_matches_real_captured_format(tmp_path: Path) -> None:
 
 
 def test_run_fault_plane_matches_real_captured_alaska_1964(tmp_path: Path) -> None:
-    prepare_simulation_workspace(MODEL_DIR, tmp_path)
     (tmp_path / "hypo.dat").write_text(
         "\n".join(["0000", "-156.00", "56.00", "12", "9.0"])
     )
 
-    run_fault_plane(tmp_path)
+    run_fault_plane(tmp_path, MODEL_DIR)
 
     (
         real_i0,
@@ -112,13 +110,14 @@ def test_run_fault_plane_matches_real_captured_alaska_1964(tmp_path: Path) -> No
 def test_run_fault_plane_rejects_an_epicenter_outside_the_grid(
     tmp_path: Path,
 ) -> None:
-    prepare_simulation_workspace(MODEL_DIR, tmp_path)
     (tmp_path / "hypo.dat").write_text(
         "\n".join(["0000", "-156.00", "56.00", "12", "9.0"])
     )
-    xa = tmp_path / "bathy" / "xa.dat"
-    xa.unlink()
-    xa.write_text("300.0\n301.0\n")
+    model_dir = tmp_path / "model"
+    (model_dir / "bathy").mkdir(parents=True)
+    (model_dir / "mecfoc.dat").symlink_to(MODEL_DIR / "mecfoc.dat")
+    (model_dir / "bathy" / "ya.dat").symlink_to(MODEL_DIR / "bathy" / "ya.dat")
+    (model_dir / "bathy" / "xa.dat").write_text("300.0\n301.0\n")
 
     with pytest.raises(RuntimeError, match="outside the computational grid"):
-        run_fault_plane(tmp_path)
+        run_fault_plane(tmp_path, model_dir)

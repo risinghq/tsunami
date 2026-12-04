@@ -6,6 +6,7 @@ import numpy as np
 
 from tsdhn.render import tidemap
 from tsdhn.render.meca import read_meca_spec
+from tsdhn.render.ttt_inverso import WORLD_BATHYMETRY
 from tsdhn_ttt import (
     Bathymetry,
     TravelTimeGrid,
@@ -69,11 +70,11 @@ def build_spec(meca: dict[str, Any]) -> tidemap.Spec:
     }
 
 
-def generate_ttt_map(working_dir: Path) -> None:
-    """Draw `ttt.pdf` from the bathymetry and travel times in `working_dir`."""
-    grd_file = working_dir / "cortado.i2"
+def generate_ttt_map(working_dir: Path, model_dir: Path) -> None:
+    """Draw `ttt.pdf` over the model's world bathymetry and `ttt.b`."""
+    grd_file = model_dir / WORLD_BATHYMETRY
     tttb_file = working_dir / "ttt.b"
-    meca_file = working_dir.parent / "meca.dat"
+    meca_file = working_dir / "meca.dat"
     output_file = working_dir / "ttt.pdf"
 
     for file in (grd_file, tttb_file, meca_file):

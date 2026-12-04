@@ -172,8 +172,8 @@ docker buildx imagetools inspect ghcr.io/totallynotdavid/tsdhn-api:<tag>
 ```
 
 Set the reference to `ghcr.io/totallynotdavid/tsdhn-api@sha256:<digest>` to pin
-it. The release workflow publishes `tsdhn-api`, `tsdhn-web`, `tsdhn-backup` and
-`tsdhn-toolchain` to GHCR.
+it. The release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup`
+to GHCR.
 
 No image contains the TTT SDK, whose licence forbids distributing it
 ([Licence](#licence)). The pipeline computes travel times with `tsdhn-ttt`.

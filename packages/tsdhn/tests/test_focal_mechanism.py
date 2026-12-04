@@ -6,7 +6,6 @@ import pytest
 from tsdhn.calculator import TsunamiCalculator, nearest_focal_mechanism
 from tsdhn.domain import EarthquakeInput
 from tsdhn.fault_plane import run_fault_plane
-from tsdhn.utils.file_utils import prepare_simulation_workspace
 from tsdhn.utils.geo import to_0_360
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
@@ -58,12 +57,10 @@ def test_preview_and_simulation_use_the_same_mechanism(
     tmp_path: Path, lat0: float, lon0: float
 ) -> None:
     data = EarthquakeInput(Mw=8.5, h=20.0, lat0=lat0, lon0=lon0, hhmm="0000", dia="01")
-    prepare_simulation_workspace(MODEL_DIR, tmp_path)
-
     preview = TsunamiCalculator(MODEL_DIR).calculate_earthquake_parameters(
         data, tmp_path
     )
-    run_fault_plane(tmp_path)
+    run_fault_plane(tmp_path, MODEL_DIR)
 
     tokens = (tmp_path / "pfalla.inp").read_text().split()
     assert (preview.azimuth, preview.dip) == pytest.approx(
@@ -98,10 +95,10 @@ def test_preview_and_simulation_pick_the_mechanism_across_greenwich(
 
     data = EarthquakeInput(Mw=8.0, h=20.0, lat0=0.0, lon0=-1.0, hhmm="0000", dia="01")
     workspace = tmp_path / "run"
-    prepare_simulation_workspace(model, workspace)
+    workspace.mkdir()
 
     preview = TsunamiCalculator(model).calculate_earthquake_parameters(data, workspace)
-    run_fault_plane(workspace)
+    run_fault_plane(workspace, model)
 
     tokens = (workspace / "pfalla.inp").read_text().split()
     assert (preview.azimuth, preview.dip) == (100.0, 20.0)
