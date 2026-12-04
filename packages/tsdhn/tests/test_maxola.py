@@ -37,16 +37,12 @@ def test_grid_config_preserves_legacy_240_arcsecond_spacing() -> None:
     assert GridConfig().cellsize == pytest.approx(0.06666398478409057)
 
 
-def test_the_map_region_is_the_outer_cell_edges() -> None:
-    config = GridConfig()
+def test_the_map_shows_the_hemisphere_about_the_pacific_centre() -> None:
+    # GMT draws -JA over a lon/lat region as the whole hemisphere.
+    spec = build_spec(GridConfig(), "g", [], None)
 
-    spec = build_spec(config, "g", [], None)
-
-    region = spec["region"]
-    assert region["west"] == pytest.approx(128.02777778)
-    assert region["east"] == pytest.approx(128.02777778 + 2461 * config.cellsize)
-    assert region["south"] == pytest.approx(-76.00555556)
-    assert region["north"] == pytest.approx(-76.00555556 + 2056 * config.cellsize)
+    assert spec["projection"] == {"kind": "azimuthal", "lon": 210.0, "lat": -10.0}
+    assert "region" not in spec
 
 
 def test_the_map_marks_active_stations_the_mechanism_and_the_centre() -> None:

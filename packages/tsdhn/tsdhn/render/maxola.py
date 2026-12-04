@@ -169,8 +169,8 @@ def build_spec(
     stations: list[TidalStation],
     meca: dict[str, Any] | None,
 ) -> tidemap.Spec:
-    """The maximum-height map, drawn over the grid at `grid_path`."""
-    west, east, south, north = grid_config.edges
+    """The maximum-height map over the grid at `grid_path`, showing the
+    hemisphere about the Pacific centre as GMT draws -JA over this grid."""
     layers: list[dict[str, Any]] = [
         {
             "kind": "grid",
@@ -211,10 +211,8 @@ def build_spec(
     ]
     return {
         "projection": {"kind": "azimuthal", "lon": lon, "lat": lat},
-        "region": {"west": west, "east": east, "south": south, "north": north},
         "width_mm": MAP_WIDTH_MM,
         "layers": layers,
-        "frame": {"annotate": 20, "tick": 10, "sides": "WSen"},
     }
 
 

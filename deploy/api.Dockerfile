@@ -7,15 +7,36 @@
 ARG UV_VERSION
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
-FROM ubuntu:26.04
+FROM ubuntu:26.04 AS base
 
+# UV_FROZEN keeps `uv run` on the lock, so the runtime never resolves the git
+# dependency (rqueue) and needs no git.
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
+    UV_FROZEN=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_INSTALL_DIR=/opt/uv-python
+
+COPY --from=uv /uv /uvx /usr/local/bin/
+
+# git fetches rqueue during the sync and stays out of the runtime image.
+FROM base AS build
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+COPY packages ./packages
+RUN uv python install 3.14 \
+ && uv sync --no-dev --package tsdhn-api \
+ && uv run --no-dev tidemap --version
+
+FROM base
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
@@ -25,16 +46,9 @@ RUN apt-get update \
 RUN groupadd -r appuser \
  && useradd --no-log-init -r -g appuser -m -d /app -s /bin/bash -c "application-user" appuser
 
-COPY --from=uv /uv /uvx /usr/local/bin/
-
 WORKDIR /app
-
-# Install dependencies before copying the remaining source.
-COPY pyproject.toml uv.lock ./
-COPY packages ./packages
-RUN uv python install 3.14 \
- && uv sync --frozen --no-dev --package tsdhn-api \
- && uv run --frozen --no-dev tidemap --version
+COPY --from=build /opt/uv-python /opt/uv-python
+COPY --from=build /app /app
 
 # TSDHN_MODEL_DIR points at this copied model tree at runtime.
 COPY model ./model
