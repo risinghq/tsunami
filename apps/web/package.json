@@ -34,10 +34,10 @@
   },
   "devDependencies": {
     "@better-auth/drizzle-adapter": "~1.7.26",
-    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite": "0.6.1",
     "@sveltejs/adapter-node": "^6.0.5",
-    "@sveltejs/kit": "^3.4.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@sveltejs/kit": "3.5.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.11",
@@ -46,12 +46,12 @@
     "better-auth": "~1.7.22",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^4.1.1",
-    "svelte": "^5.58.0",
-    "svelte-check": "^4.7.8",
+    "postgres": "4.2.0",
+    "svelte": "5.60.2",
+    "svelte-check": "4.7.9",
     "tailwindcss": "^4.3.5",
     "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
-    "vite": "^8.3.8",
+    "vite": "8.4.1",
     "vitest": "^5.1.2"
   }
 }

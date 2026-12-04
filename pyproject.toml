@@ -42,7 +42,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "httpx2>=2.18.0",
     "coverage>=7.18.0",
-    "diff-cover>=11.0.1",
+    "diff-cover>=12.0.0",
     "scipy-stubs>=1.18.1.1",
     "asyncpg-stubs>=0.32.0",
 ]

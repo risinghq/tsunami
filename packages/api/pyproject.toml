@@ -10,8 +10,8 @@ authors = [
 ]
 dependencies = [
     "tsdhn",
-    "fastapi>=0.162.0",
-    "uvicorn>=0.54.0",
+    "fastapi>=0.165.1",
+    "uvicorn>=0.55.0",
     "pydantic>=2.14.3",
     "anyio>=4.16.0",
     "psycopg[binary]>=3.3.8",
