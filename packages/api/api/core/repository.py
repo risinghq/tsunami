@@ -93,7 +93,10 @@ INSERT_JOB_SQL = _sql(
 
 
 def as_uuid(value: str) -> uuid.UUID:
-    return uuid.UUID(value, version=4)
+    try:
+        return uuid.UUID(value, version=4)
+    except ValueError as e:
+        raise ValueError("Invalid or unknown job ID") from e
 
 
 def _model_dump(data: EarthquakeInput) -> dict[str, Any]:
