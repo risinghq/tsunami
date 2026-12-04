@@ -85,19 +85,15 @@ def process_tsunami_data(working_dir: Path) -> None:
         station_data[name] = factor * station_data[name]
 
     logger.info("Writing green_rev.dat...")
-    try:
-        with open(green_rev_path, "w") as f:
-            for k in range(m):
-                time_val = tiem[k] / 60.0
-                tala_val = station_data["tala"][k]
-                cala_val = station_data["cala"][k]
-                mata_val = station_data["mata"][k]
-                f.write(
-                    f"{time_val:12.6f} {fortran_float_format(tala_val)} {fortran_float_format(cala_val)} {fortran_float_format(mata_val)}\n"
-                )
-    except Exception as e:
-        logger.error(f"Error writing green_rev.dat: {e}")
-        raise OSError(f"Failed to write green_rev.dat: {e}") from e
+    with open(green_rev_path, "w") as f:
+        for k in range(m):
+            time_val = tiem[k] / 60.0
+            tala_val = station_data["tala"][k]
+            cala_val = station_data["cala"][k]
+            mata_val = station_data["mata"][k]
+            f.write(
+                f"{time_val:12.6f} {fortran_float_format(tala_val)} {fortran_float_format(cala_val)} {fortran_float_format(mata_val)}\n"
+            )
 
     first_nonzero = {}
     max_values = {}
@@ -107,15 +103,11 @@ def process_tsunami_data(working_dir: Path) -> None:
         max_values[name] = np.max(station_data[name])
 
     logger.info("Writing ttt_max.dat...")
-    try:
-        with open(working_dir / "ttt_max.dat", "w") as f:
-            for name in station_names:
-                index_val = float(first_nonzero[name])
-                max_val = max_values[name]
-                f.write(f"{index_val:6.1f}{max_val:6.2f}\n")
-    except Exception as e:
-        logger.error(f"Error writing ttt_max.dat: {e}")
-        raise OSError(f"Failed to write ttt_max.dat: {e}") from e
+    with open(working_dir / "ttt_max.dat", "w") as f:
+        for name in station_names:
+            index_val = float(first_nonzero[name])
+            max_val = max_values[name]
+            f.write(f"{index_val:6.1f}{max_val:6.2f}\n")
 
     maxmax = max(max_values.values())
     logger.info(f"Maximum wave height: {maxmax}")
