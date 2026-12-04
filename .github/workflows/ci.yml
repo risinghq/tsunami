@@ -125,12 +125,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # h5py has no wheel for Python 3.15 and builds against HDF5.
-      - name: Install HDF5
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libhdf5-dev pkg-config
-
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
       - run: mise run install
 
@@ -169,12 +163,6 @@ jobs:
 
       - name: Fetch master for the diff base
         run: git fetch origin master:refs/remotes/origin/master
-
-      # h5py has no wheel for Python 3.15 and builds against HDF5.
-      - name: Install HDF5
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libhdf5-dev pkg-config
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
       - run: mise run install
