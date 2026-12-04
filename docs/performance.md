@@ -74,8 +74,8 @@ about a quarter.
   all 640 uplifts in its own product, so the 610 MB of uplifts were read from
   memory once per sample. It now keeps 64 samples' fields and weighs them in one
   product, which reads the uplifts once per batch.
-- **The build sent to each worker once.** A worker used to receive the grid
-  with every subfault. Now the pool hands it to each worker when it starts.
+- **The build sent to each worker once.** A worker used to receive the grid with
+  every subfault. Now the pool hands it to each worker when it starts.
 - **Okada compiled.** numba compiles Okada's equations into one loop over the
   points, with the four corners and three dislocations summed in registers
   instead of whole-window temporaries. The terms are the same; the results agree
