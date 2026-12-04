@@ -16,7 +16,7 @@ dependencies = [
     "pyyaml>=6.0.3",
     "typer>=0.28.0",
     "rich>=15.0.0",
-    "tidemap>=0.1.0",
+    "tidemap>=0.2.0",
     "tsdhn-ttt",
     "tsunami",
 ]
