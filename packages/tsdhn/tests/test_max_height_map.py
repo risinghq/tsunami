@@ -8,12 +8,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tsdhn.render.maxola import (
+from tsdhn.render.max_height_map import (
     CELL_DEGREES,
     WEST_EDGE,
     build_spec,
     cell_centres,
-    generate_maxola_plot,
+    draw_max_height_map,
     map_grid,
 )
 from tsdhn.render.meca import MecaSpec
@@ -93,10 +93,10 @@ def test_a_flat_sea_maps_to_zero() -> None:
     np.testing.assert_array_equal(map_grid(np.zeros((2, 2))), np.zeros((2, 2)))
 
 
-def test_generate_maxola_plot_draws_a_pdf_from_the_heights(tmp_path: Path) -> None:
+def test_draw_max_height_map_draws_a_pdf_from_the_heights(tmp_path: Path) -> None:
     zmax = np.linspace(0, 3, 40 * 30, dtype=np.float32).reshape((40, 30))
 
-    generate_maxola_plot(tmp_path, zmax, MECA)
+    draw_max_height_map(tmp_path, zmax, MECA)
 
     assert (tmp_path / "maxola.pdf").read_bytes().startswith(b"%PDF")
     header = json.loads((tmp_path / "maxola.json").read_text())

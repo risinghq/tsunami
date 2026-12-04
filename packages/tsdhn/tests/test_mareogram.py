@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsdhn.render.ttt_max import STATION_FACTORS, plot_mareogram
+from tsdhn.render.mareogram import STATION_FACTORS, plot_mareogram
 
 STEPS = 1681
 TALARA = 1  # gauge column: La Cruz, then Talara.

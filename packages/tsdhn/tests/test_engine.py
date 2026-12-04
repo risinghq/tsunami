@@ -115,7 +115,7 @@ def test_run_reports_each_legacy_stage_in_order(
         "Simulation completed successfully",
     ]
     stages = [d for m, d in events if m.startswith("Processing ")]
-    assert stages[1] == {"step": "deform", "step_index": 2, "total_steps": 7}
+    assert stages[1] == {"step": "uplift", "step_index": 2, "total_steps": 7}
 
 
 def test_the_legacy_model_runs_in_the_job_directory_with_the_model_directory(

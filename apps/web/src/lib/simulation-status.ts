@@ -35,12 +35,12 @@ export function isInFlight(status: string): boolean {
 
 const STEP_LABEL: Record<string, string> = {
   fault_plane: "Plano de falla",
-  deform: "Deformación del fondo marino",
-  tsunami: "Propagación del tsunami",
-  maxola: "Mapa de alturas máximas",
-  ttt_max: "Mareogramas por puerto",
-  ttt_inverso: "Grilla de tiempos de arribo",
-  point_ttt: "Mapa de tiempos de arribo",
+  uplift: "Deformación del fondo marino",
+  propagation: "Propagación del tsunami",
+  max_height_map: "Mapa de alturas máximas",
+  mareogram: "Mareogramas por puerto",
+  arrival_times: "Grilla de tiempos de arribo",
+  arrival_map: "Mapa de tiempos de arribo",
   forecast: "Propagación del tsunami",
 };
 

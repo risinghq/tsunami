@@ -58,7 +58,7 @@ def build_spec(meca: MecaSpec) -> tidemap.Spec:
     }
 
 
-def generate_ttt_map(
+def draw_arrival_map(
     work_dir: Path, bathymetry: Bathymetry, hours: np.ndarray, meca: MecaSpec
 ) -> None:
     """Draw `ttt.pdf`: the arrival `hours` over the world `bathymetry`.

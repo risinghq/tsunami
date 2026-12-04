@@ -635,7 +635,7 @@ only reads the backup bucket. A successful run ends like this:
 ```text
 2026-10-16T14:48:58Z restored 1 compute jobs and 9 objects
 == job b6e1f5a0-2c1b-4a7c-9c7a-3f7b6a5d9e11
-{ "status": "completed", "step": "point_ttt", ... }
+{ "status": "completed", "step": "arrival_map", ... }
 == output input: 96 bytes
 == restore drill passed
 ```

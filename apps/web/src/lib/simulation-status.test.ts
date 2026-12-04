@@ -21,7 +21,7 @@ describe("simulation status", () => {
 
 describe("progress", () => {
   it("names the step instead of the pipeline identifier", () => {
-    const progress = progressOf({ ...job, step: "tsunami", stepIndex: 3, totalSteps: 8 });
+    const progress = progressOf({ ...job, step: "propagation", stepIndex: 3, totalSteps: 8 });
 
     expect(progress.label).toBe("Propagación del tsunami");
     expect(progress.position).toBe("3 de 8");
