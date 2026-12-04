@@ -278,7 +278,7 @@ def test_log_records_go_through_the_shared_console(
 
 def _capabilities() -> dict[str, CapabilityStatus]:
     return {
-        "gmt": CapabilityStatus(name="gmt", available=True, version="6.5.0"),
+        "tidemap": CapabilityStatus(name="tidemap", available=True, version="0.1.0"),
         "grdmath": CapabilityStatus(name="grdmath", available=True, path="/bin/gm"),
         "tool": CapabilityStatus(name="tool", available=False, detail="not found"),
         "bare": CapabilityStatus(name="bare", available=False),
@@ -304,7 +304,7 @@ def test_doctor_reports_the_model_and_capabilities_when_the_runtime_resolves(
         if len(cells := [c.strip() for c in line.split("│")[1:-1]]) == 3
     }
     assert rows["model"] == ["available", "/models/v1"]
-    assert rows["gmt"] == ["available", "6.5.0"]
+    assert rows["tidemap"] == ["available", "0.1.0"]
     assert rows["grdmath"] == ["available", "/bin/gm"]
     assert rows["tool"] == ["missing", "not found"]
     assert rows["bare"] == ["missing", ""]
@@ -325,7 +325,7 @@ def test_doctor_reports_a_missing_model_and_still_checks_capabilities(
     assert "model" in result.output
     assert "missing" in result.output
     assert "no model here" in result.output
-    assert "6.5.0" in result.output
+    assert "0.1.0" in result.output
 
 
 class _RecordingStore:

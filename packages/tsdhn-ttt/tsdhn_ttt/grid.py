@@ -46,21 +46,51 @@ class Bathymetry:
         return (self.y_max - self.y_min) / (self.ny - (1 - self.node_offset))
 
 
-def read_bathymetry(path: Path) -> Bathymetry:
-    """Read a GMT native 16-bit grid (`=bs`). Header scaling is ignored."""
+@dataclass(frozen=True)
+class TravelTimeGrid:
+    """Travel times in hours on the bathymetry's nodes; NaN marks land.
+
+    `hours` is row-major with the northern row first, as in the file.
+    """
+
+    x_min: float
+    x_max: float
+    y_min: float
+    y_max: float
+    node_offset: int
+    hours: np.ndarray
+
+
+_Bounds = tuple[int, float, float, float, float]
+
+
+def _read_native(path: Path, dtype: str) -> tuple[_Bounds, np.ndarray]:
+    """The node offset, the bounds and the rows of a GMT native grid."""
     with path.open("rb") as handle:
         header = handle.read(HEADER_SIZE)
         if len(header) < HEADER_SIZE:
             msg = f"{path}: file is shorter than a GMT grid header"
             raise ValueError(msg)
         nx, ny, node_offset, x_min, x_max, y_min, y_max, *_ = _FIXED.unpack_from(header)
-        raw = np.fromfile(handle, dtype="<i2", count=nx * ny)
+        raw = np.fromfile(handle, dtype=dtype, count=nx * ny)
     if raw.size != nx * ny:
         msg = f"{path}: expected {nx * ny} values, found {raw.size}"
         raise ValueError(msg)
-    depth = raw.reshape(ny, nx).astype(np.float32)
-    depth[np.isin(raw.reshape(ny, nx), _SHORT_NAN)] = np.nan
+    return (node_offset, x_min, x_max, y_min, y_max), raw.reshape(ny, nx)
+
+
+def read_bathymetry(path: Path) -> Bathymetry:
+    """Read a GMT native 16-bit grid (`=bs`). Header scaling is ignored."""
+    (node_offset, x_min, x_max, y_min, y_max), raw = _read_native(path, "<i2")
+    depth = raw.astype(np.float32)
+    depth[np.isin(raw, _SHORT_NAN)] = np.nan
     return Bathymetry(x_min, x_max, y_min, y_max, node_offset, depth)
+
+
+def read_travel_times(path: Path) -> TravelTimeGrid:
+    """Read the float grid (`=bf`) that `write_travel_times` writes."""
+    (node_offset, x_min, x_max, y_min, y_max), raw = _read_native(path, "<f4")
+    return TravelTimeGrid(x_min, x_max, y_min, y_max, node_offset, raw)
 
 
 def write_bathymetry(path: Path, bathymetry: Bathymetry) -> None:

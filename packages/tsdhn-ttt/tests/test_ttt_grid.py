@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsdhn_ttt import read_bathymetry, write_travel_times
+from tsdhn_ttt import read_bathymetry, read_travel_times, write_travel_times
 from tsdhn_ttt.grid import HEADER_SIZE
 
 from .conftest import WriteI2
@@ -62,3 +62,20 @@ def test_written_grid_holds_float_hours_and_the_header(
     assert b"-78.8 -12 0 0 0 0 0 0 4.88 " in raw[:HEADER_SIZE]
     stored = np.frombuffer(raw, dtype="<f4", offset=HEADER_SIZE).reshape(hours.shape)
     np.testing.assert_array_equal(stored, hours)
+
+
+def test_read_travel_times_returns_what_was_written(
+    write_i2: WriteI2, ocean: np.ndarray, tmp_path: Path
+) -> None:
+    bathymetry = read_bathymetry(write_i2(ocean))
+    hours = np.linspace(0.0, 5.0, ocean.size, dtype=np.float32).reshape(ocean.shape)
+    hours[0, 0] = np.nan
+    out = tmp_path / "ttt.b"
+    write_travel_times(out, bathymetry, hours, (-78.8, -12.0), 4.88)
+
+    grid = read_travel_times(out)
+
+    assert (grid.x_min, grid.x_max) == pytest.approx((0.0, 2.9))
+    assert (grid.y_min, grid.y_max) == pytest.approx((-1.0, 1.0))
+    assert grid.node_offset == 0
+    np.testing.assert_array_equal(grid.hours, hours)

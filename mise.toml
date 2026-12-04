@@ -1,5 +1,5 @@
 [tools]
-python = "3.15.2"
+python = "3.14.10"
 uv = "0.13.7"
 bun = "1.4.4"
 postgres = "18.7"
@@ -54,9 +54,9 @@ run = "uv run pytest -n auto -m 'not integration and not golden' --cov --cov-rep
 description = "Run the database-backed tests on a disposable database; pass -- --coverage to record coverage"
 run = "bash scripts/integration.sh"
 
-# Golden tests need GMT.
+# Golden tests run the whole legacy pipeline on one real scenario.
 [tasks."test:golden"]
-description = "Run the golden pipeline test against the real toolchain"
+description = "Run the golden pipeline test on the saved scenario"
 run = "uv run pytest -m golden packages/tsdhn/tests"
 
 # Parity tests use frozen MATLAB fixtures and optional Fortran tools.

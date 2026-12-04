@@ -1,39 +1,57 @@
 # Compute API and worker image.
-# The toolchain base provides GMT, and Intel Fortran for the parity tests.
+# The pipeline is Python plus the tidemap wheel, so the image needs no system
+# scientific packages. curl serves the compose healthcheck.
 #
 # Build context is the repo root. Pass UV_VERSION as a build argument; the uv
 # version is pinned in mise.toml, and `mise current uv` prints it.
-ARG TOOLCHAIN_IMAGE=ghcr.io/totallynotdavid/tsdhn-toolchain:master
 ARG UV_VERSION
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
-FROM ${TOOLCHAIN_IMAGE}
+FROM ubuntu:26.04 AS base
 
-USER root
-ENV PYTHONUNBUFFERED=1 \
+# UV_FROZEN keeps `uv run` on the lock, so the runtime never resolves the git
+# dependency (rqueue) and needs no git.
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
+    UV_FROZEN=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_INSTALL_DIR=/opt/uv-python
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 
-WORKDIR /app
+# git fetches rqueue during the sync and stays out of the runtime image.
+FROM base AS build
 
-# Install dependencies before copying the remaining source.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 RUN uv python install 3.14 \
- && uv sync --frozen --no-dev --package tsdhn-api
+ && uv sync --no-dev --package tsdhn-api \
+ && uv run --no-dev tidemap --version
+
+FROM base
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r appuser \
+ && useradd --no-log-init -r -g appuser -m -d /app -s /bin/bash -c "application-user" appuser
+
+WORKDIR /app
+COPY --from=build /opt/uv-python /opt/uv-python
+COPY --from=build /app /app
 
 # TSDHN_MODEL_DIR points at this copied model tree at runtime.
-# The pipeline uses Python plus GMT. The compiled Fortran binaries are used by
-# parity tests, not by normal simulation runs.
 COPY model ./model
-RUN command -v gmt \
- && command -v gs
-
-# Ghostscript is restricted to its allowed paths in the container. Keep its
-# session files and simulation workspaces under /var/tmp.
 RUN mkdir -p /var/tmp/jobs \
  && chown -R appuser:appuser /app /var/tmp/jobs
 

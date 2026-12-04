@@ -301,7 +301,6 @@ jobs:
               echo "list<<EOF"
               case "$TARGET" in
                   api)
-                      echo "TOOLCHAIN_IMAGE=$IMAGE_REGISTRY/tsdhn-toolchain:$CANDIDATE_TAG"
                       echo "UV_VERSION=$(mise current uv)"
                       ;;
                   web)
@@ -365,7 +364,6 @@ jobs:
       packages: read
     env:
       API_IMAGE: ghcr.io/${{ github.repository_owner }}/tsdhn-api:candidate-${{ github.run_id }}
-      TOOLCHAIN_IMAGE: ghcr.io/${{ github.repository_owner }}/tsdhn-toolchain:candidate-${{ github.run_id }}
       SIMULATION_ID: 4cfe522f-7e7d-46e0-96ca-7b98743fb9f5
       COMPUTE_API_TOKEN: compose-e2e-token
       APP_DB_PASSWORD: compose-e2e-app-db-password
@@ -481,7 +479,6 @@ jobs:
           file: deploy/api.Dockerfile
           outputs: type=cacheonly
           build-args: |
-            TOOLCHAIN_IMAGE=${{ env.TOOLCHAIN_IMAGE }}
             UV_VERSION=${{ steps.tools.outputs.uv }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api

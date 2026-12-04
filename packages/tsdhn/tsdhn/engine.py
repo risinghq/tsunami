@@ -12,8 +12,8 @@ from tsdhn.domain import (
     Model,
     TsunamiTravelResponse,
 )
-from tsdhn.external import ensure_executables
 from tsdhn.forecast import forecast_step
+from tsdhn.pipeline.registry import DEFAULT_PIPELINE
 from tsdhn.pipeline.types import ProcessingStep
 from tsdhn.runtime import RuntimeContext
 from tsdhn.utils.file_utils import prepare_simulation_workspace
@@ -93,10 +93,6 @@ class SimulationEngine:
             return (forecast_step(request.input, calculation, model_dir),)
         if self.steps is not None:
             return self.steps
-        # Imported here because the legacy registry loads pygmt, which needs
-        # libgmt; a forecast job runs on a host without GMT.
-        from tsdhn.pipeline.registry import DEFAULT_PIPELINE
-
         return DEFAULT_PIPELINE
 
     def run(
@@ -132,12 +128,6 @@ class SimulationEngine:
         )
 
         steps = self._steps(request, calculation, runtime.model_dir)
-        system_executables = tuple(
-            executable
-            for step in steps
-            for executable in step.required_system_executables
-        )
-        ensure_executables(system_executables)
         total_steps = len(steps)
         for index, step in enumerate(steps, start=1):
             step_dir = step_directory(request.work_dir, step)

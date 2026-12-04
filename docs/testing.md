@@ -7,7 +7,7 @@ Each suite answers a different question.
 | `mise run test:py`          | Do the Python units behave as specified?          | nothing                                                                   |
 | `bun --filter web test`     | Do the web units behave as specified?             | nothing                                                                   |
 | `mise run test:integration` | Do the queue, roles, migrations and backups work? | PostgreSQL, which the task starts; Docker for the backup and expiry tests |
-| `mise run test:golden`      | Did the full pipeline output change?              | GMT                                                                       |
+| `mise run test:golden`      | Did the full pipeline output change?              | the tidemap binary, which `mise run install` installs                     |
 | `mise run test:parity`      | Does Python match the MATLAB and Fortran runs?    | `TSDHN_TOOLS_DIR` for Fortran cases; `ttt_client` for travel-time cases   |
 
 `mise run check` runs lint, typecheck, the unit tests and the builds.
@@ -21,11 +21,10 @@ uv run pytest packages/tsdhn/tests/test_tsunami.py::test_mass_step_hand_computed
 
 ## Fast tests
 
-`mise run test:py` runs the Python suite without services or GMT. When the GMT
-library cannot load, pytest names the GMT-backed module it does not collect in
-its report header. The suite covers source parameters, longitude conversion,
-file formats, numerical update rules, checkpoints, resume behavior and report
-transformations with focused inputs.
+`mise run test:py` runs the Python suite without services. It covers source
+parameters, longitude conversion, file formats, numerical update rules,
+checkpoints, resume behavior and report transformations with focused inputs. The
+map tests draw small PDFs with the tidemap binary.
 
 ## Backup and restore test
 
@@ -58,11 +57,8 @@ does not answer. It skips when Docker is missing.
 `mise run test:golden` runs the full Python pipeline. It checks output sets,
 fixed-width fingerprints and selected spatial values for a saved scenario. A
 golden result tells you whether the output changed for that scenario. The
-production pipeline needs GMT, but not the legacy binaries or `ttt_client` used
-by the parity suite. The test writes PDFs through GMT and Ghostscript, so its
-temporary workspace must be under a directory allowed by the container's
-Ghostscript policy; set `TMPDIR` to such a directory when the default is not
-allowed.
+production pipeline needs the tidemap binary, but not the legacy binaries or
+`ttt_client` used by the parity suite.
 
 The numerical-value tests compare the checked-in Alaska model data. They are not
 an independent scientific validation of the source relations. Their rectangle

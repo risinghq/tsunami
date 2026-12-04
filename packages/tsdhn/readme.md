@@ -33,7 +33,9 @@ Model files resolve in this order:
 `XDG_DATA_HOME` is unset. `TSDHN_DATA_HOME` takes precedence over both and
 selects the data root itself.
 
-The report stages use GMT, and travel times come from `tsdhn-ttt`.
+The report stages draw maps with the `tidemap` binary, and travel times come
+from `tsdhn-ttt`. Each map leaves its spec (`*.map.json`) and grids beside the
+PDF, so `tidemap render` can redraw it as SVG or PNG.
 [Parity](../../docs/parity.md) covers the Fortran programs used for comparison.
 
 ## Outputs
@@ -48,7 +50,7 @@ The report stages use GMT, and travel times come from `tsdhn-ttt`.
 | `zfolder/green.dat`  | Sampled solver elevations at virtual gauges    |
 | `zfolder/zmax_a.grd` | Sampled maximum positive solver elevation      |
 | `maxola.pdf`         | Display map made from the maximum grid         |
-| `ttt.pdf`            | Arrival-time map made with `tsdhn-ttt` and GMT |
+| `ttt.pdf`            | Arrival-time map from the `tsdhn-ttt` grid     |
 | `mareograma.svg`     | Selected station series after report scaling   |
 
 The run collects `maxola.pdf`, `ttt.pdf` and `mareograma.svg` only when the

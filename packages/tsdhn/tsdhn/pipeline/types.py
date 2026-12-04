@@ -17,7 +17,6 @@ class ProcessingStep:
     name: str
     outputs: tuple[str, ...]
     runner: StepFunction
-    required_system_executables: tuple[str, ...] = ()
     working_dir: str | None = None
 
     def run(self, working_dir: Path) -> None:

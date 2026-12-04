@@ -1,14 +1,17 @@
+import math
 import shutil
 import statistics
-import subprocess
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from tsdhn.domain import EarthquakeInput
 from tsdhn.engine import SimulationResult, run_simulation
+from tsdhn.render import tidemap
+from tsdhn_ttt import TravelTimeGrid, read_travel_times
 
 pytestmark = pytest.mark.golden
 
@@ -21,17 +24,13 @@ SCENARIO = EarthquakeInput(
 # tolerance leaves room for that noise while still catching science changes.
 REL_TOL = 1e-4
 
-SKIP_REASON = "requires gmt on PATH; see mise run test:golden"
-
-
-def _toolchain_available() -> bool:
-    return shutil.which("gmt") is not None
-
 
 @pytest.fixture(scope="module")
 def golden_result() -> Iterator[SimulationResult]:
-    if not _toolchain_available():
-        pytest.skip(SKIP_REASON)
+    try:
+        tidemap.binary()
+    except FileNotFoundError:
+        pytest.skip("requires the tidemap binary; see mise run test:golden")
 
     work_root = Path(tempfile.mkdtemp(prefix="tsdhn-golden-"))
     try:
@@ -143,54 +142,80 @@ def test_ttt_max_dat_fingerprint(golden_result: SimulationResult) -> None:
     assert fp["mean"] == pytest.approx(444.72352941176473, rel=REL_TOL)
 
 
+# WGS-84 first eccentricity.
+_E = math.sqrt(1 / 298.257223563 * (2 - 1 / 298.257223563))
+
+
+def _authalic(lat: np.ndarray) -> np.ndarray:
+    """Authalic latitude in radians of geodetic latitude in degrees."""
+
+    def q(phi: np.ndarray) -> np.ndarray:
+        s = np.sin(phi)
+        return (1 - _E**2) * (
+            s / (1 - (_E * s) ** 2) - np.log((1 - _E * s) / (1 + _E * s)) / (2 * _E)
+        )
+
+    beta: np.ndarray = np.arcsin(q(np.radians(lat)) / q(np.array(np.pi / 2)))
+    return beta
+
+
+def _cell_areas(grid: TravelTimeGrid) -> np.ndarray:
+    """Relative node areas, as GMT weights a geographic grid in `grdinfo -L`.
+
+    GMT (gmt_stat.c, gmtstat_get_geo_cellarea) takes the cosine of the
+    authalic latitude, its default PROJ_AUX_LATITUDE, and halves the first and
+    last columns of a gridline-registered grid.
+    """
+    ny, nx = grid.hours.shape
+    lat = grid.y_max - np.arange(ny) * (grid.y_max - grid.y_min) / (ny - 1)
+    areas = np.repeat(np.cos(_authalic(lat))[:, None], nx, axis=1)
+    areas[:, [0, -1]] *= 0.5
+    return areas
+
+
+def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
+    """GMT's gmt_quantile_weighted at 0.5."""
+    order = np.argsort(values, kind="stable")
+    values, cumulative = values[order], np.cumsum(weights[order])
+    half = 0.5 * cumulative[-1]
+    k = int(np.searchsorted(cumulative, half))
+    if cumulative[k] == half:
+        return float(0.5 * (values[k] + values[k + 1]))
+    return float(values[k])
+
+
 def test_ttt_b_fingerprint(golden_result: SimulationResult) -> None:
-    ttt_mundo_dir = golden_result.outputs.root / "ttt_mundo"
-    result = subprocess.run(
-        [shutil.which("gmt") or "gmt", "grdinfo", "-C", "-L1", "-L2", "ttt.b=bf"],
-        cwd=ttt_mundo_dir,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    # grdinfo -C always prefixes the row with the grid name/path.
-    fields = result.stdout.strip().split("\t")[1:]
-    (
-        x_min,
-        x_max,
-        y_min,
-        y_max,
-        z_min,
-        z_max,
-        x_inc,
-        y_inc,
-        n_columns,
-        n_rows,
-        median,
-        mad,
-        mean,
-        stdev,
-        rms,
-        registration,
-        n_bands,
-    ) = fields
+    grid = read_travel_times(golden_result.outputs.root / "ttt_mundo" / "ttt.b")
 
-    assert (float(x_min), float(x_max)) == pytest.approx((120.0, 300.0))
-    assert (float(y_min), float(y_max)) == pytest.approx((-80.0, 89.0))
-    assert (float(x_inc), float(y_inc)) == pytest.approx(
-        (0.0666666666667, 0.0666666666667)
-    )
-    assert int(n_columns) == 2701
-    assert int(n_rows) == 2536
-    assert int(registration) == 0
-    assert int(n_bands) == 1
+    assert (grid.x_min, grid.x_max) == pytest.approx((120.0, 300.0))
+    assert (grid.y_min, grid.y_max) == pytest.approx((-80.0, 89.0))
+    assert grid.hours.shape == (2536, 2701)
+    assert grid.node_offset == 0
 
-    assert float(z_min) == pytest.approx(0.0, abs=1e-9)
-    assert float(z_max) == pytest.approx(56.8381958008, rel=REL_TOL)
-    assert float(median) == pytest.approx(11.3072080612, rel=REL_TOL)
-    assert float(mad) == pytest.approx(6.00580280857, rel=REL_TOL)
-    assert float(mean) == pytest.approx(11.9470469961, rel=REL_TOL)
-    assert float(stdev) == pytest.approx(6.21290794392, rel=REL_TOL)
-    assert float(rms) == pytest.approx(13.4659626243, rel=REL_TOL)
+    sea = ~np.isnan(grid.hours)
+    hours = grid.hours[sea].astype(np.float64)
+    w = _cell_areas(grid)[sea]
+    median = _weighted_median(hours, w)
+    # GMT stores the deviations as float32 before taking their median.
+    deviations = np.abs(hours - median).astype(np.float32).astype(np.float64)
+    mean = np.sum(w * hours) / w.sum()
+    n = hours.size
+    std = np.sqrt(n * np.sum(w * (hours - mean) ** 2) / (w.sum() * (n - 1)))
+
+    # The values `gmt grdinfo -L1 -L2` reported for this grid. The header
+    # names longitude and latitude, so GMT weighted each node by its area. Its
+    # L1 scale is 1.4826 times the median absolute deviation.
+    assert hours.min() == pytest.approx(0.0, abs=1e-9)
+    assert hours.max() == pytest.approx(56.8381958008, rel=REL_TOL)
+    assert median == pytest.approx(11.3072080612, rel=REL_TOL)
+    assert 1.4826 * _weighted_median(deviations, w) == pytest.approx(
+        6.00580280857, rel=REL_TOL
+    )
+    assert mean == pytest.approx(11.9470469961, rel=REL_TOL)
+    assert std == pytest.approx(6.21290794392, rel=REL_TOL)
+    assert np.sqrt(np.sum(w * hours**2) / w.sum()) == pytest.approx(
+        13.4659626243, rel=REL_TOL
+    )
 
 
 if __name__ == "__main__":

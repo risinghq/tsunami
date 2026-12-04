@@ -13,11 +13,10 @@ dependencies = [
     "scipy>=1.18.1",
     "numpy>=2.5.4",
     "numba>=0.68.1",
-    "pygmt>=0.19.0",
     "pyyaml>=6.0.3",
     "typer>=0.28.0",
     "rich>=15.0.0",
-    "xarray>=2026.9.0",
+    "tidemap>=0.2.0",
     "tsdhn-ttt",
     "tsunami",
 ]
