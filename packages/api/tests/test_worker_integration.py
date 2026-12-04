@@ -100,6 +100,7 @@ async def test_a_queued_simulation_runs_to_completion_on_a_bounded_thread(
         work_dir: Path,
         *,
         resume: bool,
+        model: str,
         on_progress: Any,
     ) -> SimulationResult:
         kernel_threads.append(threading.current_thread().name)

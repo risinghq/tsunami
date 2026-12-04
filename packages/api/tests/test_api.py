@@ -259,8 +259,32 @@ def test_jobs_use_simulation_id_to_reuse_an_existing_job(
         "status": "queued",
     }
     assert calls[0]["simulation_id"] == SIMULATION_ID
+    # A client that names no model keeps the legacy pipeline.
+    assert calls[0]["model"] == "legacy"
     # The route hands the repository the queue seam, not a queue import.
     assert calls[0]["defer"] is routes_module.enqueue_simulation
+
+
+@pytest.mark.parametrize(("model", "code"), [("forecast", 201), ("gmt", 422)])
+def test_jobs_take_a_known_model(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, model: str, code: int
+) -> None:
+    calls: list[dict[str, Any]] = []
+
+    async def create_or_get_job(**kwargs: Any) -> dict[str, Any]:
+        calls.append(kwargs)
+        return {"status": "queued"}
+
+    monkeypatch.setattr(repository, "create_or_get_job", create_or_get_job)
+
+    response = client.post(
+        "/api/v1/jobs",
+        headers=_auth(),
+        json={"simulation_id": SIMULATION_ID, "input": SAMPLE, "model": model},
+    )
+
+    assert response.status_code == code
+    assert [call["model"] for call in calls] == ([model] if code == 201 else [])
 
 
 def test_outputs_require_a_token(client: TestClient) -> None:

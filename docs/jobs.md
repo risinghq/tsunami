@@ -48,9 +48,13 @@ A successful retry clears the saved submission error.
 
 1. The web app authenticates the user and validates the form.
 2. It creates the simulation ID and saves the input.
-3. It sends the ID and input to the compute API with `COMPUTE_API_TOKEN`.
+3. It sends the ID, the input and the model to the compute API with
+   `COMPUTE_API_TOKEN`. The model is `legacy` (the pipeline and its reports) or
+   `forecast` (grids and station records,
+   [Pipeline](pipeline.md#forecast-model)), `legacy` when the request names
+   none.
 4. The compute API creates the `compute.jobs` row and the queue task in one
-   transaction, or returns the existing job for the same ID and input.
+   transaction, or returns the existing job for the same ID, input and model.
 5. The browser opens the simulation page.
 
 If the request fails before a compute row can be read, the web app saves a

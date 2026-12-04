@@ -639,6 +639,10 @@
           },
           "input": {
             "$ref": "#/components/schemas/EarthquakeInput"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Model",
+            "default": "legacy"
           }
         },
         "type": "object",
@@ -792,6 +796,13 @@
           "status"
         ],
         "title": "JobStatusResponse"
+      },
+      "Model": {
+        "type": "string",
+        "enum": [
+          "legacy",
+          "forecast"
+        ]
       },
       "OutputList": {
         "properties": {

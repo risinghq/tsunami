@@ -2,7 +2,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResponse
+from tsdhn.domain import (
+    CalculationResponse,
+    EarthquakeInput,
+    Model,
+    TsunamiTravelResponse,
+)
 
 __all__ = [
     "CalculationPreview",
@@ -26,6 +31,7 @@ class CalculationPreview(BaseModel):
 class JobRequest(BaseModel):
     simulation_id: UUID
     input: EarthquakeInput
+    model: Model = "legacy"
 
 
 class JobCreated(BaseModel):

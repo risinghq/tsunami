@@ -19,7 +19,7 @@ from api.core.db import JobRow, acquire, notify_channel, transient_connection_er
 from api.core.errors import OutputsExpiredError
 from api.core.lifecycle import JOB_ID_RE, TERMINAL_STATUSES
 from api.core.storage import iso, output_store
-from tsdhn.domain import EarthquakeInput, JobStatus
+from tsdhn.domain import EarthquakeInput, JobStatus, Model
 from tsdhn.engine import SimulationResult
 from tsdhn.utils.file_utils import sanitize_for_log
 
@@ -67,7 +67,7 @@ QUEUE_GAVE_UP = ("failed", "cancelled")
 _JSON_COLUMNS = ("input_params", "calculation", "travel_times", "outputs")
 
 _COLUMNS = """
-  id, simulation_id, status, input_params::text AS input_params, details, step,
+  id, simulation_id, status, model, input_params::text AS input_params, details, step,
   step_index, total_steps, calculation::text AS calculation,
   travel_times::text AS travel_times, outputs::text AS outputs, error,
   created_at, updated_at, started_at, finished_at, outputs_expired_at
@@ -85,8 +85,8 @@ SELECT_BY_ID = _sql("SELECT {columns} FROM compute.jobs WHERE id = $1")
 
 INSERT_JOB_SQL = _sql(
     """
-    INSERT INTO compute.jobs (id, simulation_id, status, input_params, details)
-    VALUES ($1, $2, $3, $4::text::jsonb, $5)
+    INSERT INTO compute.jobs (id, simulation_id, status, input_params, details, model)
+    VALUES ($1, $2, $3, $4::text::jsonb, $5, $6)
     ON CONFLICT (simulation_id) DO NOTHING
     RETURNING {columns}
     """
@@ -159,14 +159,18 @@ async def fetch_by_id(conn: asyncpg.Connection, job_id: uuid.UUID) -> JobRow | N
 
 
 async def create_or_get_job(
-    *, data: EarthquakeInput, simulation_id: str, defer: Any
+    *,
+    data: EarthquakeInput,
+    simulation_id: str,
+    defer: Any,
+    model: Model = "legacy",
 ) -> dict[str, Any]:
     """Insert a job and enqueue it in one transaction.
 
     `defer` is awaited with the open connection and the new compute job id,
     which keeps this module independent of the queue implementation. Raises
-    `ValueError` when the simulation id exists with different input. Returns
-    the existing job's status when the input matches.
+    `ValueError` when the simulation id exists with a different input or
+    model. Returns the existing job's status when both match.
     """
     simulation_uuid = as_uuid(simulation_id)
     input_params = _model_dump(data)
@@ -181,6 +185,7 @@ async def create_or_get_job(
                 JobStatus.QUEUED.value,
                 json.dumps(input_params),
                 "Queued for simulation worker",
+                model,
             )
         )
 
@@ -190,7 +195,7 @@ async def create_or_get_job(
             )
             if existing is None:
                 raise RuntimeError("Compute job was not persisted")
-            if existing["input_params"] != input_params:
+            if existing["input_params"] != input_params or existing["model"] != model:
                 raise ValueError("Job id already exists with different input")
             return status_from_row(existing)
 

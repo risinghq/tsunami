@@ -6,8 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from tsdhn.calculator import TsunamiCalculator
-from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResponse
+from tsdhn.domain import (
+    CalculationResponse,
+    EarthquakeInput,
+    Model,
+    TsunamiTravelResponse,
+)
 from tsdhn.external import ensure_executables
+from tsdhn.forecast import forecast_step
 from tsdhn.pipeline.types import ProcessingStep
 from tsdhn.runtime import RuntimeContext
 from tsdhn.utils.file_utils import prepare_simulation_workspace
@@ -45,6 +51,7 @@ class SimulationRequest:
     model_dir: Path | None = None
     model_version: str | None = None
     resume: bool = False
+    model: Model = "legacy"
 
 
 @dataclass(frozen=True)
@@ -73,11 +80,24 @@ class SimulationResult:
 
 class SimulationEngine:
     def __init__(self, steps: tuple[ProcessingStep, ...] | None = None) -> None:
-        if steps is None:
-            from tsdhn.pipeline.registry import DEFAULT_PIPELINE
-
-            steps = DEFAULT_PIPELINE
+        """`steps` replaces the legacy pipeline; a forecast job ignores it."""
         self.steps = steps
+
+    def _steps(
+        self,
+        request: SimulationRequest,
+        calculation: CalculationResponse,
+        model_dir: Path,
+    ) -> tuple[ProcessingStep, ...]:
+        if request.model == "forecast":
+            return (forecast_step(request.input, calculation, model_dir),)
+        if self.steps is not None:
+            return self.steps
+        # Imported here because the legacy registry loads pygmt, which needs
+        # libgmt; a forecast job runs on a host without GMT.
+        from tsdhn.pipeline.registry import DEFAULT_PIPELINE
+
+        return DEFAULT_PIPELINE
 
     def run(
         self,
@@ -111,14 +131,15 @@ class SimulationEngine:
             {"travel_times": travel_times.model_dump(mode="json")},
         )
 
+        steps = self._steps(request, calculation, runtime.model_dir)
         system_executables = tuple(
             executable
-            for step in self.steps
+            for step in steps
             for executable in step.required_system_executables
         )
         ensure_executables(system_executables)
-        total_steps = len(self.steps)
-        for index, step in enumerate(self.steps, start=1):
+        total_steps = len(steps)
+        for index, step in enumerate(steps, start=1):
             step_dir = step_directory(request.work_dir, step)
             step_dir.mkdir(parents=True, exist_ok=True)
 
@@ -164,6 +185,7 @@ def run_simulation(
     model_dir: Path | None = None,
     model_version: str | None = None,
     resume: bool = False,
+    model: Model = "legacy",
     on_progress: ProgressCallback = _noop,
 ) -> SimulationResult:
     request = SimulationRequest(
@@ -172,6 +194,7 @@ def run_simulation(
         model_dir=model_dir,
         model_version=model_version,
         resume=resume,
+        model=model,
     )
     return SimulationEngine().run(request, on_progress=on_progress)
 
@@ -216,6 +239,11 @@ def write_simulation_outputs(
         ("max_height_map", "maxola.pdf", "application/pdf"),
         ("arrival_time_map", "ttt.pdf", "application/pdf"),
         ("mareogram", "mareograma.svg", "image/svg+xml"),
+        ("max_height_grid", "forecast/zmax.u16", "application/octet-stream"),
+        ("max_height_grid_header", "forecast/zmax.json", "application/json"),
+        ("arrival_time_grid", "forecast/arrival.u16", "application/octet-stream"),
+        ("arrival_time_grid_header", "forecast/arrival.json", "application/json"),
+        ("station_records", "forecast/stations.json", "application/json"),
     ):
         path = root / relative_path
         if path.is_file():

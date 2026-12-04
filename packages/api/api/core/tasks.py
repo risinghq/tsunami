@@ -268,6 +268,7 @@ async def run_simulation_task(compute_job_id: uuid.UUID, context: TaskContext) -
     simulation_id: uuid.UUID = row["simulation_id"]
     work_dir = JOBS_DIR / str(simulation_id)
     data = EarthquakeInput(**row["input_params"])
+    model = row["model"]
 
     # The claim is the decision. Branching on `row["status"]` from the SELECT
     # above would leave a check-then-write gap. An attempt completing between
@@ -318,7 +319,7 @@ async def run_simulation_task(compute_job_id: uuid.UUID, context: TaskContext) -
     def run_kernel(claim: WorkspaceClaim, resume: bool) -> Any:
         try:
             return run_simulation(
-                data, work_dir, resume=resume, on_progress=on_progress
+                data, work_dir, resume=resume, model=model, on_progress=on_progress
             )
         finally:
             # Released on this thread, so the claim ends when the thread stops

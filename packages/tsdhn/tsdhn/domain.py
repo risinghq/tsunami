@@ -1,6 +1,11 @@
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, field_validator
+
+# The legacy pipeline draws GMT maps; the forecast writes grids for a web map
+# (tsdhn.forecast).
+type Model = Literal["legacy", "forecast"]
 
 
 class JobStatus(Enum):

@@ -37,6 +37,13 @@ RUN command -v gmt \
 RUN mkdir -p /var/tmp/jobs \
  && chown -R appuser:appuser /app /var/tmp/jobs
 
+# The forecast model's Pacific bathymetry is a release asset, not a git file
+# (docs/deploy.md, "Forecast bathymetry"). It comes after the chown so the
+# 150 MB grid is not copied into a second layer; the worker only reads it.
+ADD --checksum=sha256:1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d988025 \
+    https://github.com/totallynotdavid/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc \
+    /app/model/bathy/pacific-etopo-60s.nc
+
 ENV TSDHN_HOST=0.0.0.0 \
     TSDHN_PORT=8000 \
     TSDHN_S3_ENDPOINT=storage:9000 \

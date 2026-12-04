@@ -244,6 +244,8 @@ export interface components {
              */
             simulation_id: string;
             input: components["schemas"]["EarthquakeInput"];
+            /** @default legacy */
+            model: components["schemas"]["Model"];
         };
         /** JobStatusResponse */
         JobStatusResponse: {
@@ -277,6 +279,8 @@ export interface components {
             /** Outputs Expired At */
             outputs_expired_at?: string | null;
         };
+        /** @enum {string} */
+        Model: "legacy" | "forecast";
         /** OutputList */
         OutputList: {
             /** Simulation Id */
