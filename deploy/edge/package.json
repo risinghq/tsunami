@@ -12,7 +12,7 @@
     "@cloudflare/vite-plugin": "2.0.0-rc.8",
     "cf": "1.0.0-rc.7",
     "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
-    "vite": "8.3.8",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   }
 }
