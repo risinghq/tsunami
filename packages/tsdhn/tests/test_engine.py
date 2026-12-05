@@ -252,14 +252,18 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
         assert tide["series"] == pytest.approx(
             predict(gauge.constants, instants), abs=1e-3
         )
+        predicted, mhw = tide["levels"]["predicted"], tide["levels"]["mhw"]
         total = np.array(tide["series"]) + np.array(record["series"])
-        assert tide["highest"] == pytest.approx(total.max(), abs=2e-3)
+        assert predicted["highest"] == pytest.approx(total.max(), abs=2e-3)
+        assert mhw["highest"] == pytest.approx(gauge.mhw + record["peak"], abs=2e-3)
         if record["arrival"] is None:
-            assert tide["arrival"] is None
+            assert predicted["arrival"] is None
+            assert mhw["arrival"] is None
             continue
         reached += 1
+        assert mhw["arrival"] == tide["mhw"]
         at = origin + np.timedelta64(round(record["arrival"] * 1000), "ms")
-        assert tide["arrival"] == pytest.approx(
+        assert predicted["arrival"] == pytest.approx(
             predict(gauge.constants, np.array([at]))[0], abs=1e-3
         )
     assert reached > 0

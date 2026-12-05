@@ -25,7 +25,7 @@
   const tideByName = $derived(new Map(tides?.stations.map((t) => [t.name, t]) ?? []));
   function levelOf(record: StationRecord): StationLevel | null {
     const tide = tideByName.get(record.name);
-    return tide ? stationLevel(record, tide, basis) : null;
+    return tide ? stationLevel(tide, basis) : null;
   }
   const level = $derived(station ? levelOf(station) : null);
 
@@ -98,7 +98,7 @@
         <td class="num">{s.arrival === null ? "No llega" : formatDuration(s.arrival / 60)}</td>
         <td class="num">{formatHeight(s.peak)}</td>
         {#if tides}
-          <td class="num">{sLevel?.tideAtArrival == null ? "—" : formatHeight(sLevel.tideAtArrival)}</td>
+          <td class="num">{sLevel?.arrival == null ? "—" : formatHeight(sLevel.arrival)}</td>
           <td class="num">{sLevel ? formatHeight(sLevel.highest) : "—"}</td>
         {/if}
       </tr>

@@ -131,9 +131,14 @@ function tides(input: EarthquakeInput, records: ReturnType<typeof stations>) {
         name: s.name,
         gauge: s.name.toLowerCase(),
         mhw: TIDE_AMPLITUDE_M,
-        arrival: tideAt(s.arrival),
-        highest: Math.max(...series.map((v, i) => v + s.series[i])),
         series,
+        levels: {
+          predicted: {
+            arrival: tideAt(s.arrival),
+            highest: Math.max(...series.map((v, i) => v + s.series[i])),
+          },
+          mhw: { arrival: TIDE_AMPLITUDE_M, highest: TIDE_AMPLITUDE_M + Math.max(...s.series) },
+        },
       };
     }),
   };

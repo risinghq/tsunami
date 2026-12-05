@@ -43,9 +43,11 @@ const FILES: Record<string, () => Response> = {
           name: "Callao",
           gauge: "call",
           mhw: 0.4,
-          arrival: 0.1,
-          highest: 0.35,
           series: [0.05, 0.15],
+          levels: {
+            predicted: { arrival: 0.1, highest: 0.35 },
+            mhw: { arrival: 0.4, highest: 0.65 },
+          },
         },
       ],
     }),
@@ -69,7 +71,7 @@ describe("loadForecast", () => {
     expect([...forecast.height.values]).toEqual([10, 20, 30, 65535]);
     expect(forecast.arrival.header.unit).toBe("s");
     expect(forecast.stations.stations[0].name).toBe("Callao");
-    expect(forecast.tides?.stations[0].arrival).toBe(0.1);
+    expect(forecast.tides?.stations[0].levels.predicted.arrival).toBe(0.1);
   });
 
   it("asks for no tides from a job that predates them", async () => {
