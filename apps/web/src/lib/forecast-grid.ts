@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * The forecast's maximum height and arrival time grids, as the worker writes
  * them: little-endian u16 values in rows from north to south, beside a JSON
@@ -24,18 +26,22 @@ export interface Grid {
 
 type Point = [lon: number, lat: number];
 
-const NUMBERS = ["west", "east", "south", "north", "width", "height", "scale", "nodata"] as const;
+const gridHeaderSchema = z.object({
+  west: z.number(),
+  east: z.number(),
+  south: z.number(),
+  north: z.number(),
+  width: z.number(),
+  height: z.number(),
+  scale: z.number(),
+  nodata: z.number(),
+  unit: z.enum(["m", "s"]),
+}) satisfies z.ZodType<GridHeader>;
 
 export function parseGrid(header: unknown, bytes: ArrayBuffer): Grid {
-  const h = header as Record<string, unknown> | null;
-  if (
-    !h ||
-    NUMBERS.some((key) => typeof h[key] !== "number") ||
-    !["m", "s"].includes(h.unit as string)
-  ) {
-    throw new Error("The grid header is incomplete");
-  }
-  const parsed = h as unknown as GridHeader;
+  const result = gridHeaderSchema.safeParse(header);
+  if (!result.success) throw new Error("The grid header is incomplete");
+  const parsed = result.data;
   if (
     parsed.width < 2 ||
     parsed.height < 2 ||
@@ -148,7 +154,8 @@ export function colorAt({ stops }: Ramp, fraction: number): Rgb {
   const low = Math.min(Math.floor(at), stops.length - 2);
   const t = at - low;
   const [a, b] = [stops[low], stops[low + 1]];
-  return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as Rgb;
+  const mix = (i: 0 | 1 | 2) => Math.round(a[i] + (b[i] - a[i]) * t);
+  return [mix(0), mix(1), mix(2)];
 }
 
 /** A CSS gradient of the ramp from left to right, for a legend. */

@@ -15,7 +15,7 @@ export function computeRequestConfig(): { url: string; headers: Record<string, s
   if (!COMPUTE_API_URL) throw new Error("COMPUTE_API_URL is not set");
   if (!COMPUTE_API_TOKEN) throw new Error("COMPUTE_API_TOKEN is not set");
   return {
-    url: COMPUTE_API_URL.replace(/\/$/, ""),
+    url: COMPUTE_API_URL.replace(/\/$/u, ""),
     headers: { Authorization: `Bearer ${COMPUTE_API_TOKEN}` },
   };
 }

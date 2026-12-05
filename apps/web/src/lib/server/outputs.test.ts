@@ -7,7 +7,7 @@ import type { SimulationDetails } from "./simulation-details";
 const SIM: SimulationDetails = {
   id: "sim-1",
   userId: "user-1",
-  params: null,
+  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
   model: "legacy",
   createdAt: new Date(),
   submissionError: null,
@@ -27,7 +27,9 @@ const SIM: SimulationDetails = {
 
 describe("assertOutputAccessible", () => {
   it("allows a name present in the simulation outputs", () => {
-    expect(() => assertOutputAccessible(SIM, "max_height_map")).not.toThrow();
+    expect(() => {
+      assertOutputAccessible(SIM, "max_height_map");
+    }).not.toThrow();
   });
 
   it("rejects with 404 when the simulation does not exist", () => {

@@ -121,7 +121,6 @@ function eventFields(when: Date): Pick<EarthquakeInput, "dia" | "hhmm"> {
 }
 
 function seededRows({ id, ago, input: partial, model = "legacy", job }: Seeded, now: number) {
-  const steps = STEPS[model];
   const createdAt = new Date(now - ago * MINUTE);
   const input: EarthquakeInput = {
     ...partial,
@@ -136,32 +135,37 @@ function seededRows({ id, ago, input: partial, model = "legacy", job }: Seeded, 
     submissionError: job.status === "submission_failed" ? job.error : null,
   };
   if (job.status === "submission_failed") return { simulation, job: null, input: null };
+  const row = jobRow(id, job, model, input, createdAt);
+  return { simulation, job: row, input: { simulationId: id, input } };
+}
 
-  const started = new Date(createdAt.getTime() + MINUTE);
-  const base = { id: crypto.randomUUID(), simulationId: id };
+function jobRow(
+  simulationId: string,
+  job: Exclude<Seeded["job"], { status: "submission_failed" }>,
+  model: Model,
+  input: EarthquakeInput,
+  createdAt: Date,
+): NewComputeJob {
+  const steps = STEPS[model];
+  const base = { id: crypto.randomUUID(), simulationId };
+  if (job.status === "queued") return { ...base, status: "queued" };
   const computed = {
+    ...base,
     totalSteps: steps.length,
     calculation: calculationFor(input),
     travelTimes: travelTimesFor(input),
-    startedAt: started,
+    startedAt: new Date(createdAt.getTime() + MINUTE),
   };
-  let row: NewComputeJob;
   switch (job.status) {
-    case "queued":
-      row = { ...base, status: "queued" };
-      break;
     case "running":
-      row = {
-        ...base,
+      return {
         ...computed,
         status: "running",
         step: steps[job.stepIndex - 1],
         stepIndex: job.stepIndex,
       };
-      break;
     case "failed":
-      row = {
-        ...base,
+      return {
         ...computed,
         status: "failed",
         step: steps[2],
@@ -169,10 +173,8 @@ function seededRows({ id, ago, input: partial, model = "legacy", job }: Seeded, 
         error: job.error,
         finishedAt: new Date(createdAt.getTime() + 20 * MINUTE),
       };
-      break;
     case "completed":
-      row = {
-        ...base,
+      return {
         ...computed,
         status: "completed",
         step: steps.at(-1),
@@ -180,9 +182,7 @@ function seededRows({ id, ago, input: partial, model = "legacy", job }: Seeded, 
         outputs: storedOutputs(model, input),
         finishedAt: new Date(createdAt.getTime() + job.minutes * MINUTE),
       };
-      break;
   }
-  return { simulation, job: row, input: { simulationId: id, input } };
 }
 
 async function seed(db: SimulationDatabase): Promise<void> {

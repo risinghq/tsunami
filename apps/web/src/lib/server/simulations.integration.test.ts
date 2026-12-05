@@ -8,13 +8,14 @@ import * as schema from "./db/schema";
 import { createSimulationRepository } from "./simulation-repository";
 
 const databaseUrl = process.env.DATABASE_URL;
+const INPUT = { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" };
 
 describe("simulation repository", () => {
   let client: ReturnType<typeof postgres>;
   let repository: ReturnType<typeof createSimulationRepository>;
 
   beforeAll(() => {
-    if (!databaseUrl) {
+    if (databaseUrl === undefined || databaseUrl === "") {
       throw new Error("DATABASE_URL is not set; run `mise run test:integration`");
     }
     client = postgres(databaseUrl, { max: 2 });
@@ -40,13 +41,13 @@ describe("simulation repository", () => {
     await repository.createSimulation({
       id: ownerSimulationId,
       userId: ownerId,
-      params: { Mw: 8.0 },
+      params: INPUT,
       model: "forecast",
     });
     await repository.createSimulation({
       id: otherSimulationId,
       userId: otherUserId,
-      params: { Mw: 7.5 },
+      params: { ...INPUT, Mw: 7.5 },
       model: "forecast",
     });
 
@@ -79,7 +80,7 @@ describe("simulation repository", () => {
     await repository.createSimulation({
       id: simulationId,
       userId,
-      params: { Mw: 8.0 },
+      params: INPUT,
       model: "forecast",
     });
 

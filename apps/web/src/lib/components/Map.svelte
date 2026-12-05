@@ -104,6 +104,34 @@
     };
   }
 
+  function addLayers(target: MapLibre, accent: string) {
+    target.addSource("fault", { type: "geojson", data: faultData() });
+    target.addLayer({
+      id: "fault-fill",
+      type: "fill",
+      source: "fault",
+      paint: { "fill-color": accent, "fill-opacity": 0.2 },
+    });
+    target.addLayer({
+      id: "fault-line",
+      type: "line",
+      source: "fault",
+      paint: { "line-color": accent, "line-width": 2 },
+    });
+    target.addSource("points", { type: "geojson", data: pointData() });
+    target.addLayer({
+      id: "points",
+      type: "circle",
+      source: "points",
+      paint: {
+        "circle-radius": 4,
+        "circle-color": "#ffffff",
+        "circle-stroke-color": "#1a1a1a",
+        "circle-stroke-width": 1.5,
+      },
+    });
+  }
+
   onMount(() => {
     setWorkerUrl(workerUrl);
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--heat-100").trim();
@@ -134,31 +162,7 @@
     });
 
     map.on("load", () => {
-      map!.addSource("fault", { type: "geojson", data: faultData() });
-      map!.addLayer({
-        id: "fault-fill",
-        type: "fill",
-        source: "fault",
-        paint: { "fill-color": accent, "fill-opacity": 0.2 },
-      });
-      map!.addLayer({
-        id: "fault-line",
-        type: "line",
-        source: "fault",
-        paint: { "line-color": accent, "line-width": 2 },
-      });
-      map!.addSource("points", { type: "geojson", data: pointData() });
-      map!.addLayer({
-        id: "points",
-        type: "circle",
-        source: "points",
-        paint: {
-          "circle-radius": 4,
-          "circle-color": "#ffffff",
-          "circle-stroke-color": "#1a1a1a",
-          "circle-stroke-width": 1.5,
-        },
-      });
+      addLayers(map!, accent);
       ready = true;
     });
 

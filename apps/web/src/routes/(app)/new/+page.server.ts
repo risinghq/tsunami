@@ -4,7 +4,6 @@ import { zod4 } from "sveltekit-superforms/adapters";
 
 import {
   defaultEarthquake,
-  type EarthquakeInput,
   earthquakeFromInput,
   toEarthquakeInput,
 } from "#lib/schema/earthquake.js";
@@ -17,11 +16,11 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, url }) => {
   const from = url.searchParams.get("from");
   const past =
-    from && locals.user
+    from !== null && locals.user
       ? await locals.simulationRepository.getSimulation(locals.user.id, from)
       : undefined;
   const values: SimulationForm = past
-    ? { ...earthquakeFromInput(past.params as EarthquakeInput, past.createdAt), model: past.model }
+    ? { ...earthquakeFromInput(past.params, past.createdAt), model: past.model }
     : { ...defaultEarthquake(), model: "forecast" };
 
   return { form: await superValidate(values, zod4(simulationSchema)) };

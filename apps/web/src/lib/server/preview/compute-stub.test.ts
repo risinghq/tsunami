@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { loadForecast } from "#lib/forecast.js";
 import { valueAt } from "#lib/forecast-grid.js";
+import { type JobFrame, parseFrame } from "#lib/job-stream.js";
+import { previewSchema } from "#lib/schema/compute.js";
 import { simulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
@@ -38,14 +41,18 @@ const submit = (input: object) => {
 };
 
 /** Every frame of the progress stream, read until the stream closes. */
-async function frames(simulationId: string): Promise<{ status: string; outputs: string[] }[]> {
+async function frames(simulationId: string): Promise<JobFrame[]> {
   const response = await call(`/api/v1/jobs/${simulationId}/events`);
   const text = await response.text();
   return text
     .split("\n\n")
     .filter((part) => part.startsWith("data: "))
-    .map((part) => JSON.parse(part.slice("data: ".length)));
+    .map((part) => parseFrame(part.slice("data: ".length)))
+    .filter((frame) => frame !== null);
 }
+
+const detailSchema = z.object({ detail: z.string() });
+const statusSchema = z.object({ status: z.string() });
 
 describe("compute stub", () => {
   it("rejects a request without the token", async () => {
@@ -62,7 +69,9 @@ describe("compute stub", () => {
       method: "POST",
       body: JSON.stringify({ Mw: 8.8, h: 20, lat0: -12, lon0: -78, dia: "10", hhmm: "1200" }),
     });
-    const [a, b] = await Promise.all([small.json(), large.json()]);
+    const [a, b] = (await Promise.all([small.json(), large.json()])).map((body) =>
+      previewSchema.parse(body),
+    );
     expect(b.calculation.length).toBeGreaterThan(a.calculation.length);
     expect(Object.keys(b.travel_times.arrival_times)).toContain("Callao");
   });
@@ -107,7 +116,7 @@ describe("compute stub", () => {
       body: JSON.stringify({ simulation_id, input: { ...input, Mw: 7.1 } }),
     });
     expect(again.status).toBe(400);
-    expect((await again.json()).detail).toMatch(/different input/);
+    expect(detailSchema.parse(await again.json()).detail).toMatch(/different input/u);
   });
 
   it("leaves a finished seeded simulation as it is when it is submitted again", async () => {
@@ -120,8 +129,10 @@ describe("compute stub", () => {
       body: JSON.stringify({ simulation_id: COMPLETED, input: params }),
     });
     expect(again.status).toBe(200);
-    expect((await again.json()).status).toBe("completed");
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(statusSchema.parse(await again.json()).status).toBe("completed");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 60);
+    });
     const seen = await frames(COMPLETED);
     expect(seen.map((frame) => frame.status)).toEqual(["completed"]);
   });
@@ -172,7 +183,7 @@ describe("compute stub", () => {
       return stub.file(response.headers.get("location") ?? "");
     };
     const forecast = await loadForecast(
-      (url) => follow(String(url)),
+      (url) => follow(url instanceof Request ? url.url : url.toString()),
       `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`,
     );
     const { header } = forecast.height;

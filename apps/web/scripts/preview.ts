@@ -21,7 +21,7 @@ if (process.env.NODE_ENV === "production") {
   console.error("Preview mode refuses to run with NODE_ENV=production.");
   process.exit(1);
 }
-if (process.env.DATABASE_URL?.trim()) {
+if ((process.env.DATABASE_URL?.trim() ?? "") !== "") {
   console.error(
     "Preview mode refuses to run with DATABASE_URL set; it uses its own embedded database.",
   );
@@ -64,5 +64,9 @@ const child = Bun.spawn(
 console.log("Preview mode: embedded database, stub compute API.");
 console.log(`Signed in as ${DEMO_USER.email}; the password is ${DEMO_USER.password}.`);
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => child.kill(signal));
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    child.kill(signal);
+  });
+}
 process.exit(await child.exited);

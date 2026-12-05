@@ -128,7 +128,9 @@ const gridFile = (filename: string, values: Uint16Array): CannedFile => ({
 
 function littleEndian(values: Uint16Array): Uint8Array<ArrayBuffer> {
   const bytes = new DataView(new ArrayBuffer(values.length * 2));
-  values.forEach((value, i) => bytes.setUint16(i * 2, value, true));
+  values.forEach((value, i) => {
+    bytes.setUint16(i * 2, value, true);
+  });
   return new Uint8Array(bytes.buffer);
 }
 

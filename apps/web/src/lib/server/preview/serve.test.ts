@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { parseFrame } from "#lib/job-stream.js";
+import { previewSchema } from "#lib/schema/compute.js";
+
 import { SEEDED } from "./database.js";
 
 const WEB_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -26,18 +29,28 @@ function launch(port: number, extra: Record<string, string> = {}) {
 
 async function freePort(): Promise<number> {
   const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
-  await new Promise((resolve) => server.close(resolve));
-  return port;
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("No TCP port");
+  await new Promise((resolve) => {
+    server.close(resolve);
+  });
+  return address.port;
 }
 
 function exited(child: ChildProcess): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve) => {
     let output = "";
-    child.stdout?.on("data", (chunk) => (output += chunk));
-    child.stderr?.on("data", (chunk) => (output += chunk));
-    child.on("exit", (code) => resolve({ code, output }));
+    const collect = (chunk: Buffer) => {
+      output += chunk.toString();
+    };
+    child.stdout?.on("data", collect);
+    child.stderr?.on("data", collect);
+    child.on("exit", (code) => {
+      resolve({ code, output });
+    });
   });
 }
 
@@ -45,7 +58,7 @@ describe.skipIf(!hasBun)("preview mode refuses to start", () => {
   it("under NODE_ENV=production", async () => {
     const { code, output } = await exited(launch(await freePort(), { NODE_ENV: "production" }));
     expect(code).toBe(1);
-    expect(output).toMatch(/NODE_ENV=production/);
+    expect(output).toMatch(/NODE_ENV=production/u);
   });
 
   it("with a DATABASE_URL set", async () => {
@@ -53,23 +66,23 @@ describe.skipIf(!hasBun)("preview mode refuses to start", () => {
       launch(await freePort(), { DATABASE_URL: "postgres://app@db.example/tsdhn" }),
     );
     expect(code).toBe(1);
-    expect(output).toMatch(/DATABASE_URL/);
+    expect(output).toMatch(/DATABASE_URL/u);
   });
 });
 
 describe.skipIf(!hasBun)("preview mode in a checkout with a .env file", () => {
   const dotenv = join(WEB_ROOT, ".env.local");
   const saved = existsSync(dotenv) ? readFileSync(dotenv) : null;
-  let server: ChildProcess;
+  let server: ChildProcess | null = null;
 
   beforeAll(() => {
     writeFileSync(dotenv, "DATABASE_URL=postgres://app:secret@127.0.0.1:1/tsdhn\n");
   });
 
   afterAll(async () => {
-    if (saved) writeFileSync(dotenv, saved);
-    else rmSync(dotenv, { force: true });
-    if (!server) return;
+    if (saved === null) rmSync(dotenv, { force: true });
+    else writeFileSync(dotenv, saved);
+    if (server === null) return;
     const done = exited(server);
     server.kill("SIGTERM");
     await done;
@@ -93,8 +106,11 @@ describe.skipIf(!hasBun)("preview mode served", () => {
   let base: string;
   let cookie = "";
 
-  const get = (path: string, init: RequestInit = {}) =>
-    fetch(`${base}${path}`, { redirect: "manual", ...init, headers: { cookie, ...init.headers } });
+  const get = (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set("cookie", cookie);
+    return fetch(`${base}${path}`, { redirect: "manual", ...init, headers });
+  };
 
   beforeAll(async () => {
     const port = await freePort();
@@ -120,7 +136,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
   });
 
   it("signs the demo user in on the first request", () => {
-    expect(cookie).toMatch(/session_token/);
+    expect(cookie).toMatch(/session_token/u);
   });
 
   it("serves the list and the form", async () => {
@@ -147,7 +163,9 @@ describe.skipIf(!hasBun)("preview mode served", () => {
       }),
     );
     expect(pages.map((page) => page.status)).toEqual(labels.map(() => 200));
-    pages.forEach((page, index) => expect(page.html).toContain(labels[index]));
+    pages.forEach((page, index) => {
+      expect(page.html).toContain(labels[index]);
+    });
   });
 
   it("signs out and back in with the demo credentials", async () => {
@@ -173,7 +191,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
       body: new URLSearchParams({ email: "demo@tsdhn.test", password: "demo-preview" }),
     });
     expect(signIn.status).toBe(303);
-    expect(signIn.headers.getSetCookie().join()).toMatch(/session_token/);
+    expect(signIn.headers.getSetCookie().join()).toMatch(/session_token/u);
   });
 
   it("answers 404 for an unknown simulation and an unknown page", async () => {
@@ -189,7 +207,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
     const reader = response.body!.getReader();
     const { value } = await reader.read();
     await reader.cancel();
-    const frame = JSON.parse(new TextDecoder().decode(value).replace(/^data: /, ""));
+    const frame = parseFrame(new TextDecoder().decode(value).replace(/^data: /u, ""));
     expect(frame).toMatchObject({ status: "running", step: "propagation", step_index: 3 });
   });
 
@@ -213,7 +231,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
       body: JSON.stringify(values),
     });
     expect(estimate.status).toBe(200);
-    expect((await estimate.json()).calculation.tsunami_warning).toBeTruthy();
+    expect(previewSchema.parse(await estimate.json()).calculation.tsunami_warning).not.toBe("");
 
     const submitted = await get("/new", {
       method: "POST",
@@ -223,6 +241,6 @@ describe.skipIf(!hasBun)("preview mode served", () => {
     expect(submitted.status).toBe(200);
 
     const list = await (await get("/simulations")).text();
-    expect(list.match(/En cola/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(list.match(/En cola/gu)?.length).toBeGreaterThanOrEqual(2);
   });
 });

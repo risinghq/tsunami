@@ -1,10 +1,14 @@
+import type { Calculation, TravelTimes } from "@tsdhn/api-client";
+
+import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
-import type { StoredOutput } from "#lib/server/db/compute.js";
+import type { ComputeJob } from "#lib/server/db/compute.js";
+import type { Simulation } from "#lib/server/db/schema.js";
 
 export type SimulationDetails = {
   id: string;
   userId: string;
-  params: unknown;
+  params: EarthquakeInput;
   model: Model;
   createdAt: Date;
   submissionError: string | null;
@@ -13,8 +17,8 @@ export type SimulationDetails = {
   step: string | null;
   stepIndex: number | null;
   totalSteps: number | null;
-  calculation: unknown;
-  travelTimes: unknown;
+  calculation: Calculation | null;
+  travelTimes: TravelTimes | null;
   error: string | null;
   outputs: string[];
   startedAt: Date | null;
@@ -23,50 +27,41 @@ export type SimulationDetails = {
   outputsExpiredAt: Date | null;
 };
 
-type SimulationDetailsRow = {
-  id: unknown;
-  userId: unknown;
-  params: unknown;
-  model: unknown;
-  createdAt: unknown;
-  submissionError: unknown;
-  computeStatus: unknown;
-  details: unknown;
-  step: unknown;
-  stepIndex: unknown;
-  totalSteps: unknown;
-  calculation: unknown;
-  travelTimes: unknown;
-  computeError: unknown;
-  outputs: unknown;
-  startedAt: unknown;
-  finishedAt: unknown;
-  outputsExpiredAt: unknown;
-};
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
+type JobColumns = Nullable<
+  Pick<
+    ComputeJob,
+    | "details"
+    | "step"
+    | "stepIndex"
+    | "totalSteps"
+    | "calculation"
+    | "travelTimes"
+    | "outputs"
+    | "startedAt"
+    | "finishedAt"
+    | "outputsExpiredAt"
+  >
+>;
+
+/** A simulation left-joined to its compute job, which may not exist yet. */
+export type SimulationDetailsRow = Pick<
+  Simulation,
+  "id" | "userId" | "params" | "model" | "createdAt" | "submissionError"
+> &
+  JobColumns & {
+    computeStatus: ComputeJob["status"] | null;
+    computeError: ComputeJob["error"];
+  };
 
 export function toSimulationDetails(row: SimulationDetailsRow): SimulationDetails {
-  const computeStatus = row.computeStatus as string | null;
-  const submissionError = row.submissionError as string | null;
-  const outputs = (row.outputs as StoredOutput[] | null) ?? [];
-
+  const { computeStatus, computeError, submissionError, outputs, ...rest } = row;
   return {
-    id: row.id as string,
-    userId: row.userId as string,
-    params: row.params,
-    model: row.model as Model,
-    createdAt: row.createdAt as Date,
+    ...rest,
     submissionError,
-    status: computeStatus ?? (submissionError ? "submission_failed" : "submitting"),
-    details: row.details as string | null,
-    step: row.step as string | null,
-    stepIndex: row.stepIndex as number | null,
-    totalSteps: row.totalSteps as number | null,
-    calculation: row.calculation,
-    travelTimes: row.travelTimes,
-    error: (row.computeError as string | null) ?? submissionError,
-    outputs: outputs.map((output) => output.name),
-    startedAt: row.startedAt as Date | null,
-    finishedAt: row.finishedAt as Date | null,
-    outputsExpiredAt: row.outputsExpiredAt as Date | null,
+    status: computeStatus ?? (submissionError === null ? "submitting" : "submission_failed"),
+    error: computeError ?? submissionError,
+    outputs: (outputs ?? []).map((output) => output.name),
   };
 }

@@ -37,7 +37,7 @@ export const earthquakeSchema = z.object({
 
 /** "YYYY-MM-DDTHH:MM" naming a moment that exists: no month 99, no 31 February. */
 function isRealDatetime(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:[0-5]\d(\.\d+)?)?$/.test(text)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:[0-5]\d(\.\d+)?)?$/u.test(text)) return false;
   const minute = text.slice(0, 16);
   const when = new Date(`${minute}:00Z`);
   return !Number.isNaN(when.getTime()) && when.toISOString().slice(0, 16) === minute;
@@ -104,7 +104,7 @@ function eventTime({ dia, hhmm }: EarthquakeInput, createdAt: Date): Date {
   const day = Number(dia);
   const hour = Number(hhmm.slice(0, 2));
   const minute = Number(hhmm.slice(2, 4));
-  if (!/^\d{4}$/.test(hhmm) || !(day >= 1 && day <= 31) || hour > 23 || minute > 59) {
+  if (!/^\d{4}$/u.test(hhmm) || !(day >= 1 && day <= 31) || hour > 23 || minute > 59) {
     return createdAt;
   }
   // Within a year, every day number exists in some month.

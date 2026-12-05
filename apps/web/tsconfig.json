@@ -12,6 +12,7 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "strict": true,
+    "noImplicitReturns": true,
     "moduleResolution": "bundler"
   }
 }

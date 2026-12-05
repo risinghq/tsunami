@@ -25,7 +25,7 @@ describe("parseStationRecords", () => {
   });
 
   it("rejects a record whose length differs from the times", () => {
-    expect(() => parseStationRecords({ time: [0, 60], stations: [CALLAO] })).toThrow(/Callao/);
+    expect(() => parseStationRecords({ time: [0, 60], stations: [CALLAO] })).toThrow(/Callao/u);
   });
 });
 

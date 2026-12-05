@@ -96,7 +96,7 @@ export function storedOutputs(model: Model, input: EarthquakeInput): StoredOutpu
 }
 
 function minimalPdf(text: string): string {
-  const ascii = text.normalize("NFD").replace(/[^\x20-\x7e]/g, "");
+  const ascii = text.normalize("NFD").replace(/[^\x20-\x7e]/gu, "");
   const stream = `BT /F1 18 Tf 40 100 Td (${ascii}) Tj ET`;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",

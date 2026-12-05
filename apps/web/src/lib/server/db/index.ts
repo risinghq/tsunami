@@ -11,8 +11,9 @@ async function connect(): Promise<SimulationDatabase> {
     const { createPreviewDatabase } = await import("#lib/server/preview/database.js");
     return createPreviewDatabase();
   }
-  if (!DATABASE_URL?.trim()) throw new Error("DATABASE_URL is not set");
-  return drizzle(postgres(DATABASE_URL, { max: 10, infer: true }), { schema });
+  const url = DATABASE_URL?.trim() ?? "";
+  if (url === "") throw new Error("DATABASE_URL is not set");
+  return drizzle(postgres(url, { max: 10, infer: true }), { schema });
 }
 
 export const db = await connect();

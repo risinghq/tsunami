@@ -31,7 +31,7 @@ const simulationDetailsSelection = {
   outputsExpiredAt: computeJob.outputsExpiredAt,
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 export function createSimulationRepository(database: SimulationDatabase) {
   return {
@@ -69,7 +69,8 @@ export function createSimulationRepository(database: SimulationDatabase) {
         .leftJoin(computeJob, eq(computeJob.simulationId, simulation.id))
         .where(and(eq(simulation.id, id), eq(simulation.userId, userId)))
         .limit(1);
-      return rows[0] ? toSimulationDetails(rows[0]) : undefined;
+      const [row] = rows;
+      return row === undefined ? undefined : toSimulationDetails(row);
     },
   };
 }

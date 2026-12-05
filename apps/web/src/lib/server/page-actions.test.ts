@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   submitSimulation: vi.fn(),
   createSimulation: vi.fn(),
   getSimulation: vi.fn(),
-  message: vi.fn(),
+  message: vi.fn<(form: unknown, text: string, options?: unknown) => unknown>(),
   superValidate: vi.fn(),
   toEarthquakeInput: vi.fn(),
   zod4: vi.fn(),
@@ -143,11 +143,8 @@ describe("new simulation action", () => {
 
     const result = await newActions.default(newContext() as never);
 
-    expect(result).toEqual({
-      form: FORM,
-      text: expect.stringContaining("No se pudo iniciar la simulación"),
-      options: { status: 502 },
-    });
+    expect(result).toMatchObject({ form: FORM, options: { status: 502 } });
+    expect(mocks.message.mock.calls[0][1]).toContain("No se pudo iniciar la simulación");
   });
 });
 
