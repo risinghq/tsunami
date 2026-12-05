@@ -14,8 +14,6 @@ docker_config="$config_dir/docker"
 buildx_config="$config_dir/buildx"
 trap 'rm -rf "$config_dir"' EXIT
 mkdir -p "$docker_config" "$buildx_config"
-UV_VERSION="$(mise current uv)" \
-BUN_VERSION="$(mise current bun)" \
 DOCKER_CONFIG="$docker_config" BUILDX_CONFIG="$buildx_config" \
 docker compose --profile web up -d --build
 

@@ -71,6 +71,5 @@ changed no image input.
 A build cache written on a pull request is visible to that branch alone. Other
 branches read the default branch's cache. So only a push to master writes it:
 when the push changes an image input, `warm-image-cache` rebuilds the three
-images on a local registry and fills the cache. It pushes no image to GHCR and
-promotes none. Pull requests, manual runs and tag runs read the cache and do not
-write it.
+images into the cache alone. It pushes no image to GHCR and promotes none. Pull
+requests, manual runs and tag runs read the cache and do not write it.

@@ -166,14 +166,14 @@ run = "scripts/dev.sh"
 description = "Start the local stack without the web app"
 run = """
 . scripts/dev-engine.sh
-UV_VERSION="$(mise current uv)" docker compose up -d --build
+docker compose up -d --build
 """
 
 [tasks."dev:web"]
 description = "Start the local stack with the web app"
 run = """
 . scripts/dev-engine.sh
-UV_VERSION="$(mise current uv)" BUN_VERSION="$(mise current bun)" docker compose --profile web up -d --build
+docker compose --profile web up -d --build
 """
 
 [tasks."dev:down"]

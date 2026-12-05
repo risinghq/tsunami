@@ -175,7 +175,7 @@ scenario_ttl_sweep() {
                 'synthetic e2e row', now() - interval '25 hours')
     " > /dev/null
 
-    docker compose exec -T worker uv run --no-dev python -c "
+    docker compose exec -T worker python -c "
 import asyncio
 
 from api.core import db

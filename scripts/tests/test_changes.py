@@ -110,7 +110,6 @@ IMAGE_PATHS = [
     ["deploy/backup/tsdhn-backup"],
     ["uv.lock"],
     ["bun.lock"],
-    ["mise.toml"],
     ["docker-compose.yml"],
     ["pyproject.toml"],
     ["packages/api/pyproject.toml"],
@@ -128,6 +127,7 @@ NO_IMAGE_PATHS = [
     ["packages/tsdhn/tsdhn/pipeline/stage.py"],
     ["apps/web/src/routes/+page.svelte"],
     [".github/workflows/ci.yml"],
+    ["mise.toml"],
 ]
 
 

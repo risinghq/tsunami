@@ -31,7 +31,7 @@ services:
       # The main host deletes expired outputs and finished queue rows. This
       # host holds no purger credential.
       TSDHN_RETENTION_ENABLED: "false"
-    command: ["uv", "run", "--no-dev", "tsdhn-worker"]
+    command: ["tsdhn-worker"]
     volumes:
       - jobs-data:/var/tmp/jobs
     logging:
