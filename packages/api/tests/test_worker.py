@@ -11,13 +11,18 @@ import pytest
 
 from api import worker as worker_module
 from api.core import db
+from tsdhn.forecast import BATHYMETRY
+from tsdhn.runtime import REQUIRED_MODEL_FILES
 
 worker_any: Any = worker_module
 
 
 @pytest.fixture(autouse=True)
-def _model_dir(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TSDHN_MODEL_DIR", str(Path(__file__).parents[3] / "model"))
+def _model_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for name in (*REQUIRED_MODEL_FILES, BATHYMETRY):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(b"")
+    monkeypatch.setenv("TSDHN_MODEL_DIR", str(tmp_path))
 
 
 @pytest.mark.asyncio
