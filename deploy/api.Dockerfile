@@ -1,9 +1,12 @@
+# check=skip=InvalidDefaultArgInFrom
 # Compute API and worker image.
 # The pipeline is Python plus the tidemap wheel, so the image needs no system
 # scientific packages. curl serves the compose healthcheck.
 #
 # Build context is the repo root. Pass UV_VERSION as a build argument; the uv
-# version is pinned in mise.toml, and `mise current uv` prints it.
+# version is pinned in mise.toml, and `mise current uv` prints it. UV_VERSION
+# has no default so the pin has one source; the check directive above skips
+# the lint that asks for one.
 ARG UV_VERSION
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
@@ -62,12 +65,9 @@ ADD --checksum=sha256:1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d
     https://github.com/totallynotdavid/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc \
     /app/model/bathy/pacific-etopo-60s.nc
 
+# The compose files set the object store and its credentials.
 ENV TSDHN_HOST=0.0.0.0 \
     TSDHN_PORT=8000 \
-    TSDHN_S3_ENDPOINT=storage:9000 \
-    TSDHN_S3_ACCESS_KEY=tsdhn-local \
-    TSDHN_S3_SECRET_KEY=tsdhn-local-secret \
-    TSDHN_S3_BUCKET=tsdhn-results \
     TSDHN_MODEL_DIR=/app/model \
     TSDHN_JOBS_DIR=/var/tmp/jobs
 

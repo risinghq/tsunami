@@ -1,7 +1,10 @@
+# check=skip=InvalidDefaultArgInFrom
 # SvelteKit image for the self-hosted web target.
 #
 # Build context is the repo root. Pass BUN_VERSION as a build argument; the bun
-# version is pinned in mise.toml, and `mise current bun` prints it.
+# version is pinned in mise.toml, and `mise current bun` prints it. BUN_VERSION
+# has no default so the pin has one source; the check directive above skips
+# the lint that asks for one.
 ARG BUN_VERSION
 FROM oven/bun:${BUN_VERSION}
 
