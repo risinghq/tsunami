@@ -34,6 +34,9 @@ IMAGE_INPUTS = (
     "apps/web/vite.config.ts",
     "libs/api-client/package.json",
     "scripts/e2e/*",
+    # The smoke posts jobs to the API; the generated contract changes with
+    # every change to the request or response schema.
+    "libs/api-client/openapi.json",
 )
 
 

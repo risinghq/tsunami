@@ -41,7 +41,7 @@ COPY --from=build /opt/uv-python /opt/uv-python
 COPY --from=build --chown=appuser:appuser /app/.venv /app/.venv
 COPY --chown=appuser:appuser model ./model
 ADD --chmod=444 --checksum=sha256:1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d988025 \
-    https://github.com/totallynotdavid/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc \
+    https://github.com/risinghq/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc \
     /app/model/bathy/pacific-etopo-60s.nc
 
 ENV PATH=/app/.venv/bin:$PATH \

@@ -17,7 +17,7 @@ Build the subfault list from what you know about the earthquake:
 - `read_fsp(path)` reads a finite-fault model in the SRCMOD `.fsp` format, as
   the USGS publishes for large earthquakes.
 - `read_bodywave(event, report)` reads a slip inversion by
-  [bodywave](https://github.com/totallynotdavid/bodywave).
+  [bodywave](https://github.com/risinghq/bodywave).
 
 ## Uplift
 

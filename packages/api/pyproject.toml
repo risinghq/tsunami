@@ -1,6 +1,6 @@
 [project]
 name = "tsdhn-api"
-version = "0.4.0"
+version = "0.0.1"
 description = "TSDHN FastAPI service and rqueue simulation worker"
 requires-python = ">=3.14"
 readme = "readme.md"
@@ -36,4 +36,4 @@ module-name = "api"
 module-root = ""
 
 [tool.uv.sources]
-rqueue = { git = "https://github.com/totallynotdavid/transactions.git", rev = "eaa7a807d85c6d752512fc05f5fbe04dab23f3b8" }
+rqueue = { git = "https://github.com/totallynotdavid/pgtasks.git", rev = "eaa7a807d85c6d752512fc05f5fbe04dab23f3b8" }

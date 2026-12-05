@@ -168,19 +168,18 @@ default. Name a release tag or a digest, never a branch tag. Print the digest of
 a tag:
 
 ```sh
-docker buildx imagetools inspect ghcr.io/totallynotdavid/tsdhn-api:<tag>
+docker buildx imagetools inspect ghcr.io/risinghq/tsdhn-api:<tag>
 ```
 
-Set the reference to `ghcr.io/totallynotdavid/tsdhn-api@sha256:<digest>` to pin
-it. The release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup`
-to GHCR.
+Set the reference to `ghcr.io/risinghq/tsdhn-api@sha256:<digest>` to pin it. The
+release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` to GHCR.
 
 ### Forecast bathymetry
 
 The forecast model reads `model/bathy/pacific-etopo-60s.nc`: NOAA ETOPO 2022 60
 arc-second bedrock elevation, cropped to 130°E to 62°W and 60°S to 65°N by
 `tsunami.domain.crop`. At 150 MB it is kept out of git, as the asset of the
-[`data-pacific-etopo-60s`](https://github.com/totallynotdavid/tsunami/releases/tag/data-pacific-etopo-60s)
+[`data-pacific-etopo-60s`](https://github.com/risinghq/tsunami/releases/tag/data-pacific-etopo-60s)
 release, whose tag does not start the release workflow. The API image adds it
 with its SHA-256, so a changed file fails the build. On a host that runs the
 worker outside the image, `mise run model:bathy` downloads and checks it. A
@@ -204,7 +203,7 @@ Edit these values in the production section and above it:
 
 | Variable                  | Value                                                              |
 | ------------------------- | ------------------------------------------------------------------ |
-| `ORIGIN`                  | `https://tsdhn.caefisica.workers.dev`                              |
+| `ORIGIN`                  | `https://tsunami.rising.sh`                                        |
 | `API_IMAGE`               | API image reference                                                |
 | `WEB_IMAGE`               | Web image reference                                                |
 | `TUNNEL_TOKEN`            | Token of the Cloudflare tunnel                                     |
@@ -250,11 +249,13 @@ cd deploy/edge
 bunx cf deploy
 ```
 
-The Worker keeps the public workers.dev host and forwards the request to the VPC
-binding over HTTP. A VPC service that accepts only HTTP refuses an HTTPS URL, so
-the Worker changes the forwarded URL's scheme to `http:` and sets
-`x-forwarded-proto: https` for the web app. `ORIGIN` must be the Worker's
-workers.dev URL so origin checks use the public address.
+The Worker answers only on its custom domain, `tsunami.rising.sh`; its
+workers.dev address is off. It keeps the public host and forwards the request to
+the VPC binding over HTTP. A VPC service that accepts only HTTP refuses an HTTPS
+URL, so the Worker changes the forwarded URL's scheme to `http:` and sets
+`x-forwarded-proto: https` for the web app. `ORIGIN` must be
+`https://tsunami.rising.sh`: the web app compares it with the `Origin` header of
+every form post and refuses a post from any other host.
 
 The progress stream stays open for up to `TSDHN_SSE_MAX_DURATION_SECONDS`
 (1800). Inside the stack nothing closes it early: the API sends a `: keepalive`
