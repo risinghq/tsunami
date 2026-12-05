@@ -1,7 +1,7 @@
 assert_storage_objects() {
     local simulation_id="$1"
 
-    docker compose exec -T api uv run --no-dev python - "$simulation_id" <<'PY'
+    docker compose exec -T api python - "$simulation_id" <<'PY'
 import os
 import sys
 

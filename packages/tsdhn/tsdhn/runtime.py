@@ -65,8 +65,14 @@ def resolve_model_dir(
     )
 
 
-def missing_model_files(path: Path) -> list[str]:
-    return [name for name in REQUIRED_MODEL_FILES if not (path / name).is_file()]
+def missing_model_files(
+    path: Path, names: tuple[str, ...] = REQUIRED_MODEL_FILES
+) -> list[str]:
+    return [name for name in names if not readable(path / name)]
+
+
+def readable(path: Path) -> bool:
+    return path.is_file() and os.access(path, os.R_OK)
 
 
 def validate_model_dir(path: Path) -> Path:

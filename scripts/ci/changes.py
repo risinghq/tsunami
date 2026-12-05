@@ -22,8 +22,6 @@ IMAGE_INPUTS = (
     "deploy/*",
     "docker-compose*.yml",
     ".dockerignore",
-    # The Dockerfiles copy these files or read their build arguments.
-    "mise.toml",
     "pyproject.toml",
     "uv.lock",
     # `COPY packages` and `uv sync --frozen`: the dependencies and entry points.

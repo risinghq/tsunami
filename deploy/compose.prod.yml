@@ -103,8 +103,8 @@ services:
     command:
       [
         "sh",
-        "-lc",
-        'uv run --no-dev tsdhn-compute-migrate && uv run --no-dev rqueue --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && uv run --no-dev tsdhn-queue-grants',
+        "-c",
+        'tsdhn-compute-migrate && rqueue --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && tsdhn-queue-grants',
       ]
     restart: "no"
     networks: [backend]
@@ -170,7 +170,7 @@ services:
       TSDHN_OUTPUT_RETENTION_DAYS: ${TSDHN_OUTPUT_RETENTION_DAYS:-90}
       TSDHN_WORKER_CONCURRENCY: ${TSDHN_WORKER_CONCURRENCY:-1}
       TSDHN_NUMBA_THREADS: ${TSDHN_NUMBA_THREADS:-}
-    command: ["uv", "run", "--no-dev", "tsdhn-worker"]
+    command: ["tsdhn-worker"]
     volumes:
       - jobs-data:/var/tmp/jobs
     networks: [backend, offsite]
@@ -204,7 +204,7 @@ services:
       COMPUTE_DATABASE_URL: postgresql://tsdhn:${POSTGRES_PASSWORD}@postgres:5432/tsdhn
       APP_DB_ROLE: ${APP_DB_ROLE:-tsdhn_app}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
-    command: ["uv", "run", "--no-dev", "tsdhn-web-grants"]
+    command: ["tsdhn-web-grants"]
     restart: "no"
     networks: [backend]
     logging: *logging

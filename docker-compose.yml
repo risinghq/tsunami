@@ -58,8 +58,8 @@ services:
     command:
       [
         "sh",
-        "-lc",
-        'uv run --no-dev tsdhn-compute-migrate && uv run --no-dev rqueue --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && uv run --no-dev tsdhn-queue-grants',
+        "-c",
+        'tsdhn-compute-migrate && rqueue --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && tsdhn-queue-grants',
       ]
     restart: "no"
 
@@ -69,8 +69,6 @@ services:
     build:
       context: .
       dockerfile: deploy/api.Dockerfile
-      args:
-        UV_VERSION:
     restart: unless-stopped
     depends_on:
       compute-migrate:
@@ -115,7 +113,7 @@ services:
       COMPUTE_WORKER_PASSWORD: ${COMPUTE_WORKER_PASSWORD:?set COMPUTE_WORKER_PASSWORD in .env}
       COMPUTE_PURGER_ROLE: ${COMPUTE_PURGER_ROLE:-tsdhn_purger}
       COMPUTE_PURGER_PASSWORD: ${COMPUTE_PURGER_PASSWORD:?set COMPUTE_PURGER_PASSWORD in .env}
-    command: ["uv", "run", "--no-dev", "tsdhn-worker"]
+    command: ["tsdhn-worker"]
     volumes:
       - jobs-data:/var/tmp/jobs
 
@@ -142,7 +140,7 @@ services:
       COMPUTE_DATABASE_URL: postgresql://tsdhn:tsdhn@postgres:5432/tsdhn
       APP_DB_ROLE: ${APP_DB_ROLE:-tsdhn_app}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
-    command: ["uv", "run", "--no-dev", "tsdhn-web-grants"]
+    command: ["tsdhn-web-grants"]
     restart: "no"
 
   web:
@@ -152,8 +150,6 @@ services:
     build:
       context: .
       dockerfile: deploy/web.Dockerfile
-      args:
-        BUN_VERSION:
     restart: unless-stopped
     depends_on:
       web-grants:
