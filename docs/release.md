@@ -4,9 +4,24 @@ The `Release` workflow, [`release.yml`](../.github/workflows/release.yml),
 builds the wheels, the model bundle and the three container images. It publishes
 them when you push a tag that matches `v*.*.*`.
 
+## What a release ships
+
+- The `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` images on GHCR, tagged with
+  the version.
+- A GitHub release with the model bundle, which `tsdhn assets install`
+  downloads, and the `tsdhn-ttt` wheel and sdist.
+
+Nothing goes to PyPI. `tsdhn` and `tsdhn-api` depend on the workspace packages
+`tsunami` and `tsdhn-ttt`, so a wheel of either installs only from a checkout.
+`tsdhn-ttt` depends on numpy and numba alone, so its wheel installs anywhere.
+
 ## Cut a release
 
-1. Set the version in `packages/tsdhn/pyproject.toml`.
+1. Set the version in every package with `uv version <version> --project DIR`
+   (the workspace root and each directory under `packages/`) and
+   `npm pkg set version=<version>` in `apps/web`, `libs/api-client` and
+   `deploy/edge`. Run `uv lock` and `mise run gen:client`: the API reports its
+   package version in the OpenAPI schema.
 2. Make the first line of `.github/release-notes.md` read
    `tsdhn <version> is out.` The rest of the file is the release body.
 3. Merge the change. The workflow runs on the pull request first (see
@@ -25,8 +40,8 @@ notes name another version.
 
 A manual run (`workflow_dispatch`) runs the whole workflow without a tag. It
 builds the same artifacts and checks every upload that has a dry-run mode. It
-skips only the steps that publish and have none: the image promotion, the PyPI
-upload and the GitHub release. Those steps name the tag ref in their `if:`.
+skips only the steps that publish and have none: the image promotion and the
+GitHub release. Those steps name the tag ref in their `if:`.
 
 A pull request always runs the cheap jobs. It runs the image jobs, the smoke
 test and the promotion check only when it changes an image input, or the release
@@ -34,17 +49,16 @@ notes, which makes it a release pull request. The list of inputs is
 `IMAGE_INPUTS` in [`changes.py`](../scripts/ci/changes.py). The
 [CI table](testing.md#ci) shows which job runs on which change.
 
-| Job                  | What the dry run proves                                      |
-| -------------------- | ------------------------------------------------------------ |
-| `changes`            | Which jobs this run needs.                                   |
-| `preflight`          | The `pypi` environment exists when PyPI publishing is on.    |
-| `build-sdist-wheels` | The notes match the package version. `uv publish --dry-run`. |
-| `build-model-assets` | The model bundle builds.                                     |
-| `build-app-images`   | The API, web and backup images build.                        |
-| `compose-smoke`      | The candidate images start and pass the smoke test.          |
-| `promote-images`     | Every candidate image exists in the registry.                |
-| `release-notes`      | The notes file and the model bundle are present.             |
-| `warm-image-cache`   | Nothing. It fills the build cache after a push to master.    |
+| Job                  | What the dry run proves                                    |
+| -------------------- | ---------------------------------------------------------- |
+| `changes`            | Which jobs this run needs.                                 |
+| `build-sdist-wheels` | Every package builds. The notes match the package version. |
+| `build-model-assets` | The model bundle builds.                                   |
+| `build-app-images`   | The API, web and backup images build.                      |
+| `compose-smoke`      | The candidate images start and pass the smoke test.        |
+| `promote-images`     | Every candidate image exists in the registry.              |
+| `release-notes`      | The notes file and the model bundle are present.           |
+| `warm-image-cache`   | Nothing. It fills the build cache after a push to master.  |
 
 The image jobs push candidate images, tagged `candidate-<run id>`, because jobs
 on other runners pull them. The tag has no attempt number: a rerun of the failed
@@ -60,29 +74,3 @@ when the push changes an image input, `warm-image-cache` rebuilds the three
 images on a local registry and fills the cache. It pushes no image to GHCR and
 promotes none. Pull requests, manual runs and tag runs read the cache and do not
 write it.
-
-## Publish to PyPI
-
-The `publish-pypi` job is off until the repository variable `PUBLISH_PYPI` is
-`true`. While it is off, `preflight` reports PyPI as skipped.
-
-The job uses trusted publishing, so no token is stored. Set it up once:
-
-1. On PyPI, open the `tsdhn` project, then Manage, Publishing. For a project
-   that does not exist yet, open Your account, Publishing, and add a pending
-   publisher.
-2. Add a GitHub publisher with these values:
-   - Owner: the GitHub account or organisation that owns the repository.
-   - Repository name: the repository name.
-   - Workflow name: `release.yml`.
-   - Environment name: `pypi`.
-3. In the GitHub repository, open Settings, Environments, and create an
-   environment named `pypi`. Add protection rules if you want an approval before
-   each upload.
-4. Turn publishing on:
-
-   ```sh
-   gh variable set PUBLISH_PYPI --body true
-   ```
-
-Turn it off with `gh variable delete PUBLISH_PYPI`.

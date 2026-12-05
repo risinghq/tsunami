@@ -14,8 +14,8 @@
    compared with.
 9. [Design](design.md): the web app's fonts, colour, type, layout, motion and
    components.
-10. [Release](release.md): cut a release, what its dry run checks, and the PyPI
-    setup.
+10. [Release](release.md): cut a release, what it ships, and what its dry run
+    checks.
 11. [Worked events](events.md): Pisco, Maule, Iquique and Illapel against DART
     buoys and tide gauges, from the USGS model and the legacy rectangle.
 12. [Hazard](hazard.md): fifty-year tsunami hazard at the central Peru ports
