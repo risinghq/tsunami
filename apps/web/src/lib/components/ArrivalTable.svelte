@@ -7,16 +7,17 @@
 
   let {
     travelTimes,
-    event,
+    origin,
     limit,
   }: {
     travelTimes: TravelTimes;
-    event: { dia: string; hhmm: string };
+    /** The earthquake's UTC instant, ISO 8601. */
+    origin: string;
     /** Show only the soonest ports until the reader asks for the rest. */
     limit?: number;
   } = $props();
 
-  const all = $derived(portArrivals(travelTimes, event));
+  const all = $derived(portArrivals(travelTimes, origin));
   let expanded = $state(false);
   const rows = $derived(limit && !expanded ? all.slice(0, limit) : all);
   const hidden = $derived(all.length - rows.length);
@@ -38,7 +39,7 @@
         <th scope="row" class="t-label-md">{row.port}</th>
         <td class="end" class:first={i === 0}>{formatDuration(row.minutes)}</td>
         <td class="end muted">
-          {row.clock}{#if row.nextDay}<span class="t-label-xs next">+1 d</span>{/if}
+          {row.clock}{#if row.daysLater > 0}<span class="t-label-xs next">+{row.daysLater} d</span>{/if}
         </td>
         <td class="end muted distance">
           {row.distanceKm === null ? "" : `${Math.round(row.distanceKm).toLocaleString("es-PE")} km`}

@@ -4,65 +4,40 @@ import { formatDuration, portArrivals } from "./arrivals";
 
 const travel = {
   arrival_times: {
-    "La Cruz": "02:56 23Oct",
-    Arica: "00:19 23Oct",
-    Callao: "01:41 23Oct",
+    "La Cruz": "2026-10-23T02:56:00Z",
+    Arica: "2026-10-23T00:19:00Z",
+    Callao: "2026-10-23T01:41:00Z",
   },
   distances: { "La Cruz": 2170.3, Arica: 225.8 },
-  epicenter_info: {},
 };
 
 describe("port arrivals", () => {
   it("orders ports by arrival and measures time from the earthquake", () => {
-    const rows = portArrivals(travel, { dia: "23", hhmm: "0000" });
+    const rows = portArrivals(travel, "2026-10-23T00:00:00Z");
 
     expect(rows.map((row) => row.port)).toEqual(["Arica", "Callao", "La Cruz"]);
     expect(rows.map((row) => row.minutes)).toEqual([19, 101, 176]);
-    expect(rows[0]).toMatchObject({ clock: "00:19", nextDay: false, distanceKm: 225.8 });
+    expect(rows[0]).toMatchObject({ clock: "00:19", daysLater: 0, distanceKm: 225.8 });
     expect(rows[1].distanceKm).toBeNull();
   });
 
-  it("counts waves that arrive on the next UTC day", () => {
-    const rows = portArrivals(
-      { arrival_times: { Ilo: "00:28 24Oct" }, distances: {}, epicenter_info: {} },
-      { dia: "23", hhmm: "2330" },
-    );
+  it("counts the UTC days a wave crosses, across months and years", () => {
+    const at = (arrival: string, origin: string) =>
+      portArrivals({ arrival_times: { Ilo: arrival }, distances: {} }, origin)[0];
 
-    expect(rows[0]).toMatchObject({ minutes: 58, nextDay: true });
-  });
-
-  it("handles the compute service's day overflow at month end", () => {
-    const rows = portArrivals(
-      { arrival_times: { Ilo: "00:28 32Oct" }, distances: {}, epicenter_info: {} },
-      { dia: "31", hhmm: "2300" },
-    );
-
-    expect(rows[0].minutes).toBe(88);
-  });
-
-  it("ignores the month label, which is the service's own month", () => {
-    const at = (text: string, dia: string, hhmm: string) =>
-      portArrivals(
-        { arrival_times: { Ilo: text }, distances: {}, epicenter_info: {} },
-        { dia, hhmm },
-      )[0];
-
-    // Day 31 rolling to day 01 of the next month.
-    expect(at("00:28 01Nov", "31", "2330")).toMatchObject({ minutes: 58, nextDay: true });
-    // The service runs in a later month than the earthquake.
-    expect(at("00:28 32Nov", "31", "2330")).toMatchObject({ minutes: 58, nextDay: true });
-    expect(at("02:56 23Nov", "23", "0000")).toMatchObject({ minutes: 176, nextDay: false });
-    // New year.
-    expect(at("00:10 01Jan", "31", "2350")).toMatchObject({ minutes: 20, nextDay: true });
-  });
-
-  it("skips arrivals it cannot read", () => {
-    const rows = portArrivals(
-      { arrival_times: { Ilo: "n/a" }, distances: {}, epicenter_info: {} },
-      { dia: "01", hhmm: "0000" },
-    );
-
-    expect(rows).toEqual([]);
+    expect(at("2026-10-24T00:28:00Z", "2026-10-23T23:30:00Z")).toMatchObject({
+      minutes: 58,
+      daysLater: 1,
+    });
+    expect(at("2026-11-01T00:28:00Z", "2026-10-31T23:00:00Z")).toMatchObject({
+      minutes: 88,
+      daysLater: 1,
+    });
+    expect(at("2027-01-01T00:10:00Z", "2026-12-31T23:50:00Z")).toMatchObject({
+      clock: "00:10",
+      daysLater: 1,
+    });
+    expect(at("2026-10-25T01:00:00Z", "2026-10-23T22:00:00Z").daysLater).toBe(2);
   });
 });
 

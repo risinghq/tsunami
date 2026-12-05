@@ -168,22 +168,14 @@ export function calculationFor(input: EarthquakeInput): Calculation {
 
 /** Arrival times at the ports for an earthquake, from a constant wave speed. */
 export function travelTimesFor(input: EarthquakeInput): TravelTimes {
-  const start = Number(input.hhmm.slice(0, 2)) * 60 + Number(input.hhmm.slice(2, 4));
+  const start = Date.parse(input.origin);
   const arrival_times: Record<string, string> = {};
   const distances: Record<string, number> = {};
   for (const [port, lat, lon] of PORTS) {
     const km = haversineKm(input.lat0, input.lon0, lat, lon);
-    const at = start + Math.round((km / WAVE_KM_PER_HOUR) * 60);
-    const day = Number(input.dia) + Math.floor(at / 1440);
-    const clock = at % 1440;
-    const hh = String(Math.floor(clock / 60)).padStart(2, "0");
-    const mm = String(clock % 60).padStart(2, "0");
-    arrival_times[port] = `${hh}:${mm} ${String(day).padStart(2, "0")}Oct`;
+    const minutes = Math.round((km / WAVE_KM_PER_HOUR) * 60);
+    arrival_times[port] = new Date(start + minutes * 60_000).toISOString().replace(".000Z", "Z");
     distances[port] = Math.round(km * 10) / 10;
   }
-  return {
-    arrival_times,
-    distances,
-    epicenter_info: { latitud: String(input.lat0), longitud: String(input.lon0) },
-  };
+  return { arrival_times, distances };
 }

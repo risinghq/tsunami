@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from rqueue import Queue
@@ -10,7 +11,9 @@ from tsdhn.domain import EarthquakeInput
 
 pytestmark = pytest.mark.integration
 
-INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, hhmm="0000", dia="23")
+INPUT = EarthquakeInput(
+    Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, origin=datetime(2026, 1, 23, tzinfo=UTC)
+)
 
 
 async def _age(queue: Queue) -> float:

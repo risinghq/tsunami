@@ -63,11 +63,23 @@ describe("compute stub", () => {
   it("estimates a source from the magnitude", async () => {
     const small = await call("/api/v1/calculations", {
       method: "POST",
-      body: JSON.stringify({ Mw: 7.2, h: 20, lat0: -12, lon0: -78, dia: "10", hhmm: "1200" }),
+      body: JSON.stringify({
+        Mw: 7.2,
+        h: 20,
+        lat0: -12,
+        lon0: -78,
+        origin: "2026-10-10T12:00:00Z",
+      }),
     });
     const large = await call("/api/v1/calculations", {
       method: "POST",
-      body: JSON.stringify({ Mw: 8.8, h: 20, lat0: -12, lon0: -78, dia: "10", hhmm: "1200" }),
+      body: JSON.stringify({
+        Mw: 8.8,
+        h: 20,
+        lat0: -12,
+        lon0: -78,
+        origin: "2026-10-10T12:00:00Z",
+      }),
     });
     const [a, b] = (await Promise.all([small.json(), large.json()])).map((body) =>
       previewSchema.parse(body),
@@ -82,8 +94,7 @@ describe("compute stub", () => {
       h: 20,
       lat0: -15,
       lon0: -76,
-      dia: "10",
-      hhmm: "1230",
+      origin: "2026-10-10T12:30:00Z",
     });
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ simulation_id, status: "queued" });
@@ -94,7 +105,7 @@ describe("compute stub", () => {
   });
 
   it("runs a simulation once when the same ID is submitted again", async () => {
-    const input = { Mw: 8.2, h: 20, lat0: -15, lon0: -76, dia: "10", hhmm: "1230" };
+    const input = { Mw: 8.2, h: 20, lat0: -15, lon0: -76, origin: "2026-10-10T12:30:00Z" };
     const { simulation_id } = await submit(input);
     const again = await call("/api/v1/jobs", {
       method: "POST",
@@ -109,7 +120,7 @@ describe("compute stub", () => {
   });
 
   it("rejects a repeated ID with different input", async () => {
-    const input = { Mw: 8.2, h: 20, lat0: -15, lon0: -76, dia: "10", hhmm: "1230" };
+    const input = { Mw: 8.2, h: 20, lat0: -15, lon0: -76, origin: "2026-10-10T12:30:00Z" };
     const { simulation_id } = await submit(input);
     const again = await call("/api/v1/jobs", {
       method: "POST",
@@ -143,8 +154,7 @@ describe("compute stub", () => {
       h: 400,
       lat0: -15,
       lon0: -76,
-      dia: "10",
-      hhmm: "1230",
+      origin: "2026-10-10T12:30:00Z",
     });
     const seen = await frames(simulation_id);
     expect(seen.at(-1)?.status).toBe("failed");
@@ -168,7 +178,7 @@ describe("compute stub", () => {
 
   it("completes a forecast submission with grids centred on its epicentre", async () => {
     const simulation_id = crypto.randomUUID();
-    const input = { Mw: 8.6, h: 20, lat0: -13.4, lon0: -77.8, dia: "10", hhmm: "1230" };
+    const input = { Mw: 8.6, h: 20, lat0: -13.4, lon0: -77.8, origin: "2026-10-10T12:30:00Z" };
     await call("/api/v1/jobs", {
       method: "POST",
       body: JSON.stringify({ simulation_id, input, model: "forecast" }),
@@ -185,12 +195,14 @@ describe("compute stub", () => {
     const forecast = await loadForecast(
       (url) => follow(url instanceof Request ? url.url : url.toString()),
       `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`,
+      seen.at(-1)?.outputs?.includes("tides") ?? false,
     );
     const { header } = forecast.height;
     expect(header.west).toBeLessThan(input.lon0);
     expect(header.east).toBeGreaterThan(input.lon0);
     expect(valueAt(forecast.height, input.lon0, input.lat0)).toBeGreaterThan(1);
     expect(forecast.stations.stations.map((station) => station.name)).toContain("Callao");
+    expect(forecast.tides?.origin).toBe(input.origin);
   });
 
   it("serves no file for an output the job does not have", async () => {

@@ -3,15 +3,17 @@
 The legacy model runs the MATLAB port and draws PDF maps with tidemap. The
 forecast runs `tsunami.scenario` on a cut of the Pacific and writes the
 maximum height, the arrival time and the station records as data a web map
-draws itself.
+draws itself, and `tides.json`, the predicted tide at each station.
 """
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 
 from tsdhn.domain import CalculationResponse, EarthquakeInput
 from tsdhn.fault_plane import RAKE
 from tsdhn.stations import load_stations
+from tsdhn.tides import load_tides, station_tides
 from tsunami.gauges import Gauge
 from tsunami.scenario import Scenario, forecast, write
 
@@ -50,7 +52,10 @@ def run_forecast(
         dip=calculation.dip,
         rake=RAKE,
     )
-    stations = [Gauge(s.name, s.lon, s.lat) for s in load_stations()]
+    stations = load_stations()
+    gauges = [Gauge(s.name, s.lon, s.lat) for s in stations]
     out_dir = work_dir / FORECAST_DIR
-    out_dir.mkdir(parents=True, exist_ok=True)
-    write(forecast(scenario, stations, bathymetry), out_dir)
+    result = forecast(scenario, gauges, bathymetry)
+    write(result, out_dir)
+    tides = station_tides(data.origin, result, stations, load_tides())
+    (out_dir / "tides.json").write_text(json.dumps(tides) + "\n")

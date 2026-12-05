@@ -27,14 +27,12 @@ interface Options {
   stepMs?: number;
 }
 
-/** The compute API's event input, with its defaults for the event time. */
 const inputSchema = z.object({
   Mw: z.number(),
   h: z.number(),
   lat0: z.number(),
   lon0: z.number(),
-  dia: z.string().default("00"),
-  hhmm: z.string().default("0000"),
+  origin: z.iso.datetime({ offset: true }),
 }) satisfies z.ZodType<EarthquakeInput>;
 
 const submissionSchema = z.object({

@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import AwareDatetime, BaseModel, field_validator
 
 # The legacy pipeline draws PDF maps. The forecast writes grids for a web map.
 type Model = Literal["legacy", "forecast"]
@@ -19,22 +20,17 @@ class EarthquakeInput(BaseModel):
     h: float
     lat0: float
     lon0: float
-    dia: str | None = "00"
-    hhmm: str | None = "0000"
+    origin: AwareDatetime
 
     @field_validator("lon0")
     @classmethod
     def convert_longitude(cls, v: float) -> float:
         return v - 360 if v > 0 else v
 
-    @field_validator("hhmm")
+    @field_validator("origin")
     @classmethod
-    def validate_time(cls, v: str) -> str:
-        if len(v) == 0 or len(v) < 4:
-            return "0000"
-        if ":" in v:
-            return v.replace(":", "")
-        return v
+    def in_utc(cls, v: datetime) -> datetime:
+        return v.astimezone(UTC)
 
 
 class CalculationResponse(BaseModel):
@@ -52,6 +48,7 @@ class CalculationResponse(BaseModel):
 
 
 class TsunamiTravelResponse(BaseModel):
-    arrival_times: dict[str, str]
+    """The first wave's arrival at each port, in UTC, and its distance in km."""
+
+    arrival_times: dict[str, AwareDatetime]
     distances: dict[str, float]
-    epicenter_info: dict[str, str]

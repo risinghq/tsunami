@@ -4,6 +4,7 @@ The fault plane, uplift and bathymetry run for real on the model directory.
 The solvers and the renderers are replaced: the golden test runs them.
 """
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from tsdhn_ttt import TravelTimes
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 ALASKA_1964 = EarthquakeInput(
-    Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, hhmm="0000", dia="23"
+    Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, origin=datetime(1964, 3, 28, tzinfo=UTC)
 )
 
 WAVES = Propagation(

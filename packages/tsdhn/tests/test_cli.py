@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -32,9 +33,8 @@ CALCULATION = CalculationResponse(
 )
 
 TRAVEL_TIMES = TsunamiTravelResponse(
-    arrival_times={"Callao": "12:36 05Aug"},
+    arrival_times={"Callao": datetime(2026, 8, 5, 12, 36, tzinfo=UTC)},
     distances={"Callao": 19.7},
-    epicenter_info={},
 )
 
 
@@ -66,7 +66,7 @@ def test_calc_command_prints_source_and_arrival_results(
     assert "Source parameters" in result.output
     assert "Rupture length (km)" in result.output
     assert "Callao" in result.output
-    assert "12:36 05Aug" in result.output
+    assert "2026-08-05 12:36 UTC" in result.output
 
 
 def test_run_command_reports_a_failed_simulation_and_keeps_the_run_path(

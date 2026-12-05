@@ -1,3 +1,4 @@
+import type { components } from "@tsdhn/api-client";
 import { z } from "zod";
 
 /**
@@ -45,31 +46,16 @@ function isRealDatetime(text: string): boolean {
 
 export type EarthquakeForm = z.infer<typeof earthquakeSchema>;
 
-export interface EarthquakeInput {
-  Mw: number;
-  h: number;
-  lat0: number;
-  lon0: number;
-  dia: string;
-  hhmm: string;
-}
+export type EarthquakeInput = components["schemas"]["EarthquakeInput"];
 
-/**
- * The compute API expects event day and time as UTC fields. The form value is
- * a zone-less `datetime-local` string that the form labels as UTC.
- */
+/** The form value is a zone-less `datetime-local` string that the form labels as UTC. */
 export function toEarthquakeInput(values: EarthquakeForm): EarthquakeInput {
-  const when = new Date(`${values.datetime.slice(0, 16)}:00Z`);
-  const dia = String(when.getUTCDate()).padStart(2, "0");
-  const hhmm =
-    String(when.getUTCHours()).padStart(2, "0") + String(when.getUTCMinutes()).padStart(2, "0");
   return {
     Mw: values.magnitude,
     h: values.depth,
     lat0: values.latitude,
     lon0: values.longitude,
-    dia,
-    hhmm,
+    origin: `${values.datetime.slice(0, 16)}:00Z`,
   };
 }
 
@@ -84,35 +70,13 @@ export function defaultEarthquake(now = new Date()): EarthquakeForm {
   };
 }
 
-/**
- * The form for repeating a stored source with the same event. The input keeps
- * only day and time, so the month is the latest one, up to `createdAt`, in
- * which that day exists. A stored day or time that is not real falls back to
- * `createdAt` itself.
- */
-export function earthquakeFromInput(input: EarthquakeInput, createdAt: Date): EarthquakeForm {
+/** The form for repeating a stored source with the same event. */
+export function earthquakeFromInput(input: EarthquakeInput): EarthquakeForm {
   return {
     magnitude: input.Mw,
     depth: input.h,
     latitude: input.lat0,
     longitude: input.lon0,
-    datetime: eventTime(input, createdAt).toISOString().slice(0, 16),
+    datetime: new Date(input.origin).toISOString().slice(0, 16),
   };
-}
-
-function eventTime({ dia, hhmm }: EarthquakeInput, createdAt: Date): Date {
-  const day = Number(dia);
-  const hour = Number(hhmm.slice(0, 2));
-  const minute = Number(hhmm.slice(2, 4));
-  if (!/^\d{4}$/u.test(hhmm) || !(day >= 1 && day <= 31) || hour > 23 || minute > 59) {
-    return createdAt;
-  }
-  // Within a year, every day number exists in some month.
-  for (let back = 0; back < 12; back++) {
-    const candidate = new Date(
-      Date.UTC(createdAt.getUTCFullYear(), createdAt.getUTCMonth() - back, day, hour, minute),
-    );
-    if (candidate.getUTCDate() === day && candidate <= createdAt) return candidate;
-  }
-  return createdAt;
 }

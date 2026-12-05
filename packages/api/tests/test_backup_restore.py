@@ -13,6 +13,7 @@ import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import asyncpg
@@ -53,7 +54,8 @@ require_docker()
 # Appears only in a job's stored output, so it shows up in the backup bucket
 # only if the backup leaks plaintext.
 MARKER = "plaintext-marker-" + uuid.uuid4().hex
-INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, hhmm="0000", dia="23")
+ORIGIN = datetime(2026, 1, 23, tzinfo=UTC)
+INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, origin=ORIGIN)
 
 
 @pytest.fixture(scope="module")
@@ -109,9 +111,8 @@ def _simulation_result(directory: Path) -> SimulationResult:
             rectangle_corners=[],
         ),
         travel_times=TsunamiTravelResponse(
-            arrival_times={"PORT": "01:00"},
+            arrival_times={"PORT": ORIGIN + timedelta(hours=1)},
             distances={"PORT": 100.0},
-            epicenter_info={"lat": "0.0"},
         ),
         runtime=RuntimeContext(model_dir=directory, model_version="test"),
         outputs=SimulationOutputs(
@@ -328,7 +329,7 @@ async def test_a_restored_job_is_readable_through_the_api(
 
     assert job["status"] == "completed"
     assert job["outputs"] == ["calculation"]
-    assert job["travel_times"]["arrival_times"] == {"PORT": "01:00"}
+    assert job["travel_times"]["arrival_times"] == {"PORT": "2026-01-23T01:00:00Z"}
     assert [output["name"] for output in outputs["outputs"]] == ["calculation"]
     assert fetched.status_code == 200
     assert fetched.headers["content-type"] == "application/json"

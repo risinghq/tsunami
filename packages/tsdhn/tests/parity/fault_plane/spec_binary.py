@@ -6,6 +6,7 @@ only the geometry intermediates that share the same convention.
 """
 
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,8 +34,7 @@ CASES = [
             "h": 12.0,
             "lat0": 56.0,
             "lon0": -156.0,
-            "hhmm": "0000",
-            "dia": "23",
+            "origin": "1964-03-28T03:36:00Z",
         },
     ),
 ]
@@ -44,7 +44,7 @@ def _write_hypo_dat(working_dir: Path, params: Mapping[str, Any]) -> None:
     (working_dir / "hypo.dat").write_text(
         "\n".join(
             [
-                str(params["hhmm"]),
+                f"{datetime.fromisoformat(str(params['origin'])):%H%M}",
                 f"{params['lon0']:.2f}",
                 f"{params['lat0']:.2f}",
                 f"{params['h']:.0f}",

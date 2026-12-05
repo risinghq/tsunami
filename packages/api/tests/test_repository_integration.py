@@ -20,7 +20,8 @@ from tsdhn.runtime import RuntimeContext
 
 pytestmark = pytest.mark.integration
 
-INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, hhmm="0000", dia="23")
+ORIGIN = datetime(2026, 1, 23, tzinfo=UTC)
+INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, origin=ORIGIN)
 
 
 async def _create_job(*, data: EarthquakeInput = INPUT) -> tuple[str, uuid.UUID]:
@@ -411,9 +412,8 @@ def _result(tmp_path: Path, output_path: Path) -> SimulationResult:
         rectangle_corners=[],
     )
     travel_times = TsunamiTravelResponse(
-        arrival_times={"PORT": "01:00"},
+        arrival_times={"PORT": ORIGIN + timedelta(hours=1)},
         distances={"PORT": 100.0},
-        epicenter_info={"lat": "0.0"},
     )
     return SimulationResult(
         calculation=calculation,

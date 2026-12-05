@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +19,12 @@ from tsdhn.engine import (
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.legacy import STAGES
 from tsdhn.runtime import RuntimeContext
+from tsdhn.tides import load_tides
 from tsunami.scenario import NODATA
+from tsunami.tide import predict
 
-INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-10.0, lon0=280.0, hhmm="0000", dia="00")
+ORIGIN = datetime(2026, 1, 1, tzinfo=UTC)
+INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-10.0, lon0=280.0, origin=ORIGIN)
 
 CALCULATION = CalculationResponse(
     length=1.0,
@@ -37,9 +41,8 @@ CALCULATION = CalculationResponse(
 )
 
 TRAVEL_TIMES = TsunamiTravelResponse(
-    arrival_times={"PORT": "01:00"},
+    arrival_times={"PORT": ORIGIN + timedelta(hours=1)},
     distances={"PORT": 100.0},
-    epicenter_info={"lat": "0.0"},
 )
 
 
@@ -169,7 +172,7 @@ def test_write_simulation_outputs_always_includes_json_and_csv(tmp_path: Path) -
     }
     assert (tmp_path / "travel_times.csv").read_text().splitlines()[
         1
-    ] == "PORT,01:00,100.0"
+    ] == "PORT,2026-01-01T01:00:00Z,100.0"
 
 
 def test_write_simulation_outputs_includes_render_outputs_only_when_present(
@@ -224,7 +227,7 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
         {"step": "forecast", "step_index": 1, "total_steps": 1},
     ) in events
     names = set(result.outputs.by_name())
-    assert {"max_height_grid", "arrival_time_grid", "station_records"} <= names
+    assert {"max_height_grid", "arrival_time_grid", "station_records", "tides"} <= names
     assert "max_height_map" not in names
     header = json.loads((work_dir / "forecast" / "zmax.json").read_text())
     stations = json.loads((work_dir / "forecast" / "stations.json").read_text())
@@ -233,6 +236,33 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
     assert stations["skipped"] == []
     # An Mw 8 thrust under 4 km of water lifts the sea by most of a metre.
     assert 0.1 < header["scale"] * (NODATA - 1) < 5.0
+
+    tides = json.loads((work_dir / "forecast" / "tides.json").read_text())
+    assert tides["origin"] == "2026-01-01T00:00:00Z"
+    constants = load_tides()
+    origin = np.datetime64("2026-01-01T00:00:00", "ms")
+    instants = origin + np.rint(np.array(stations["time"]) * 1000).astype(
+        "timedelta64[ms]"
+    )
+    reached = 0
+    for record, tide in zip(stations["stations"], tides["stations"], strict=True):
+        assert tide["name"] == record["name"]
+        gauge = constants[tide["gauge"]]
+        assert tide["mhw"] == round(gauge.mhw, 3)
+        assert tide["series"] == pytest.approx(
+            predict(gauge.constants, instants), abs=1e-3
+        )
+        total = np.array(tide["series"]) + np.array(record["series"])
+        assert tide["highest"] == pytest.approx(total.max(), abs=2e-3)
+        if record["arrival"] is None:
+            assert tide["arrival"] is None
+            continue
+        reached += 1
+        at = origin + np.timedelta64(round(record["arrival"] * 1000), "ms")
+        assert tide["arrival"] == pytest.approx(
+            predict(gauge.constants, np.array([at]))[0], abs=1e-3
+        )
+    assert reached > 0
 
 
 def test_a_forecast_without_its_bathymetry_names_the_missing_file(

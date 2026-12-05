@@ -13,14 +13,15 @@ installation and a first run.
 | `tsdhn doctor`         | Report whether the model data resolves           |
 | `tsdhn calc`           | Preview source parameters and port arrival times |
 | `tsdhn run`            | Run the complete pipeline                        |
+| `tsdhn tides fit`      | Fit the tide constants of every station's gauge  |
 
 `calc` and `run` take `--mw` (default 9.0), `--lat` (-20.5), `--lon` (-70.5),
-`--depth` in km (12.0), `--time` as HHMM UTC (0000) and `--day` of the month
-(23). Use `--model-version` to select an installed dataset and `--model-dir` to
-use a specific directory. `run` also takes `--work-dir` to choose the run
-directory and `--model`: `forecast` (the default) writes the grids and gauge
-series, and `legacy` runs the DHN pipeline and its PDF reports. Run
-`uv run tsdhn run --help` for every option.
+`--depth` in km (12.0) and `--origin`, the origin time in ISO 8601 (UTC unless
+it names an offset; now when omitted). Use `--model-version` to select an
+installed dataset and `--model-dir` to use a specific directory. `run` also
+takes `--work-dir` to choose the run directory and `--model`: `forecast` (the
+default) writes the grids and gauge series, and `legacy` runs the DHN pipeline
+and its PDF reports. Run `uv run tsdhn run --help` for every option.
 
 ## Model files
 
@@ -40,6 +41,15 @@ from `tsdhn-ttt`. Each map leaves its spec (`*.map.json`) and grids beside the
 PDF, so `tidemap render` can redraw it as SVG or PNG.
 [Parity](../../docs/parity.md) covers the Fortran programs used for comparison.
 
+## Tides
+
+`tsdhn/data/tides.json` holds the tide constants of each station's IOC gauge.
+`tsdhn tides fit --start YYYY-MM-DD` downloads `--days` of record (365 by
+default) into `--cache`, fits each gauge and rewrites the file. Run it again
+when a gauge is added to `tsdhn/data/stations.yml` or a year of new record is
+available. [Science](../../docs/science.md#tide-at-the-stations) describes the
+fit.
+
 ## Outputs
 
 | File                 | Meaning                                        |
@@ -56,8 +66,8 @@ PDF, so `tidemap render` can redraw it as SVG or PNG.
 | `mareograma.svg`     | Selected station series after report scaling   |
 
 The run collects `maxola.pdf`, `ttt.pdf` and `mareograma.svg` only when the
-report stages produced them. A run of the forecast model writes grids and
-station records under `forecast/` instead
+report stages produced them. A run of the forecast model writes grids, station
+records and the tide at the stations under `forecast/` instead
 ([Pipeline](../../docs/pipeline.md#forecast-model)).
 
 [Pipeline](../../docs/pipeline.md) describes the raw solver files and the report

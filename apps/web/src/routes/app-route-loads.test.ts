@@ -64,7 +64,7 @@ const PAST = {
   id: "sim-1",
   createdAt: new Date("2026-10-09T10:00:00Z"),
   status: "running",
-  params: { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
+  params: { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
   calculation: { tsunami_warning: "alerta de tsunami" },
   step: "propagation",
   stepIndex: 3,

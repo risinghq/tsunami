@@ -201,15 +201,10 @@ export interface components {
             /** Lon0 */
             lon0: number;
             /**
-             * Dia
-             * @default 00
+             * Origin
+             * Format: date-time
              */
-            dia: string | null;
-            /**
-             * Hhmm
-             * @default 0000
-             */
-            hhmm: string | null;
+            origin: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -296,7 +291,10 @@ export interface components {
             /** Content Type */
             content_type: string;
         };
-        /** TsunamiTravelResponse */
+        /**
+         * TsunamiTravelResponse
+         * @description The first wave's arrival at each port, in UTC, and its distance in km.
+         */
         TsunamiTravelResponse: {
             /** Arrival Times */
             arrival_times: {
@@ -305,10 +303,6 @@ export interface components {
             /** Distances */
             distances: {
                 [key: string]: number;
-            };
-            /** Epicenter Info */
-            epicenter_info: {
-                [key: string]: string;
             };
         };
         /** ValidationError */

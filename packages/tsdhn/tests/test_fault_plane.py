@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,7 @@ ALASKA_1964 = Hypocentre(lon=-156.0, lat=56.0, depth_km=12.0, mw=9.0)
 
 def test_the_hypocentre_keeps_the_decimals_hypo_dat_held() -> None:
     data = EarthquakeInput(
-        Mw=8.06, h=12.6, lat0=-12.345, lon0=-77.126, hhmm="0000", dia="01"
+        Mw=8.06, h=12.6, lat0=-12.345, lon0=-77.126, origin=datetime.now(UTC)
     )
 
     assert Hypocentre.of(data) == Hypocentre(

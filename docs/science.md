@@ -6,14 +6,13 @@ compatibility rules. [Parity](parity.md) lists those programs.
 
 ## Inputs and source model
 
-| Field  | Meaning                       | Unit or format                   |
-| ------ | ----------------------------- | -------------------------------- |
-| `Mw`   | Moment magnitude              | Dimensionless                    |
-| `h`    | Hypocentral depth             | km                               |
-| `lat0` | Epicenter latitude            | Decimal degrees, north positive  |
-| `lon0` | Epicenter longitude           | Decimal degrees, east positive   |
-| `hhmm` | Origin time                   | Four digits, UTC hour and minute |
-| `dia`  | Day used in arrival-time text | Two characters                   |
+| Field    | Meaning             | Unit or format                  |
+| -------- | ------------------- | ------------------------------- |
+| `Mw`     | Moment magnitude    | Dimensionless                   |
+| `h`      | Hypocentral depth   | km                              |
+| `lat0`   | Epicenter latitude  | Decimal degrees, north positive |
+| `lon0`   | Epicenter longitude | Decimal degrees, east positive  |
+| `origin` | Origin time         | ISO 8601 instant in UTC         |
 
 The simulation uses one rectangular fault. Strike and dip come from the nearest
 `mecfoc.dat` record. Rake is 90 degrees in the fault-plane stage.
@@ -171,3 +170,33 @@ factors before it plots the gauge records. The factors are listed in
 `packages/tsdhn/tsdhn/render/mareogram.py`; their origin is not recorded.
 Neither transformation changes the solver values in `zfolder/green.dat` or
 `zfolder/zmax_a.grd`.
+
+## Tide at the stations
+
+The forecast model starts from a sea at rest, so its station records hold the
+wave alone, in metres about mean sea level. The tide comes from harmonic
+constants and is added to the wave.
+
+`tsdhn tides fit` fits each station's IOC gauge with a mean, a linear trend and
+each of M2, K1, S2, O1, N2, P1, K2, Q1 and M4 that the record separates by the
+Rayleigh criterion: one cycle of difference over the record. The constituents
+carry the nodal corrections f and u. Readings more than five robust standard
+deviations from the fit are spikes or filled gaps, and the fit is redone without
+them. A gauge with a radar and a pressure sensor keeps the one whose predicted
+tide varies most against the scatter about its fit, which rejects a sensor that
+reports a flat line or drifts. `tsdhn/data/tides.json` stores the constants with
+the RMS of each fit, 6 to 21 cm on the current gauges; that scatter is surge and
+noise the constants do not hold.
+
+The `tides` output gives each station:
+
+| Field     | Meaning                                                         |
+| --------- | --------------------------------------------------------------- |
+| `series`  | Predicted tide at the instants of the station record            |
+| `arrival` | Predicted tide at the wave's arrival, `null` where none arrived |
+| `highest` | Highest sum of the predicted tide and the wave                  |
+| `mhw`     | Mean high water: the mean of the high waters over 18.61 years   |
+
+The predicted tide answers for the event at its origin time. Mean high water is
+the planning basis, a wave that arrives at an average high tide. The web app
+shows either one.

@@ -1,9 +1,10 @@
 import logging
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+import numpy as np
 import typer
 from rich.console import Console
 from rich.logging import RichHandler
@@ -16,6 +17,8 @@ from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import EarthquakeInput, Model
 from tsdhn.engine import run_simulation
 from tsdhn.runtime import RuntimeContext
+from tsdhn.stations import load_stations
+from tsdhn.tides import TIDES_PATH, fit_gauge, write_tides
 
 app = typer.Typer(
     add_completion=False,
@@ -23,17 +26,25 @@ app = typer.Typer(
 )
 assets_app = typer.Typer(add_completion=False, help="Manage versioned model datasets.")
 app.add_typer(assets_app, name="assets")
+tides_app = typer.Typer(add_completion=False, help="Fit the tide at the stations.")
+app.add_typer(tides_app, name="tides")
 console = Console()
 
 DEFAULT_LOG_LEVEL = "INFO"
+IOC_CACHE = Path.home() / "data" / "tides"
 _LOG_HANDLER = RichHandler(console=console, show_path=False)
 
 MwOpt = Annotated[float, typer.Option("--mw", help="Magnitude (Mw).")]
 DepthOpt = Annotated[float, typer.Option("--depth", "-h", help="Depth in km.")]
 LatOpt = Annotated[float, typer.Option("--lat", help="Epicenter latitude.")]
 LonOpt = Annotated[float, typer.Option("--lon", help="Epicenter longitude.")]
-TimeOpt = Annotated[str, typer.Option("--time", help="Origin time as HHMM UTC.")]
-DayOpt = Annotated[str, typer.Option("--day", help="Origin day of month.")]
+OriginOpt = Annotated[
+    str | None,
+    typer.Option(
+        "--origin",
+        help="Origin time in ISO 8601, UTC unless it names an offset. Defaults to now.",
+    ),
+]
 ModelDirOpt = Annotated[
     Path | None,
     typer.Option("--model-dir", help="Explicit model dataset directory."),
@@ -86,10 +97,12 @@ def _build_input(
     depth: float,
     lat: float,
     lon: float,
-    hhmm: str,
-    dia: str,
+    origin: str | None,
 ) -> EarthquakeInput:
-    return EarthquakeInput(Mw=mw, h=depth, lat0=lat, lon0=lon, hhmm=hhmm, dia=dia)
+    when = datetime.now(UTC) if origin is None else datetime.fromisoformat(origin)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return EarthquakeInput(Mw=mw, h=depth, lat0=lat, lon0=lon, origin=when)
 
 
 def _calculation_table(calc: dict[str, object]) -> Table:
@@ -142,6 +155,34 @@ def assets_install(
     console.print(f"Installed model {dataset.version}: [bold]{dataset.path}[/bold]")
 
 
+@tides_app.command("fit")
+def tides_fit(
+    start: Annotated[
+        str, typer.Option("--start", help="First day of the record, YYYY-MM-DD.")
+    ],
+    days: Annotated[int, typer.Option("--days", help="Days of record to fit.")] = 365,
+    cache: Annotated[
+        Path, typer.Option("--cache", help="Folder for the downloaded IOC records.")
+    ] = IOC_CACHE,
+    out: Annotated[
+        Path, typer.Option("--out", help="Constants file to write.")
+    ] = TIDES_PATH,
+) -> None:
+    """Fit every station gauge's tide and write the constants."""
+    first = np.datetime64(start, "D")
+    end = first + np.timedelta64(days, "D")
+    cache.mkdir(parents=True, exist_ok=True)
+    tides = {}
+    for code in dict.fromkeys(s.gauge for s in load_stations()):
+        tides[code] = fit_gauge(code, first, end, cache)
+        console.print(
+            f"{code}: {tides[code].sensor} rms {tides[code].rms:.3f} m, "
+            f"mhw {tides[code].mhw:.3f} m"
+        )
+    write_tides(out, tides)
+    console.print(f"Wrote [bold]{out}[/bold]")
+
+
 @app.command()
 def doctor(
     model_dir: ModelDirOpt = None, model_version: ModelVersionOpt = None
@@ -166,12 +207,11 @@ def calc(
     depth: DepthOpt = 12.0,
     lat: LatOpt = -20.5,
     lon: LonOpt = -70.5,
-    time: TimeOpt = "0000",
-    day: DayOpt = "23",
+    origin: OriginOpt = None,
     model_dir: ModelDirOpt = None,
     model_version: ModelVersionOpt = None,
 ) -> None:
-    data = _build_input(mw, depth, lat, lon, time, day)
+    data = _build_input(mw, depth, lat, lon, origin)
     runtime = RuntimeContext.resolve(
         model_dir=model_dir,
         model_version=model_version,
@@ -188,7 +228,9 @@ def calc(
     arrivals.add_column("Distance (km)", justify="right")
     distances = travel.distances
     for port, eta in travel.arrival_times.items():
-        arrivals.add_row(port, eta, f"{distances.get(port, 0.0):.1f}")
+        arrivals.add_row(
+            port, f"{eta:%Y-%m-%d %H:%M} UTC", f"{distances.get(port, 0.0):.1f}"
+        )
     console.print(arrivals)
 
 
@@ -198,8 +240,7 @@ def run(
     depth: DepthOpt = 12.0,
     lat: LatOpt = -20.5,
     lon: LonOpt = -70.5,
-    time: TimeOpt = "0000",
-    day: DayOpt = "23",
+    origin: OriginOpt = None,
     work_dir: Annotated[
         Path | None,
         typer.Option("--work-dir", help="Run directory. Defaults to jobs/<timestamp>."),
@@ -208,13 +249,14 @@ def run(
     model_version: ModelVersionOpt = None,
     model: ModelOpt = "forecast",
 ) -> None:
-    data = _build_input(mw, depth, lat, lon, time, day)
+    data = _build_input(mw, depth, lat, lon, origin)
     if work_dir is None:
         work_dir = Path("jobs") / datetime.now().strftime("%Y%m%d-%H%M%S")
 
     console.print(
         Panel.fit(
-            f"Mw={mw}  h={depth} km  lat={lat}  lon={lon}  {time} UTC day {day}\n"
+            f"Mw={mw}  h={depth} km  lat={lat}  lon={lon}  "
+            f"origin {data.origin:%Y-%m-%d %H:%M} UTC\n"
             f"Run directory: [bold]{work_dir}[/bold]",
             title="TSDHN simulation",
         )

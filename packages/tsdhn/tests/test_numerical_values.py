@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ def calculator() -> TsunamiCalculator:
 @pytest.fixture(scope="module")
 def input_data() -> EarthquakeInput:
     return EarthquakeInput(
-        Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, hhmm="0000", dia="23"
+        Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, origin=datetime(1964, 3, 28, tzinfo=UTC)
     )
 
 
@@ -103,12 +104,14 @@ def test_load_stations_reads_the_shared_station_list() -> None:
 def test_tsunami_travel_times_are_keyed_by_port_name(
     calculator: TsunamiCalculator,
 ) -> None:
+    origin = datetime(2026, 8, 5, 12, 34, tzinfo=UTC)
     travel = calculator.calculate_tsunami_travel_times(
-        EarthquakeInput(Mw=8.8, h=20, lat0=-12.0, lon0=-77.0, hhmm="1234", dia="05")
+        EarthquakeInput(Mw=8.8, h=20, lat0=-12.0, lon0=-77.0, origin=origin)
     )
 
     assert "Callao" in travel.arrival_times
-    assert travel.arrival_times["Callao"].startswith("12:36 05")
+    delay = travel.arrival_times["Callao"] - origin
+    assert timedelta(minutes=1) < delay < timedelta(minutes=3)
     assert travel.distances["Callao"] == pytest.approx(19.6797, rel=1e-4)
     assert not any(name.startswith("-") for name in travel.arrival_times)
 
@@ -116,7 +119,7 @@ def test_tsunami_travel_times_are_keyed_by_port_name(
 def test_travel_time_uses_standard_gravity(
     calculator: TsunamiCalculator, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    args = (-77.0, -12.0, -77.1667, -12.06888, 0.0)
+    args = (-77.0, -12.0, -77.1667, -12.06888)
     _, standard_time = calculator._calculate_travel_time(*args)
 
     monkeypatch.setattr("tsdhn.calculator.STANDARD_GRAVITY_M_PER_S2", 1.0)

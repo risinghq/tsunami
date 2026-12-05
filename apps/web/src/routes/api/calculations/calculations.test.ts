@@ -48,7 +48,7 @@ describe("estimate endpoint", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.post).toHaveBeenCalledWith("/api/v1/calculations", {
-      body: { Mw: 8.1, h: 20, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "1430" },
+      body: { Mw: 8.1, h: 20, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T14:30:00Z" },
     });
   });
 

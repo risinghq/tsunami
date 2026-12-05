@@ -34,6 +34,16 @@ export function formatWhen(date: Date, now = new Date()): string {
   return "ahora";
 }
 
+/** "23 oct 2026, 14:30", read in UTC. */
+export function formatInstant(date: Date): string {
+  return new Intl.DateTimeFormat("es-PE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+    hourCycle: "h23",
+  }).format(date);
+}
+
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("es-PE", {
     dateStyle: "medium",

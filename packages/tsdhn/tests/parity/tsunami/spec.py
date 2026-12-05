@@ -15,7 +15,6 @@ from typing import Any
 import numpy as np
 
 from tsdhn.deform import uplift
-from tsdhn.domain import EarthquakeInput
 from tsdhn.fault_plane import FaultPlane, Hypocentre, fault_plane
 from tsdhn.tsunami import propagate
 from tsdhn_parity import (
@@ -38,8 +37,6 @@ CASES = [
             "h": 12.0,
             "lat0": 56.0,
             "lon0": -156.0,
-            "hhmm": "0000",
-            "dia": "23",
         },
     ),
 ]
@@ -59,11 +56,10 @@ def _read_checkpoint(path: Path) -> np.ndarray:
 
 @cache
 def _source(
-    Mw: float, h: float, lat0: float, lon0: float, hhmm: str, dia: str
+    Mw: float, h: float, lat0: float, lon0: float
 ) -> tuple[FaultPlane, np.ndarray]:
     """Build each case's fault plane and uplift once for both adapters."""
-    data = EarthquakeInput(Mw=Mw, h=h, lat0=lat0, lon0=lon0, hhmm=hhmm, dia=dia)
-    plane = fault_plane(Hypocentre.of(data), MODEL_DIR)
+    plane = fault_plane(Hypocentre(lon=lon0, lat=lat0, depth_km=h, mw=Mw), MODEL_DIR)
     return plane, uplift(plane)
 
 

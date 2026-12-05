@@ -525,29 +525,10 @@
             "type": "number",
             "title": "Lon0"
           },
-          "dia": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dia",
-            "default": "00"
-          },
-          "hhmm": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hhmm",
-            "default": "0000"
+          "origin": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Origin"
           }
         },
         "type": "object",
@@ -555,7 +536,8 @@
           "Mw",
           "h",
           "lat0",
-          "lon0"
+          "lon0",
+          "origin"
         ],
         "title": "EarthquakeInput"
       },
@@ -852,7 +834,8 @@
         "properties": {
           "arrival_times": {
             "additionalProperties": {
-              "type": "string"
+              "type": "string",
+              "format": "date-time"
             },
             "type": "object",
             "title": "Arrival Times"
@@ -863,22 +846,15 @@
             },
             "type": "object",
             "title": "Distances"
-          },
-          "epicenter_info": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Epicenter Info"
           }
         },
         "type": "object",
         "required": [
           "arrival_times",
-          "distances",
-          "epicenter_info"
+          "distances"
         ],
-        "title": "TsunamiTravelResponse"
+        "title": "TsunamiTravelResponse",
+        "description": "The first wave's arrival at each port, in UTC, and its distance in km."
       },
       "ValidationError": {
         "properties": {

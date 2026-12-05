@@ -7,7 +7,7 @@ import type { SimulationDetails } from "./simulation-details";
 const SIM: SimulationDetails = {
   id: "sim-1",
   userId: "user-1",
-  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
+  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
   model: "legacy",
   createdAt: new Date(),
   submissionError: null,

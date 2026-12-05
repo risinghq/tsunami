@@ -9,7 +9,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
   return {
     id: "sim-1",
     userId: "user-1",
-    params: { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, dia: "09", hhmm: "2105" },
+    params: { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, origin: "2026-10-09T21:05:00Z" },
     model: "legacy",
     createdAt: new Date("2026-10-09T21:05:00Z"),
     submissionError: null,
@@ -19,7 +19,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
     stepIndex: null,
     totalSteps: null,
     calculation: null,
-    travelTimes: { arrival_times: { Arica: "00:19 10Oct" }, distances: {}, epicenter_info: {} },
+    travelTimes: { arrival_times: { Arica: "2026-10-10T00:19:00Z" }, distances: {} },
     error: null,
     outputs: [],
     startedAt: null,
@@ -31,7 +31,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
 
 describe("simulation summary", () => {
   it("keeps the verdict and drops the travel-time tables", () => {
-    const params = { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, dia: "09", hhmm: "2105" };
+    const params = { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, origin: "2026-10-09T21:05:00Z" };
     const calculation = { ...calculationFor(params), tsunami_warning: "Genera un Tsunami pequeno" };
     const summary = summarize(sim({ calculation }));
 

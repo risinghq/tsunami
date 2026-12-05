@@ -16,9 +16,8 @@ export const calculationSchema = z.object({
 }) satisfies z.ZodType<Calculation>;
 
 export const travelTimesSchema = z.object({
-  arrival_times: z.record(z.string(), z.string()),
+  arrival_times: z.record(z.string(), z.iso.datetime({ offset: true })),
   distances: z.record(z.string(), z.number()),
-  epicenter_info: z.record(z.string(), z.string()),
 }) satisfies z.ZodType<TravelTimes>;
 
 export const previewSchema = z.object({
