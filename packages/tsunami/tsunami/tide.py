@@ -19,7 +19,6 @@ from tsunami.source.geo import Array
 
 __all__ = [
     "CONSTITUENTS",
-    "Constants",
     "Constituent",
     "Fit",
     "fit",
@@ -59,6 +58,27 @@ _P1 = (282.93735, 1.71946)
 # Degrees per Julian century of the mean lunar time: one solar day turns the
 # mean sun's hour angle by 360 degrees.
 _TAU_RATE = 360.0 * 36525.0 + _H[1] - _S[1]
+
+# Nodal series of Pugh (1987, table 4.3) and Schureman (1958): f is the sum of
+# a_k cos(kN) and u, in degrees, the sum of b_k sin(kN), for k from 0.
+_NODAL_SERIES: dict[str, tuple[tuple[float, ...], tuple[float, ...]]] = {
+    "M2": ((1.0004, -0.0373, 0.0002), (0.0, -2.14)),
+    "K1": ((1.0060, 0.1150, -0.0088, 0.0006), (0.0, -8.86, 0.68, -0.07)),
+    "O1": ((1.0089, 0.1871, -0.0147, 0.0014), (0.0, 10.80, -1.34, 0.19)),
+    "K2": ((1.0241, 0.2863, 0.0083, -0.0015), (0.0, -17.74, 0.68, -0.04)),
+}
+
+# The series each constituent drifts by and the power it takes: N2 drifts as
+# M2, Q1 as O1, and M4 as M2 squared. S2 and P1 are solar and do not drift.
+_NODAL: dict[str, tuple[str, int]] = {
+    "M2": ("M2", 1),
+    "N2": ("M2", 1),
+    "M4": ("M2", 2),
+    "K1": ("K1", 1),
+    "O1": ("O1", 1),
+    "Q1": ("O1", 1),
+    "K2": ("K2", 1),
+}
 
 
 @dataclass(frozen=True)
@@ -103,49 +123,15 @@ def _arguments(time: Instants) -> tuple[Array, ...]:
 
 
 def _nodal(name: str, node: Array) -> tuple[Array, Array]:
-    """Return f and u in degrees for a constituent at the node's longitude N.
-
-    The series are those of Pugh (1987, table 4.3) and Schureman (1958). S2
-    and P1 are solar and do not drift; N2 drifts as M2 and Q1 as O1.
-    """
+    """Return f and u in degrees for a constituent at the node's longitude N."""
     n = np.radians(node)
-    match name:
-        case "M2" | "N2":
-            return 1.0004 - 0.0373 * np.cos(n) + 0.0002 * np.cos(2 * n), -2.14 * np.sin(
-                n
-            )
-        case "M4":
-            f, u = _nodal("M2", node)
-            return f**2, 2 * u
-        case "K1":
-            f = (
-                1.0060
-                + 0.1150 * np.cos(n)
-                - 0.0088 * np.cos(2 * n)
-                + 0.0006 * np.cos(3 * n)
-            )
-            u = -8.86 * np.sin(n) + 0.68 * np.sin(2 * n) - 0.07 * np.sin(3 * n)
-            return f, u
-        case "O1" | "Q1":
-            f = (
-                1.0089
-                + 0.1871 * np.cos(n)
-                - 0.0147 * np.cos(2 * n)
-                + 0.0014 * np.cos(3 * n)
-            )
-            u = 10.80 * np.sin(n) - 1.34 * np.sin(2 * n) + 0.19 * np.sin(3 * n)
-            return f, u
-        case "K2":
-            f = (
-                1.0241
-                + 0.2863 * np.cos(n)
-                + 0.0083 * np.cos(2 * n)
-                - 0.0015 * np.cos(3 * n)
-            )
-            u = -17.74 * np.sin(n) + 0.68 * np.sin(2 * n) - 0.04 * np.sin(3 * n)
-            return f, u
-        case _:
-            return np.ones_like(n), np.zeros_like(n)
+    if name not in _NODAL:
+        return np.ones_like(n), np.zeros_like(n)
+    series, power = _NODAL[name]
+    f_terms, u_terms = _NODAL_SERIES[series]
+    f = np.cos(np.multiply.outer(n, np.arange(len(f_terms)))) @ np.array(f_terms)
+    u = np.sin(np.multiply.outer(n, np.arange(len(u_terms)))) @ np.array(u_terms)
+    return f**power, power * u
 
 
 def _basis(time: Instants, names: Sequence[str]) -> Array:

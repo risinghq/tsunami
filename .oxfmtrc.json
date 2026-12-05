@@ -6,7 +6,8 @@
     "**/*.toml",
     "model/**",
     "libs/api-client/src/generated/**",
-    "libs/api-client/openapi.json"
+    "libs/api-client/openapi.json",
+    "packages/tsdhn/tsdhn/data/tides.json"
   ],
   "overrides": [
     {
