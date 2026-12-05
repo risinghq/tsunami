@@ -19,7 +19,7 @@ from tsunami.stochastic import karhunen_loeve
 class Peaks:
     """The highest sea surface each scenario raises at each gauge.
 
-    uniform and its time have shape (scenarios, gauges); stochastic has
+    uniform and its time have shape (scenarios, gauges). stochastic has
     shape (scenarios, realizations, gauges), one Karhunen-Loève slip per
     realization with the uniform slip's moment.
     """

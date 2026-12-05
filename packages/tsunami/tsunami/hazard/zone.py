@@ -7,7 +7,7 @@ Disaster Res., 20(6), 922-935. doi:10.20965/jdr.2025.p0922
 
 The zone runs 640 km along the trench between the Nazca Ridge and the
 Mendaña Fracture Zone and 200 km down dip, in eight sections of 80 km
-numbered from the south. A rupture covers whole neighbouring sections; its
+numbered from the south. A rupture covers whole neighbouring sections. Its
 width and uniform slip come from its length (their Table 2), and it slides
 down dip in 10 km steps.
 """

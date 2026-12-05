@@ -10,7 +10,7 @@ class Subfault:
 
     Lengths are in metres and angles in degrees. `lon`, `lat` and `depth`
     place the centre of the rectangle. Strike is clockwise from north with the
-    fault dipping to its right; rake is measured in the fault plane from the
+    fault dipping to its right. Rake is measured in the fault plane from the
     strike direction, 90 for a pure thrust. `opening` is tensile slip.
     `rupture_time` is seconds after the origin, when the source gives one.
     """

@@ -1,7 +1,7 @@
 """Draw report maps with the tidemap binary from the `tidemap` wheel.
 
 tidemap reads a JSON spec and grids stored as 16-bit values beside a JSON
-header; see https://github.com/risinghq/tidemap for the spec.
+header. https://github.com/risinghq/tidemap documents the spec.
 """
 
 import json

@@ -46,8 +46,8 @@ COMPUTE_DATABASE_URL = os.environ.get(
     "COMPUTE_DATABASE_URL",
     f"postgresql://tsdhn:tsdhn@localhost:{local_pg_port}/tsdhn",
 )
-# A passwordless endpoint for runtime processes. It keeps the schema-owner URL
-# out of long-running containers while preserving its DSN authority details.
+# A passwordless DSN for runtime processes, so the schema-owner URL stays out
+# of long-running containers.
 COMPUTE_RUNTIME_DATABASE_URL = os.environ.get("COMPUTE_RUNTIME_DATABASE_URL", "")
 
 COMPUTE_QUEUE = os.environ.get("COMPUTE_QUEUE", "simulations")
@@ -139,10 +139,8 @@ def role_database_url(role: str, password: str) -> str:
         )
     parts = urlsplit(COMPUTE_RUNTIME_DATABASE_URL or COMPUTE_DATABASE_URL)
     credentials = f"{quote(role, safe='')}:{quote(password, safe='')}"
-    # Preserve the authority verbatim. asyncpg accepts socket URLs with no
-    # hostname and multi-host authorities, and `parts.hostname` or `parts.port`
-    # would reject those forms before asyncpg sees them. Existing userinfo is
-    # replaced by taking everything after the last `@`.
+    # The authority is kept verbatim because `parts.hostname` and `parts.port`
+    # reject socket URLs and multi-host authorities that asyncpg accepts.
     authority = parts.netloc.rsplit("@", 1)[-1]
     return urlunsplit(parts._replace(netloc=f"{credentials}@{authority}"))
 

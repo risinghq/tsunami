@@ -2,9 +2,9 @@
 
 The facility (https://www.ioc-sealevelmonitoring.org) serves raw tide-gauge
 readings at one to five minutes with no key, which UHSLC's hourly products
-cannot resolve a tsunami with. A station carries several sensors; `prs`
-(pressure) and `rad` (radar) measure sea level, others such as `bat` report
-the battery.
+cannot resolve a tsunami with. A station carries several sensors. `prs`
+(pressure) and `rad` (radar) measure sea level, and others such as `bat`
+report the battery.
 """
 
 import json

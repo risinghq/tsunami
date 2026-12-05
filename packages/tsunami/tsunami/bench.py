@@ -4,7 +4,7 @@ A run turns a subfault into a sea-surface uplift (Okada's deformation, the
 horizontal term, the Kajiura filter) and steps it with the leapfrog. This
 times each stage on the hazard domain, the propagation for every precision
 and thread count asked for, and prints the best of the repeats.
-The default grid is a synthetic margin, so it runs without data; a
+The default grid is a synthetic margin, so it runs without data. A
 bathymetry file times the real one.
 """
 

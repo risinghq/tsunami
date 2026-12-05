@@ -43,7 +43,7 @@ def test_the_talara_panel_plots_the_scaled_height_against_hours(
 
     svg = (tmp_path / "mareograma.svg").read_text()
     talara = svg.split('<polyline points="')[1].split('"')[0].split()
-    # Plot width 620 px over 28 h; panel 120 px over +-1 m, top at 28 px.
+    # The plot is 620 px over 28 h. The panel is 120 px over +-1 m, top at 28 px.
     x = 72 + (10 / 60) / 28 * 620
     y = 28 + (1 - 0.5 * TALARA_FACTOR) / 2 * 120
     assert talara[10] == f"{x:.2f},{y:.2f}"

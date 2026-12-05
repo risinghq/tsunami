@@ -6,7 +6,7 @@ with the floating-point predictor, 1024-pixel tiles. DeltaDTM's tiles share its
 lattice and use ZSTD. This reader covers what such files use and refuses the
 rest: classic TIFF (not BigTIFF) of either byte order, strips or tiles, no
 compression, Deflate or ZSTD, predictor 1 or 3, and a georeference by
-ModelPixelScale and ModelTiepoint. Only the first image is read; the overviews
+ModelPixelScale and ModelTiepoint. Only the first image is read. The overviews
 after it are skipped.
 """
 
@@ -48,7 +48,7 @@ _FLOATING_POINT = 3
 def read_geotiff(path: Path) -> Grid:
     """Return the file's elevations, in metres up, as a Grid of depth.
 
-    The axes hold pixel centres and increase; GeoTIFF's first row is the
+    The axes hold pixel centres and increase. GeoTIFF's first row is the
     northernmost, so the rows come back flipped. Missing pixels are NaN.
     """
     data = path.read_bytes()

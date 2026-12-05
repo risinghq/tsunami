@@ -15,7 +15,7 @@ import numpy as np
 from tsunami.kernels import Cells, Floats, Leapfrog
 from tsunami.source.geo import Array
 
-# Numba lacks type stubs for prange; keep this alias typed for mypy.
+# Numba ships no type stubs, so the cast gives mypy the type of prange.
 prange = cast(Callable[[int], range], numba.prange)
 
 

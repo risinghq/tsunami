@@ -1,8 +1,8 @@
 """Compare the Python Okada port with the compiled Fortran output.
 
-The Fortran writes an F9.3 grid; the Python uplift holds the same millimetre
-rounding in memory. The explicit tolerance accounts for float32 rounding and
-the 0.001 output quantization.
+The Fortran writes an F9.3 grid. The Python uplift holds the same millimetre
+rounding in memory. The tolerance covers float32 rounding and the 0.001 output
+quantization.
 """
 
 from pathlib import Path

@@ -4,7 +4,7 @@ The wavefront advances by Dijkstra's algorithm on the grid, where each node
 reaches 120 neighbours out to 13 cells away. A neighbour's cost is the length of
 the straight segment times the mean slowness (1 / sqrt(g * depth)) along it.
 Straight segments between grid nodes follow the 120 directions only, so paths run
-slightly longer than the true ones; a final factor, sqrt(sin(f) / f) with
+slightly longer than the true ones. A final factor, sqrt(sin(f) / f) with
 f = 2 pi / 120, removes that bias on average.
 """
 

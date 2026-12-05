@@ -60,8 +60,8 @@ def test_vertical_fault_is_the_limit_of_a_steep_one() -> None:
 
 
 def test_uplift_matches_the_legacy_deform_grid() -> None:
-    # Legacy deform puts (i0, j0) at the top edge's corner where the strike
-    # starts; i runs east and j north in steps of its fixed _DX.
+    # compute_deform_grid puts (i0, j0) at the top edge's corner where the
+    # strike starts. Its i runs east and j north in steps of its fixed _DX.
     spacing = 7412.9951096
     vp, vs = 4.82e3, 2.78e3
     poisson = (vp * vp - 2 * vs * vs) / (2 * (vp * vp - vs * vs))
@@ -106,7 +106,7 @@ def test_uplift_matches_the_legacy_deform_grid() -> None:
 def test_deformation_sums_its_subfaults() -> None:
     # Each subfault works in a flat frame at its own centre. Away from the
     # equator two centres' norths differ, so the halves only match the whole
-    # to about 0.1%; at the equator they agree.
+    # to about 0.1%. At the equator they agree.
     lon = np.linspace(-74.0, -71.0, 61)
     lat = np.linspace(-1.5, 1.5, 61)
     strike, dip, length = 310.0, 18.0, 120e3

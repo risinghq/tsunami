@@ -100,7 +100,7 @@ EXPIRY_BATCH = 100
 HEARTBEAT_INTERVAL_SECONDS = 10.0
 HEARTBEAT_QUERY_TIMEOUT_SECONDS = 5.0
 
-# Bounds one purge pass; the next pass takes the rest.
+# Bounds one purge pass. The next pass takes the rest.
 PURGE_LIMIT = 10000
 
 
@@ -346,10 +346,8 @@ async def run_simulation_task(compute_job_id: uuid.UUID, context: TaskContext) -
     data = EarthquakeInput(**row["input_params"])
     model = row["model"]
 
-    # The claim is the decision. Branching on `row["status"]` from the SELECT
-    # above would leave a check-then-write gap. An attempt completing between
-    # that SELECT and this UPDATE could have its `completed` overwritten with
-    # `running`.
+    # Decide from the claim, not from `row["status"]`. A completion committed
+    # after the SELECT would otherwise be overwritten with `running`.
     async with db.acquire() as conn:
         claimed = await repository.mark_started(
             conn, compute_job_id, simulation_id, context.attempt
@@ -566,7 +564,6 @@ async def _delete_queue_job_ids(
     # `admin.schema` is validated by rqueue, so interpolating it is safe.
     async with admin.pool.acquire() as connection:
         # The purger has DELETE on jobs, and the cascade removes queue history.
-        # A single statement deletes the selected IDs atomically.
         removed: int = await connection.fetchval(
             f"""
             WITH removed AS (
@@ -615,8 +612,6 @@ async def reconcile_terminal_jobs(*, grace: timedelta = RECONCILE_GRACE) -> None
         cutoff=datetime.now().astimezone() - grace,
     )
     for compute_job_id in reconciled:
-        # Never routine. Each is a run that ended without reporting, so it
-        # belongs in the worker log.
         logger.warning(
             "compute job %s was terminal in the queue but still unfinished; "
             "status reconciled to failed",

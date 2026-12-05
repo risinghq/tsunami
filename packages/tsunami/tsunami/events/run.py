@@ -40,7 +40,7 @@ RECORD_DAYS = 2
 
 # Seconds before the model's first wave at which a comparison starts. A DART
 # bottom-pressure record carries the earthquake's seismic waves for its first
-# minutes, tens of centimetres of signal that is not tsunami; every DART here
+# minutes, tens of centimetres of signal that is not tsunami. Every DART here
 # sees the tsunami at least fifteen minutes after them.
 LEAD = 600.0
 

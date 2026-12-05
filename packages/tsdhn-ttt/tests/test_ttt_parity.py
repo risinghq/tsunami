@@ -1,9 +1,9 @@
 """Compare `tsdhn_ttt` with the compiled `ttt_client` on the same grid.
 
-The client comes from `TSDHN_TOOLS_DIR` or `PATH`; its licence forbids shipping
-it in a public image, so tests skip where it is not installed. Float32 path sums can differ by rounding by
-about one second over a few thousand hops, so the 0.02-minute tolerance covers
-arithmetic differences while larger differences indicate a method mismatch.
+The client comes from `TSDHN_TOOLS_DIR` or `PATH`. Its licence forbids shipping
+it in a public image, so the tests skip where it is not installed. Float32 path
+sums can differ by about one second over a few thousand hops. The 0.02-minute
+tolerance covers that, and a larger difference means a method mismatch.
 """
 
 import os

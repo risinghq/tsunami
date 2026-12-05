@@ -39,8 +39,8 @@ def _service_token(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    # The lifespan opens the process pool; these tests stub the repository
-    # instead, so it is replaced with one that never reaches PostgreSQL.
+    # These tests stub the repository, so the lifespan's pool never reaches
+    # PostgreSQL.
     monkeypatch.setattr(main_module, "COMPUTE_PRODUCER_PASSWORD", "test-password")
 
     async def open_pool(**_kwargs: Any) -> object:

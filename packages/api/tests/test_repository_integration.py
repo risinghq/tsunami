@@ -332,9 +332,8 @@ async def test_list_abandoned_work_dirs_returns_old_terminal_jobs(
 
     abandoned = await repository.list_abandoned_work_dirs(cutoff)
     assert simulation_id_text in abandoned
-    # A completed job's workspace is dead weight too: the result is durable in
-    # object storage, and the only thing left on disk is checkpoints nobody will
-    # resume.
+    # A completed job's result is durable in object storage, so its
+    # checkpoints are abandoned too.
     assert completed_simulation_id_text in abandoned
     assert fresh_simulation_id_text not in abandoned
 
@@ -610,9 +609,8 @@ async def test_a_reclaimed_job_does_not_keep_the_previous_failure(
         # An operator retry, or a later attempt, reclaims it.
         assert await repository.mark_started(conn, compute_job_id, simulation_id, 2)
 
-    # `running` alongside a previous attempt's error and finish time is not a
-    # state any client can read correctly -- status_from_row hands all three to
-    # the status endpoint and to SSE together.
+    # status_from_row hands status, error and finish time to clients together,
+    # so `running` must not carry the previous attempt's error.
     running = await repository.get_job_status(simulation_id_text)
     assert running["status"] == "running"
     assert running["error"] is None

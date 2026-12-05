@@ -80,7 +80,7 @@ def drop_database(base_url: str, name: str) -> None:
 def drop_role(base_url: str, role: str) -> None:
     """Remove a role created for an isolated integration run.
 
-    Cleanup also runs when provisioning failed before the role was created;
+    Cleanup also runs when provisioning failed before the role was created.
     ``DROP OWNED BY`` has no ``IF EXISTS`` form.
     """
     target = database_target(base_url, role)

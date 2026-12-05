@@ -87,8 +87,8 @@ def _stencil_terms(cos_lat: float) -> tuple[float, float]:
         (bearing[(k + 1) % len(bearing)][0] - bearing[k][0]) % (2 * math.pi)
         for k in range(len(bearing))
     )
-    # Shortest stencil path to every node of a window; a path that would leave
-    # the window is ignored, which only raises K.
+    # Shortest stencil path to every node of a window. Ignoring a path that
+    # leaves the window can only raise K.
     reach = 3 * LONGEST_STEP
     cost = {(0, 0): 0.0}
     queue = [(0.0, (0, 0))]

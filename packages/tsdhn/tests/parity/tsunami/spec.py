@@ -1,10 +1,8 @@
 """Compare the Python shallow-water solver with the compiled Fortran output.
 
-This test runs the full integration and is marked for explicit parity runs.
-The Fortran writes fixed-width files, so the readers below use their declared
-column widths; the Python propagation holds the same rounding in memory.
-Tolerances account for output quantization and float32 rounding during the
-integration.
+The Fortran writes fixed-width files, so the readers use their declared column
+widths. The Python propagation holds the same rounding in memory. Tolerances
+cover output quantization and float32 rounding during the integration.
 """
 
 import shutil

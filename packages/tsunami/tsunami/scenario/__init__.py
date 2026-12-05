@@ -36,7 +36,7 @@ __all__ = [
 FACTORS = (1, 2, 3, 4, 5, 6, 8, 10)
 
 # Cells a forecast may use. A 1' grid of 2.5 million cells covers the Peruvian
-# margin with room to spare, and a 4' one covers Japan to Peru; either runs a
+# margin with room to spare, and a 4' one covers Japan to Peru. Either runs a
 # day of propagation in minutes on one core.
 CELLS = 2_500_000
 
@@ -132,7 +132,7 @@ def duration(scenario: Scenario, stations: list[Gauge]) -> float:
     """Return seconds enough for the first wave to reach every station, and more.
 
     The farthest station's great-circle distance at the ocean's long-wave speed
-    bounds the first wave's arrival; AFTER adds the hours of the largest waves.
+    bounds the first wave's arrival. AFTER adds the hours of the largest waves.
     """
     speed = math.sqrt(GRAVITY * OCEAN_DEPTH)
     lat0 = math.radians(scenario.lat)

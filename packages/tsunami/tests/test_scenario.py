@@ -98,7 +98,7 @@ def test_the_domain_takes_the_finest_step_that_fits_and_the_short_way() -> None:
 def test_the_run_lasts_past_the_first_wave_at_the_farthest_station() -> None:
     callao = Gauge("Callao", -77.15, -12.05)
     arica = Gauge("Arica", -70.32, -18.48)
-    # Arica lies 5.1 degrees south and 6.3 east of the source, 877 km away; at
-    # 198 m/s the first wave takes 74 min.
+    # Arica lies 5.1 degrees south and 6.3 east of the source, 877 km away.
+    # At 198 m/s the first wave takes 74 min.
     seconds = duration(PISCO, [callao, arica])
     assert seconds - 3 * 3600.0 == pytest.approx(877e3 / 198.06, rel=0.002)
