@@ -31,7 +31,7 @@ async def _create_job(*, data: EarthquakeInput = INPUT) -> tuple[str, uuid.UUID]
         deferred.append(compute_job_id)
 
     await repository.create_or_get_job(
-        data=data, simulation_id=str(simulation_id), defer=defer
+        data=data, simulation_id=str(simulation_id), defer=defer, model="legacy"
     )
 
     assert len(deferred) == 1
@@ -59,7 +59,7 @@ async def test_create_or_get_job_is_idempotent_and_rejects_changed_input(
         second_defer.append(job_id)
 
     same = await repository.create_or_get_job(
-        data=INPUT, simulation_id=simulation_id, defer=defer
+        data=INPUT, simulation_id=simulation_id, defer=defer, model="legacy"
     )
 
     assert same["status"] == "queued"
@@ -72,7 +72,7 @@ async def test_create_or_get_job_is_idempotent_and_rejects_changed_input(
 
     with pytest.raises(ValueError, match="different input"):
         await repository.create_or_get_job(
-            data=changed, simulation_id=simulation_id, defer=unreached
+            data=changed, simulation_id=simulation_id, defer=unreached, model="legacy"
         )
     with pytest.raises(ValueError, match="different input"):
         await repository.create_or_get_job(
@@ -94,7 +94,10 @@ async def test_the_job_row_and_its_queue_entry_commit_together(queue: Queue) -> 
     simulation_id = str(uuid.uuid4())
 
     job_status = await repository.create_or_get_job(
-        data=INPUT, simulation_id=simulation_id, defer=enqueue_simulation
+        data=INPUT,
+        simulation_id=simulation_id,
+        defer=enqueue_simulation,
+        model="legacy",
     )
     assert job_status["status"] == "queued"
 
@@ -120,7 +123,10 @@ async def test_a_rolled_back_producer_leaves_neither_row(queue: Queue) -> None:
 
     with pytest.raises(RuntimeError, match="queue unavailable"):
         await repository.create_or_get_job(
-            data=INPUT, simulation_id=simulation_id, defer=enqueue_then_fail
+            data=INPUT,
+            simulation_id=simulation_id,
+            defer=enqueue_then_fail,
+            model="legacy",
         )
 
     with pytest.raises(ValueError, match="Invalid or unknown job ID"):
@@ -134,7 +140,10 @@ async def test_a_repeated_submission_enqueues_exactly_one_job(queue: Queue) -> N
 
     for _ in range(2):
         await repository.create_or_get_job(
-            data=INPUT, simulation_id=simulation_id, defer=enqueue_simulation
+            data=INPUT,
+            simulation_id=simulation_id,
+            defer=enqueue_simulation,
+            model="legacy",
         )
 
     assert len(await _queue_rows(queue)) == 1
@@ -151,7 +160,7 @@ async def test_concurrent_identical_submissions_create_one_job(queue: Queue) -> 
     results = await asyncio.gather(
         *(
             repository.create_or_get_job(
-                data=INPUT, simulation_id=simulation_id, defer=defer
+                data=INPUT, simulation_id=simulation_id, defer=defer, model="legacy"
             )
             for _ in range(2)
         )

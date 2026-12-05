@@ -141,7 +141,7 @@ async def _finish_a_job(database_url: str, store: OutputStore, directory: Path) 
     await db.open_pool(min_size=1, max_size=2, dsn=database_url)
     try:
         await repository.create_or_get_job(
-            data=INPUT, simulation_id=simulation_id, defer=defer
+            data=INPUT, simulation_id=simulation_id, defer=defer, model="legacy"
         )
         async with db.acquire() as connection:
             await repository.mark_started(

@@ -18,7 +18,9 @@ installation and a first run.
 `--depth` in km (12.0), `--time` as HHMM UTC (0000) and `--day` of the month
 (23). Use `--model-version` to select an installed dataset and `--model-dir` to
 use a specific directory. `run` also takes `--work-dir` to choose the run
-directory. Run `uv run tsdhn run --help` for every option.
+directory and `--model`: `forecast` (the default) writes the grids and gauge
+series, and `legacy` runs the DHN pipeline and its PDF reports. Run
+`uv run tsdhn run --help` for every option.
 
 ## Model files
 

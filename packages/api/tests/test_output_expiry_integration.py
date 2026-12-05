@@ -37,7 +37,7 @@ async def _completed_job(*, finished_days_ago: float) -> str:
         return None
 
     await repository.create_or_get_job(
-        data=INPUT, simulation_id=simulation_id, defer=defer
+        data=INPUT, simulation_id=simulation_id, defer=defer, model="legacy"
     )
     outputs = [dict(OUTPUT, key=OUTPUT["key"].format(id=simulation_id))]
     async with db.acquire() as conn:

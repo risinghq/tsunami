@@ -1,0 +1,1 @@
+ALTER TABLE "simulation" ALTER COLUMN "model" DROP DEFAULT;

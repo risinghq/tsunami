@@ -56,7 +56,9 @@ def golden() -> Iterator[Golden]:
     try:
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr("tsdhn.legacy.draw_arrival_map", recording_draw)
-            result = run_simulation(SCENARIO, work_root, model_dir=MODEL_DIR)
+            result = run_simulation(
+                SCENARIO, work_root, model="legacy", model_dir=MODEL_DIR
+            )
         yield Golden(result, drawn["bathymetry"], drawn["hours"])
     finally:
         shutil.rmtree(work_root, ignore_errors=True)

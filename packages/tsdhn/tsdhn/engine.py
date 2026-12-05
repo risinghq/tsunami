@@ -42,10 +42,10 @@ def _noop(_message: str, _details: dict[str, Any]) -> None:
 class SimulationRequest:
     input: EarthquakeInput
     work_dir: Path
+    model: Model
     model_dir: Path | None = None
     model_version: str | None = None
     resume: bool = False
-    model: Model = "legacy"
 
 
 @dataclass(frozen=True)
@@ -143,10 +143,10 @@ def run_simulation(
     data: EarthquakeInput,
     work_dir: Path,
     *,
+    model: Model,
     model_dir: Path | None = None,
     model_version: str | None = None,
     resume: bool = False,
-    model: Model = "legacy",
     on_progress: ProgressCallback = _noop,
 ) -> SimulationResult:
     request = SimulationRequest(

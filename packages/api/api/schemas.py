@@ -31,7 +31,7 @@ class CalculationPreview(BaseModel):
 class JobRequest(BaseModel):
     simulation_id: UUID
     input: EarthquakeInput
-    model: Model = "legacy"
+    model: Model
 
 
 class JobCreated(BaseModel):

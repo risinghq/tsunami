@@ -63,7 +63,10 @@ def _result(root: Path) -> SimulationResult:
 
 async def _submit(simulation_id: str) -> uuid.UUID:
     await repository.create_or_get_job(
-        data=INPUT, simulation_id=simulation_id, defer=enqueue_simulation
+        data=INPUT,
+        simulation_id=simulation_id,
+        defer=enqueue_simulation,
+        model="legacy",
     )
     async with db.acquire() as conn:
         compute_job_id: uuid.UUID = await conn.fetchval(

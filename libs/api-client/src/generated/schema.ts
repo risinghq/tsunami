@@ -244,7 +244,6 @@ export interface components {
              */
             simulation_id: string;
             input: components["schemas"]["EarthquakeInput"];
-            /** @default legacy */
             model: components["schemas"]["Model"];
         };
         /** JobStatusResponse */

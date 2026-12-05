@@ -13,7 +13,7 @@ from rich.table import Table
 
 from tsdhn.assets import ModelStore, model_version_for_package
 from tsdhn.calculator import TsunamiCalculator
-from tsdhn.domain import EarthquakeInput
+from tsdhn.domain import EarthquakeInput, Model
 from tsdhn.engine import run_simulation
 from tsdhn.runtime import RuntimeContext
 
@@ -41,6 +41,14 @@ ModelDirOpt = Annotated[
 ModelVersionOpt = Annotated[
     str | None,
     typer.Option("--model-version", help="Model dataset version."),
+]
+ModelOpt = Annotated[
+    Model,
+    typer.Option(
+        "--model",
+        help="forecast writes the grids and gauge series; legacy runs the DHN "
+        "pipeline and its PDF reports.",
+    ),
 ]
 
 
@@ -200,6 +208,7 @@ def run(
     ] = None,
     model_dir: ModelDirOpt = None,
     model_version: ModelVersionOpt = None,
+    model: ModelOpt = "forecast",
 ) -> None:
     data = _build_input(mw, depth, lat, lon, time, day)
     if work_dir is None:
@@ -232,6 +241,7 @@ def run(
             result = run_simulation(
                 data,
                 work_dir,
+                model=model,
                 model_dir=model_dir,
                 model_version=model_version,
                 on_progress=on_progress,

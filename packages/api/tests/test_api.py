@@ -250,7 +250,7 @@ def test_jobs_use_simulation_id_to_reuse_an_existing_job(
     response = client.post(
         "/api/v1/jobs",
         headers=_auth(),
-        json={"simulation_id": SIMULATION_ID, "input": SAMPLE},
+        json={"simulation_id": SIMULATION_ID, "input": SAMPLE, "model": "legacy"},
     )
 
     assert response.status_code == 201
@@ -259,15 +259,16 @@ def test_jobs_use_simulation_id_to_reuse_an_existing_job(
         "status": "queued",
     }
     assert calls[0]["simulation_id"] == SIMULATION_ID
-    # A client that names no model keeps the legacy pipeline.
-    assert calls[0]["model"] == "legacy"
     # The route hands the repository the queue seam, not a queue import.
     assert calls[0]["defer"] is routes_module.enqueue_simulation
 
 
-@pytest.mark.parametrize(("model", "code"), [("forecast", 201), ("gmt", 422)])
+@pytest.mark.parametrize(
+    ("model", "code"),
+    [("forecast", 201), ("legacy", 201), ("gmt", 422), (None, 422)],
+)
 def test_jobs_take_a_known_model(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, model: str, code: int
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, model: str | None, code: int
 ) -> None:
     calls: list[dict[str, Any]] = []
 
@@ -280,7 +281,8 @@ def test_jobs_take_a_known_model(
     response = client.post(
         "/api/v1/jobs",
         headers=_auth(),
-        json={"simulation_id": SIMULATION_ID, "input": SAMPLE, "model": model},
+        json={"simulation_id": SIMULATION_ID, "input": SAMPLE}
+        | ({} if model is None else {"model": model}),
     )
 
     assert response.status_code == code

@@ -41,11 +41,13 @@ describe("simulation repository", () => {
       id: ownerSimulationId,
       userId: ownerId,
       params: { Mw: 8.0 },
+      model: "forecast",
     });
     await repository.createSimulation({
       id: otherSimulationId,
       userId: otherUserId,
       params: { Mw: 7.5 },
+      model: "forecast",
     });
 
     const ownerDetails = await repository.getSimulation(ownerId, ownerSimulationId);
@@ -78,6 +80,7 @@ describe("simulation repository", () => {
       id: simulationId,
       userId,
       params: { Mw: 8.0 },
+      model: "forecast",
     });
 
     await repository.recordSubmissionFailure(simulationId, "queue unavailable");
