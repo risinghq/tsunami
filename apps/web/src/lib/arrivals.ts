@@ -17,7 +17,7 @@ export interface PortArrival {
 // the service's own current month, not the earthquake's, and a wave that
 // crosses midnight on the last day of a month gets day 32 or day 01. Only the
 // clock and whether the day number moved are reliable.
-const ARRIVAL = /^(\d{2}):(\d{2}) (\d{1,2})/;
+const ARRIVAL = /^(\d{2}):(\d{2}) (\d{1,2})/u;
 const DAY_MINUTES = 1440;
 
 /** Ports in order of arrival, soonest first. */

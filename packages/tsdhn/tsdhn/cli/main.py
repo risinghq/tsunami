@@ -26,7 +26,7 @@ app.add_typer(assets_app, name="assets")
 console = Console()
 
 DEFAULT_LOG_LEVEL = "INFO"
-_log_handler: logging.Handler | None = None
+_LOG_HANDLER = RichHandler(console=console, show_path=False)
 
 MwOpt = Annotated[float, typer.Option("--mw", help="Magnitude (Mw).")]
 DepthOpt = Annotated[float, typer.Option("--depth", "-h", help="Depth in km.")]
@@ -52,26 +52,23 @@ ModelOpt = Annotated[
 ]
 
 
-def _resolve_log_level(verbose: bool) -> int:
+def _resolve_log_level(*, verbose: bool) -> int:
     if verbose:
         return logging.DEBUG
     name = os.environ.get("TSDHN_LOG_LEVEL", DEFAULT_LOG_LEVEL).upper()
     return logging.getLevelNamesMapping().get(name, logging.INFO)
 
 
-def _configure_logging(verbose: bool) -> None:
+def _configure_logging(*, verbose: bool) -> None:
     """Send log records through the shared console so they don't break Progress."""
-    global _log_handler
     root = logging.getLogger()
-    if _log_handler is not None:
-        root.removeHandler(_log_handler)
-    _log_handler = RichHandler(console=console, show_path=False)
-    root.addHandler(_log_handler)
-    root.setLevel(_resolve_log_level(verbose))
+    root.addHandler(_LOG_HANDLER)
+    root.setLevel(_resolve_log_level(verbose=verbose))
 
 
 @app.callback()
 def _main_callback(
+    *,
     verbose: Annotated[
         bool,
         typer.Option(
@@ -81,7 +78,7 @@ def _main_callback(
         ),
     ] = False,
 ) -> None:
-    _configure_logging(verbose)
+    _configure_logging(verbose=verbose)
 
 
 def _build_input(
@@ -122,6 +119,7 @@ def assets_status(model_version: ModelVersionOpt = None) -> None:
 
 @assets_app.command("install")
 def assets_install(
+    *,
     model_version: ModelVersionOpt = None,
     url: Annotated[
         str | None, typer.Option("--url", help="Override archive URL.")
@@ -253,7 +251,7 @@ def run(
         except Exception as e:
             progress.stop()
             console.print(f"[red]Simulation failed:[/red] {e}")
-            print(f"Inspect run directory: {work_dir}")
+            console.print(f"Inspect run directory: {work_dir}", soft_wrap=True)
             raise typer.Exit(code=1) from e
 
     console.print(_calculation_table(result.calculation.model_dump()))

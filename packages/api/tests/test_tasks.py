@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from rqueue import PermanentFailure, TaskContext
+from rqueue import CancelJob, PermanentFailure, TaskContext
 from rqueue.testing import RecordingQueue
 
 from api.core import queue as queue_module
@@ -92,7 +92,7 @@ def worker_job(
         async def __aexit__(self, *_exc: object) -> None:
             return None
 
-    monkeypatch.setattr(tasks_module.db, "acquire", lambda: _Acquire())
+    monkeypatch.setattr(tasks_module.db, "acquire", _Acquire)
     monkeypatch.setattr(tasks_module, "JOBS_DIR", tmp_path / "jobs")
 
     async def fetch_by_id(_conn: Any, _id: uuid.UUID) -> dict[str, Any]:
@@ -227,7 +227,8 @@ async def test_the_simulation_runs_off_the_event_loop(
 
     # A blocking kernel on the loop thread would stall rqueue's heartbeat and
     # cost the worker its lease mid-run.
-    assert threads and threads[0] != threading.get_ident()
+    assert threads
+    assert threads[0] != threading.get_ident()
 
 
 @pytest.mark.asyncio
@@ -394,7 +395,7 @@ async def test_run_simulation_task_rejects_an_unknown_job(
     async def missing(*_args: Any) -> None:
         return None
 
-    monkeypatch.setattr(tasks_module.db, "acquire", lambda: _Acquire())
+    monkeypatch.setattr(tasks_module.db, "acquire", _Acquire)
     monkeypatch.setattr(tasks_module.repository, "fetch_by_id", missing)
 
     # No later attempt can find a row that was never written.
@@ -601,7 +602,109 @@ async def test_an_abandoned_attempt_stops_writing_from_its_kernel_thread(
     # The write from before the cancellation stands; the one after is refused,
     # and the refusal unwinds the kernel instead of letting it run on.
     assert messages == ["Processing tsunami"]
-    assert raised and isinstance(raised[0], tasks.AbandonedAttempt)
+    assert raised
+    assert isinstance(raised[0], tasks.AbandonedAttempt)
+
+
+@pytest.mark.asyncio
+async def test_a_refused_progress_write_stands_the_attempt_down(
+    worker_job: tuple[uuid.UUID, uuid.UUID, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job_id, _simulation_id, work_dir = worker_job
+    later_steps: list[str] = []
+
+    async def claimed(*_args: Any, **_kwargs: Any) -> bool:
+        return True
+
+    async def refused(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(tasks_module.repository, "mark_started", claimed)
+    monkeypatch.setattr(tasks_module.repository, "record_progress", refused)
+
+    def run_simulation(*_args: Any, on_progress: Any, **_kwargs: Any) -> object:
+        on_progress("Processing tsunami", {})
+        later_steps.append("Processing maxola")
+        return object()
+
+    monkeypatch.setattr(tasks_module, "run_simulation", run_simulation)
+
+    with pytest.raises(CancelJob, match="no longer owns this job"):
+        await tasks.run_simulation_task(job_id, _context(attempt=1))
+
+    assert later_steps == []
+    assert work_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_a_refused_completion_keeps_the_workspace_for_the_new_owner(
+    worker_job: tuple[uuid.UUID, uuid.UUID, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job_id, _simulation_id, work_dir = worker_job
+
+    async def claimed(*_args: Any, **_kwargs: Any) -> bool:
+        return True
+
+    async def refused(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(tasks_module.repository, "mark_started", claimed)
+    monkeypatch.setattr(tasks_module.repository, "complete_job", refused)
+    monkeypatch.setattr(tasks_module, "run_simulation", lambda *_a, **_k: object())
+
+    with pytest.raises(CancelJob, match="attempt 1 of compute job"):
+        await tasks.run_simulation_task(job_id, _context(attempt=1))
+
+    assert work_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_an_attempt_whose_start_is_refused_stands_down(
+    worker_job: tuple[uuid.UUID, uuid.UUID, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job_id, _simulation_id, work_dir = worker_job
+
+    async def refused(*_args: Any, **_kwargs: Any) -> bool:
+        return False
+
+    def run_simulation(*_args: Any, **_kwargs: Any) -> object:
+        pytest.fail("a refused attempt must not run the kernel")
+
+    monkeypatch.setattr(tasks_module.repository, "mark_started", refused)
+    monkeypatch.setattr(tasks_module, "run_simulation", run_simulation)
+
+    with pytest.raises(CancelJob, match="attempt 2 of compute job"):
+        await tasks.run_simulation_task(job_id, _context(attempt=2))
+
+    assert work_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_a_kernel_cancelled_before_its_thread_starts_never_runs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def run_simulation(*_args: Any, **_kwargs: Any) -> object:
+        pytest.fail("a cancelled kernel must not run")
+
+    monkeypatch.setattr(tasks_module, "run_simulation", run_simulation)
+    kernel = tasks_module._Kernel(
+        uuid.uuid4(), uuid.uuid4(), 1, asyncio.get_running_loop()
+    )
+    claim, _resume = tasks.claim_workspace(tmp_path, 1)
+
+    kernel.cancel(claim)
+    result = await asyncio.to_thread(
+        kernel.run, claim, INPUT, tmp_path, resume=False, model="forecast"
+    )
+    claim.release()
+
+    assert result is None
+    next_claim, _resume = tasks.claim_workspace(tmp_path, 2)
+    next_claim.release()
+    next_claim.release()
 
 
 def test_a_workspace_held_by_a_live_thread_is_not_resumed(tmp_path: Path) -> None:
@@ -726,7 +829,7 @@ async def test_cancelled_claim_handoff_releases_a_claim_it_never_received(
         await task
 
     # The background thread returns the already-acquired claim after the
-    # cancellation. The helper's detached drain owns and releases both shares.
+    # cancellation, and nobody but the helper is left to release it.
     monkeypatch.setattr(tasks_module, "claim_workspace", original)
     release.set()
     for _ in range(100):

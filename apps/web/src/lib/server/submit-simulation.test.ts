@@ -9,7 +9,7 @@ import { submitSimulation } from "./submit-simulation";
 
 const SIM = {
   id: "sim-1",
-  params: { Mw: 8.0 },
+  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
   model: "forecast" as const,
   submissionError: "earlier failure",
 };

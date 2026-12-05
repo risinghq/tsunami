@@ -83,7 +83,8 @@ def test_each_stage_is_announced_before_it_runs(
     assert seen["propagate"] == (np.float32, tmp_path / legacy.CHECKPOINT)
     # The maps place the epicentre as meca.dat held it, in the 0..360 frame.
     assert seen["travel_times"] == (204.0, 56.0)
-    assert seen["draw_max_height_map"] and seen["plot_mareogram"]
+    assert seen["draw_max_height_map"]
+    assert seen["plot_mareogram"]
     assert seen["draw_arrival_map"] == (True, (2536, 2701))
     solver = tmp_path / SOLVER_DIR
     assert (solver / "green.dat").read_text() == (

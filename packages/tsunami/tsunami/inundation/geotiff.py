@@ -128,7 +128,7 @@ def _pixels(
             raw = zstd.decompress(raw)
         rows = len(raw) // (4 * block_width)
         pixels = np.frombuffer(raw, np.uint8)[: rows * 4 * block_width]
-        block = _decode(pixels, rows, block_width, predicted, order)
+        block = _decode(pixels, rows, block_width, predicted=predicted, order=order)
         top, left = (index // across) * block_length, (index % across) * block_width
         height, span = min(rows, length - top), min(block_width, width - left)
         out[top : top + height, left : left + span] = block[:height, :span]
@@ -136,7 +136,7 @@ def _pixels(
 
 
 def _decode(
-    raw: _Bytes, rows: int, width: int, predicted: bool, order: str
+    raw: _Bytes, rows: int, width: int, *, predicted: bool, order: str
 ) -> _Float32:
     if not predicted:
         return raw.view(np.dtype(order + "f4")).reshape(rows, width)

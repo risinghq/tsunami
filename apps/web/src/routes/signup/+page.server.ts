@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 
 import { safeRedirectPath } from "#lib/redirect.js";
 import { auth } from "#lib/server/auth.js";
+import { formText } from "#lib/server/form-text.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -11,7 +12,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 };
 
 function signUpMessage(error: APIError): { message: string; existing: boolean } {
-  const code = String(error.body?.code ?? "");
+  const code = error.body?.code ?? "";
   if (code.startsWith("USER_ALREADY_EXISTS")) {
     return { message: "Ya existe una cuenta con ese correo.", existing: true };
   }
@@ -24,11 +25,11 @@ function signUpMessage(error: APIError): { message: string; existing: boolean } 
 export const actions: Actions = {
   default: async ({ request, url }) => {
     const form = await request.formData();
-    const name = String(form.get("name") ?? "").trim();
-    const email = String(form.get("email") ?? "").trim();
-    const password = String(form.get("password") ?? "");
+    const name = formText(form, "name").trim();
+    const email = formText(form, "email").trim();
+    const password = formText(form, "password");
 
-    if (!name || !email) {
+    if (name === "" || email === "") {
       return fail(400, { name, email, message: "Escriba su nombre y su correo.", existing: false });
     }
     if (password.length < 8) {

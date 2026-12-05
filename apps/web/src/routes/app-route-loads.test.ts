@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 // superforms. These loads only need the values returned by superValidate.
 vi.mock("sveltekit-superforms", () => ({
   message: vi.fn(),
-  superValidate: async (data: unknown) => ({ data }),
+  superValidate: (data: unknown) => Promise.resolve({ data }),
 }));
 vi.mock("sveltekit-superforms/adapters", () => ({ zod4: () => "adapter" }));
 // The real modules read private environment variables from SvelteKit.

@@ -38,7 +38,7 @@ IMAGE_INPUTS = (
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], capture_output=True, text=True)
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=False)
 
 
 def changed_files(event: str, before: str) -> list[str] | None:
@@ -75,7 +75,7 @@ def ci(event: str, files: list[str] | None) -> dict[str, bool]:
 
 
 def release(
-    event: str, ref: str, files: list[str] | None, fork: bool
+    event: str, ref: str, files: list[str] | None, *, fork: bool
 ) -> dict[str, bool]:
     if event == "push" and ref == "refs/heads/master":
         # Master only warms image caches because the pull request ran the dry run.
@@ -99,7 +99,10 @@ def main() -> None:
         ci(event, files)
         if workflow == "ci"
         else release(
-            event, os.environ["REF"], files, os.environ.get("HEAD_FORK") == "true"
+            event,
+            os.environ["REF"],
+            files,
+            fork=os.environ.get("HEAD_FORK") == "true",
         )
     )
     for name, value in switches.items():

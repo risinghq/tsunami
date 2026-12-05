@@ -25,6 +25,23 @@ def _model_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("TSDHN_MODEL_DIR", str(tmp_path))
 
 
+async def _open_pool(**_kwargs: Any) -> object:
+    return object()
+
+
+async def _do_nothing() -> None:
+    return None
+
+
+def _stub_runtime(monkeypatch: pytest.MonkeyPatch, worker: type) -> None:
+    monkeypatch.setattr(worker_any, "Worker", worker)
+    monkeypatch.setattr(worker_any, "build_queue", lambda _pool: object())
+    monkeypatch.setattr(worker_any, "register_tasks", lambda queue: queue)
+    monkeypatch.setattr(db, "open_pool", _open_pool)
+    monkeypatch.setattr(db, "close_pool", _do_nothing)
+    monkeypatch.setattr(db, "runtime_dsn", lambda *_args: "postgresql://test")
+
+
 @pytest.mark.asyncio
 async def test_the_worker_detaches_from_its_blocking_threads_on_shutdown(
     monkeypatch: pytest.MonkeyPatch,
@@ -42,18 +59,7 @@ async def test_the_worker_detaches_from_its_blocking_threads_on_shutdown(
         async def run(self) -> None:
             return None
 
-    async def open_pool(**_kwargs: Any) -> object:
-        return object()
-
-    async def close_pool() -> None:
-        return None
-
-    monkeypatch.setattr(worker_any, "Worker", _Worker)
-    monkeypatch.setattr(worker_any, "build_queue", lambda _pool: object())
-    monkeypatch.setattr(worker_any, "register_tasks", lambda queue: queue)
-    monkeypatch.setattr(db, "open_pool", open_pool)
-    monkeypatch.setattr(db, "close_pool", close_pool)
-    monkeypatch.setattr(db, "runtime_dsn", lambda *_args: "postgresql://test")
+    _stub_runtime(monkeypatch, _Worker)
 
     await asyncio.wait_for(worker_module.run(), timeout=10)
 
@@ -107,28 +113,14 @@ async def _run_worker_recording_maintenance(
         started.append("purger pool")
         yield object()
 
-    async def open_pool(**_kwargs: Any) -> object:
-        return object()
-
-    async def close_pool() -> None:
-        return None
-
-    async def ensure_output_bucket() -> None:
-        return None
-
     monkeypatch.setattr(worker_any, "RETENTION_ENABLED", retention)
     monkeypatch.setattr(worker_any, "OUTPUT_RETENTION_DAYS", 90)
-    monkeypatch.setattr(worker_any, "Worker", _Worker)
     monkeypatch.setattr(worker_any, "Admin", lambda *_args, **_kwargs: object())
-    monkeypatch.setattr(worker_any, "build_queue", lambda _pool: object())
-    monkeypatch.setattr(worker_any, "register_tasks", lambda queue: queue)
-    monkeypatch.setattr(worker_any, "ensure_output_bucket", ensure_output_bucket)
+    monkeypatch.setattr(worker_any, "ensure_output_bucket", _do_nothing)
     monkeypatch.setattr(worker_any, "purge_pool", purge_pool)
     for name in ("sweep", "reconcile", "purge", "expiry"):
         monkeypatch.setattr(worker_any, f"run_periodic_{name}", recorder(name))
-    monkeypatch.setattr(db, "open_pool", open_pool)
-    monkeypatch.setattr(db, "close_pool", close_pool)
-    monkeypatch.setattr(db, "runtime_dsn", lambda *_args: "postgresql://test")
+    _stub_runtime(monkeypatch, _Worker)
 
     await asyncio.wait_for(worker_module.run(), timeout=10)
     return started

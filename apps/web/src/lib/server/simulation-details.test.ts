@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { toSimulationDetails } from "./simulation-details";
+import { type SimulationDetailsRow, toSimulationDetails } from "./simulation-details";
 
-const BASE = {
+const BASE: SimulationDetailsRow = {
   id: "sim-1",
   userId: "user-1",
-  params: { Mw: 8.0 },
+  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
   model: "forecast",
   createdAt: new Date("2026-01-01T00:00:00Z"),
   submissionError: null,
@@ -74,8 +74,18 @@ describe("toSimulationDetails", () => {
     const details = toSimulationDetails({
       ...BASE,
       outputs: [
-        { name: "max_height_map", contentType: "application/pdf" },
-        { name: "mareogram", contentType: "image/svg+xml" },
+        {
+          name: "max_height_map",
+          key: "sim-1/max_height_map.pdf",
+          filename: "max_height_map.pdf",
+          content_type: "application/pdf",
+        },
+        {
+          name: "mareogram",
+          key: "sim-1/mareogram.svg",
+          filename: "mareogram.svg",
+          content_type: "image/svg+xml",
+        },
       ],
     });
 

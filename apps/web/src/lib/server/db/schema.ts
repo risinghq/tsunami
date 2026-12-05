@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
+import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import { MODELS } from "#lib/schema/model.js";
 
 import { user } from "./auth.schema";
@@ -12,7 +13,7 @@ export const simulation = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    params: jsonb("params").notNull(),
+    params: jsonb("params").$type<EarthquakeInput>().notNull(),
     // Rows from before the forecast model ran the DHN pipeline.
     model: text("model", { enum: MODELS }).notNull(),
     submissionError: text("submission_error"),

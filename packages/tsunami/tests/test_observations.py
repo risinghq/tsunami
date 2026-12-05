@@ -2,6 +2,7 @@ import gzip
 import json
 import math
 from pathlib import Path
+from urllib.error import URLError
 
 import numpy as np
 import pytest
@@ -175,7 +176,8 @@ def test_compare_finds_a_late_half_height_model() -> None:
     quiet = compare(
         t_obs, wave(t_obs), t_model, wave(t_model), 0.0, 6000.0, threshold=1.0
     )
-    assert math.isnan(quiet.arrival_observed) and math.isnan(quiet.arrival_model)
+    assert math.isnan(quiet.arrival_observed)
+    assert math.isnan(quiet.arrival_model)
 
 
 def test_fetch_downloads_once_and_leaves_nothing_on_failure(tmp_path: Path) -> None:
@@ -187,7 +189,7 @@ def test_fetch_downloads_once_and_leaves_nothing_on_failure(tmp_path: Path) -> N
     source.write_text("second")
     assert fetch(source.as_uri(), cache).read_text() == "first"
 
-    with pytest.raises(OSError):
+    with pytest.raises(URLError, match="No such file"):
         fetch((tmp_path / "missing.txt").as_uri(), tmp_path / "cache" / "missing.txt")
     assert sorted(p.name for p in cache.parent.iterdir()) == ["file.txt"]
     with pytest.raises(ValueError, match="not an https or file URL"):

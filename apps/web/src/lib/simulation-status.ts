@@ -33,7 +33,7 @@ export function isInFlight(status: string): boolean {
   return status === "queued" || status === "running";
 }
 
-const STEP_LABEL: Record<string, string> = {
+const STEP_LABEL: Partial<Record<string, string>> = {
   fault_plane: "Plano de falla",
   uplift: "Deformación del fondo marino",
   propagation: "Propagación del tsunami",
@@ -65,8 +65,8 @@ export function progressOf(job: {
   if (job.status === "queued") {
     return { label: "Esperando su turno en la cola", percent: null, position: null };
   }
-  const label = (job.step && STEP_LABEL[job.step]) || "Preparando el cálculo";
-  if (job.stepIndex === null || !job.totalSteps) {
+  const label = (job.step === null ? undefined : STEP_LABEL[job.step]) ?? "Preparando el cálculo";
+  if (job.stepIndex === null || job.totalSteps === null || job.totalSteps === 0) {
     return { label, percent: null, position: null };
   }
   return {

@@ -36,7 +36,7 @@ from api.core.lifecycle import JOB_ID_RE, JOB_RETENTION, TERMINAL_STATUSES
 from api.core.queue import get_queue
 from api.core.settings import COMPUTE_QUEUE, JOBS_DIR
 from api.core.storage import output_store
-from tsdhn.domain import EarthquakeInput, JobStatus
+from tsdhn.domain import EarthquakeInput, JobStatus, Model
 from tsdhn.engine import run_simulation
 
 __all__ = [
@@ -90,9 +90,6 @@ SWEEP_INTERVAL_SECONDS = 3600.0
 # rqueue failed the row.
 RECONCILE_GRACE = timedelta(minutes=5)
 RECONCILE_INTERVAL_SECONDS = 60.0
-
-# asyncio holds tasks weakly.
-_CLAIM_DRAIN_TASKS: set[asyncio.Task[None]] = set()
 
 PURGE_INTERVAL_SECONDS = 3600.0
 
@@ -189,15 +186,13 @@ def claim_workspace(work_dir: Path, attempt: int) -> tuple[WorkspaceClaim, bool]
         raise
 
 
-async def _release_unreceived_claim(
+def _release_unreceived_claim(
     claim_future: asyncio.Future[tuple[WorkspaceClaim, bool]],
 ) -> None:
-    """Release a claim whose thread completed after its waiter was cancelled."""
-    try:
-        claim, _resume = await claim_future
-    except Exception, asyncio.CancelledError:
+    """Release both shares of a claim whose waiter was cancelled before it came."""
+    if claim_future.cancelled() or claim_future.exception() is not None:
         return
-    # The coroutine never received the claim, so the drain owns both shares.
+    claim, _resume = claim_future.result()
     claim.release()
     claim.release()
 
@@ -208,7 +203,7 @@ async def _claim_workspace_safely(
     """Claim a workspace without leaking the claim when cancelled.
 
     The thread cannot be stopped once it holds the lock, so it is shielded and
-    a detached drain task releases the claim if cancellation wins.
+    releases the claim itself when it finishes after cancellation won.
     """
     claim_future = asyncio.create_task(
         asyncio.to_thread(claim_workspace, work_dir, attempt)
@@ -216,9 +211,7 @@ async def _claim_workspace_safely(
     try:
         return await asyncio.shield(claim_future)
     except asyncio.CancelledError:
-        drain = asyncio.create_task(_release_unreceived_claim(claim_future))
-        _CLAIM_DRAIN_TASKS.add(drain)
-        drain.add_done_callback(_CLAIM_DRAIN_TASKS.discard)
+        claim_future.add_done_callback(_release_unreceived_claim)
         raise
 
 
@@ -254,6 +247,89 @@ def remove_workspace(work_dir: Path) -> bool:
     return True
 
 
+def _not_owner(attempt: int, compute_job_id: uuid.UUID) -> str:
+    return f"attempt {attempt} of compute job {compute_job_id} no longer owns this job"
+
+
+class _Kernel:
+    """One attempt's kernel thread and the state it shares with the coroutine.
+
+    The workspace claim has two shares, the coroutine's and the kernel's. The
+    kernel releases its share on its own thread, so the claim ends when the
+    thread stops writing and not when the coroutine stops waiting. When
+    cancellation wins before the kernel starts, `cancel` releases that share.
+    """
+
+    def __init__(
+        self,
+        compute_job_id: uuid.UUID,
+        simulation_id: uuid.UUID,
+        attempt: int,
+        loop: asyncio.AbstractEventLoop,
+    ) -> None:
+        self._compute_job_id = compute_job_id
+        self._simulation_id = simulation_id
+        self._attempt = attempt
+        self._loop = loop
+        self._abandoned = threading.Event()
+        self._guard = threading.Lock()
+        self._started = False
+        self._cancelled = False
+
+    def run(
+        self,
+        claim: WorkspaceClaim,
+        data: EarthquakeInput,
+        work_dir: Path,
+        *,
+        resume: bool,
+        model: Model,
+    ) -> Any:
+        with self._guard:
+            if self._cancelled:
+                return None
+            self._started = True
+        try:
+            return run_simulation(
+                data, work_dir, resume=resume, model=model, on_progress=self._progress
+            )
+        finally:
+            claim.release()
+
+    def cancel(self, claim: WorkspaceClaim | None) -> None:
+        self._abandoned.set()
+        with self._guard:
+            self._cancelled = True
+            started = self._started
+        if claim is not None and not started:
+            claim.release()
+
+    def _progress(self, message: str, details: dict[str, Any]) -> None:
+        """Write one progress step, raising `AbandonedAttempt` once ownership ends.
+
+        Raising unwinds `run_simulation` at a step boundary instead of letting it
+        compute a result nobody will read. Blocking on the write makes progress
+        durable before the simulation moves on.
+        """
+        if self._abandoned.is_set():
+            raise AbandonedAttempt(_not_owner(self._attempt, self._compute_job_id))
+        written = asyncio.run_coroutine_threadsafe(
+            _write_progress(
+                self._compute_job_id,
+                self._simulation_id,
+                message,
+                details,
+                self._attempt,
+            ),
+            self._loop,
+        ).result()
+        if not written:
+            # The fenced write was refused: a newer attempt owns the row or the
+            # row is finished.
+            self._abandoned.set()
+            raise AbandonedAttempt(_not_owner(self._attempt, self._compute_job_id))
+
+
 async def run_simulation_task(compute_job_id: uuid.UUID, context: TaskContext) -> None:
     """Run one simulation end to end, streaming progress into compute.jobs.
 
@@ -282,82 +358,21 @@ async def run_simulation_task(compute_job_id: uuid.UUID, context: TaskContext) -
         await _stand_down(compute_job_id, work_dir, context.attempt)
         return
 
-    # Captured before the hop into the thread. The progress callback runs on
-    # that thread and needs the loop that owns the pool.
-    loop = asyncio.get_running_loop()
-    # Set when the coroutine is cancelled while the kernel thread is still
-    # running, or when a progress write is refused.
-    abandoned = threading.Event()
-
-    def on_progress(message: str, details: dict[str, Any]) -> None:
-        if abandoned.is_set():
-            # Raising unwinds `run_simulation`, so the thread ends at this step
-            # boundary instead of computing a result nobody will read.
-            raise AbandonedAttempt(
-                f"attempt {context.attempt} of compute job {compute_job_id} "
-                "no longer owns this job"
-            )
-        # Blocking on the result makes progress durable before the simulation
-        # moves on. A failed write surfaces in the simulation instead of a
-        # dropped background task.
-        written = asyncio.run_coroutine_threadsafe(
-            _write_progress(
-                compute_job_id, simulation_id, message, details, context.attempt
-            ),
-            loop,
-        ).result()
-        if not written:
-            # The database refused the write because this attempt no longer
-            # owns the row or the row is finished. The write was fenced, so
-            # nothing was corrupted. Stop as above.
-            abandoned.set()
-            raise AbandonedAttempt(
-                f"attempt {context.attempt} of compute job {compute_job_id} "
-                "no longer owns this job"
-            )
-
-    def run_kernel(claim: WorkspaceClaim, resume: bool) -> Any:
-        try:
-            return run_simulation(
-                data, work_dir, resume=resume, model=model, on_progress=on_progress
-            )
-        finally:
-            # Released on this thread, so the claim ends when the thread stops
-            # writing and not when the coroutine stops waiting.
-            claim.release()
-
-    kernel_state_guard = threading.Lock()
-    kernel_started = False
-    kernel_cancelled = False
-
-    def run_kernel_if_not_cancelled(held: WorkspaceClaim, should_resume: bool) -> Any:
-        """Start the kernel only if cancellation has not claimed its share."""
-        nonlocal kernel_started
-        with kernel_state_guard:
-            if kernel_cancelled:
-                # The coroutine released both shares, its own in `finally` and
-                # the kernel's because this work item never entered `run_kernel`.
-                return None
-            kernel_started = True
-        return run_kernel(held, should_resume)
-
+    kernel = _Kernel(
+        compute_job_id, simulation_id, context.attempt, asyncio.get_running_loop()
+    )
     claim: WorkspaceClaim | None = None
     try:
-        held, resume = await _claim_workspace_safely(work_dir, context.attempt)
-        claim = held
-        result = await asyncio.to_thread(run_kernel_if_not_cancelled, held, resume)
+        claim, resume = await _claim_workspace_safely(work_dir, context.attempt)
+        result = await asyncio.to_thread(
+            kernel.run, claim, data, work_dir, resume=resume, model=model
+        )
         async with db.acquire() as conn:
             # `complete_job` reads the workspace, so the claim stays held.
             recorded = await repository.complete_job(conn, row, result, context.attempt)
     except asyncio.CancelledError:
         # The lease is gone but the kernel thread keeps running, so stop it.
-        abandoned.set()
-        with kernel_state_guard:
-            kernel_cancelled = True
-            kernel_was_started = kernel_started
-        if claim is not None and not kernel_was_started:
-            # The kernel never started, so its `finally` will not release it.
-            claim.release()
+        kernel.cancel(claim)
         raise
     except AbandonedAttempt as e:
         # A refused write means the fence is working. Stop without retrying or
@@ -374,10 +389,7 @@ async def run_simulation_task(compute_job_id: uuid.UUID, context: TaskContext) -
 
     if not recorded:
         # Keep the workspace so the attempt that took over can resume from it.
-        raise CancelJob(
-            f"attempt {context.attempt} of compute job {compute_job_id} "
-            "no longer owns this job"
-        )
+        raise CancelJob(_not_owner(context.attempt, compute_job_id))
 
     await _remove_finished_workspace(work_dir, compute_job_id)
 
@@ -421,9 +433,7 @@ async def _stand_down(compute_job_id: uuid.UUID, work_dir: Path, attempt: int) -
         attempt,
         current["status"] if current is not None else "unknown",
     )
-    raise CancelJob(
-        f"attempt {attempt} of compute job {compute_job_id} no longer owns this job"
-    )
+    raise CancelJob(_not_owner(attempt, compute_job_id))
 
 
 async def _write_progress(

@@ -9,42 +9,49 @@ type SubmissionRepository = Pick<
   "clearSubmissionFailure" | "recordSubmissionFailure"
 >;
 
+const UNSENT = "No se pudo enviar la simulación al servicio de cálculo.";
+
 function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return "No se pudo enviar la simulación al servicio de cálculo.";
+  return error instanceof Error && error.message !== "" ? error.message : UNSENT;
+}
+
+/** The API's `detail`, when its error body carries one. */
+function refusalMessage(body: unknown): string {
+  if (typeof body === "object" && body !== null && "detail" in body) {
+    return typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+  }
+  return UNSENT;
+}
+
+type Submission = {
+  id: string;
+  params: EarthquakeInput;
+  model: Model;
+  submissionError?: string | null;
+};
+
+/** Why the API did not take the job, or null when it did. */
+async function send(sim: Submission, client: TsdhnClient): Promise<string | null> {
+  try {
+    const { data, error } = await client.POST("/api/v1/jobs", {
+      body: { simulation_id: sim.id, input: sim.params, model: sim.model },
+    });
+    return data === undefined ? refusalMessage(error) : null;
+  } catch (error) {
+    return errorMessage(error);
+  }
 }
 
 export async function submitSimulation(
-  sim: { id: string; params: unknown; model: Model; submissionError?: string | null },
+  sim: Submission,
   client: TsdhnClient,
   repository: SubmissionRepository,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  let response: Awaited<ReturnType<TsdhnClient["POST"]>>;
-
-  try {
-    response = await client.POST("/api/v1/jobs", {
-      body: {
-        simulation_id: sim.id,
-        input: sim.params as EarthquakeInput,
-        model: sim.model,
-      },
-    });
-  } catch (error) {
-    const message = errorMessage(error);
-    await repository.recordSubmissionFailure(sim.id, message);
-    return { ok: false, error: message };
+  const failure = await send(sim, client);
+  if (failure !== null) {
+    await repository.recordSubmissionFailure(sim.id, failure);
+    return { ok: false, error: failure };
   }
-
-  const { data, error } = response;
-  if (error || !data) {
-    const message =
-      typeof error === "object" && error && "detail" in error
-        ? String(error.detail)
-        : "No se pudo enviar la simulación al servicio de cálculo.";
-    await repository.recordSubmissionFailure(sim.id, message);
-    return { ok: false, error: message };
-  }
-
-  if (sim.submissionError) await repository.clearSubmissionFailure(sim.id);
+  if (typeof sim.submissionError === "string") await repository.clearSubmissionFailure(sim.id);
   return { ok: true };
 }

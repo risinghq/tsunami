@@ -23,7 +23,7 @@ export async function loadForecast(
     if (!response.ok) throw new Error(`${name} answered ${response.status}`);
     return response;
   }
-  const json = async (name: string) => (await file(name)).json() as Promise<unknown>;
+  const json = async (name: string) => (await file(name)).json();
   const bytes = async (name: string) => (await file(name)).arrayBuffer();
 
   const [heightHeader, height, arrivalHeader, arrival, stations] = await Promise.all([

@@ -22,6 +22,8 @@ from tsdhn.engine import SimulationOutputs
 
 __all__ = ["OutputStore", "output_store"]
 
+_UNREACHABLE = (S3ClientError, urllib3.exceptions.HTTPError, OSError)
+
 
 class OutputStore:
     def __init__(self) -> None:
@@ -53,7 +55,7 @@ class OutputStore:
         try:
             self._bucket_exists()
             return True
-        except Exception:
+        except _UNREACHABLE:
             return False
 
     def ensure_bucket(self) -> None:
@@ -97,7 +99,7 @@ class OutputStore:
                 length=len(payload),
                 content_type="application/json",
             )
-        except (S3ClientError, urllib3.exceptions.HTTPError, OSError) as e:
+        except _UNREACHABLE as e:
             # Storage outages are transient. Let the task retry the upload.
             raise TransientInfraError("output upload failed") from e
 
@@ -120,7 +122,7 @@ class OutputStore:
             ]
             for name in names:
                 self._client.remove_object(self.bucket, name)
-        except (S3ClientError, urllib3.exceptions.HTTPError, OSError) as e:
+        except _UNREACHABLE as e:
             raise TransientInfraError("deleting expired outputs failed") from e
         return len(names)
 
@@ -137,7 +139,7 @@ class OutputStore:
                     )
                 },
             )
-        except (S3ClientError, urllib3.exceptions.HTTPError, OSError) as e:
+        except _UNREACHABLE as e:
             raise TransientInfraError("presigning output URL failed") from e
 
 

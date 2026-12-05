@@ -39,11 +39,11 @@ const grid = parseGrid(HEADER, bytes(VALUES));
 
 describe("parseGrid", () => {
   it("rejects a file whose size differs from its header", () => {
-    expect(() => parseGrid(HEADER, bytes(VALUES.slice(1)))).toThrow(/does not match/);
+    expect(() => parseGrid(HEADER, bytes(VALUES.slice(1)))).toThrow(/does not match/u);
   });
 
   it("rejects a header without a unit", () => {
-    expect(() => parseGrid({ ...HEADER, unit: undefined }, bytes(VALUES))).toThrow(/incomplete/);
+    expect(() => parseGrid({ ...HEADER, unit: undefined }, bytes(VALUES))).toThrow(/incomplete/u);
   });
 });
 
@@ -102,7 +102,7 @@ describe("colours", () => {
 
   it("writes the ramp as a CSS gradient", () => {
     expect(rampGradient(ARRIVAL_RAMP)).toMatch(
-      /^linear-gradient\(to right, rgb\(73 0 106\) 0%,.* 100%\)$/,
+      /^linear-gradient\(to right, rgb\(73 0 106\) 0%,.* 100%\)$/u,
     );
   });
 });

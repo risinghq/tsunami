@@ -9,7 +9,7 @@ vi.mock("#lib/server/auth.js", () => ({
   auth: { api: { signInEmail: vi.fn(), signUpEmail: vi.fn() } },
 }));
 
-function landing(run: () => unknown | Promise<unknown>): Promise<string> {
+function landing(run: () => unknown): Promise<string> {
   return Promise.resolve()
     .then(run)
     .then(

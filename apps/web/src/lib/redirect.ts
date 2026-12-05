@@ -6,7 +6,9 @@ const BASE = "http://site.invalid";
  * means another host; control characters and backslashes are refused.
  */
 export function safeRedirectPath(value: string | null | undefined, fallback = "/"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return fallback;
+  if (value === null || value === undefined || !value.startsWith("/") || value.startsWith("//")) {
+    return fallback;
+  }
   if (/[\p{Cc}\\]/u.test(value)) return fallback;
   try {
     if (new URL(value, BASE).origin !== BASE) return fallback;

@@ -1,4 +1,4 @@
-import { error, json } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 
 import { earthquakeSchema, toEarthquakeInput } from "#lib/schema/earthquake.js";
 import { computeClient } from "#lib/server/compute-api.js";
@@ -16,6 +16,6 @@ export const POST: RequestHandler = async ({ request, locals, fetch }) => {
     body: toEarthquakeInput(parsed.data),
   });
 
-  if (apiError || !data) error(502, "No se pudo calcular el estimado.");
-  return json(data);
+  if (apiError !== undefined || data === undefined) error(502, "No se pudo calcular el estimado.");
+  return Response.json(data);
 };

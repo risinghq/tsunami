@@ -57,8 +57,8 @@ describe("earthquake input", () => {
   });
 
   it("rejects points outside the Pacific grid with a reason", () => {
-    expect(errorsOf({ latitude: 70 })[0]).toMatch(/Fuera del dominio/);
-    expect(errorsOf({ longitude: 10 })[0]).toMatch(/Pacífico/);
+    expect(errorsOf({ latitude: 70 })[0]).toMatch(/Fuera del dominio/u);
+    expect(errorsOf({ longitude: 10 })[0]).toMatch(/Pacífico/u);
   });
 
   it("asks for a missing number instead of reporting a type error", () => {

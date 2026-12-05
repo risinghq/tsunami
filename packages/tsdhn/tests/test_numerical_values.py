@@ -60,7 +60,7 @@ def calc_result(
     return calculator.calculate_earthquake_parameters(input_data)
 
 
-@pytest.mark.parametrize("param,expected", list(expected_basic.items()))
+@pytest.mark.parametrize(("param", "expected"), list(expected_basic.items()))
 def test_basic_parameters(
     calc_result: CalculationResponse, param: str, expected: float
 ) -> None:
@@ -68,7 +68,7 @@ def test_basic_parameters(
     assert value == pytest.approx(expected, rel=1e-6), f"Mismatch in {param}"
 
 
-@pytest.mark.parametrize("param,expected", list(expected_rect_params.items()))
+@pytest.mark.parametrize(("param", "expected"), list(expected_rect_params.items()))
 def test_rectangle_parameters(
     calc_result: CalculationResponse, param: str, expected: float
 ) -> None:
@@ -78,7 +78,7 @@ def test_rectangle_parameters(
     )
 
 
-@pytest.mark.parametrize("idx,expected_corner", list(enumerate(expected_corners)))
+@pytest.mark.parametrize(("idx", "expected_corner"), list(enumerate(expected_corners)))
 def test_rectangle_corners(
     calc_result: CalculationResponse, idx: int, expected_corner: tuple[float, float]
 ) -> None:

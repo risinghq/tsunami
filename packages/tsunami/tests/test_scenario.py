@@ -64,14 +64,16 @@ def test_a_forecast_writes_grids_and_station_records(
     row = int(np.argmin(np.abs(lat - PISCO.lat)))
     col = int(np.argmin(np.abs(lon - PISCO.lon)))
     peak = np.unravel_index(np.argmax(np.where(zmax == 65535, 0, zmax)), zmax.shape)
-    assert abs(int(peak[0]) - row) <= 2 and abs(int(peak[1]) - col) <= 2
+    assert abs(int(peak[0]) - row) <= 2
+    assert abs(int(peak[1]) - col) <= 2
     assert arrival[row, col] * arrival_header["scale"] < 60.0
 
     document = json.loads((out / "stations.json").read_text())
     assert document["skipped"] == ["Cusco"]
     assert document["time"][-1] == 3600.0
     callao, arica = document["stations"]
-    assert callao["name"] == "Callao" and arica["name"] == "Arica"
+    assert callao["name"] == "Callao"
+    assert arica["name"] == "Arica"
     assert len(callao["series"]) == len(document["time"])
     # Each record starts from its level at the origin. Callao, 150 km from the
     # source, sees the wave before Arica, 700 km away.

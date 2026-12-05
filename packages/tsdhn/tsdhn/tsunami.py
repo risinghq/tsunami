@@ -1,6 +1,7 @@
 """Linear shallow-water propagation port of `model/tsunami1.for`."""
 
 import logging
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -299,7 +300,7 @@ class _State:
                 raise ValueError("checkpoint step index out of range")
             if gauge_shape != (_samples_through(state.k), NG):
                 raise ValueError("checkpoint gauge rows do not match its step")
-        except Exception:
+        except OSError, EOFError, KeyError, ValueError, zipfile.BadZipFile:
             logger.warning("tsunami checkpoint %s is unusable, starting over", path)
             return None
         return state

@@ -23,16 +23,26 @@ const FILES: Record<string, () => Response> = {
     Response.json({
       time: [0, 60],
       stations: [
-        { name: "Callao", lon: -77.2, lat: -12.1, arrival: 60, peak: 0.2, series: [0, 0.2] },
+        {
+          name: "Callao",
+          lon: -77.2,
+          lat: -12.1,
+          cell: { lon: -77.25, lat: -12.1, depth: 12, distance: 4.1 },
+          arrival: 60,
+          peak: 0.2,
+          series: [0, 0.2],
+        },
       ],
       skipped: [],
     }),
 };
 
 function fakeFetch(missing?: string) {
-  return vi.fn(async (url: string) => {
+  return vi.fn((url: string) => {
     const name = url.split("/").at(-1)!;
-    return name === missing ? new Response("gone", { status: 404 }) : FILES[name]();
+    return Promise.resolve(
+      name === missing ? new Response("gone", { status: 404 }) : FILES[name](),
+    );
   });
 }
 
@@ -49,7 +59,7 @@ describe("loadForecast", () => {
 
   it("names the output that failed", async () => {
     await expect(loadForecast(fakeFetch("arrival_time_grid") as never, "/o")).rejects.toThrow(
-      /arrival_time_grid answered 404/,
+      /arrival_time_grid answered 404/u,
     );
   });
 });

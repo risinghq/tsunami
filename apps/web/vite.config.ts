@@ -17,7 +17,7 @@ export default defineConfig({
       compilerOptions: {
         // Enable runes for project files, not for dependencies.
         runes: ({ filename }) =>
-          filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
+          filename.split(/[/\\]/u).includes("node_modules") ? undefined : true,
       },
       adapter: adapter(),
       env: previewing ? { dir: ".svelte-kit/no-env" } : {},

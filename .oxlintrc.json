@@ -3,7 +3,8 @@
   "categories": {
     "correctness": "error",
     "suspicious": "error",
-    "perf": "error"
+    "perf": "error",
+    "pedantic": "error"
   },
   "env": {
     "browser": true,
@@ -11,13 +12,23 @@
     "es2024": true
   },
   "rules": {
-    "import/no-unassigned-import": "off"
+    "import/max-dependencies": "off",
+    "import/no-unassigned-import": "off",
+    "typescript/consistent-return": "off",
+    "typescript/prefer-readonly-parameter-types": "off"
   },
   "overrides": [
     {
       "files": ["**/*.svelte"],
       "rules": {
         "no-unassigned-vars": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off",
+        "max-lines-per-function": "off"
       }
     }
   ],
@@ -27,6 +38,7 @@
     "**/build/**",
     "**/dist/**",
     "**/.venv/**",
-    "libs/api-client/src/generated/**"
+    "libs/api-client/src/generated/**",
+    "apps/web/src/lib/server/db/auth.schema.ts"
   ]
 }

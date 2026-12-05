@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** The sea level the forecast recorded at each station, from `stations.json`. */
 export interface StationRecord {
   name: string;
@@ -21,17 +23,33 @@ export interface StationRecords {
   skipped: string[];
 }
 
+const point = { lon: z.number(), lat: z.number() };
+
+const stationRecordsSchema = z.object({
+  time: z.array(z.number()),
+  stations: z.array(
+    z.object({
+      name: z.string(),
+      ...point,
+      cell: z.object({ ...point, depth: z.number(), distance: z.number() }),
+      arrival: z.number().nullable(),
+      peak: z.number(),
+      series: z.array(z.number()),
+    }),
+  ),
+  skipped: z.array(z.string()).default([]),
+}) satisfies z.ZodType<StationRecords>;
+
 export function parseStationRecords(document: unknown): StationRecords {
-  const d = document as Partial<StationRecords> | null;
-  if (!d || !Array.isArray(d.time) || !Array.isArray(d.stations)) {
-    throw new Error("The station records are incomplete");
-  }
-  for (const station of d.stations) {
-    if (station.series?.length !== d.time.length) {
+  const parsed = stationRecordsSchema.safeParse(document);
+  if (!parsed.success) throw new Error("The station records are incomplete");
+  const records = parsed.data;
+  for (const station of records.stations) {
+    if (station.series.length !== records.time.length) {
       throw new Error(`The record of ${station.name} does not match its times`);
     }
   }
-  return { time: d.time, stations: d.stations, skipped: d.skipped ?? [] };
+  return records;
 }
 
 export interface ChartScale {

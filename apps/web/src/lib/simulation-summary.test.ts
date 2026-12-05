@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { calculationFor } from "#lib/server/preview/canned.js";
 import type { SimulationDetails } from "#lib/server/simulation-details.js";
 
 import { summarize } from "./simulation-summary";
@@ -30,9 +31,9 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
 
 describe("simulation summary", () => {
   it("keeps the verdict and drops the travel-time tables", () => {
-    const summary = summarize(
-      sim({ calculation: { tsunami_warning: "Genera un Tsunami pequeno" } }),
-    );
+    const params = { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, dia: "09", hhmm: "2105" };
+    const calculation = { ...calculationFor(params), tsunami_warning: "Genera un Tsunami pequeno" };
+    const summary = summarize(sim({ calculation }));
 
     expect(summary).toEqual({
       id: "sim-1",

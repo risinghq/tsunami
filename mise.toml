@@ -27,7 +27,7 @@ run = ["uv run ruff check --no-fix .", "uv run ruff format --check ."]
 
 [tasks."lint:web"]
 description = "Check the web code, Markdown, YAML and JSON with oxlint and oxfmt"
-run = ["bunx oxlint --deny-warnings", "bunx oxfmt --check ."]
+run = ["bunx oxlint --type-aware --deny-warnings", "bunx oxfmt --check ."]
 
 [tasks.fix]
 description = "Apply safe lint fixes and format the repository"
@@ -39,7 +39,7 @@ run = ["uv run ruff check --fix .", "uv run ruff format ."]
 
 [tasks."fix:web"]
 description = "Fix and format the web code, Markdown, YAML and JSON"
-run = ["bunx oxlint --fix", "bunx oxfmt ."]
+run = ["bunx oxlint --type-aware --fix", "bunx oxfmt ."]
 
 [tasks."typecheck:py"]
 description = "Type-check Python with mypy"

@@ -107,6 +107,10 @@ async def close_pool() -> None:
     _dsn = None
 
 
+def is_pool_open() -> bool:
+    return _pool is not None
+
+
 def get_pool() -> asyncpg.Pool:
     """Return the open pool, or explain that startup did not open one."""
     if _pool is None:

@@ -1,7 +1,10 @@
 import createClient, { type Client } from "openapi-fetch";
-import type { paths } from "./generated/schema";
+import type { components, paths } from "./generated/schema";
 
 export type * from "./generated/schema";
+
+export type Calculation = components["schemas"]["CalculationResponse"];
+export type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
 
 export interface TsdhnClientOptions {
   baseUrl: string;

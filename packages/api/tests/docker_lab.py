@@ -16,6 +16,8 @@ from pathlib import Path
 import psycopg
 import pytest
 from minio import Minio
+from minio.error import MinioException
+from urllib3.exceptions import HTTPError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 POSTGRES_IMAGE = "postgres:18-alpine"
@@ -39,6 +41,7 @@ def docker(
         input=stdin,
         capture_output=True,
         timeout=timeout,
+        check=False,
     )
     if check and result.returncode != 0:
         raise RuntimeError(
@@ -163,7 +166,7 @@ class Lab:
             try:
                 self.client(service).list_buckets()
                 return service
-            except Exception:
+            except MinioException, HTTPError:
                 if time.monotonic() > deadline:
                     raise TimeoutError(f"{name} never answered") from None
                 time.sleep(0.5)

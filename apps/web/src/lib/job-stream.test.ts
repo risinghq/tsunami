@@ -38,10 +38,18 @@ function follow() {
   const stop = followJob(
     "/simulations/abc/events",
     {
-      onFrame: (frame) => events.push(`frame:${frame.status}`),
-      onReconnecting: (value) => events.push(`reconnecting:${value}`),
-      onFinished: () => events.push("finished"),
-      onGaveUp: () => events.push("gave up"),
+      onFrame: (frame) => {
+        events.push(`frame:${frame.status}`);
+      },
+      onReconnecting: (value) => {
+        events.push(`reconnecting:${value}`);
+      },
+      onFinished: () => {
+        events.push("finished");
+      },
+      onGaveUp: () => {
+        events.push("gave up");
+      },
     },
     { EventSource: FakeEventSource as never, retryMs: 5000, maxRetryMs: 60_000, maxRetries: 3 },
   );

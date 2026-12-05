@@ -1,4 +1,5 @@
 import math
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -309,6 +310,29 @@ def test_checkpoint_that_does_not_fit_the_run_is_ignored(
 ) -> None:
     path = tmp_path / "c.npz"
     _state(k, shape, rows).save(path)
+
+    assert tsunami_module._State.load(path) is None
+
+
+def _without_zmax(path: Path) -> None:
+    np.savez(path, version=np.int64(tsunami_module._SOLVER_VERSION), k=np.int64(5))
+
+
+@pytest.mark.usefixtures("toy_model")
+@pytest.mark.parametrize(
+    "damage",
+    [
+        pytest.param(lambda p: p.write_bytes(b"not a checkpoint"), id="garbage"),
+        pytest.param(lambda p: p.write_bytes(p.read_bytes()[:200]), id="truncated"),
+        pytest.param(_without_zmax, id="missing array"),
+    ],
+)
+def test_a_damaged_checkpoint_is_ignored(
+    damage: Callable[[Path], object], tmp_path: Path
+) -> None:
+    path = tmp_path / "c.npz"
+    _state(5, rows=3).save(path)
+    damage(path)
 
     assert tsunami_module._State.load(path) is None
 

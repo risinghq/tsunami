@@ -23,17 +23,17 @@ export const GET: RequestHandler = async ({ params, locals, fetch }) => {
   if (upstream.status === 410) error(410, "Los archivos de esta simulación se eliminaron.");
 
   const location = upstream.headers.get("location");
-  if (upstream.status !== 307 || !location) {
+  if (upstream.status !== 307 || location === null) {
     error(502, "No se pudo preparar la descarga.");
   }
 
   const file = await fetch(location);
-  if (!file.ok || !file.body) error(502, "No se pudo leer el resultado.");
+  if (!file.ok || file.body === null) error(502, "No se pudo leer el resultado.");
 
   const relayed = new Headers();
   for (const name of RELAYED_HEADERS) {
     const value = file.headers.get(name);
-    if (value) relayed.set(name, value);
+    if (value !== null) relayed.set(name, value);
   }
   return new Response(file.body, { headers: relayed });
 };

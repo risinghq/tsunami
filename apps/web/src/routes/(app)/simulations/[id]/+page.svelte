@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
-  import type { components } from "@tsdhn/api-client";
+  import type { Calculation, TravelTimes } from "@tsdhn/api-client";
 
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
   import ForecastMap from "#lib/components/ForecastMap.svelte";
@@ -19,11 +19,7 @@
   import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
   import { formatCoordinates, formatDate, formatMagnitude, formatWhen } from "#lib/format.js";
   import { followJob } from "#lib/job-stream.js";
-  import type { EarthquakeInput } from "#lib/schema/earthquake.js";
   import { canResubmit, isFinished, progressOf } from "#lib/simulation-status.js";
-
-  type Calculation = components["schemas"]["CalculationResponse"];
-  type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
 
   interface Job {
     status: string;
@@ -39,7 +35,7 @@
 
   let { data, form } = $props();
 
-  const params = $derived(data.sim.params as EarthquakeInput);
+  const params = $derived(data.sim.params);
 
   function fromSnapshot(): Job {
     const sim = data.sim;
@@ -49,8 +45,8 @@
       step: sim.step,
       stepIndex: sim.stepIndex,
       totalSteps: sim.totalSteps,
-      calculation: sim.calculation as Calculation | null,
-      travelTimes: sim.travelTimes as TravelTimes | null,
+      calculation: sim.calculation,
+      travelTimes: sim.travelTimes,
       error: sim.error,
       outputs: sim.outputs,
     };
