@@ -185,8 +185,20 @@ deviations from the fit are spikes or filled gaps, and the fit is redone without
 them. A gauge with a radar and a pressure sensor keeps the one whose predicted
 tide varies most against the scatter about its fit, which rejects a sensor that
 reports a flat line or drifts. `tsdhn/data/tides.json` stores the constants with
-the RMS of each fit, 6 to 21 cm on the current gauges; that scatter is surge and
+the RMS of each fit, 6 to 18 cm on the current gauges; that scatter is surge and
 noise the constants do not hold.
+
+Phases are Greenwich lags in the convention of Schureman (1958), which UTide and
+the published constant sets share, and a test holds `predict` to UTide's
+heights. On the 2025 records the fit matches UTide's for the same constituents
+to the millimetre. UTide's full set of 35 to 59 constituents lowers the scatter
+by 1 to 4 cm, mostly through the semiannual Ssa, which one year of record cannot
+tell from that year's weather. Against TICON-4 (Hart-Davis, Dettmering and Seitz
+2025, fitted to decades of UHSLC records), M2, K1, O1 and S2 agree within 2.5 cm
+and 5 degrees at Talara, Callao, Paita, Pisco, Matarani, Arica and Lobos, and
+within 1.5 cm and 9 degrees at San Juan. Talara reads the `tala` gauge: the
+newer `tala2` has a flat radar in 2025 and half a year of noisy pressure
+readings, and its fit gave half of TICON's M2.
 
 The `tides` output gives each station:
 

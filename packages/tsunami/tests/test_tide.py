@@ -40,6 +40,28 @@ def test_speeds_match_the_published_ones(name: str, degrees_per_hour: float) -> 
     assert speed(name) == pytest.approx(degrees_per_hour, abs=1e-6)
 
 
+# UTide 0.4.0 (utide.reconstruct, nodal corrections on) for PACIFIC without M4,
+# which UTide derives from M2 differently.
+UTIDE_HEIGHTS = [
+    ("2015-03-01T00:00", -0.4217),
+    ("2015-03-01T07:00", 0.3858),
+    ("2015-03-01T14:00", -0.2018),
+    ("2015-03-01T21:00", 0.1002),
+    ("2015-03-02T04:00", -0.1149),
+    ("2015-03-02T11:00", 0.0402),
+    ("2015-03-02T18:00", 0.2217),
+    ("2015-03-03T01:00", -0.4781),
+]
+
+
+def test_predictions_match_utide_for_the_same_constants() -> None:
+    constants = {name: c for name, c in PACIFIC.items() if name != "M4"}
+    time = np.array([utc(at) for at, _ in UTIDE_HEIGHTS])
+    expected = np.array([height for _, height in UTIDE_HEIGHTS])
+
+    assert np.abs(predict(constants, time) - expected).max() < 0.005
+
+
 def test_a_month_leaves_the_neighbours_of_k1_and_s2_to_them() -> None:
     assert resolvable(30 * 86400) == ["M2", "K1", "S2", "O1", "N2", "Q1", "M4"]
     assert resolvable(365 * 86400) == list(PACIFIC)

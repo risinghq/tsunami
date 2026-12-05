@@ -31,18 +31,19 @@ __all__ = [
 J2000 = np.datetime64("2000-01-01T12:00:00", "s")
 
 # Doodson numbers on (tau, s, h, p, N', p1) and the phase added in quarter
-# turns, as in Schureman (1958) and Pugh (1987, table 4.2). They are listed
-# largest first at a typical Pacific gauge. M4 is the shallow-water overtide
-# of M2.
+# turns. tau counts from the mean sun's hour angle T as in Schureman (1958),
+# so K1 is T + h - 90 degrees and O1 is T + h - 2s + 90; the phases are those
+# of UTide and the agencies. They are listed largest first at a typical
+# Pacific gauge. M4 is the shallow-water overtide of M2.
 CONSTITUENTS: dict[str, tuple[tuple[int, ...], int]] = {
     "M2": ((2, 0, 0, 0, 0, 0), 0),
-    "K1": ((1, 1, 0, 0, 0, 0), 1),
+    "K1": ((1, 1, 0, 0, 0, 0), -1),
     "S2": ((2, 2, -2, 0, 0, 0), 0),
-    "O1": ((1, -1, 0, 0, 0, 0), -1),
+    "O1": ((1, -1, 0, 0, 0, 0), 1),
     "N2": ((2, -1, 0, 1, 0, 0), 0),
-    "P1": ((1, 1, -2, 0, 0, 0), -1),
+    "P1": ((1, 1, -2, 0, 0, 0), 1),
     "K2": ((2, 2, 0, 0, 0, 0), 0),
-    "Q1": ((1, -2, 0, 1, 0, 0), -1),
+    "Q1": ((1, -2, 0, 1, 0, 0), 1),
     "M4": ((4, 0, 0, 0, 0, 0), 0),
 }
 
