@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from minio.error import MinioException as S3ClientError
 from minio.error import S3Error
+from urllib3.exceptions import ProtocolError
 
 from api.core.errors import TransientInfraError
 from api.core.storage import OutputStore
@@ -77,6 +78,20 @@ def test_presigned_url_wraps_storage_failure() -> None:
 
     with pytest.raises(TransientInfraError, match="presigning output URL failed"):
         store.presigned_url("simulations/job-1/result.pdf", filename="result.pdf")
+
+
+class _DroppedConnectionClient:
+    def list_objects(self, *args: object, **kwargs: object) -> list[object]:
+        raise ProtocolError("Connection aborted.")
+
+
+def test_a_dropped_connection_while_deleting_outputs_is_an_outage() -> None:
+    store = OutputStore.__new__(OutputStore)
+    store.bucket = "tsdhn-results"
+    store._client = _DroppedConnectionClient()  # type: ignore[assignment]
+
+    with pytest.raises(TransientInfraError, match="deleting expired outputs failed"):
+        store.delete_simulation_outputs("job-1")
 
 
 def test_upload_simulation_result_creates_bucket_and_persists_manifest(

@@ -342,7 +342,7 @@ _Seeder = Callable[[Bathymetry, np.ndarray, float, float], _Seeds]
 
 
 def _seed_nearest_node(
-    b: Bathymetry, slowness: np.ndarray, lon: float, lat: float
+    b: Bathymetry, _slowness: np.ndarray, lon: float, lat: float
 ) -> _Seeds:
     """Start the wavefront at the node nearest the epicenter, at time zero."""
     row, column = locate_source(b, lon, lat)

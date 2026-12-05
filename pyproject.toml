@@ -57,14 +57,29 @@ indent-width = 4
 extend-exclude = ["__pycache__", "dist", "build"]
 
 [tool.ruff.lint]
-# S = flake8-bandit security checks.
-select = ["E4", "E7", "E9", "F", "B", "I", "UP", "SIM", "RUF", "S"]
+select = [
+    "E4", "E7", "E9", "F", "B", "I", "UP", "SIM", "RUF", "S",
+    "ARG", "BLE", "PLW", "SLF", "FBT", "PT", "C90", "T20",
+]
+# Module-owned state (the connection pool, the queue, a pool worker's job) is
+# assigned through `global` in the module that owns it.
+ignore = ["PLW0603"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt", "tsunami"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**/*.py" = ["S101", "S105", "S106"]  # asserts and dummy tokens are fine in tests
+# Fakes mirror the real signatures, kernel tests reach solver internals, and
+# parametrized flags are positional.
+"**/tests/**/*.py" = ["S101", "S105", "S106", "ARG", "SLF001", "FBT"]
+"**/__main__.py" = ["T201"]
+"scripts/**/*.py" = ["T201"]
+"packages/tsunami/tsunami/bench.py" = ["T201"]
+"packages/tsunami/tsunami/events/joint.py" = ["T201"]
+# Numba kernels: one fused prange loop per step, and numba compiles no
+# keyword-only arguments.
+"packages/tsunami/tsunami/kernels/cpu.py" = ["C901", "FBT001"]
+"packages/tsdhn-ttt/tsdhn_ttt/solver.py" = ["C901"]
 # S603 is suppressed: every subprocess call uses arguments from
 # validated floats, local Path objects, or frozen dataclass fields.
 "packages/tsdhn-parity/tsdhn_parity/adapters/fortran.py" = ["S603"]

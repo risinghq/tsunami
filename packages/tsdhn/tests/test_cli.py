@@ -196,11 +196,9 @@ def test_run_command_reports_invalid_parameters_with_exit_code_2(
 def _restore_root_logger() -> Iterator[None]:
     root = logging.getLogger()
     saved_level, saved_handlers = root.level, list(root.handlers)
-    saved_handler = cli_module._log_handler
     yield
     root.handlers[:] = saved_handlers
     root.setLevel(saved_level)
-    cli_module._log_handler = saved_handler
 
 
 @pytest.fixture

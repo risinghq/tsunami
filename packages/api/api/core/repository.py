@@ -16,7 +16,7 @@ import anyio
 import asyncpg
 
 from api.core.db import JobRow, acquire, notify_channel, transient_connection_errors
-from api.core.errors import OutputsExpiredError
+from api.core.errors import OutputsExpiredError, TransientInfraError
 from api.core.lifecycle import JOB_ID_RE, TERMINAL_STATUSES
 from api.core.storage import iso, output_store
 from tsdhn.domain import EarthquakeInput, JobStatus, Model
@@ -435,11 +435,11 @@ async def oldest_queued_age_seconds(*, queue_schema: str, queue_name: str) -> fl
 
 async def is_database_connected() -> bool:
     try:
-        async with acquire() as conn:
+        async with acquire() as conn, transient_connection_errors(conn):
             await conn.execute("SELECT 1")
-        return True
-    except Exception:
+    except TransientInfraError:
         return False
+    return True
 
 
 async def mark_started(

@@ -38,9 +38,13 @@ def test_an_okada_uplift_reads_back_as_geoclaw_reads_it(tmp_path: Path) -> None:
 
     header, dz = _read_like_geoclaw(write_dtopo(tmp_path / "pisco.tt3", lon, lat, up))
 
-    assert header["mx"] == 61 and header["my"] == 46 and header["mt"] == 1
-    assert header["xlower"] == -78.0 and header["ylower"] == -15.0
-    assert header["t0"] == 0.0 and header["dt"] == 0.0
+    assert header["mx"] == 61
+    assert header["my"] == 46
+    assert header["mt"] == 1
+    assert header["xlower"] == -78.0
+    assert header["ylower"] == -15.0
+    assert header["t0"] == 0.0
+    assert header["dt"] == 0.0
     assert header["dx"] == pytest.approx(0.05)
     assert header["dy"] == pytest.approx(3.0 / 45)
     # GeoClaw keeps millimetres, and the uplift is at its largest metres.

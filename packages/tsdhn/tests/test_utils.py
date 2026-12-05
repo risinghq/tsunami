@@ -25,7 +25,7 @@ def test_format_arrival_time() -> None:
 
 
 @pytest.mark.parametrize(
-    "Mw,h,h0,dist_min,expected",
+    ("Mw", "h", "h0", "dist_min", "expected"),
     [
         (7.5, 30, -100, 10, "Probable Tsunami pequeno y local"),
         (8.9, 30, -100, 10, "Genera un Tsunami grande y destructivo"),
@@ -41,7 +41,7 @@ def test_determine_tsunami_warning(
 
 
 @pytest.mark.parametrize(
-    "h0,dist_min,expected",
+    ("h0", "dist_min", "expected"),
     [
         (100, 60, "tierra"),
         (100, 30, "tierra cerca de costa"),

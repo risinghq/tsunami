@@ -36,9 +36,11 @@ def test_every_size_slides_along_the_sections_and_down_dip() -> None:
         cells = s.cells
         assert cells.size == 4 * s.size.sections * s.size.rows
         rows = cells % DOWN
-        assert rows.min() == s.row and rows.max() == s.row + s.size.rows - 1
+        assert rows.min() == s.row
+        assert rows.max() == s.row + s.size.rows - 1
         along = cells // DOWN
-        assert along.min() == 4 * s.first and along.max() == 4 * s.last + 3
+        assert along.min() == 4 * s.first
+        assert along.max() == 4 * s.last + 3
 
 
 def test_the_bpt_distribution_matches_its_density() -> None:
