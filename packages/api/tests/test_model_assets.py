@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from api.core.model_assets import require_model_assets
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.runtime import REQUIRED_MODEL_FILES
 
@@ -68,3 +69,22 @@ def test_process_refuses_to_start_without_the_forecast_bathymetry(
     assert result.stderr.startswith("error: Forecast bathymetry missing or unreadable")
     assert str(root / BATHYMETRY) in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_a_complete_model_directory_passes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = model_dir(tmp_path, (*REQUIRED_MODEL_FILES, BATHYMETRY))
+    monkeypatch.setenv("TSDHN_MODEL_DIR", str(root))
+
+    require_model_assets()
+
+
+def test_the_check_names_the_missing_forecast_bathymetry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = model_dir(tmp_path, REQUIRED_MODEL_FILES)
+    monkeypatch.setenv("TSDHN_MODEL_DIR", str(root))
+
+    with pytest.raises(SystemExit, match=str(root / BATHYMETRY)):
+        require_model_assets()
