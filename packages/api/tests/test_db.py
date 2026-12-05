@@ -25,7 +25,7 @@ async def test_acquire_borrows_and_returns_a_pooled_connection(
         async def release(self, borrowed: object) -> None:
             released.append(borrowed)
 
-    monkeypatch.setattr(db_module, "get_pool", _Pool)
+    monkeypatch.setattr(db_module, "_pool", _Pool())
 
     async with db.acquire() as borrowed:
         assert borrowed is connection
@@ -40,7 +40,7 @@ async def test_the_health_probe_reports_an_unreachable_database(
         async def acquire(self) -> object:
             raise ConnectionRefusedError("database unavailable")
 
-    monkeypatch.setattr(db_module, "get_pool", _Pool)
+    monkeypatch.setattr(db_module, "_pool", _Pool())
 
     assert await repository.is_database_connected() is False
 
@@ -60,9 +60,18 @@ async def test_the_health_probe_reports_a_reachable_database(
         async def release(self, borrowed: object) -> None:
             pass
 
-    monkeypatch.setattr(db_module, "get_pool", _Pool)
+    monkeypatch.setattr(db_module, "_pool", _Pool())
 
     assert await repository.is_database_connected() is True
+
+
+@pytest.mark.asyncio
+async def test_the_health_probe_reports_a_closed_pool_as_disconnected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(db_module, "_pool", None)
+
+    assert await repository.is_database_connected() is False
 
 
 @pytest.mark.asyncio
@@ -73,7 +82,7 @@ async def test_acquire_classifies_a_database_outage_as_transient(
         async def acquire(self) -> object:
             raise ConnectionRefusedError("database unavailable")
 
-    monkeypatch.setattr(db_module, "get_pool", _Pool)
+    monkeypatch.setattr(db_module, "_pool", _Pool())
 
     with pytest.raises(TransientInfraError, match="database unavailable"):
         async with db.acquire():
