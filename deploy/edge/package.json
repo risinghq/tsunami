@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "cf workers types",
     "build": "cf build",
     "typecheck": "cf workers types && tsc --noEmit",
     "test": "vitest run"
