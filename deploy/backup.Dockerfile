@@ -1,4 +1,4 @@
-FROM postgres:18-alpine
+FROM postgres:19-alpine
 
 RUN apk add --no-cache restic rclone \
  && adduser -D -u 10001 backup \
