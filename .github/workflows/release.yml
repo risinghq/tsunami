@@ -53,49 +53,6 @@ jobs:
           HEAD_FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: python3 scripts/ci/changes.py release | tee -a "$GITHUB_OUTPUT"
 
-  preflight:
-    name: Preflight
-    needs: changes
-    if: needs.changes.outputs.release == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      deployments: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # Every environment named by a job must be checked below.
-      - name: Check the workflow names no unchecked environment
-        run: |
-          set -euo pipefail
-          checked="pypi"
-          named="$(sed -n 's/^    environment: *//p' .github/workflows/release.yml | sort -u)"
-          for environment in $named; do
-              case " $checked " in
-                  *" $environment "*) ;;
-                  *)
-                      echo "::error::Job environment '$environment' has no preflight check."
-                      exit 1
-                      ;;
-              esac
-          done
-
-      - name: Check the pypi environment exists
-        if: vars.PUBLISH_PYPI == 'true'
-        run: |
-          set -euo pipefail
-          gh api "repos/${GITHUB_REPOSITORY}/environments/pypi" --jq '"environment " + .name + " exists"'
-
-      - name: Report PyPI publishing as skipped
-        if: vars.PUBLISH_PYPI != 'true'
-        run: |
-          message="PyPI publishing is skipped: the repository variable PUBLISH_PYPI is not 'true'. The pypi environment and the trusted publisher were not checked."
-          echo "::notice title=PyPI skipped::$message"
-          echo "$message" >> "$GITHUB_STEP_SUMMARY"
-
   build-sdist-wheels:
     name: Build sdist + wheels
     needs: changes
@@ -103,7 +60,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -137,20 +93,15 @@ jobs:
         with:
           install_args: python uv
 
+      # Every package must build. The release attaches only tsdhn-ttt, the one
+      # package that installs without the workspace's unpublished packages.
       - run: mise run build:py
-
-      # The tag run uploads with pypa/gh-action-pypi-publish, which has no dry-run mode.
-      - name: Check the PyPI upload (dry run)
-        run: mise exec -- uv publish --dry-run --trusted-publishing never dist/tsdhn/*
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: dist
-          path: |
-            dist/tsdhn/*
-            dist/api/*
-            dist/ttt/*
+          name: ttt
+          path: dist/ttt/*
 
   build-model-assets:
     name: Build model asset bundle
@@ -481,40 +432,6 @@ jobs:
               cosign sign --yes "$release_ref" "$branch_ref" "$sha_ref"
           done
 
-  # Trusted publishing requires the pypi environment and a PyPI publisher.
-  # Only tag runs enter the environment. Dry runs check uploads earlier.
-  publish-pypi:
-    name: Publish to PyPI
-    needs: [build-sdist-wheels, promote-images]
-
-    # Only publish when PyPI trusted publishing is explicitly configured.
-    if: startsWith(github.ref, 'refs/tags/') && vars.PUBLISH_PYPI == 'true'
-    runs-on: ubuntu-latest
-
-    permissions:
-      id-token: write
-      attestations: write
-
-    environment: pypi
-
-    steps:
-      - name: Download dist artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: dist
-          path: dist
-
-      - name: Attest PyPI artifacts (SLSA build provenance)
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: dist/**/*.tar.gz,dist/**/*.whl
-          show-summary: false
-
-      - name: Publish tsdhn
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          packages-dir: dist/tsdhn
-
   # A pull request that builds no images (no image input changed, or a fork)
   # skips promote-images; the notes check still runs. A run that builds images,
   # such as a tag, needs them promoted first.
@@ -541,8 +458,8 @@ jobs:
       - name: Download distribution artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: dist
-          path: dist
+          name: ttt
+          path: dist/ttt
 
       - name: Check the release files
         run: |

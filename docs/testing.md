@@ -85,7 +85,7 @@ Release, a manual run and a tag run every job, and a push to master runs only
 | `Diff coverage gates`                               | CI       | not documentation only        |
 | `Docs format`                                       | CI       | documentation only            |
 | `CodeQL`, `Dependency audit` (both)                 | Security | any                           |
-| `Preflight`, `Build sdist + wheels`                 | Release  | any pull request              |
+| `Build sdist + wheels`                              | Release  | any pull request              |
 | `Build model asset bundle`, `Create GitHub release` | Release  | any pull request              |
 | `Build candidate Docker` (three), `Compose smoke`   | Release  | an image input                |
 | `Promote Docker images`                             | Release  | an image input                |
