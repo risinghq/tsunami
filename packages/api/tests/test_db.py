@@ -294,9 +294,8 @@ async def test_a_statement_issued_on_a_dead_connection_is_transient() -> None:
 
 @pytest.mark.asyncio
 async def test_a_programming_error_is_not_disguised_as_an_outage() -> None:
-    # asyncpg raises InterfaceError for a bad call too ("the server expects 2
-    # arguments for this query, 1 was passed"), on a connection that is still
-    # perfectly healthy. Retrying that spends the job's budget on a bug.
+    # asyncpg also raises InterfaceError for a bad call on a healthy connection.
+    # Retrying it would spend the job's budget on a bug.
     with pytest.raises(asyncpg.InterfaceError, match="expects 2 arguments"):
         async with db_module.transient_connection_errors(_Connection(closed=False)):
             raise asyncpg.InterfaceError("the server expects 2 arguments")
@@ -312,7 +311,7 @@ async def test_an_unrelated_error_passes_through_untouched() -> None:
 @pytest.mark.asyncio
 async def test_a_pool_proxy_that_cannot_answer_is_treated_as_gone() -> None:
     # A pooled connection whose backend died is terminated and taken back by
-    # the pool, and every method on the proxy then raises -- is_closed() too.
+    # the pool. Every method on the proxy then raises, is_closed() included.
     class _ReleasedProxy:
         def is_closed(self) -> bool:
             raise asyncpg.InterfaceError(
@@ -328,9 +327,7 @@ async def test_a_pool_proxy_that_cannot_answer_is_treated_as_gone() -> None:
 @pytest.mark.parametrize(
     ("exception", "transient"),
     [
-        # 53300: the pool or the server ran out of connections. Not a
-        # PostgresConnectionError -- the reason an exception-type allowlist
-        # classified this as permanent and threw away retryable jobs.
+        # 53300 is transient but not a PostgresConnectionError.
         (asyncpg.TooManyConnectionsError("sorry, too many clients already"), True),
         (asyncpg.OutOfMemoryError("out of memory"), True),  # 53200
         (asyncpg.ConnectionDoesNotExistError("connection was closed"), True),  # 08003

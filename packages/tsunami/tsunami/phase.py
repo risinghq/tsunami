@@ -21,7 +21,7 @@ from tsunami.source.geo import Array
 SOUND_SPEED = 1500.0
 WATER_DENSITY = 1025.0
 # PREM's lower crust (Dziewonski and Anderson 1981): vp 6.8 km/s, vs 3.9 km/s
-# and 2900 kg/m^3. A long tsunami loads the crust and the mantle below it; a
+# and 2900 kg/m^3. A long tsunami loads the crust and the mantle below it. A
 # half-space of lower crust reproduces the elastic slowdown Abdolali et al.
 # (2019) give for 1 to 3 hour periods.
 SHEAR_MODULUS = 2900.0 * 3900.0**2
@@ -58,7 +58,7 @@ def speed_ratio(
     omega = 2 * math.pi / periods
     rigid = math.sqrt(GRAVITY * depth)
     ratio = np.full_like(periods, ocean)
-    # The sag depends on the wavenumber, which depends on the speed; the sag
+    # The sag depends on the wavenumber, which depends on the speed. The sag
     # is a few percent, so the fixed point settles in a few rounds.
     for _ in range(8):
         k = omega / (rigid * ratio)

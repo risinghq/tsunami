@@ -3,8 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, field_validator
 
-# The legacy pipeline draws PDF maps; the forecast writes grids for a web map
-# (tsdhn.forecast).
+# The legacy pipeline draws PDF maps. The forecast writes grids for a web map.
 type Model = Literal["legacy", "forecast"]
 
 

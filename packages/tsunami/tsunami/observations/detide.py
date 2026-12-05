@@ -6,7 +6,7 @@ from tsunami.observations.series import Series
 from tsunami.source.geo import Array
 
 # Periods in hours of the constituents a fit may use, largest first at a
-# typical Pacific gauge; M4 is the shallow-water overtide of M2.
+# typical Pacific gauge. M4 is the shallow-water overtide of M2.
 CONSTITUENTS: dict[str, float] = {
     "M2": 12.4206012,
     "K1": 23.93447213,
@@ -43,7 +43,7 @@ def detide(
     """Return the record minus a fitted mean, trend and tide.
 
     The samples from exclude's start to its end stay out of the fit, so the
-    tsunami does not bend the tide fitted under it; the result still covers
+    tsunami does not bend the tide fitted under it. The result still covers
     them.
     """
     seconds = series.seconds_since(series.time[0])

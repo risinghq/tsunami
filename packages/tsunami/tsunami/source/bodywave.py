@@ -25,7 +25,7 @@ _MOMENT_UNIT = 1e18
 class Plane:
     """The plane of a bodywave event's `[slip]` table.
 
-    Cells are `length` by `width` metres; `strike_count` lie along strike and
+    Cells are `length` by `width` metres. `strike_count` lie along strike and
     `dip_count` down dip, and the cell at (`strike_reference`,
     `dip_reference`), counted from 1, holds the hypocentre. `rigidity` is
     the source layer's at `h0`, in Pa, which bodywave turns moment into slip

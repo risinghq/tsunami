@@ -1,11 +1,9 @@
 """The fixed-width text the legacy stages exchanged and researchers read.
 
-The Fortran programs passed each result to the next stage through a text
-file: the hypocentre at two decimals, the deformation and the maximum heights
-at three. The stages now pass values in memory and round each one to the
-decimals its file held, so every stage computes on what it read before. The
-solver's two result files are still written, in their old layouts, for the
-researchers who read them.
+Each stage rounds a result to the decimals its legacy text file held: the
+hypocentre at two decimals, the deformation and the maximum heights at three.
+So every stage computes on the values the Fortran read. The solver's two result
+files keep their legacy layouts for the researchers who read them.
 """
 
 from pathlib import Path

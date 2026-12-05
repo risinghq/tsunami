@@ -2,7 +2,7 @@
 
 USGS finite-fault products publish `complete_inversion.fsp` in this format and
 SRCMOD (Mai and Thingbaijam 2014) archives published models in it. Header
-lines start with `%`; data rows give each subfault's centre. The reader takes
+lines start with `%`, and data rows give each subfault's centre. The reader takes
 column positions from the header row that names them, because the set of
 columns differs between files.
 """

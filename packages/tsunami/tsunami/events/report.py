@@ -9,7 +9,7 @@ from tsunami.events.run import Outcome, Station
 
 
 def as_dict(outcome: Outcome) -> dict[str, Any]:
-    """Return the run as plain values; NaN becomes None."""
+    """Return the run as plain values, with None for NaN."""
     event = outcome.event
     return {
         "event": event.name,

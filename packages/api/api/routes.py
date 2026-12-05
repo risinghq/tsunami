@@ -218,10 +218,8 @@ async def job_events(simulation_id: str) -> StreamingResponse:
             return
 
         deadline = anyio.current_time() + SSE_MAX_DURATION
-        # asyncpg delivers notifications to a callback, not to an async
-        # generator, so a one-slot queue bridges the callback into this loop.
-        # It only signals that something changed. The status is re-read from
-        # the row, which is what the client is shown.
+        # asyncpg delivers notifications to a callback. A one-slot queue only
+        # signals a change, and the loop re-reads the status from the row.
         wakeups: asyncio.Queue[None] = asyncio.Queue(maxsize=1)
 
         def on_notify(

@@ -52,9 +52,9 @@ def test_the_crest_travels_east_and_north_at_the_shallow_water_speed() -> None:
 
 
 def test_the_open_edges_let_the_wave_leave() -> None:
-    # The same source in a domain wide enough that nothing returns within
-    # the run is the reference; a gauge 100 km inside the small domain's
-    # edge sees what leaves it. The gauge sits on a cell centre of both
+    # The reference is the same source in a domain wide enough that nothing
+    # returns within the run. A gauge 100 km inside the small domain's edge
+    # sees what leaves it. The gauge sits on a cell centre of both
     # grids, so both record the same cell.
     small = _ocean(-3.0, 3.0, -3.0, 3.0, 0.1)
     large = _ocean(-7.0, 7.0, -7.0, 7.0, 0.1)
@@ -106,7 +106,7 @@ def _gaussian_on_flat_sea(r: float, t: Array, depth: float, sigma: float) -> Arr
 
 def test_halving_the_cell_converges_on_the_flat_sea_solution() -> None:
     # NOAA's second basic benchmark asks that halving the cell move the
-    # result toward a limit; here the limit is known. A 30 km hump on a
+    # result toward a limit. Here the limit is known. A 30 km hump on a
     # 4000 m sea at the equator, recorded 250 km away: the misfit over the
     # waveform falls with the cell. What remains at fine cells is the
     # scheme's half-step start, a phase error of dt / 2.
@@ -166,7 +166,7 @@ def test_the_interior_matches_the_dhn_solver() -> None:
 
 def test_one_run_per_gauge_records_what_each_source_records_alone() -> None:
     # A coast with a shelf and an hour's run, so the waves cross land faces
-    # and leave through the edges; the gauges sit at different latitudes.
+    # and leave through the edges. The gauges sit at different latitudes.
     grid = _ocean(-3.0, 3.0, -3.0, 3.0, 0.1)
     depth = grid.depth.copy()
     depth[:, :10] = -10.0

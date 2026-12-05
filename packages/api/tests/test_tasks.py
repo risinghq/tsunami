@@ -297,17 +297,14 @@ async def test_a_failure_reports_the_job_budget_not_the_registered_one(
 ) -> None:
     """The retry decision has to come from the job, not from the module.
 
-    `RetryPolicy.max_attempts` is the budget from task *registration*. The job
-    carries its own on its queue row, and `rqueue.Admin.retry_job` raises that
-    one when an operator restarts a terminally failed job -- so after an
-    operator retry the two disagree, and only the job's is real.
+    `RetryPolicy.max_attempts` is the budget from task registration. The job's
+    queue row carries its own, which `rqueue.Admin.retry_job` raises on an
+    operator retry. Only the job's budget is real.
 
-    Here the operator has widened the budget to 5 and the run fails on attempt
-    3 with a retryable error. rqueue will retry it. Asking the registered
-    policy, still holding 3, answers "no more attempts" and writes a terminal
-    `failed` for a job that is about to run again: a researcher watching the
-    status sees a failure that never happened. `context.will_retry` is the same
-    call the worker itself makes when finalizing, so the two cannot drift.
+    The operator widened the budget to 5 and attempt 3 fails with a retryable
+    error. The registered policy would write a terminal `failed` for a job
+    that is about to run again. `context.will_retry` is the call the worker
+    makes when finalizing.
     """
     job_id, _simulation_id, work_dir = worker_job
     failures: list[dict[str, Any]] = []
@@ -599,8 +596,8 @@ async def test_an_abandoned_attempt_stops_writing_from_its_kernel_thread(
     release.set()
     await asyncio.to_thread(finished.wait, 5)
 
-    # The write from before the cancellation stands; the one after is refused,
-    # and the refusal unwinds the kernel instead of letting it run on.
+    # The write before the cancellation stands. The one after is refused, and
+    # the refusal unwinds the kernel.
     assert messages == ["Processing tsunami"]
     assert raised
     assert isinstance(raised[0], tasks.AbandonedAttempt)
@@ -739,9 +736,7 @@ def test_a_workspace_held_by_a_live_thread_is_not_resumed(tmp_path: Path) -> Non
     release.set()
     thread.join(5)
 
-    # Once the owner really is gone the workspace is resumable again, which is
-    # what an ordinary worker crash looks like: the kernel drops the lock with
-    # the process.
+    # Once the owner is gone the workspace is resumable again.
     claim, resume = tasks.claim_workspace(work_dir, 2)
     assert resume is True
     claim.release()
@@ -751,22 +746,18 @@ def test_a_workspace_held_by_a_live_thread_is_not_resumed(tmp_path: Path) -> Non
 def test_a_claim_survives_until_its_last_share_is_given_back(tmp_path: Path) -> None:
     """The kernel thread and the upload hold the same claim, one share each.
 
-    complete_job reads the result files back out of the workspace after the
-    kernel thread has returned. If the claim ended with the kernel, a lease lost
-    in between would let a redelivered attempt take the freed lock and write
-    into the directory being uploaded from -- the same corruption, a few lines
-    later.
+    complete_job reads the result files after the kernel thread returns. A
+    redelivered attempt must not write into the workspace during that upload.
     """
     work_dir = tmp_path / "sim"
     work_dir.mkdir()
     claim, _resume = tasks.claim_workspace(work_dir, 1)
 
-    # The kernel thread finishes; the upload has not started.
+    # The kernel thread finishes before the upload starts.
     claim.release()
     with pytest.raises(TransientInfraError, match="still held by an earlier attempt"):
         tasks.claim_workspace(work_dir, 2)
 
-    # The upload finishes too.
     claim.release()
     second, _ = tasks.claim_workspace(work_dir, 2)
     second.release()
@@ -877,8 +868,8 @@ async def test_a_cancelled_attempt_keeps_holding_its_workspace(
     with pytest.raises(asyncio.CancelledError):
         await task
 
-    # The coroutine is gone, and gave back its own share; the thread is not, and
-    # still holds its own.
+    # The cancelled coroutine gave back its share. The kernel thread still holds
+    # its own.
     with pytest.raises(TransientInfraError, match="still held by an earlier attempt"):
         tasks.claim_workspace(work_dir, 2)
 
@@ -892,17 +883,11 @@ async def test_a_cancelled_claim_does_not_strand_the_workspace(
 ) -> None:
     """Cancellation *during the claim* is not the same as during the kernel.
 
-    Once the kernel is running, the thread owns a share and holding the
-    workspace is correct. This is the window before that: the thread has taken
-    the flock and is about to hand the claim back, and the coroutine is
-    cancelled in between. A bare `asyncio.to_thread` here loses the claim
-    entirely -- the local it would be assigned to is never reached, so nothing
-    releases the descriptor and the workspace stays locked for the life of the
-    worker process, failing every later attempt with a contention error that
-    has no owner.
+    The thread has taken the flock and the coroutine is cancelled before it
+    receives the claim. The claim must still be released, or the workspace
+    stays locked for the life of the worker process.
 
-    This exercises `run_simulation_task`'s own call site, not the helper it
-    calls, because using the safe helper *there* is the whole fix.
+    The test drives `run_simulation_task`'s own call site, not the helper.
     """
     job_id, _simulation_id, work_dir = worker_job
     claimed = threading.Event()
@@ -1029,8 +1014,6 @@ def test_a_fresh_workspace_reports_that_there_is_nothing_to_resume(
     assert resume is False
     claim.release()
     claim.release()
-    # The lock lives beside the workspace, not inside it: the engine removes the
-    # whole directory when a run starts without resuming.
     assert (tmp_path / "unstarted.lock").exists()
     assert not (tmp_path / "unstarted").exists()
 
@@ -1056,12 +1039,9 @@ async def test_a_refused_removal_at_redelivery_is_reported(
 ) -> None:
     """A workspace that could not be reclaimed now must not vanish silently.
 
-    Both immediate call sites run at the moment a refusal is likeliest: a
-    previous attempt's kernel thread, abandoned but not yet unwound, still
-    holds the lock on the directory this attempt is trying to delete. Nothing
-    retries the call -- the attempt returns straight afterwards and the
-    directory is left to the periodic sweep -- so without this log line a
-    workspace that leaked that way looks exactly like one that was cleaned up.
+    A previous attempt's kernel thread may still hold the lock when this
+    attempt deletes the directory. Nothing retries the call, so the warning is
+    the only trace of a workspace left to the periodic sweep.
     """
     work_dir = tmp_path / "sim"
     work_dir.mkdir()
@@ -1078,7 +1058,7 @@ async def test_a_refused_removal_at_redelivery_is_reported(
     assert "still held" in caplog.text
     assert str(compute_job_id) in caplog.text
 
-    # And once the holder unwinds, the same call reclaims it and says nothing.
+    # Once the holder unwinds, the same call removes it without a warning.
     holder.release()
     holder.release()
     caplog.clear()
@@ -1092,10 +1072,9 @@ def test_a_held_workspace_is_left_for_the_next_sweep(tmp_path: Path) -> None:
     """The flock+unlink race, which is why removal takes the lock first.
 
     unlink() drops the directory entry while the holder keeps its lock on the
-    now-orphaned inode, so the next O_CREAT at that path makes a *new* inode
-    and locks it uncontended -- two threads each believing they own the
-    workspace. The sweep reaches jobs whose row is terminal while their kernel
-    thread is still alive, so this is reachable.
+    orphaned inode. The next O_CREAT at that path makes a new inode and locks
+    it uncontended, so two threads would own the workspace. The sweep reaches
+    terminal jobs whose kernel thread is still alive.
     """
     work_dir = tmp_path / "sim"
     work_dir.mkdir()
@@ -1106,7 +1085,7 @@ def test_a_held_workspace_is_left_for_the_next_sweep(tmp_path: Path) -> None:
     assert work_dir.exists()
     assert (tmp_path / "sim.lock").exists()
 
-    # And the holder's claim still means something afterwards.
+    # The holder's claim still excludes a new attempt.
     with pytest.raises(TransientInfraError, match="still held by an earlier attempt"):
         tasks.claim_workspace(work_dir, 2)
 
@@ -1122,10 +1101,9 @@ async def test_sweep_retries_a_completed_workspace_after_lock_race(
 ) -> None:
     """The backstop behind `_remove_finished_workspace`'s refusal.
 
-    A redelivered completed job cannot always remove its workspace: a previous
-    attempt's kernel thread may still hold the lock. Nothing retries that call,
-    so the sweep is what eventually reclaims the directory -- which only works
-    because the query behind it covers completed jobs and not just failed ones.
+    A previous attempt's kernel thread may still hold the lock when a
+    redelivered completed job removes its workspace. The sweep reclaims the
+    directory later, so its query must cover completed jobs.
     """
     simulation_id = str(uuid.uuid4())
     work_dir = tmp_path / simulation_id

@@ -127,8 +127,7 @@ def test_zmax_a_grd_preserves_spatial_samples(golden: Golden) -> None:
             (1000, 2): 0.026,
             (1000, 1000): 0.038,
             (1232, 2): 0.038,
-            # The Python port produces 0.221 instead of the Fortran value 0.220.
-            # The difference is within the parity tolerance.
+            # The Fortran printed 0.220. The difference is within REL_TOL.
             (1232, 2000): 0.221,
             (2000, 1000): 0.064,
         },

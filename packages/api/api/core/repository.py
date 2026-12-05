@@ -56,19 +56,16 @@ FAILED_JOB_DETAILS = "Pipeline failed - check error logs"
 RECONCILED_JOB_DETAILS = "Failed - reconciled from the task queue"
 
 # The queue's `error_type` is an exception class name, the same shape
-# `_public_error` exposes, so it is safe to show. The message states that no
-# run reported this outcome.
+# `_public_error` exposes, so it is safe to show.
 RECONCILED_ERROR = (
     "Simulation stopped without reporting a result; "
     "status reconciled from the task queue (%s)"
 )
 
-# Queue states in which the queue gave up on the job. `succeeded` is excluded.
-# The queue records it only after `run_simulation_task` returned, which happens
-# only after `complete_job` committed compute.jobs.
+# `succeeded` is absent because the queue records it only after `complete_job`
+# committed compute.jobs.
 QUEUE_GAVE_UP = ("failed", "cancelled")
 
-# The jsonb columns come back as text and are decoded below.
 _JSON_COLUMNS = ("input_params", "calculation", "travel_times", "outputs")
 
 _COLUMNS = """
@@ -241,13 +238,7 @@ async def get_outputs(simulation_id: str) -> list[StoredOutput]:
         raise OutputsExpiredError(row["outputs_expired_at"])
     if row["status"] != JobStatus.COMPLETED.value:
         return []
-    # `outputs` is NOT NULL today. This query bypasses `_decode` and reads the
-    # column as text, so a relaxed constraint would make `json.loads(None)`
-    # raise.
-    encoded = row["outputs"]
-    if encoded is None:
-        return []
-    return cast(list[StoredOutput], json.loads(encoded) or [])
+    return cast(list[StoredOutput], json.loads(row["outputs"]))
 
 
 async def get_current_step(conn: asyncpg.Connection, job_uuid: uuid.UUID) -> str | None:
@@ -325,35 +316,17 @@ def _reconcile_sql(queue_schema: str) -> str:
     an identifier. Its only source is `rqueue.Queue.schema`, which rqueue
     validated when the queue was built.
     """
-    # Casting `payload->>'compute_job_id'` to uuid aborts the whole statement on
-    # one malformed value, which would leave every other stuck job unreconciled.
-    # The regex and the cast cannot share a WHERE clause because PostgreSQL may
-    # evaluate the qualifiers in either order. The cast is in the select list of
-    # a MATERIALIZED CTE, behind the regex in that CTE's WHERE, so it runs only
-    # for rows that passed the filter. A payload this codebase did not write is
-    # skipped.
+    # PostgreSQL may evaluate WHERE qualifiers in any order, and one malformed
+    # `compute_job_id` would abort the whole cast. The cast therefore sits in a
+    # MATERIALIZED CTE behind the regex, so a foreign payload is skipped.
     #
-    # `gave_up` is read once at statement start. The UPDATE can then block on a
-    # concurrent `mark_started`, and in that window an operator retry can requeue
-    # the job and a new attempt can take ownership of the compute row.
-    # `j.owner_attempt <= q.attempt` skips that row. PostgreSQL re-evaluates an
-    # UPDATE's qualifiers against the latest committed row version when it
-    # unblocks (READ COMMITTED), so `j.owner_attempt` is the value the
-    # concurrent claim committed. Without the predicate the pass would fail a
-    # running job that a live attempt rightfully owns, and that attempt's
-    # `complete_job` would then be refused by the terminal-status guard.
+    # `gave_up` is a snapshot from statement start. An operator retry can claim
+    # the compute row while the UPDATE waits on its lock. READ COMMITTED
+    # re-checks `j.owner_attempt <= q.attempt` against that claim, so the pass
+    # leaves a row a newer attempt owns.
     #
-    # If the pass takes the row lock first, it marks the row failed at the older
-    # attempt and the live attempt's `mark_started` reclaims it as strictly
-    # newer. Neither order needs a lock on rqueue's tables.
-    #
-    # `owner_attempt` never exceeds the queue's attempt counter. It is written
-    # only from `context.attempt` or by this pass from `q.attempt`, so once a
-    # queue row settles at its final attempt a later pass always matches.
-    #
-    # `GREATEST(COALESCE(...))` keeps the stamp from moving backwards. The two
-    # counters can disagree: a job cancelled before its first lease has queue
-    # attempt 0 and a NULL `owner_attempt`.
+    # `GREATEST` keeps `owner_attempt` from moving backwards. A job cancelled
+    # before its first lease has queue attempt 0 and a NULL `owner_attempt`.
     return f"""
         WITH gave_up AS MATERIALIZED (
             SELECT (payload->>'compute_job_id')::uuid AS compute_job_id,
@@ -484,9 +457,8 @@ async def mark_started(
     cleared, because `status_from_row` returns both to clients beside the new
     `running`.
     """
-    # asyncpg commits each statement on its own. The transaction keeps the
-    # NOTIFY with its UPDATE, so no client is woken to read an uncommitted
-    # state.
+    # asyncpg autocommits each statement. The transaction keeps the NOTIFY with
+    # its UPDATE, so no client wakes to an uncommitted state.
     async with transient_connection_errors(conn), conn.transaction():
         claimed = await conn.fetchval(
             """

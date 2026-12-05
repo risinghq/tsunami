@@ -30,7 +30,7 @@ __all__ = ["GRAVITY", "Records", "Result", "propagate", "reciprocal"]
 class Result:
     """What a run records.
 
-    time holds the seconds of each gauge sample; gauges holds the elevation
+    time holds the seconds of each gauge sample. gauges holds the elevation
     in metres, one column per placement. zmax is the highest elevation each
     cell reached and arrival the first second its elevation passed the
     threshold, NaN where it never did. surface is the elevation at the end
@@ -164,9 +164,9 @@ def reciprocal(
     return Records(time=run.time, gauges=records, placements=run.placements, dt=run.dt)
 
 
-# Samples whose fields one product weighs against every uplift. The uplifts
-# are read from memory once per batch; one product per sample reads them for
-# every sample and spends most of a zone's build doing so.
+# Samples whose fields one product weighs against every uplift. A batch reads
+# the uplifts from memory once. A product per sample would read them for every
+# sample and spend most of a zone's build doing so.
 _BATCH = 64
 
 

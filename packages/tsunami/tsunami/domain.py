@@ -21,7 +21,7 @@ _ELEVATION = ("elevation", "z")
 class Grid:
     """Water depth at cell centres, shape (len(lat), len(lon)).
 
-    Depth is in metres and positive at sea; land is zero or negative. Both
+    Depth is in metres and positive at sea. Land is zero or negative. Both
     axes increase at a constant step. Longitudes may run past 180 so that a
     domain can cross the antimeridian without a jump.
     """
@@ -92,8 +92,8 @@ def read_elevation(
 
     The domain runs eastward from west to east, so west=120 and east=-70 spans
     the Pacific across the antimeridian. Cells whose centres fall inside the
-    bounds are read. With a step in degrees, the cut is averaged down to it;
-    the step must be a whole multiple of the file's own (15 arc-seconds for
+    bounds are read. With a step in degrees, the cut is averaged down to it.
+    The step must be a whole multiple of the file's own (15 arc-seconds for
     GEBCO 2024, 15, 30 or 60 for ETOPO 2022). Only the window is read from
     disk. The file may be global or a `crop` of one.
     """
@@ -150,8 +150,8 @@ def _cut(
             raise ValueError("the window holds fewer than two rows")
         r0, r1 = rows[0], rows[-1] + 1
         pieces: list[tuple[Array, Array]] = []
-        # A global file's longitudes lie in [-180, 180), a crop's may run past
-        # 180; the shifts bring either onto the window's.
+        # A global file's longitudes lie in [-180, 180). A crop's may run past
+        # 180. The shifts bring either onto the window's.
         for shift in (-360.0, 0.0, 360.0):
             cols = np.flatnonzero(
                 (lon + shift >= west - _SPACING_TOL)

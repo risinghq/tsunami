@@ -31,7 +31,7 @@ from scripts.database import database_target
 pytestmark = pytest.mark.integration
 
 SCHEMA = COMPUTE_QUEUE_SCHEMA
-# A disposable role in a disposable database; the cluster trusts localhost.
+# A disposable role in a disposable database. The cluster trusts localhost.
 ROLE_PASSWORD = "queue-role-test-password"
 
 
@@ -160,9 +160,6 @@ async def _finish(
         )
 
 
-# --------------------------------------------------------------- the producer
-
-
 @pytest.mark.asyncio
 async def test_the_producer_can_enqueue_and_read_but_not_transition(
     queue: Queue, roles: Roles
@@ -223,9 +220,6 @@ async def test_the_producer_reaches_compute_jobs_for_reads_and_inserts_only(
             await connection.execute("DELETE FROM compute.jobs")
     finally:
         await connection.close()
-
-
-# ----------------------------------------------------------------- the worker
 
 
 @pytest.mark.asyncio
@@ -452,9 +446,6 @@ async def test_unmanaged_privileged_role_name_is_rejected_without_mutation(
     assert not attributes["rolcanlogin"]
 
 
-# ----------------------------------------------------------------- the purger
-
-
 @pytest.mark.asyncio
 async def test_the_purger_may_only_read_and_delete_queue_rows(
     queue: Queue, roles: Roles
@@ -509,7 +500,6 @@ async def test_the_purger_may_only_read_and_delete_queue_rows(
     finally:
         await connection.close()
 
-    # Only the old terminal row passes the database policy.
     assert {row["id"] for row in remaining} == {
         pending_id,
         recent_id,
@@ -527,9 +517,6 @@ async def test_the_purger_cannot_see_the_compute_schema_at_all(
             await connection.fetchval("SELECT count(*) FROM compute.jobs")
     finally:
         await connection.close()
-
-
-# ------------------------------------------------------------- shared floors
 
 
 @pytest.mark.asyncio
@@ -575,9 +562,6 @@ async def test_a_role_is_scoped_to_this_deployments_queue(
         await connection.close()
 
     assert [row["queue"] for row in visible] == [COMPUTE_QUEUE]
-
-
-# ------------------------------------------------- the real end-to-end paths
 
 
 @pytest.mark.asyncio
@@ -657,9 +641,6 @@ async def test_the_provisioned_roles_run_the_real_enqueue_and_claim_paths(
     assert attempts == 1
 
 
-# ------------------------------------------------------------------ retention
-
-
 @pytest.mark.asyncio
 async def test_purge_is_refused_on_the_worker_role(queue: Queue, roles: Roles) -> None:
     """Why retention has a third role rather than riding on the worker's pool."""
@@ -713,7 +694,7 @@ async def test_purge_removes_only_jobs_past_the_retention_window(
         )
 
     assert removed == 1
-    # The unfinished job is untouched however old it is; only terminal rows go.
+    # An unfinished job stays however old it is.
     assert remaining == {recent, pending, unreconciled}
     assert orphaned == 0
     assert kept_attempts == 1

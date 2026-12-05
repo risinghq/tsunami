@@ -70,7 +70,7 @@ def test_an_ioc_record_reads_one_sea_level_sensor(tmp_path: Path) -> None:
 
 
 def test_ncei_gauge_readings_carry_arrival_height_and_period(tmp_path: Path) -> None:
-    # Readings of event 3168 (Pisco 2007, 15 August 23:40 UTC); LA PUNTA is
+    # Readings of event 3168 (Pisco 2007, 15 August 23:40 UTC). LA PUNTA is
     # an eyewitness run-up, not an instrument.
     readings = {r.name: r for r in read_readings(DATA / "pisco_runups.json")}
 
@@ -110,7 +110,7 @@ def test_ncei_gauge_readings_carry_arrival_height_and_period(tmp_path: Path) -> 
 
 
 def _tide(seconds: np.ndarray) -> np.ndarray:
-    # Amplitudes and phases of a Pacific tide; P1 is too close to K1 to
+    # Amplitudes and phases of a Pacific tide. P1 is too close to K1 to
     # separate within 182 days, so every record leaves it to K1.
     waves = {"M2": (0.26, 0.3), "K1": (0.16, 1.1), "S2": (0.08, 2.0)}
     waves |= {"O1": (0.11, 0.4), "N2": (0.06, 1.5), "P1": (0.05, 0.9)}

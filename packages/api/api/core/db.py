@@ -43,25 +43,16 @@ _dsn: str | None = None
 # Client-side failures: the server was never reached, or the socket died.
 _CLIENT_ERRORS = (ConnectionError, OSError, TimeoutError)
 
-# Server-side failures are classified by SQLSTATE class, not by exception type.
-# An enumerated tuple of asyncpg classes misses cases. `TooManyConnectionsError`
-# is an `InsufficientResourcesError`, not a `PostgresConnectionError`.
+# Server-side failures are classified by SQLSTATE class, because asyncpg's
+# exception hierarchy does not follow transience: `TooManyConnectionsError` is
+# not a `PostgresConnectionError`. The classes are connection_exception (08),
+# transaction_rollback (40), insufficient_resources (53) and
+# operator_intervention (57).
 #
-#   08  connection_exception     the connection broke or was refused
-#   53  insufficient_resources   too many connections, out of memory, disk full
-#   57  operator_intervention    admin shutdown, crash shutdown, cannot connect now
-#   40  transaction_rollback     serialization failure, deadlock detected
-#
-# The classes are deliberately wide. Misclassifying a transient failure as
-# permanent discards a simulation that would have succeeded, which costs tens
-# of minutes of compute and an operator retry. Misclassifying a permanent
-# failure as transient costs two extra attempts and about 45 seconds of
-# backoff. A few permanent members inside these classes, such as 57P04
-# database_dropped, are an acceptable price for catching every transient one.
-#
-# Classes 22 (data exception), 23 (integrity constraint), and 42 (syntax and
-# access rules) are excluded. They are application bugs, and a retry would
-# rerun a whole simulation to reach the same failure.
+# The classes are wide on purpose. A transient failure taken as permanent
+# discards a simulation that would have succeeded. A permanent one taken as
+# transient costs two retries, so members such as 57P04 database_dropped are
+# accepted.
 _TRANSIENT_SQLSTATE_CLASSES = frozenset({"08", "40", "53", "57"})
 
 

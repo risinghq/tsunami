@@ -78,7 +78,7 @@ def simulate(
 
     Each year, a section ruptures when the normal CDF of its correlated
     normal draw falls under its yearly probability (their eq. 5). Its gap
-    then restarts at 1; the others grow by one. Neighbouring sections that
+    then restarts at 1, and the others grow by one. Neighbouring sections that
     rupture in one year make one rupture.
     """
     elapsed_max = max(ELAPSED) + years + 1

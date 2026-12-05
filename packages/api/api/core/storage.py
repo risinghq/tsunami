@@ -100,7 +100,6 @@ class OutputStore:
                 content_type="application/json",
             )
         except _UNREACHABLE as e:
-            # Storage outages are transient. Let the task retry the upload.
             raise TransientInfraError("output upload failed") from e
 
         return self.bucket, metadata_key

@@ -2,7 +2,7 @@
 
 Each event pins the USGS finite-fault file it was run with, since the USGS
 revises its models and a newer version would change every number. Origin,
-magnitude and hypocentre are the USGS catalogue's; the mechanism is the
+magnitude and hypocentre are the USGS catalogue's. The mechanism is the
 shallow thrust plane of its preferred W-phase moment tensor.
 """
 

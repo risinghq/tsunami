@@ -150,7 +150,7 @@ class TsunamiCalculator:
             else RuntimeContext.resolve().model_dir
         )
         pacifico = loadmat(self.model_dir / "pacifico.mat")
-        # Model bathymetry uses 0..360 longitudes; inputs use -180..180.
+        # Model bathymetry uses 0..360 longitudes. Inputs use -180..180.
         lon = pacifico["xa"].flatten() - 360
         lat = pacifico["ya"].flatten()
         depth = pacifico["A"]

@@ -26,7 +26,7 @@ def _ascii_grid(path: Path) -> tuple[dict[str, float], np.ndarray]:
 )
 def test_read_geotiff_matches_gdal(name: str) -> None:
     # The fixtures are a 20 x 18 crop of Copernicus GLO-30 tile S13 W077 that
-    # gdal_translate rewrote; glo30.asc is GDAL's own reading of them.
+    # gdal_translate rewrote. glo30.asc is GDAL's own reading of them.
     header, values = _ascii_grid(DATA / "glo30.asc")
     grid = read_geotiff(DATA / name)
 

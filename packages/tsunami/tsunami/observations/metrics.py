@@ -11,7 +11,7 @@ from tsunami.source.geo import Array
 class Comparison:
     """How a model's waveform at one gauge matches the observed one.
 
-    Times are seconds on the inputs' common axis; NaN where the wave never
+    Times are seconds on the inputs' common axis, NaN where the wave never
     passed the threshold. `lag` is positive when the model arrives late, and
     `correlation` and `rms` compare the waveforms after the model is shifted
     by `lag`.
@@ -41,7 +41,7 @@ def compare(
 
     Both series are interpolated linearly onto the grid, so they may be
     sampled at different times. The lag is the shift within max_lag that
-    best correlates them; arrival is the first time |h| passes threshold
+    best correlates them. Arrival is the first time |h| passes threshold
     metres and peak the largest |h|, with its sign.
     """
     grid = np.arange(start, end + step / 2, step)

@@ -52,7 +52,7 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
         "D32401 BPR, W-SW OF ARICA, CHILE",
     ]
     dart = stations["D32401 BPR, W-SW OF ARICA, CHILE"]
-    # NCEI gives 00:41 on the 16th; the origin is 23:40:57 on the 15th.
+    # NCEI gives 00:41 on the 16th. The origin is 23:40:57 on the 15th.
     assert dart["ncei_arrival"] == 3603.0
     assert dart["fit"] is not None
     assert 0.0 < dart["model_arrival"] < 4 * 3600.0

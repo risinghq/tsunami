@@ -2,7 +2,7 @@
 
 `write_run` writes the files and `run.json`, then copies `setrun.py`, which
 reads that JSON with clawpack's own Python. Running it writes GeoClaw's
-`.data` files; `xgeoclaw` started in the directory then writes its output,
+`.data` files. `xgeoclaw` started in the directory then writes its output,
 `fgmax0001.txt` among it, beside them.
 """
 
@@ -48,7 +48,7 @@ class Region:
 class Layout:
     """The nested levels of a run, its regions and where maxima are kept.
 
-    The domain holds whole cells of `step` degrees at level 1; each level
+    The domain holds whole cells of `step` degrees at level 1. Each level
     divides its parent's cells by its ratio. fgmax keeps the maxima on the
     finest level's cell centres inside its box from fgmax_start seconds.
     """
@@ -76,7 +76,7 @@ def write_run(
 ) -> Path:
     """Write a run directory and return the path of its run.json.
 
-    `topography` lists grids from coarsest to finest; GeoClaw uses the
+    `topography` lists grids from coarsest to finest. GeoClaw uses the
     finest that covers a point. `uplift` holds the seafloor uplift's
     longitudes, latitudes and metres up, which the report needs again.
     """

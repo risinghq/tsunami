@@ -20,7 +20,7 @@ from tsdhn.utils.file_utils import atomic_write
 
 logger = logging.getLogger(__name__)
 
-# Numba lacks type stubs for prange; keep this alias typed for mypy.
+# Numba has no type stubs for prange, so this alias gives mypy its type.
 prange = cast("Callable[[int, int], range]", numba.prange)
 
 
@@ -38,7 +38,7 @@ KD = 20
 NG = 17
 _RT = np.float32(TSUNAMI_SOLVER_EARTH_RADIUS_M)
 _BLATA = np.float32(-76.006)
-# Compute pi through float32 atan to match legacy Fortran arithmetic (like deform.py).
+# Compute pi through float32 atan to match the legacy Fortran arithmetic.
 _PI = np.float32(4.0) * np.arctan(np.float32(1.0))
 _DA = _PI * _DELTA / np.float32(180.0)
 _GG = np.float32(STANDARD_GRAVITY_M_PER_S2)
@@ -143,7 +143,7 @@ def _bout(
     """Apply open-boundary radiation on the four grid edges.
 
     The edge passes run in a fixed order, so the second pass owns a corner.
-    The buffer-swap port passes previous-step momentum explicitly.
+    The caller passes the previous step's momentum.
     """
     ia, ja = h.shape
     half = np.float32(0.5)

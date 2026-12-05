@@ -82,7 +82,7 @@ def karhunen_loeve(
 ) -> KarhunenLoeve:
     """Return the expansion of log-slip over subfaults of one dipping plane.
 
-    length and width are the rupture's, in metres; the correlation lengths
+    length and width are the rupture's, in metres. The correlation lengths
     are CORRELATION of each. alpha is the coefficient of variation of slip.
     max_depth, the depth where slip ends, defaults to the deepest edge.
     """
@@ -110,8 +110,8 @@ def karhunen_loeve(
 def _separations(faults: list[Subfault]) -> tuple[Array, Array]:
     """Distances between subfault centres along strike and down dip (eq. 20).
 
-    The down-dip distance follows from the difference in depth and the dip;
-    the rest of the distance between centres lies along strike.
+    The down-dip distance follows from the difference in depth and the dip.
+    The rest of the distance between centres lies along strike.
     """
     lon = np.array([f.lon for f in faults])
     lat = np.array([f.lat for f in faults])

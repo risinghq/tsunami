@@ -2,7 +2,7 @@
 
 Okada, Y. (1985). Surface deformation due to shear and tensile faults in a
 half-space. Bull. Seismol. Soc. Am., 75(4), 1135-1154. Equations (25)-(30)
-give the displacements; the frame below is his: x along strike, y normal to
+give the displacements. The frame below is his: x along strike, y normal to
 it with the fault rising toward +y, the origin above the lower edge's end where
 the strike starts.
 
@@ -20,8 +20,8 @@ import numpy as np
 from tsunami.source.geo import Array, offsets
 from tsunami.source.subfault import Subfault
 
-# Guards for the removable singularities Okada lists in his section 4, in
-# metres; cos(dip) below _COS_EPS uses the vertical-fault limits of (29).
+# Guards, in metres, for the removable singularities Okada lists in his
+# section 4. A cos(dip) below _COS_EPS takes the vertical-fault limits of (29).
 _EPS = 1e-6
 _COS_EPS = 1e-6
 
@@ -41,7 +41,7 @@ def okada(
     """Return the displacement at points east and north metres from the centre.
 
     The offsets are taken from the point on the surface above the subfault's
-    centre; its `lon` and `lat` are not used.
+    centre. Its `lon` and `lat` are not used.
     """
     east, north = np.broadcast_arrays(
         np.asarray(east, dtype=np.float64), np.asarray(north, dtype=np.float64)
@@ -81,7 +81,7 @@ def deformation(
 ) -> Displacement:
     """Sum the displacement of every subfault on a longitude-latitude grid.
 
-    `lon` and `lat` are the grid's axes; the result has shape
+    `lon` and `lat` are the grid's axes. The result has shape
     (len(lat), len(lon)).
     """
     lon_grid, lat_grid = np.meshgrid(

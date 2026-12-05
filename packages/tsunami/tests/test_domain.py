@@ -37,7 +37,7 @@ def test_a_cut_crosses_the_antimeridian_without_a_jump(
 
     np.testing.assert_allclose(grid.lon, np.arange(170.5, 190.0, 1.0))
     np.testing.assert_allclose(grid.lat, np.arange(-9.5, 10.0, 1.0))
-    # Row 80 holds -9.5; column 350 holds 170.5 and column 9 holds -170.5.
+    # Row 80 holds -9.5. Column 350 holds 170.5 and column 9 holds -170.5.
     assert grid.depth[0, 0] == 50 * 350 + 80
     assert grid.depth[0, -1] == 50 * 9 + 80
     assert grid.depth[-1, 9] == 50 * 359 + 99
@@ -105,7 +105,7 @@ def test_coarsen_refuses_a_factor_that_leaves_no_grid() -> None:
 
 
 def _coast() -> Grid:
-    # Sea in the west half, land from column 5 on; lon written east of 180.
+    # Sea in the west half and land from column 5 on, with lon east of 180.
     lon = np.arange(280.0, 290.0)
     lat = np.arange(-15.0, -5.0)
     depth = np.where(np.arange(lon.size) < 5, 100.0, -50.0) * np.ones((10, 1))
@@ -115,7 +115,7 @@ def _coast() -> Grid:
 def test_a_gauge_on_land_moves_to_the_nearest_sea_cell() -> None:
     grid = _coast()
 
-    # 77.2 W is column 3 (283 E); 74.6 W is column 5, the first land cell,
+    # 77.2 W is column 3 (283 E). 74.6 W is column 5, the first land cell,
     # 1.4 degrees east of column 4.
     at_sea = place(Gauge("sea", -77.2, -10.0), grid)
     harbour = place(Gauge("harbour", -74.6, -10.0), grid)

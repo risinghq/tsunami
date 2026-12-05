@@ -68,7 +68,7 @@ def test_rows_combine_into_the_record_of_any_slip_and_rake(
     assert written["record"] == "dart:32401"
     assert (written["strike_count"], written["dip_count"]) == (3, 2)
     # bodywave adds the record of slip s at rake r on cell n as
-    # s cos(r) rake0[n] + s sin(r) rake90[n]; that must equal a run of it.
+    # s cos(r) rake0[n] + s sin(r) rake90[n]. That sum must equal a run of it.
     slip = np.array([1.0, 4.0, 2.0, 0.0, 3.0, 5.0])
     rake = np.radians([90.0, 63.0, 40.0, 75.0, 110.0, 60.0])
     combined = (slip * np.cos(rake)) @ np.array(written["rake0"]) + (

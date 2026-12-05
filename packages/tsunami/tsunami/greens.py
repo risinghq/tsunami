@@ -167,7 +167,7 @@ def fit_slip(greens: Greens, observed: Array, *, damping: float = 0.0) -> Array:
 
     observed has shape (samples, gauges) on greens.time, NaN where a gauge
     recorded nothing. The fit minimises |G s - d|^2 + damping^2 |s|^2 with
-    s >= 0; damping is in metres of sea surface per metre of slip and trades
+    s >= 0. damping is in metres of sea surface per metre of slip and trades
     the misfit for smaller slip where the records cannot tell subfaults
     apart.
     """

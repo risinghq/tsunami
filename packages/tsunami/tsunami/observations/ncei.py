@@ -26,7 +26,7 @@ class Kind(IntEnum):
 
 @dataclass(frozen=True)
 class Reading:
-    """One gauge's reading of an event; NaT or NaN where the database has none."""
+    """One gauge's reading of an event, NaT or NaN where the database has none."""
 
     name: str
     lon: float

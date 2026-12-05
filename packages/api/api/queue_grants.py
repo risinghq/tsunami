@@ -96,9 +96,8 @@ def queue_roles() -> tuple[QueueRole, ...]:
             capabilities=(Capability.INSPECT,),
             # Retention is queue-only. compute.jobs keeps its own history.
             compute_privileges="",
-            # No capability carries DELETE, on purpose. A consumer that can
-            # delete a job can erase its own attempt history with it. Purge
-            # needs this one grant and nothing else.
+            # No capability carries DELETE, because a consumer that can delete
+            # a job can erase its own attempt history. Only the purger gets it.
             extra_queue_privileges=(("jobs", "DELETE"),),
         ),
     )

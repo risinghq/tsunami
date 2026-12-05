@@ -28,11 +28,11 @@ DEGREE = 111.2e3
 def surface(grid: Grid, faults: Sequence[Subfault]) -> Array:
     """Return the sea-surface uplift the subfaults lift on the grid.
 
-    Each subfault adds its uplift over the whole grid: on its own window,
-    MARGIN degrees plus its half size around it, the deformation, horizontal
-    term and Kajiura filter at the grid's step; outside it, the tail on
-    blocks. A Green's function is then one term of the sum, and its synthetic
-    equals a run of the source.
+    Each subfault adds its uplift over the whole grid. Its own window spans
+    MARGIN degrees plus its half size around it and gets the deformation,
+    horizontal term and Kajiura filter at the grid's step. Outside the
+    window it gets the tail on blocks. A Green's function is then one term
+    of the sum, and its synthetic equals a run of the source.
     """
     rows, cols = slice(0, grid.depth.shape[0]), slice(0, grid.depth.shape[1])
     return _sum(grid, faults, rows, cols, filtered=True)

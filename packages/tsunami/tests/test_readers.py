@@ -20,7 +20,7 @@ def test_fsp_reads_every_segment_of_the_pisco_model() -> None:
     assert {s.strike for s in subfaults} == {318.0}
     assert {(s.length, s.width) for s in subfaults} == {(12e3, 10e3)}
     second = subfaults[144:256]
-    # The header puts segment 2's top at 7.55 km; its rows round to 9 m.
+    # The header puts segment 2's top at 7.55 km. Its rows round to 9 m.
     assert min(s.top_depth for s in second) == pytest.approx(7550.0, abs=10.0)
     first = subfaults[0]
     assert (first.lon, first.lat, first.depth) == (-75.7682, -14.4052, 34e3)
@@ -60,8 +60,8 @@ def test_bodywave_places_each_cell_on_the_fault_plane() -> None:
 
     # Layer 5 of the Arequipa structure holds 30 km: vs 3.9 km/s, 3.05 g/cm3.
     rigidity = 3050.0 * 3900.0**2
-    # Cells in fort.37 order; (0, 0) is the hypocentre cell, (0, 60) the
-    # deepest of its column.
+    # Cells come in fort.37 order. Cell (0, 0) is the hypocentre cell, and
+    # (0, 60) is the deepest of its column.
     centre, deep = subfaults[-3], subfaults[-1]
 
     assert (centre.lon, centre.lat, centre.depth) == (-73.641, -16.265, 30e3)

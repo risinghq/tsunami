@@ -1,7 +1,7 @@
 """Neighbour stencil of the travel-time solver: 120 directions on a 256-cell patch."""
 
 # (di, dj) of each patch cell relative to the node. dj is positive northward.
-# Cells 0-119 are the neighbours; the rest lie on the segments to them.
+# Cells 0 to 119 are the neighbours. The rest lie on the segments to them.
 CELLS: tuple[tuple[int, int], ...] = (
     (1, 0),
     (-1, 0),

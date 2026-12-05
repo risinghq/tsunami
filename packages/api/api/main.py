@@ -34,7 +34,6 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     get_calculator()
     min_size, max_size = api_pool_size()
-    # A zero `min_size`, the default, keeps startup from waiting on PostgreSQL.
     pool = await db.open_pool(
         min_size=min_size,
         max_size=max_size,

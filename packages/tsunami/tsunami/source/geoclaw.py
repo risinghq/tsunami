@@ -22,7 +22,7 @@ def write_dtopo(path: Path, lon: Array, lat: Array, uplift: Array) -> Path:
     `lon` and `lat` are uniform ascending axes and `uplift` has shape
     (len(lat), len(lon)), as `deformation` returns. The file holds one time,
     t0 = 0, so GeoClaw lifts the seafloor and the sea above it at the start.
-    Pass the seafloor's uplift, with the horizontal term if wanted; GeoClaw
+    Pass the seafloor's uplift, with the horizontal term if wanted. GeoClaw
     moves the water with it, so a Kajiura-filtered surface does not belong
     here.
     """

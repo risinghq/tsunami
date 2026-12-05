@@ -241,7 +241,6 @@ def test_web_role_cannot_read_the_queue_tables(
     isolated_database: str, temporary_web_role: str
 ) -> None:
     # The queue lives in its own schema, which the web grants never mention.
-    # Stage 2 owns rqueue's own least-privilege roles; this asserts the floor.
     with psycopg.connect(isolated_database) as conn:
         web_grants.grant_web_tables(conn)
         conn.commit()
