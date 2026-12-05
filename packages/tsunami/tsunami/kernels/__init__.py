@@ -7,7 +7,6 @@ and arrival. `Leapfrog` holds what every backend needs from the grid.
 """
 
 import math
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -30,7 +29,7 @@ class Leapfrog:
 
     For elevation z, east discharge m and north discharge n:
     m -= gx * (z east - z west) and n -= gy * (z north - z south) on each
-    inner face; z -= ax * (m east - m west) + ay * (n north * cos north - n
+    inner face. z -= ax * (m east - m west) + ay * (n north * cos north - n
     south * cos south) in each cell. An outer face carries edge * z out.
     wet marks the cells where an uplift counts.
     """
@@ -96,9 +95,17 @@ class Backend(Protocol):
         """
 
 
-# Make a backend: the coefficients, the uplift (lat, lon), whether to
-# keep each cell's maximum and arrival, and the arrival's threshold.
-Factory = Callable[..., Backend]
+class Factory(Protocol):
+    """Makes the backend of one source."""
+
+    def __call__(
+        self, leapfrog: Leapfrog, uplift: Array, *, track: bool, threshold: float
+    ) -> Backend:
+        """Start from `uplift`, (lat, lon).
+
+        With `track`, the backend keeps each cell's maximum and the time its
+        elevation first exceeds `threshold` in magnitude.
+        """
 
 
 def backend(name: str) -> Factory:
