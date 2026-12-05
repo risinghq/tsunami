@@ -1,6 +1,6 @@
 """Read a slip model inverted by bodywave, and lay out the cells of its plane.
 
-bodywave (github.com/totallynotdavid/bodywave) inverts teleseismic body waves
+bodywave (github.com/risinghq/bodywave) inverts teleseismic body waves
 for slip on one plane. Its event file's `[slip]` table lays out the cells and
 its `fort.37` report gives each cell's moment and rake. A cell's position is
 along strike and down dip, in kilometres from the hypocentre cell, which sits

@@ -31,9 +31,9 @@ The sources are:
   slip come from the magnitude through the Papazachos et al. (2004) relations,
   centred on the hypocentre with the event's catalogued strike, dip and rake.
 - `bodywave`: a slip inversion of teleseismic P waves by
-  [bodywave](https://github.com/totallynotdavid/bodywave), for events whose
-  inversion ships in `tsunami/events/bodywave/`. Pisco's is the 60-cell
-  inversion of bodywave's own worked event: Mw 8.11 and 5.9 m peak slip.
+  [bodywave](https://github.com/risinghq/bodywave), for events whose inversion
+  ships in `tsunami/events/bodywave/`. Pisco's is the 60-cell inversion of
+  bodywave's own worked event: Mw 8.11 and 5.9 m peak slip.
 
 ## Comparison
 
