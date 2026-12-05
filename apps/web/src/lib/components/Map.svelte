@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Map as MapLibre, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
-  import type { GeoJSONSource, ImageSource, LngLatBoundsLike } from "maplibre-gl";
+  import type { GeoJSONSource, ImageSource } from "maplibre-gl";
   import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
   import "maplibre-gl/dist/maplibre-gl.css";
   import type { FeatureCollection } from "geojson";
@@ -16,7 +16,7 @@
   /** A painted grid and the lon, lat of its NW, NE, SE and SW image corners. */
   export interface GridImage {
     image: ImageData;
-    corners: [number, number][];
+    corners: ImageSource["coordinates"];
   }
 
   let {
@@ -66,7 +66,7 @@
 
   function showGrid(next: GridImage | null) {
     if (!map) return;
-    const source = map.getSource("grid") as ImageSource | undefined;
+    const source = map.getSource<ImageSource>("grid");
     if (!next) {
       if (source) {
         map.removeLayer("grid");
@@ -74,22 +74,21 @@
       }
       return;
     }
-    const coordinates = next.corners as ImageSource["coordinates"];
+    const coordinates = next.corners;
     if (source) {
       source.updateImage({ image: next.image, coordinates });
     } else {
-      // An image source may start empty and take its pixels from updateImage.
-      map.addSource("grid", { type: "image", coordinates } as never);
+      map.addSource("grid", { type: "image", coordinates });
       map.addLayer(
         { id: "grid", type: "raster", source: "grid", paint: { "raster-fade-duration": 0 } },
         "fault-fill",
       );
-      (map.getSource("grid") as ImageSource).updateImage({ image: next.image });
+      map.getSource<ImageSource>("grid")?.updateImage({ image: next.image });
     }
     if (!fitted) {
       fitted = true;
       const [[west, north], , [east, south]] = next.corners;
-      map.fitBounds([west, south, east, north] as LngLatBoundsLike, { padding: 16, duration: 0 });
+      map.fitBounds([west, south, east, north], { padding: 16, duration: 0 });
     }
   }
 
@@ -181,12 +180,12 @@
 
   $effect(() => {
     const data = faultData();
-    if (ready) (map?.getSource("fault") as GeoJSONSource | undefined)?.setData(data);
+    if (ready) map?.getSource<GeoJSONSource>("fault")?.setData(data);
   });
 
   $effect(() => {
     const data = pointData();
-    if (ready) (map?.getSource("points") as GeoJSONSource | undefined)?.setData(data);
+    if (ready) map?.getSource<GeoJSONSource>("points")?.setData(data);
   });
 
   $effect(() => {
