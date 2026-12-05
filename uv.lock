@@ -1396,7 +1396,7 @@ wheels = [
 
 [[package]]
 name = "tsdhn"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/tsdhn" }
 dependencies = [
     { name = "numba" },
@@ -1427,7 +1427,7 @@ requires-dist = [
 
 [[package]]
 name = "tsdhn-api"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/api" }
 dependencies = [
     { name = "anyio" },
@@ -1456,7 +1456,7 @@ requires-dist = [
 
 [[package]]
 name = "tsdhn-parity"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/tsdhn-parity" }
 dependencies = [
     { name = "numpy" },
@@ -1473,7 +1473,7 @@ requires-dist = [
 
 [[package]]
 name = "tsdhn-ttt"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/tsdhn-ttt" }
 dependencies = [
     { name = "numba" },
@@ -1488,7 +1488,7 @@ requires-dist = [
 
 [[package]]
 name = "tsdhn-workspace"
-version = "0.3.0"
+version = "0.4.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1541,7 +1541,7 @@ dev = [
 
 [[package]]
 name = "tsunami"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/tsunami" }
 dependencies = [
     { name = "h5py" },
