@@ -8,41 +8,29 @@ export interface PortArrival {
   clock: string;
   /** Minutes from the earthquake to the first wave. */
   minutes: number;
-  /** True when the wave arrives on a later UTC day than the earthquake. */
-  nextDay: boolean;
+  /** UTC days between the earthquake's date and the arrival's. */
+  daysLater: number;
   distanceKm: number | null;
 }
 
-// The compute service formats arrivals as "02:56 23Oct". Its month label is
-// the service's own current month, not the earthquake's, and a wave that
-// crosses midnight on the last day of a month gets day 32 or day 01. Only the
-// clock and whether the day number moved are reliable.
-const ARRIVAL = /^(\d{2}):(\d{2}) (\d{1,2})/u;
-const DAY_MINUTES = 1440;
+const MINUTE = 60_000;
+const DAY = 1440 * MINUTE;
 
 /** Ports in order of arrival, soonest first. */
-export function portArrivals(
-  travel: TravelTimes,
-  event: { dia: string; hhmm: string },
-): PortArrival[] {
-  const eventMinutes = Number(event.hhmm.slice(0, 2)) * 60 + Number(event.hhmm.slice(2, 4));
-  const eventDay = Number(event.dia);
-
-  const rows: PortArrival[] = [];
-  for (const [port, text] of Object.entries(travel.arrival_times)) {
-    const match = ARRIVAL.exec(text);
-    if (!match) continue;
-    const [, hh, mm, day] = match;
-    const nextDay = Number(day) !== eventDay;
-    rows.push({
-      port,
-      clock: `${hh}:${mm}`,
-      minutes: (nextDay ? DAY_MINUTES : 0) + Number(hh) * 60 + Number(mm) - eventMinutes,
-      nextDay,
-      distanceKm: travel.distances[port] ?? null,
-    });
-  }
-  return rows.sort((a, b) => a.minutes - b.minutes);
+export function portArrivals(travel: TravelTimes, origin: string): PortArrival[] {
+  const start = Date.parse(origin);
+  return Object.entries(travel.arrival_times)
+    .map(([port, text]) => {
+      const at = Date.parse(text);
+      return {
+        port,
+        clock: new Date(at).toISOString().slice(11, 16),
+        minutes: Math.round((at - start) / MINUTE),
+        daysLater: Math.floor(at / DAY) - Math.floor(start / DAY),
+        distanceKm: travel.distances[port] ?? null,
+      };
+    })
+    .sort((a, b) => a.minutes - b.minutes);
 }
 
 /** "19 min", "2 h", "2 h 56 min". */

@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -17,16 +16,6 @@ def calculate_distance_to_coast(
     distances = np.hypot(coast_points[:, 0] - lon0, coast_points[:, 1] - lat0)
     min_deg: np.floating[Any] = distances.min()
     return float(min_deg) * MEAN_EARTH_KILOMETERS_PER_DEGREE
-
-
-def format_arrival_time(time: float, day: str) -> str:
-    hour = int(time)
-    minute = int((time - hour) * 60)
-    day_increment = hour >= 24
-    if day_increment:
-        hour -= 24
-    day = str(int(day) + day_increment).zfill(2)
-    return f"{hour:02d}:{minute:02d} {day}{datetime.now().strftime('%b')}"
 
 
 LAND_NEAR_COAST_WARNING = "El epicentro esta en Tierra, pero podría generar Tsunami"

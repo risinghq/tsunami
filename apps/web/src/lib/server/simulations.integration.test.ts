@@ -8,7 +8,7 @@ import * as schema from "./db/schema";
 import { createSimulationRepository } from "./simulation-repository";
 
 const databaseUrl = process.env.DATABASE_URL;
-const INPUT = { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" };
+const INPUT = { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" };
 
 describe("simulation repository", () => {
   let client: ReturnType<typeof postgres>;

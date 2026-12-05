@@ -3,7 +3,7 @@
 import asyncio
 import threading
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +24,8 @@ pytestmark = pytest.mark.integration
 
 db_module: Any = db
 
-INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, hhmm="0000", dia="23")
+ORIGIN = datetime(2026, 1, 23, tzinfo=UTC)
+INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, origin=ORIGIN)
 
 # An attempt number far beyond any this suite reaches, so a takeover is
 # unmistakable in both the queue row and the compute row.
@@ -49,9 +50,8 @@ def _result(root: Path) -> SimulationResult:
             rectangle_corners=[],
         ),
         travel_times=TsunamiTravelResponse(
-            arrival_times={"PORT": "01:00"},
+            arrival_times={"PORT": ORIGIN + timedelta(hours=1)},
             distances={"PORT": 100.0},
-            epicenter_info={"lat": "0.0"},
         ),
         runtime=RuntimeContext(model_dir=root, model_version="test"),
         outputs=SimulationOutputs(

@@ -37,8 +37,7 @@ const INPUT = {
   h: 12,
   lat0: -20.5,
   lon0: -70.5,
-  dia: "30",
-  hhmm: "0445",
+  origin: "2026-08-30T04:45:00Z",
 };
 const FORM = { valid: true, data: { magnitude: 8.0, model: "forecast" } };
 const SIM = {

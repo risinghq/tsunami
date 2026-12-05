@@ -25,8 +25,7 @@ SAMPLE = {
     "h": 10.0,
     "lat0": -20.5,
     "lon0": -70.5,
-    "hhmm": "0000",
-    "dia": "23",
+    "origin": "2026-01-23T00:00:00Z",
 }
 SIMULATION_ID = "4cfe522f-7e7d-46e0-96ca-7b98743fb9f5"
 

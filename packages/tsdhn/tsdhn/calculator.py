@@ -1,8 +1,9 @@
 """Source parameters and approximate port arrival times."""
 
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
@@ -24,7 +25,6 @@ from tsdhn.utils.geo import (
     calculate_distance_to_coast,
     determine_epicenter_location,
     determine_tsunami_warning,
-    format_arrival_time,
     to_0_360,
 )
 
@@ -198,38 +198,24 @@ class TsunamiCalculator:
     def calculate_tsunami_travel_times(
         self, data: EarthquakeInput
     ) -> TsunamiTravelResponse:
-        hhmm = cast(str, data.hhmm)
-        dia = cast(str, data.dia)
-        arrival_times: dict[str, str] = {}
+        arrival_times: dict[str, datetime] = {}
         distances: dict[str, float] = {}
-        time0 = float(hhmm[:2]) + float(hhmm[2:]) / 60  # Decimal hours
-
         for station in self.stations:
             try:
-                distance, travel_time = self._calculate_travel_time(
-                    data.lon0, data.lat0, station.lon, station.lat, time0
+                distance, hours = self._calculate_travel_time(
+                    data.lon0, data.lat0, station.lon, station.lat
                 )
-                arrival_times[station.name] = format_arrival_time(travel_time, dia)
-                distances[station.name] = distance
             except ValueError, IndexError:
                 continue
-
-        return TsunamiTravelResponse(
-            arrival_times=arrival_times,
-            distances=distances,
-            epicenter_info={
-                "date": dia,
-                "time": hhmm,
-                "latitude": f"{data.lat0:.2f}",
-                "longitude": f"{data.lon0:.2f}",
-                "depth": f"{data.h:.0f}",
-                "magnitude": f"{data.Mw:.1f}",
-            },
-        )
+            arrival = data.origin + timedelta(hours=hours)
+            arrival_times[station.name] = arrival.replace(microsecond=0)
+            distances[station.name] = distance
+        return TsunamiTravelResponse(arrival_times=arrival_times, distances=distances)
 
     def _calculate_travel_time(
-        self, lon0: float, lat0: float, port_lon: float, port_lat: float, time0: float
+        self, lon0: float, lat0: float, port_lon: float, port_lat: float
     ) -> tuple[float, float]:
+        """Return the distance in km to the port and the travel time in hours."""
         t1 = np.pi / 2 - np.radians(lat0)
         f1 = np.radians(lon0)
         t2 = np.pi / 2 - np.radians(port_lat)
@@ -272,4 +258,4 @@ class TsunamiCalculator:
             elif 1.4 < travel_time < 3.0:
                 travel_time = distance / 690 + 0.2
 
-        return distance, travel_time + time0
+        return float(distance), float(travel_time)

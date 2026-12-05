@@ -3,84 +3,101 @@ stations:
     lon: -80.5876
     lat: -03.6337
     code: LaCru
+    gauge: tala2
     active: false
   - name: Talara
     lon: -81.2827
     lat: -04.5751
     code: TALA
+    gauge: tala2
     active: true
   - name: Paita
     lon: -81.1077
     lat: -05.0837
     code: Paita
+    gauge: paita
     active: false
   - name: Pimentel
     lon: -79.9423
     lat: -06.8396
     code: Pimen
+    gauge: lobos
     active: false
   - name: Salaverry
     lon: -78.9818
     lat: -08.2279
     code: Salav
+    gauge: salav
     active: false
   - name: Chimbote
     lon: -78.6128
     lat: -09.0763
     code: Chimb
+    gauge: chimb
     active: false
   - name: Huarmey
     lon: -78.1616
     lat: -10.0718
     code: Huar
+    gauge: chimb
     active: false
   - name: Huacho
     lon: -77.6162
     lat: -11.1218
     code: Huacho
+    gauge: chan
     active: false
   - name: Callao
     lon: -77.1667
     lat: -12.06888
     code: CALL
+    gauge: call
     active: true
   - name: Cerro Azul
     lon: -76.4808
     lat: -13.025308
     code: Cerro
+    gauge: pisco
     active: false
   - name: Pisco
     lon: -76.2919
     lat: -13.80611
     code: Pisco
+    gauge: pisco
     active: false
   - name: San Juan
     lon: -75.1603
     lat: -15.35556
     code: Marc
+    gauge: sjuan
     active: false
   - name: Atico
     lon: -73.6944
     lat: -16.2311
     code: Atico
+    gauge: mata
     active: false
   - name: Camana
     lon: -72.6838
     lat: -16.6604
     code: Caman
+    gauge: mata
     active: false
   - name: Matarani
     lon: -72.1088
     lat: -17.00095
     code: MATA
+    gauge: mata
     active: true
   - name: Ilo
     lon: -71.3486
     lat: -17.64454
     code: Ilo
+    gauge: ilom2
     active: false
   - name: Arica
     lon: -70.3232
     lat: -18.4758
     code: Arica
+    gauge: aric
     active: false

@@ -61,7 +61,7 @@
   // It is always read with the event it was computed for, never the form's.
   const shown = $derived(shownResult(estimate));
   const stale = $derived(isStale(estimate));
-  const arrivals = $derived(shown ? portArrivals(shown.preview.travel_times, shown.input) : []);
+  const arrivals = $derived(shown ? portArrivals(shown.preview.travel_times, shown.input.origin) : []);
   const firstArrival = $derived(arrivals[0]);
   // The fault outline belongs to the epicenter it was computed for, so it is
   // drawn only while the marker still sits there.
@@ -186,7 +186,7 @@
             <p class="t-body-md muted warning">{shown.preview.calculation.tsunami_warning}</p>
           {/if}
           <div class="table">
-            <ArrivalTable travelTimes={shown.preview.travel_times} event={shown.input} limit={5} />
+            <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={5} />
           </div>
           <SourceDetails calculation={shown.preview.calculation} />
         </div>

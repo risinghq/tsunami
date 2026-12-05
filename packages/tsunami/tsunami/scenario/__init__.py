@@ -93,6 +93,7 @@ class Forecast:
     zmax is in metres and arrival in seconds after the origin, both NaN on land
     and arrival also where no wave passed the threshold. records holds one
     column per placement, the sea level relative to its level at the origin.
+    A wave arrives where the sea first moves threshold metres.
     """
 
     scenario: Scenario
@@ -103,6 +104,18 @@ class Forecast:
     records: Array
     placements: list[Placement]
     skipped: list[str]
+    threshold: float
+
+    def arrivals(self) -> list[float | None]:
+        """Return the seconds after the origin of each station's arrival.
+
+        A station the wave never reaches has None.
+        """
+        moved = np.abs(self.records) >= self.threshold
+        return [
+            float(self.time[np.argmax(column)]) if column.any() else None
+            for column in moved.T
+        ]
 
 
 def window(
@@ -202,6 +215,7 @@ def forecast(
         records=result.gauges - result.gauges[0],
         placements=result.placements,
         skipped=skipped,
+        threshold=threshold,
     )
 
 
@@ -218,6 +232,7 @@ def write(result: Forecast, folder: Path) -> None:
     _write_grid(folder / "zmax", result.grid, result.zmax, "m")
     _write_grid(folder / "arrival", result.grid, result.arrival, "s")
     stations = []
+    arrivals = result.arrivals()
     for column, placement in enumerate(result.placements):
         record = result.records[:, column]
         stations.append(
@@ -231,7 +246,7 @@ def write(result: Forecast, folder: Path) -> None:
                     "depth": placement.depth,
                     "distance": round(placement.distance),
                 },
-                "arrival": _first(result.time, record, 0.01),
+                "arrival": arrivals[column],
                 "peak": round(float(record.max()), 3),
                 "series": [round(float(v), 3) for v in record],
             }
@@ -266,8 +281,3 @@ def _write_grid(stem: Path, grid: Grid, values: Array, unit: str) -> None:
         "order": "rows from north to south",
     }
     stem.with_suffix(".json").write_text(json.dumps(header) + "\n")
-
-
-def _first(time: Array, record: Array, threshold: float) -> float | None:
-    above = np.flatnonzero(np.abs(record) >= threshold)
-    return float(time[above[0]]) if above.size else None

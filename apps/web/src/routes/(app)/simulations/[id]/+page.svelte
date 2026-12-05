@@ -17,7 +17,7 @@
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
-  import { formatCoordinates, formatDate, formatMagnitude, formatWhen } from "#lib/format.js";
+  import { formatCoordinates, formatDate, formatInstant, formatMagnitude, formatWhen } from "#lib/format.js";
   import { followJob } from "#lib/job-stream.js";
   import { canResubmit, isFinished, progressOf } from "#lib/simulation-status.js";
 
@@ -58,8 +58,7 @@
 
   const finished = $derived(isFinished(live.status));
   const progress = $derived(progressOf(live));
-  const when = $derived({ dia: params.dia ?? "00", hhmm: params.hhmm ?? "0000" });
-  const arrivals = $derived(live.travelTimes ? portArrivals(live.travelTimes, when) : []);
+  const arrivals = $derived(live.travelTimes ? portArrivals(live.travelTimes, params.origin) : []);
   const faultCorners = $derived(
     live.calculation?.rectangle_corners.map((c) => ({ lat: c.lat, lon: c.lon })) ?? null,
   );
@@ -77,6 +76,7 @@
     arrival_time_grid: ["Grilla de tiempos de arribo", "u16"],
     arrival_time_grid_header: ["Cabecera de la grilla de arribo", "JSON"],
     station_records: ["Registros por estación", "JSON"],
+    tides: ["Marea por estación", "JSON"],
     calculation: ["Parámetros de la fuente", "JSON"],
     input: ["Datos de entrada", "JSON"],
     runtime: ["Entorno de ejecución", "JSON"],
@@ -122,28 +122,27 @@
   let forecast = $state<Forecast | null>(null);
   let forecastError = $state<string | null>(null);
 
-  // A string, so a new `live` object with the same outputs does not fetch again.
+  // Primitives, so a new `live` object with the same outputs does not fetch again.
   const forecastBase = $derived(
     live.status === "completed" && !data.sim.outputsExpiredAt && isForecast(live.outputs)
       ? `/simulations/${data.sim.id}/outputs`
       : null,
   );
+  const forecastTides = $derived(live.outputs.includes("tides"));
 
   $effect(() => {
     forecast = null;
     forecastError = null;
     if (!forecastBase) return;
     let current = true;
-    loadForecast(fetch, forecastBase).then(
+    loadForecast(fetch, forecastBase, forecastTides).then(
       (loaded) => current && (forecast = loaded),
       (error: Error) => current && (forecastError = error.message),
     );
     return () => (current = false);
   });
 
-  const eventLabel = $derived(
-    `Sismo del día ${when.dia} a las ${when.hhmm.slice(0, 2)}:${when.hhmm.slice(2)} UTC`,
-  );
+  const eventLabel = $derived(`Sismo del ${formatInstant(new Date(params.origin))} UTC`);
 
   const inProgress = $derived(!canResubmit(live.status) && live.status !== "failed" && !finished);
   const showResults = $derived(!canResubmit(live.status) && live.status === "completed");
@@ -290,7 +289,7 @@
     {#if forecast}
       <SectionLabel index={stationsIndex} total={sectionCount} title="Estaciones" id="stations-title" />
       <section aria-labelledby="stations-title" class="block">
-        <StationRecords records={forecast.stations} />
+        <StationRecords records={forecast.stations} tides={forecast.tides} />
       </section>
     {/if}
 
@@ -305,7 +304,7 @@
         <p class="t-h3 first">
           {arrivals[0].port} en {formatDuration(arrivals[0].minutes)}
         </p>
-        <ArrivalTable travelTimes={live.travelTimes} event={when} />
+        <ArrivalTable travelTimes={live.travelTimes} origin={params.origin} />
       </section>
     {/if}
 

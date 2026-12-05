@@ -4,7 +4,7 @@ import io
 import json
 import uuid
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -21,7 +21,9 @@ pytestmark = pytest.mark.integration
 
 require_docker()
 
-INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, hhmm="0000", dia="23")
+INPUT = EarthquakeInput(
+    Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, origin=datetime(2026, 1, 23, tzinfo=UTC)
+)
 OUTPUT = {
     "name": "calculation",
     "key": "simulations/{id}/outputs/calculation.json",

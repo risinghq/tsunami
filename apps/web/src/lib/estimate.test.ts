@@ -15,11 +15,17 @@ const values: EarthquakeForm = {
   datetime: "2026-10-09T23:30",
 };
 
-const EVENT: EarthquakeInput = { Mw: 8, h: 10, lat0: -20.5, lon0: -70.5, dia: "09", hhmm: "2330" };
+const EVENT: EarthquakeInput = {
+  Mw: 8,
+  h: 10,
+  lat0: -20.5,
+  lon0: -70.5,
+  origin: "2026-10-09T23:30:00Z",
+};
 
 const preview = (port: string): Preview => ({
   calculation: calculationFor(EVENT),
-  travel_times: { arrival_times: { [port]: "00:28 10Oct" }, distances: {}, epicenter_info: {} },
+  travel_times: { arrival_times: { [port]: "2026-10-10T00:28:00Z" }, distances: {} },
 });
 
 const answer = (port: string) => Promise.resolve(Response.json(preview(port)));
@@ -43,7 +49,7 @@ describe("estimate request", () => {
     const send = vi.fn(() => answer("Ilo"));
     const previous: Result = {
       preview: preview("Callao"),
-      input: { Mw: 7, h: 10, lat0: -12, lon0: -77, dia: "09", hhmm: "1200" },
+      input: { Mw: 7, h: 10, lat0: -12, lon0: -77, origin: "2026-10-09T12:00:00Z" },
     };
 
     requestEstimate(values, previous, report, { fetch: send });
@@ -58,7 +64,7 @@ describe("estimate request", () => {
     expect(send).toHaveBeenCalledOnce();
     const done = states[1];
     expect(done.state).toBe("ready");
-    expect(shownResult(done)?.input).toMatchObject({ Mw: 8, dia: "09", hhmm: "2330" });
+    expect(shownResult(done)?.input).toMatchObject({ Mw: 8, origin: "2026-10-09T23:30:00Z" });
     expect(isStale(done)).toBe(false);
   });
 
@@ -95,7 +101,7 @@ describe("estimate request", () => {
     const { states, report } = collect();
     const previous: Result = {
       preview: preview("Callao"),
-      input: { Mw: 7, h: 10, lat0: -12, lon0: -77, dia: "09", hhmm: "1200" },
+      input: { Mw: 7, h: 10, lat0: -12, lon0: -77, origin: "2026-10-09T12:00:00Z" },
     };
     const send = vi.fn(() => Promise.resolve(new Response("nope", { status: 502 })));
 

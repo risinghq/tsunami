@@ -114,6 +114,31 @@ function stations(input: EarthquakeInput) {
   };
 }
 
+const TIDE_AMPLITUDE_M = 0.4;
+const TIDE_PERIOD_S = 12.42 * 3600;
+
+/** A single semidiurnal tide, in phase with the origin's clock. */
+function tides(input: EarthquakeInput, records: ReturnType<typeof stations>) {
+  const start = Date.parse(input.origin) / 1000;
+  const tideAt = (t: number) =>
+    Math.round(TIDE_AMPLITUDE_M * Math.cos((2 * Math.PI * (start + t)) / TIDE_PERIOD_S) * 1000) /
+    1000;
+  return {
+    origin: input.origin,
+    stations: records.stations.map((s) => {
+      const series = records.time.map(tideAt);
+      return {
+        name: s.name,
+        gauge: s.name.toLowerCase(),
+        mhw: TIDE_AMPLITUDE_M,
+        arrival: tideAt(s.arrival),
+        highest: Math.max(...series.map((v, i) => v + s.series[i])),
+        series,
+      };
+    }),
+  };
+}
+
 const jsonFile = (filename: string, body: unknown): CannedFile => ({
   filename,
   content_type: "application/json",
@@ -134,14 +159,16 @@ function littleEndian(values: Uint16Array): Uint8Array<ArrayBuffer> {
   return new Uint8Array(bytes.buffer);
 }
 
-/** The five forecast outputs for an input, by output name. */
+/** The forecast outputs for an input, by output name. */
 export function forecastFiles(input: EarthquakeInput): Record<string, CannedFile> {
   const { size, heights, arrivals } = grids(input);
+  const records = stations(input);
   return {
     max_height_grid: gridFile("zmax.u16", heights),
     max_height_grid_header: jsonFile("zmax.json", header(input, size, HEIGHT_SCALE, "m")),
     arrival_time_grid: gridFile("arrival.u16", arrivals),
     arrival_time_grid_header: jsonFile("arrival.json", header(input, size, ARRIVAL_SCALE, "s")),
-    station_records: jsonFile("stations.json", stations(input)),
+    station_records: jsonFile("stations.json", records),
+    tides: jsonFile("tides.json", tides(input, records)),
   };
 }

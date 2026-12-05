@@ -35,6 +35,20 @@ const FILES: Record<string, () => Response> = {
       ],
       skipped: [],
     }),
+  tides: () =>
+    Response.json({
+      origin: "2026-10-09T09:30:00Z",
+      stations: [
+        {
+          name: "Callao",
+          gauge: "call",
+          mhw: 0.4,
+          arrival: 0.1,
+          highest: 0.35,
+          series: [0.05, 0.15],
+        },
+      ],
+    }),
 };
 
 function fakeFetch(missing?: string) {
@@ -49,18 +63,27 @@ function fakeFetch(missing?: string) {
 describe("loadForecast", () => {
   it("reads both grids and the station records from the outputs route", async () => {
     const fetch = fakeFetch();
-    const forecast = await loadForecast(fetch as never, "/simulations/s/outputs");
+    const forecast = await loadForecast(fetch as never, "/simulations/s/outputs", true);
 
     expect(fetch).toHaveBeenCalledWith("/simulations/s/outputs/max_height_grid");
     expect([...forecast.height.values]).toEqual([10, 20, 30, 65535]);
     expect(forecast.arrival.header.unit).toBe("s");
     expect(forecast.stations.stations[0].name).toBe("Callao");
+    expect(forecast.tides?.stations[0].arrival).toBe(0.1);
+  });
+
+  it("asks for no tides from a job that predates them", async () => {
+    const fetch = fakeFetch("tides");
+    const forecast = await loadForecast(fetch as never, "/o", false);
+
+    expect(forecast.tides).toBeNull();
+    expect(fetch).not.toHaveBeenCalledWith("/o/tides");
   });
 
   it("names the output that failed", async () => {
-    await expect(loadForecast(fakeFetch("arrival_time_grid") as never, "/o")).rejects.toThrow(
-      /arrival_time_grid answered 404/u,
-    );
+    await expect(
+      loadForecast(fakeFetch("arrival_time_grid") as never, "/o", false),
+    ).rejects.toThrow(/arrival_time_grid answered 404/u);
   });
 });
 

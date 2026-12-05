@@ -37,13 +37,14 @@ stations are those of `tsdhn/data/stations.yml`, which the travel times also
 use. The bathymetry is `bathy/pacific-etopo-60s.nc` in the model directory, a
 Pacific crop of ETOPO 2022 at 1' ([Deploy](deploy.md#forecast-bathymetry)).
 
-| Output name                | File                     | Content                              |
-| -------------------------- | ------------------------ | ------------------------------------ |
-| `max_height_grid`          | `forecast/zmax.u16`      | Highest sea, 16-bit, in metres       |
-| `max_height_grid_header`   | `forecast/zmax.json`     | Bounds, shape and scale of that grid |
-| `arrival_time_grid`        | `forecast/arrival.u16`   | First passage of 1 cm, in seconds    |
-| `arrival_time_grid_header` | `forecast/arrival.json`  | Bounds, shape and scale of that grid |
-| `station_records`          | `forecast/stations.json` | Each station's record, arrival, peak |
+| Output name                | File                     | Content                                 |
+| -------------------------- | ------------------------ | --------------------------------------- |
+| `max_height_grid`          | `forecast/zmax.u16`      | Highest sea, 16-bit, in metres          |
+| `max_height_grid_header`   | `forecast/zmax.json`     | Bounds, shape and scale of that grid    |
+| `arrival_time_grid`        | `forecast/arrival.u16`   | First passage of 1 cm, in seconds       |
+| `arrival_time_grid_header` | `forecast/arrival.json`  | Bounds, shape and scale of that grid    |
+| `station_records`          | `forecast/stations.json` | Each station's record, arrival, peak    |
+| `tides`                    | `forecast/tides.json`    | Each station's tide and mean high water |
 
 A forecast job writes no PDF or SVG; the web app draws the grids itself.
 

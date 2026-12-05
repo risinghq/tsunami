@@ -29,8 +29,7 @@ describe("earthquake input", () => {
       h: 12,
       lat0: -20.5,
       lon0: -70.5,
-      dia: "31",
-      hhmm: "2345",
+      origin: "2026-08-31T23:45:00Z",
     });
   });
 
@@ -91,44 +90,22 @@ describe("earthquake input", () => {
   });
 
   describe("repeating a stored source", () => {
-    const stored = { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9 };
-    const when = (dia: string, hhmm: string, createdAt: string) =>
-      earthquakeFromInput({ ...stored, dia, hhmm }, new Date(createdAt)).datetime;
+    const stored = { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, origin: "2025-12-31T23:30:00Z" };
 
-    it("keeps the source and the event's day and time", () => {
-      expect(
-        earthquakeFromInput(
-          { ...stored, dia: "09", hhmm: "2330" },
-          new Date("2026-10-09T23:52:41Z"),
-        ),
-      ).toEqual({
+    it("keeps the source and the event's UTC time", () => {
+      expect(earthquakeFromInput(stored)).toEqual({
         magnitude: 8.4,
         depth: 25,
         latitude: -17.6,
         longitude: -71.9,
-        datetime: "2026-10-09T23:30",
+        datetime: "2025-12-31T23:30",
       });
     });
 
-    it("takes the latest month in which the day exists, up to the creation time", () => {
-      expect(when("23", "0000", "2026-10-09T10:00:00Z")).toBe("2026-09-23T00:00");
-      expect(when("31", "2300", "2026-12-01T10:00:00Z")).toBe("2026-10-31T23:00");
-      expect(when("29", "1200", "2026-03-05T10:00:00Z")).toBe("2026-01-29T12:00");
-      expect(when("31", "0100", "2026-01-02T10:00:00Z")).toBe("2025-12-31T01:00");
-    });
-
-    it("falls back to the creation time when the stored day or time is not real", () => {
-      expect(when("00", "0000", "2026-10-09T10:00:41Z")).toBe("2026-10-09T10:00");
-      expect(when("12", "9999", "2026-10-09T10:00:41Z")).toBe("2026-10-09T10:00");
-      expect(when("12", "", "2026-10-09T10:00:41Z")).toBe("2026-10-09T10:00");
-    });
-
-    it("gives a form the schema accepts", () => {
-      const form = earthquakeFromInput(
-        { ...stored, dia: "31", hhmm: "2359" },
-        new Date("2026-03-01T00:00:00Z"),
-      );
+    it("gives back the input it was built from", () => {
+      const form = earthquakeFromInput(stored);
       expect(earthquakeSchema.safeParse(form).success).toBe(true);
+      expect(toEarthquakeInput(form)).toEqual(stored);
     });
   });
 });

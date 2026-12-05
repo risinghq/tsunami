@@ -1,7 +1,7 @@
 """Observed tsunamis: gauge records, their tide removed, and model comparison."""
 
 from tsunami.observations.dart import dart_url, read_dart
-from tsunami.observations.detide import detide, resolvable
+from tsunami.observations.detide import detide
 from tsunami.observations.fetch import fetch
 from tsunami.observations.ioc import ioc_url, read_ioc
 from tsunami.observations.metrics import Comparison, compare
@@ -28,7 +28,6 @@ __all__ = [
     "read_dart",
     "read_ioc",
     "read_readings",
-    "resolvable",
     "runups_url",
     "utc",
 ]

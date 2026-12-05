@@ -18,7 +18,7 @@ from tsunami.observations import (
     read_readings,
     utc,
 )
-from tsunami.observations.detide import CONSTITUENTS
+from tsunami.tide import speed
 
 DATA = Path(__file__).parent / "data"
 
@@ -116,7 +116,7 @@ def _tide(seconds: np.ndarray) -> np.ndarray:
     waves |= {"O1": (0.11, 0.4), "N2": (0.06, 1.5), "P1": (0.05, 0.9)}
     return sum(
         (
-            a * np.cos(2 * np.pi * seconds / (3600 * CONSTITUENTS[k]) - phase)
+            a * np.cos(np.radians(speed(k)) * seconds / 3600 - phase)
             for k, (a, phase) in waves.items()
         ),
         start=np.zeros_like(seconds),

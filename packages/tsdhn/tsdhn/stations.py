@@ -10,10 +10,17 @@ __all__ = ["Station", "load_stations"]
 
 @dataclass(frozen=True)
 class Station:
+    """A station the maps mark and the forecast records.
+
+    gauge is the IOC code of the sea-level gauge whose tide stands for the
+    station's: its own, or the nearest one on the same coast.
+    """
+
     name: str
     lon: float
     lat: float
     code: str
+    gauge: str
     # Stations the maximum-height map marks.
     active: bool
 
@@ -28,6 +35,7 @@ def load_stations() -> list[Station]:
             lon=float(s["lon"]),
             lat=float(s["lat"]),
             code=s["code"],
+            gauge=s["gauge"],
             active=bool(s["active"]),
         )
         for s in data["stations"]

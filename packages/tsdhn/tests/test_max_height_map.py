@@ -63,7 +63,9 @@ def test_the_map_marks_active_stations_the_mechanism_and_the_centre() -> None:
 def test_no_active_station_leaves_out_the_markers(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    inactive = Station(name="x", lon=210.0, lat=-10.0, code="X", active=False)
+    inactive = Station(
+        name="x", lon=210.0, lat=-10.0, code="X", gauge="x", active=False
+    )
 
     with caplog.at_level(logging.WARNING):
         spec = build_spec("g", [inactive], MECA)

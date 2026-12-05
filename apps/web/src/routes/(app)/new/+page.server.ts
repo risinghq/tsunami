@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       ? await locals.simulationRepository.getSimulation(locals.user.id, from)
       : undefined;
   const values: SimulationForm = past
-    ? { ...earthquakeFromInput(past.params, past.createdAt), model: past.model }
+    ? { ...earthquakeFromInput(past.params), model: past.model }
     : { ...defaultEarthquake(), model: "forecast" };
 
   return { form: await superValidate(values, zod4(simulationSchema)) };

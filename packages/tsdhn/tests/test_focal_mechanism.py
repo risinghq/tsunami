@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ from tsdhn.fault_plane import Hypocentre, fault_plane
 from tsdhn.utils.geo import to_0_360
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
+NOW = datetime.now(UTC)
 
 
 def test_to_0_360_shifts_only_negative_longitudes() -> None:
@@ -56,7 +58,7 @@ def test_nearest_mechanism_treats_the_antimeridian_as_continuous(
 def test_preview_and_simulation_use_the_same_mechanism(
     lat0: float, lon0: float
 ) -> None:
-    data = EarthquakeInput(Mw=8.5, h=20.0, lat0=lat0, lon0=lon0, hhmm="0000", dia="01")
+    data = EarthquakeInput(Mw=8.5, h=20.0, lat0=lat0, lon0=lon0, origin=NOW)
     preview = TsunamiCalculator(MODEL_DIR).calculate_earthquake_parameters(data)
     plane = fault_plane(Hypocentre.of(data), MODEL_DIR)
 
@@ -88,7 +90,7 @@ def test_preview_and_simulation_pick_the_mechanism_across_greenwich(
     np.savetxt(model / "bathy/xa.dat", np.arange(340.0, 380.0, 0.1))
     np.savetxt(model / "bathy/ya.dat", np.arange(-10.0, 10.0, 0.1))
 
-    data = EarthquakeInput(Mw=8.0, h=20.0, lat0=0.0, lon0=-1.0, hhmm="0000", dia="01")
+    data = EarthquakeInput(Mw=8.0, h=20.0, lat0=0.0, lon0=-1.0, origin=NOW)
 
     preview = TsunamiCalculator(model).calculate_earthquake_parameters(data)
     plane = fault_plane(Hypocentre.of(data), model)

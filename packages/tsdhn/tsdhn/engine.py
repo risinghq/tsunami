@@ -196,6 +196,7 @@ def write_simulation_outputs(
         ("arrival_time_grid", "forecast/arrival.u16", "application/octet-stream"),
         ("arrival_time_grid_header", "forecast/arrival.json", "application/json"),
         ("station_records", "forecast/stations.json", "application/json"),
+        ("tides", "forecast/tides.json", "application/json"),
     ):
         path = root / relative_path
         if path.is_file():
@@ -216,4 +217,10 @@ def _write_travel_times_csv(path: Path, travel_times: TsunamiTravelResponse) -> 
         writer = csv.writer(f)
         writer.writerow(["port", "arrival_time", "distance_km"])
         for port, arrival_time in travel_times.arrival_times.items():
-            writer.writerow([port, arrival_time, travel_times.distances.get(port, "")])
+            writer.writerow(
+                [
+                    port,
+                    f"{arrival_time:%Y-%m-%dT%H:%M:%SZ}",
+                    travel_times.distances.get(port, ""),
+                ]
+            )

@@ -48,7 +48,7 @@ interface Seeded {
   id: string;
   /** Minutes before now that the user submitted it. */
   ago: number;
-  input: Omit<EarthquakeInput, "dia" | "hhmm">;
+  input: Omit<EarthquakeInput, "origin">;
   model?: Model;
   job:
     | { status: "completed"; minutes: number }
@@ -111,20 +111,11 @@ export const SEEDED: Seeded[] = [
   },
 ];
 
-/** The event time the engine takes as input: UTC day and "HHMM". */
-function eventFields(when: Date): Pick<EarthquakeInput, "dia" | "hhmm"> {
-  return {
-    dia: String(when.getUTCDate()).padStart(2, "0"),
-    hhmm:
-      String(when.getUTCHours()).padStart(2, "0") + String(when.getUTCMinutes()).padStart(2, "0"),
-  };
-}
-
 function seededRows({ id, ago, input: partial, model = "legacy", job }: Seeded, now: number) {
   const createdAt = new Date(now - ago * MINUTE);
   const input: EarthquakeInput = {
     ...partial,
-    ...eventFields(new Date(now - (ago + 5) * MINUTE)),
+    origin: new Date(now - (ago + 5) * MINUTE).toISOString(),
   };
   const simulation: NewSimulation = {
     id,

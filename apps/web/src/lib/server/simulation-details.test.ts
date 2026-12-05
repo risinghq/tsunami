@@ -5,7 +5,7 @@ import { type SimulationDetailsRow, toSimulationDetails } from "./simulation-det
 const BASE: SimulationDetailsRow = {
   id: "sim-1",
   userId: "user-1",
-  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, dia: "09", hhmm: "0930" },
+  params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
   model: "forecast",
   createdAt: new Date("2026-01-01T00:00:00Z"),
   submissionError: null,

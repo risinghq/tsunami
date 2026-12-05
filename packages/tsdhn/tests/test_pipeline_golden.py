@@ -4,6 +4,7 @@ import statistics
 import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ pytestmark = pytest.mark.golden
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 SCENARIO = EarthquakeInput(
-    Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, hhmm="0000", dia="23"
+    Mw=9.0, h=12.0, lat0=56.0, lon0=-156.0, origin=datetime(1964, 3, 28, tzinfo=UTC)
 )
 
 # Float32 sums can round differently across CPUs and library builds. This
