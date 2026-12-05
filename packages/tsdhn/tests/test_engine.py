@@ -100,7 +100,7 @@ def test_run_reports_each_legacy_stage_in_order(
     engine, tmp_path = fake_engine
     events: list[tuple[str, dict[str, Any]]] = []
 
-    request = SimulationRequest(input=INPUT, work_dir=tmp_path / "work")
+    request = SimulationRequest(input=INPUT, work_dir=tmp_path / "work", model="legacy")
     result = engine.run(request, on_progress=lambda m, d: events.append((m, d)))
 
     assert result.calculation == CALCULATION
@@ -124,7 +124,7 @@ def test_the_legacy_model_runs_in_the_job_directory_with_the_model_directory(
     engine, tmp_path = fake_engine
     work_dir = tmp_path / "work"
 
-    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir))
+    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir, model="legacy"))
 
     seen = json.loads((work_dir / "seen.json").read_text())
     assert seen == [str(work_dir), str(tmp_path / "model")]
@@ -139,16 +139,18 @@ def test_only_a_resumed_run_keeps_the_job_directory(
     checkpoint = work_dir / "tsunami.checkpoint.npz"
     checkpoint.write_bytes(b"state")
 
-    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir, resume=True))
+    engine.run(
+        SimulationRequest(input=INPUT, work_dir=work_dir, model="legacy", resume=True)
+    )
     assert checkpoint.read_bytes() == b"state"
 
-    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir))
+    engine.run(SimulationRequest(input=INPUT, work_dir=work_dir, model="legacy"))
     assert not checkpoint.exists()
 
 
 def test_write_simulation_outputs_always_includes_json_and_csv(tmp_path: Path) -> None:
     runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
-    request = SimulationRequest(input=INPUT, work_dir=tmp_path)
+    request = SimulationRequest(input=INPUT, work_dir=tmp_path, model="legacy")
 
     outputs = write_simulation_outputs(
         request=request,
@@ -174,7 +176,7 @@ def test_write_simulation_outputs_includes_render_outputs_only_when_present(
     tmp_path: Path,
 ) -> None:
     runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
-    request = SimulationRequest(input=INPUT, work_dir=tmp_path)
+    request = SimulationRequest(input=INPUT, work_dir=tmp_path, model="legacy")
     (tmp_path / "maxola.pdf").write_bytes(b"%PDF-1.4")
 
     outputs = write_simulation_outputs(

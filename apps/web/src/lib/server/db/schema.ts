@@ -14,7 +14,7 @@ export const simulation = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     params: jsonb("params").notNull(),
     // Rows from before the forecast model ran the DHN pipeline.
-    model: text("model", { enum: MODELS }).notNull().default("legacy"),
+    model: text("model", { enum: MODELS }).notNull(),
     submissionError: text("submission_error"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .default(sql`now()`)

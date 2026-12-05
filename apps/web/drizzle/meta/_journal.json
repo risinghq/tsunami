@@ -15,6 +15,13 @@
       "when": 1796369988451,
       "tag": "0001_simulation_model",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796480857810,
+      "tag": "0002_simulation_model_required",
+      "breakpoints": true
     }
   ]
 }

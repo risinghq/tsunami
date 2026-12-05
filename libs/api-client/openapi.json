@@ -641,14 +641,14 @@
             "$ref": "#/components/schemas/EarthquakeInput"
           },
           "model": {
-            "$ref": "#/components/schemas/Model",
-            "default": "legacy"
+            "$ref": "#/components/schemas/Model"
           }
         },
         "type": "object",
         "required": [
           "simulation_id",
-          "input"
+          "input",
+          "model"
         ],
         "title": "JobRequest"
       },

@@ -21,7 +21,10 @@ async def _age(queue: Queue) -> float:
 
 async def _submit_waiting_for(queue: Queue, seconds: int) -> None:
     await repository.create_or_get_job(
-        data=INPUT, simulation_id=str(uuid.uuid4()), defer=enqueue_simulation
+        data=INPUT,
+        simulation_id=str(uuid.uuid4()),
+        defer=enqueue_simulation,
+        model="legacy",
     )
     async with db.acquire() as conn:
         await conn.execute(

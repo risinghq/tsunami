@@ -165,7 +165,7 @@ async def create_or_get_job(
     data: EarthquakeInput,
     simulation_id: str,
     defer: Any,
-    model: Model = "legacy",
+    model: Model,
 ) -> dict[str, Any]:
     """Insert a job and enqueue it in one transaction.
 

@@ -33,6 +33,7 @@ submit_simulation() {
     payload="$(
         jq -cn --arg simulation_id "$simulation_id" '{
           simulation_id: $simulation_id,
+          model: "legacy",
           input: { Mw: 8.0, h: 10.0, lat0: -20.5, lon0: -70.5, hhmm: "0000", dia: "23" }
         }'
     )"

@@ -28,6 +28,7 @@ submit_idempotent_simulation() {
     payload="$(
         jq -cn --arg simulation_id "$SIMULATION_ID" '{
           simulation_id: $simulation_id,
+          model: "legacy",
           input: {
             Mw: 8.0,
             h: 10.0,
@@ -65,6 +66,7 @@ submit_idempotent_simulation() {
     conflicting="$(
         jq -cn --arg simulation_id "$SIMULATION_ID" '{
           simulation_id: $simulation_id,
+          model: "legacy",
           input: {
             Mw: 8.1,
             h: 10.0,

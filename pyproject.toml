@@ -115,7 +115,6 @@ source = [
 omit = [
     "**/tests/*",
     "**/__init__.py",
-    "packages/tsdhn/tsdhn/pipeline/registry.py",
     # Runs under clawpack's Python in a run directory, which the suite lacks.
     "packages/tsunami/tsunami/inundation/setrun.py",
 ]
