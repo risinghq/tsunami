@@ -100,8 +100,8 @@ async def _enqueue(queue: Queue, **kwargs: Any) -> uuid.UUID:
     async with db.acquire() as connection:
         await connection.execute(
             """
-            INSERT INTO compute.jobs (id, simulation_id, status, input_params)
-            VALUES ($1, gen_random_uuid(), 'queued', '{}'::jsonb)
+            INSERT INTO compute.jobs (id, simulation_id, status, input_params, model)
+            VALUES ($1, gen_random_uuid(), 'queued', '{}'::jsonb, 'forecast')
             """,
             compute_job_id,
         )
@@ -273,8 +273,10 @@ async def test_the_worker_updates_compute_jobs_but_cannot_create_one(
         await connection.execute("UPDATE compute.jobs SET status = status")
         with pytest.raises(asyncpg.InsufficientPrivilegeError):
             await connection.execute(
-                "INSERT INTO compute.jobs (id, simulation_id, status, input_params) "
-                "VALUES (gen_random_uuid(), gen_random_uuid(), 'queued', '{}'::jsonb)"
+                "INSERT INTO compute.jobs "
+                "(id, simulation_id, status, input_params, model) "
+                "VALUES (gen_random_uuid(), gen_random_uuid(), 'queued', '{}'::jsonb, "
+                "'forecast')"
             )
     finally:
         await connection.close()
