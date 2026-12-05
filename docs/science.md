@@ -190,13 +190,14 @@ noise the constants do not hold.
 
 The `tides` output gives each station:
 
-| Field     | Meaning                                                         |
-| --------- | --------------------------------------------------------------- |
-| `series`  | Predicted tide at the instants of the station record            |
-| `arrival` | Predicted tide at the wave's arrival, `null` where none arrived |
-| `highest` | Highest sum of the predicted tide and the wave                  |
-| `mhw`     | Mean high water: the mean of the high waters over 18.61 years   |
+| Field    | Meaning                                                       |
+| -------- | ------------------------------------------------------------- |
+| `series` | Predicted tide at the instants of the station record          |
+| `mhw`    | Mean high water: the mean of the high waters over 18.61 years |
+| `levels` | The sea level on each basis, `predicted` and `mhw`            |
 
-The predicted tide answers for the event at its origin time. Mean high water is
-the planning basis, a wave that arrives at an average high tide. The web app
-shows either one.
+Each level gives `arrival`, the tide at the wave's arrival (`null` where none
+arrived), and `highest`, the highest sum of that tide and the wave. The
+predicted tide answers for the event at its origin time. Mean high water is the
+planning basis, a wave that arrives at an average high tide. The web app shows
+either level and computes neither.

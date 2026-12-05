@@ -174,10 +174,11 @@ def station_tides(
 ) -> dict[str, object]:
     """Return the tide at each station a forecast recorded.
 
-    Each station gets the predicted tide at the forecast's samples and at the
-    wave's arrival (None where none arrived), the highest sum of tide and
-    wave, and its gauge's mean high water, the tide to plan against when the
-    origin is not known yet. Heights are in metres about mean sea level.
+    Each station gets the predicted tide at the forecast's samples and its
+    gauge's mean high water, the tide to plan against when the origin is not
+    known yet. For each of the two, `levels` gives the tide at the wave's
+    arrival (None where none arrived) and the highest sum of tide and wave.
+    Heights are in metres about mean sea level.
     """
     by_name = {s.name: s for s in stations}
     instants = _instants(origin, result.time)
@@ -185,24 +186,37 @@ def station_tides(
     for column, arrival in enumerate(result.arrivals()):
         station = by_name[result.placements[column].gauge.name]
         gauge = tides[station.gauge]
+        wave = result.records[:, column]
         tide = predict(gauge.constants, instants)
-        at_arrival = None
+        predicted = None
         if arrival is not None:
             moment = _instants(origin, np.array([arrival]))
-            at_arrival = round(float(predict(gauge.constants, moment)[0]), 3)
+            predicted = float(predict(gauge.constants, moment)[0])
         document.append(
             {
                 "name": station.name,
                 "gauge": station.gauge,
                 "mhw": round(gauge.mhw, 3),
-                "arrival": at_arrival,
-                "highest": round(float((tide + result.records[:, column]).max()), 3),
                 "series": [round(float(v), 3) for v in tide],
+                "levels": {
+                    "predicted": _level(predicted, float((tide + wave).max())),
+                    "mhw": _level(
+                        None if arrival is None else gauge.mhw,
+                        gauge.mhw + float(wave.max()),
+                    ),
+                },
             }
         )
     return {
         "origin": origin.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "stations": document,
+    }
+
+
+def _level(arrival: float | None, highest: float) -> dict[str, float | None]:
+    return {
+        "arrival": None if arrival is None else round(arrival, 3),
+        "highest": round(highest, 3),
     }
 
 
