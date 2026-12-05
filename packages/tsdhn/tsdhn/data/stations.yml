@@ -3,13 +3,13 @@ stations:
     lon: -80.5876
     lat: -03.6337
     code: LaCru
-    gauge: tala2
+    gauge: tala
     active: false
   - name: Talara
     lon: -81.2827
     lat: -04.5751
     code: TALA
-    gauge: tala2
+    gauge: tala
     active: true
   - name: Paita
     lon: -81.1077
