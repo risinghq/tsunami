@@ -34,8 +34,7 @@ submit_idempotent_simulation() {
             h: 10.0,
             lat0: -20.5,
             lon0: -70.5,
-            hhmm: "0000",
-            dia: "23"
+            origin: "2026-01-23T00:00:00Z"
           }
         }'
     )"
@@ -72,8 +71,7 @@ submit_idempotent_simulation() {
             h: 10.0,
             lat0: -20.5,
             lon0: -70.5,
-            hhmm: "0000",
-            dia: "23"
+            origin: "2026-01-23T00:00:00Z"
           }
         }'
     )"
