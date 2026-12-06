@@ -202,6 +202,7 @@ class _BucketLookupClient:
 def _store_with(client: _BucketLookupClient) -> OutputStore:
     store = OutputStore.__new__(OutputStore)
     store.bucket = "tsdhn-results"
+    store.endpoint = "storage.test:9000"
     store._client = client  # type: ignore[assignment]
     return store
 
@@ -219,5 +220,5 @@ def test_a_failed_bucket_lookup_other_than_a_refusal_is_an_outage() -> None:
     store = _store_with(_BucketLookupClient("InternalError"))
 
     assert not store.is_connected()
-    with pytest.raises(S3Error):
+    with pytest.raises(TransientInfraError, match="is not ready"):
         store.ensure_bucket()
