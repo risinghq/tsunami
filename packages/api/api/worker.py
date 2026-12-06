@@ -78,13 +78,39 @@ async def purge_pool() -> AsyncIterator[asyncpg.Pool]:
         await pool.close()
 
 
-async def run() -> None:
+class DatabaseUnreachable(Exception):
+    """The worker could not open a connection to the queue database."""
+
+
+async def open_worker_pool() -> asyncpg.Pool:
+    """Open the worker role's pool, naming the address when it cannot be reached.
+
+    On a worker host the usual cause is the network between the hosts, and a
+    connect traceback names neither the address nor the port. The probe query
+    makes the check hold when the pool's minimum size is zero and it opens no
+    connection of its own.
+    """
     min_size, max_size = worker_pool_size()
-    pool = await db.open_pool(
-        min_size=min_size,
-        max_size=max_size,
-        dsn=db.runtime_dsn(COMPUTE_WORKER_ROLE, COMPUTE_WORKER_PASSWORD),
-    )
+    dsn = db.runtime_dsn(COMPUTE_WORKER_ROLE, COMPUTE_WORKER_PASSWORD)
+    try:
+        pool = await db.open_pool(min_size=min_size, max_size=max_size, dsn=dsn)
+        await pool.fetchval("SELECT 1")
+        return pool
+    except Exception as error:
+        await db.close_pool()
+        if not db.is_unreachable(error):
+            raise
+        reason = str(error) or f"no answer within {db.CONNECT_TIMEOUT} s"
+        raise DatabaseUnreachable(
+            f"cannot reach the database at {db.server_address(dsn)} ({reason}). "
+            "On a worker host, check that the main host publishes Postgres on "
+            "TSDHN_PRIVATE_ADDR and that the private network lets this host "
+            "open that port."
+        ) from None
+
+
+async def run() -> None:
+    pool = await open_worker_pool()
     try:
         worker = Worker(
             register_tasks(build_queue(pool)),
@@ -158,12 +184,17 @@ def main() -> None:  # pragma: no cover
             NUMBA_THREADS,
         )
 
-    asyncio.run(run())
+    code = 0
+    try:
+        asyncio.run(run())
+    except DatabaseUnreachable as error:
+        logger.error("%s", error)
+        code = 1
 
     # An abandoned kernel thread may still run, and CPython would join it on a
     # normal exit. Its writes are fenced, so exit without waiting.
     logging.shutdown()
-    os._exit(0)
+    os._exit(code)
 
 
 if __name__ == "__main__":  # pragma: no cover

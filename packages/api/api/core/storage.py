@@ -28,6 +28,7 @@ _UNREACHABLE = (S3ClientError, urllib3.exceptions.HTTPError, OSError)
 class OutputStore:
     def __init__(self) -> None:
         self.bucket = S3_BUCKET
+        self.endpoint = S3_ENDPOINT
         self._client = S3Client(
             S3_ENDPOINT,
             access_key=S3_ACCESS_KEY,
@@ -59,8 +60,13 @@ class OutputStore:
             return False
 
     def ensure_bucket(self) -> None:
-        if not self._bucket_exists():
-            self._client.make_bucket(self.bucket)
+        try:
+            if not self._bucket_exists():
+                self._client.make_bucket(self.bucket)
+        except _UNREACHABLE as e:
+            raise TransientInfraError(
+                f"output bucket {self.bucket} at {self.endpoint} is not ready: {e}"
+            ) from e
 
     def upload_simulation_result(
         self,

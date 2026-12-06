@@ -489,8 +489,12 @@ async def ensure_output_bucket() -> None:
     """
     try:
         await asyncio.to_thread(output_store.ensure_bucket)
-    except Exception:
-        logger.warning("could not create the output bucket", exc_info=True)
+    except TransientInfraError as error:
+        logger.warning(
+            "%s. Uploads will try again. On a worker host, check that the "
+            "private network lets this host open that port.",
+            error,
+        )
 
 
 async def expire_old_outputs(retention: timedelta, *, batch: int = EXPIRY_BATCH) -> int:

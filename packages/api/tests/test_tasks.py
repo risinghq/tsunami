@@ -13,7 +13,7 @@ from rqueue import CancelJob, PermanentFailure, TaskContext
 from rqueue.testing import RecordingQueue
 
 from api.core import queue as queue_module
-from api.core import tasks
+from api.core import storage, tasks
 from api.core.errors import TransientInfraError
 from api.core.settings import COMPUTE_QUEUE
 from api.core.tasks import MAX_ATTEMPTS, RUN_SIMULATION
@@ -1129,3 +1129,18 @@ async def test_sweep_retries_a_completed_workspace_after_lock_race(
     claim.release()
     await tasks.sweep_abandoned_work_dirs()
     assert not work_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_an_unreachable_output_store_is_named_in_one_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(storage, "S3_ENDPOINT", "127.0.0.1:1")
+    monkeypatch.setattr(tasks, "output_store", storage.OutputStore())
+
+    with caplog.at_level("WARNING"):
+        await tasks.ensure_output_bucket()
+
+    [record] = caplog.records
+    assert "at 127.0.0.1:1 is not ready" in record.getMessage()
+    assert record.exc_info is None

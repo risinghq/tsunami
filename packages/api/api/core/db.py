@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 import asyncpg
 
@@ -25,9 +26,11 @@ __all__ = [
     "connect",
     "get_pool",
     "is_transient",
+    "is_unreachable",
     "notify_channel",
     "open_pool",
     "runtime_dsn",
+    "server_address",
     "transient_connection_errors",
 ]
 
@@ -58,10 +61,20 @@ _TRANSIENT_SQLSTATE_CLASSES = frozenset({"08", "40", "53", "57"})
 
 def is_transient(exc: BaseException) -> bool:
     """Whether this failure could plausibly succeed on a later attempt."""
-    if isinstance(exc, _CLIENT_ERRORS):
+    if is_unreachable(exc):
         return True
     sqlstate = getattr(exc, "sqlstate", None)
     return isinstance(sqlstate, str) and sqlstate[:2] in _TRANSIENT_SQLSTATE_CLASSES
+
+
+def is_unreachable(exc: BaseException) -> bool:
+    """Whether the server was never reached, as opposed to refusing the login."""
+    return isinstance(exc, _CLIENT_ERRORS)
+
+
+def server_address(dsn: str) -> str:
+    """The DSN's host part without credentials, fit for a log line."""
+    return urlsplit(dsn).netloc.rsplit("@", 1)[-1] or "the default socket"
 
 
 def runtime_dsn(role: str, password: str) -> str:

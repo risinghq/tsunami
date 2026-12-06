@@ -25,8 +25,13 @@ def _model_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("TSDHN_MODEL_DIR", str(tmp_path))
 
 
+class _Pool:
+    async def fetchval(self, _query: str) -> int:
+        return 1
+
+
 async def _open_pool(**_kwargs: Any) -> object:
-    return object()
+    return _Pool()
 
 
 async def _do_nothing() -> None:
@@ -87,6 +92,27 @@ def test_main_exits_the_process_instead_of_joining_abandoned_threads(
     assert calls == ["run", ("exit", 0)]
 
 
+def test_main_logs_an_unreachable_database_in_one_line_and_exits_1(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    exits: list[int] = []
+
+    def fake_run(coro: Any) -> None:
+        coro.close()
+        raise worker_module.DatabaseUnreachable("cannot reach the database at h:5432")
+
+    monkeypatch.setattr(worker_any.asyncio, "run", fake_run)
+    monkeypatch.setattr(os, "_exit", exits.append)
+
+    with caplog.at_level("ERROR"):
+        worker_module.main()
+
+    [record] = caplog.records
+    assert record.getMessage() == "cannot reach the database at h:5432"
+    assert record.exc_info is None
+    assert exits == [1]
+
+
 async def _run_worker_recording_maintenance(
     monkeypatch: pytest.MonkeyPatch, *, retention: bool
 ) -> list[str]:
@@ -142,3 +168,22 @@ async def test_a_worker_with_retention_on_runs_both_retention_passes(
     started = await _run_worker_recording_maintenance(monkeypatch, retention=True)
 
     assert sorted(started) == ["expiry", "purge", "purger pool", "reconcile", "sweep"]
+
+
+@pytest.mark.asyncio
+async def test_a_worker_that_cannot_reach_the_database_exits_naming_the_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker host behind a closed port gets one line, not a connect traceback."""
+    monkeypatch.setattr(
+        db, "runtime_dsn", lambda *_args: "postgresql://w:hunter2@127.0.0.1:1/tsdhn"
+    )
+
+    with pytest.raises(worker_module.DatabaseUnreachable) as raised:
+        await asyncio.wait_for(worker_module.run(), timeout=10)
+
+    message = str(raised.value)
+    assert "cannot reach the database at 127.0.0.1:1" in message
+    assert "hunter2" not in message
+    assert raised.value.__cause__ is None
+    assert not db.is_pool_open()
