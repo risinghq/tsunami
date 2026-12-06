@@ -173,16 +173,7 @@ docker buildx imagetools inspect ghcr.io/risinghq/tsdhn-api:<tag>
 
 Set the reference to `ghcr.io/risinghq/tsdhn-api@sha256:<digest>` to pin it. The
 release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` to GHCR.
-
-The packages are private. On every host that pulls them, log Docker in as root,
-because the aliases below run `sudo docker`. Use a GitHub token with the
-`read:packages` scope from an account that can read `risinghq/tsunami`:
-
-```sh
-echo "<token>" | sudo docker login ghcr.io -u <github user> --password-stdin
-```
-
-A pull without the login fails with `error from registry: denied`.
+The packages are public, so a host pulls them without a login.
 
 ### Forecast bathymetry
 
@@ -499,7 +490,7 @@ sudo rm worker.env
 
 1. Install Docker Engine with the Compose plugin from
    [docs.docker.com](https://docs.docker.com/engine/install/). Join the private
-   network as above, and log Docker in to GHCR as in [Images](#images).
+   network as above.
 2. Check that the host reaches the main host's ports. Each command prints
    `open`. One that hangs for 3 seconds and prints `closed` means the network
    policy blocks the port:
