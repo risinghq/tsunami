@@ -421,10 +421,10 @@ that stays above that means every worker is busy: add a host.
    tailscale ip -4
    ```
 
-   The network must let the worker host open TCP 5432 on the main host, and
-   9000 too with the bundled RustFS. A Tailscale policy denies traffic it does
-   not grant, and a policy that grants only SSH between servers also blocks
-   these ports. Tag the hosts and grant the ports in the tailnet policy:
+   The network must let the worker host open TCP 5432 on the main host, and 9000
+   too with the bundled RustFS. A Tailscale policy denies traffic it does not
+   grant, and a policy that grants only SSH between servers also blocks these
+   ports. Tag the hosts and grant the ports in the tailnet policy:
 
    ```json
    "grants": [
@@ -439,9 +439,9 @@ that stays above that means every worker is busy: add a host.
 2. Keep the outputs in a store that worker hosts reach. Use
    [R2](#object-storage-on-r2): its token reaches one bucket. With the bundled
    RustFS, leave `TSDHN_S3_ENDPOINT` unset: the worker env points at the main
-   host's private address, where the stack publishes RustFS. The worker env
-   then carries the RustFS root key, which reads and deletes every object, so
-   give it only to hosts you trust as much as the main host.
+   host's private address, where the stack publishes RustFS. The worker env then
+   carries the RustFS root key, which reads and deletes every object, so give it
+   only to hosts you trust as much as the main host.
 3. In `/etc/tsdhn/prod.env`, set the address and the network that workers
    connect from. `100.64.0.0/10` is the Tailscale range and the default. Use the
    WireGuard subnet otherwise:
@@ -542,8 +542,8 @@ sudo rm worker.env
    tsdhn-worker logs worker
    ```
 
-   Compose stops with the name of any required value that the env file lacks.
-   A worker that cannot reach PostgreSQL logs `cannot reach the database at
+   Compose stops with the name of any required value that the env file lacks. A
+   worker that cannot reach PostgreSQL logs `cannot reach the database at
    <address>:5432` and restarts. Run the check of step 2 again.
 
 5. On the main host, list the jobs that run and the worker that holds each:
