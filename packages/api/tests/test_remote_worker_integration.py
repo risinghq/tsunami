@@ -55,6 +55,8 @@ pytestmark = pytest.mark.integration
 
 HOST = "gpu-01.lab"
 REQUIRED = [spec for spec in OUTPUT_SPECS if spec.required]
+# What a kernel leaves in its workspace to resume from.
+CHECKPOINT = "checkpoint"
 
 
 @pytest_asyncio.fixture
@@ -123,6 +125,8 @@ def _result(work_dir: Path) -> SimulationResult:
 def _finishing(
     _data: EarthquakeInput, work_dir: Path, *, on_progress: Any, **_: Any
 ) -> SimulationResult:
+    work_dir.mkdir(parents=True, exist_ok=True)
+    (work_dir / CHECKPOINT).write_text("step 2", encoding="utf-8")
     # The kernel's last report names its outputs, which the progress route
     # does not take; the run must still complete.
     on_progress(
@@ -218,7 +222,8 @@ async def test_a_refused_upload_is_retried_and_keeps_the_workspace(
 
     assert await queue_state(admin, job.job_id) == JobState.PENDING
     assert (await status(client, simulation_id))["status"] != "failed"
-    assert len(_workspaces(tmp_path / "jobs")) == 1
+    kept = _workspaces(tmp_path / "jobs")
+    assert [(w / CHECKPOINT).read_text() for w in kept] == ["step 2"]
 
 
 @pytest.mark.asyncio
@@ -250,7 +255,7 @@ async def test_a_worker_whose_job_was_taken_over_stands_down_silently(
     assert await queue_state(admin, taken.job_id) == JobState.LEASED
     assert (await status(client, simulation_id))["status"] == "running"
     assert not bucket.objects
-    assert len(_workspaces(jobs_dir)) == 1
+    assert [(w / CHECKPOINT).read_text() for w in _workspaces(jobs_dir)] == ["step 2"]
 
 
 @pytest.mark.asyncio
