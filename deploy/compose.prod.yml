@@ -1,7 +1,8 @@
-# Production stack. Every setting comes from one env file kept outside the
-# repository; see docs/deploy.md. Compose refuses to start when a required
-# value is missing. compose.private.yml adds the PostgreSQL port for worker
-# hosts, and compose.worker.yml is their stack.
+# Production stack. Settings and secrets come from an env file kept outside the
+# repository, and the image references from images.env, which deploy.sh writes;
+# see docs/deploy.md. deploy/prod-compose names both. Compose refuses to start
+# when a required value is missing. compose.private.yml adds the PostgreSQL port
+# for worker hosts, and compose.worker.yml is their stack.
 name: tsdhn-prod
 
 x-logging: &logging
@@ -12,7 +13,7 @@ x-logging: &logging
 
 # Backup and restore use the same image, networks, and environment.
 x-backup: &backup
-  image: ${BACKUP_IMAGE:?set BACKUP_IMAGE in the env file}
+  image: ${BACKUP_IMAGE:?set BACKUP_IMAGE in images.env}
   depends_on:
     postgres:
       condition: service_healthy
@@ -84,7 +85,7 @@ services:
       start_period: 10s
 
   compute-migrate:
-    image: ${API_IMAGE:?set API_IMAGE in the env file}
+    image: ${API_IMAGE:?set API_IMAGE in images.env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -217,7 +218,7 @@ services:
       start_period: 5m
 
   web-migrate:
-    image: ${WEB_IMAGE:?set WEB_IMAGE in the env file}
+    image: ${WEB_IMAGE:?set WEB_IMAGE in images.env}
     depends_on:
       compute-migrate:
         condition: service_completed_successfully

@@ -68,24 +68,26 @@ def touches_images(files: list[str] | None) -> bool:
     return files is None or any(matches(path, IMAGE_INPUTS) for path in files)
 
 
+def docs_only(files: list[str] | None) -> bool:
+    return bool(files) and all(matches(path, DOCS) for path in files)
+
+
 def ci(event: str, files: list[str] | None) -> dict[str, bool]:
-    docs_only = (
-        event == "pull_request"
-        and bool(files)
-        and all(matches(path, DOCS) for path in files)
-    )
-    return {"code": not docs_only, "docs": docs_only}
+    docs = event == "pull_request" and docs_only(files)
+    return {"code": not docs, "docs": docs}
 
 
 def release(
     event: str, ref: str, files: list[str] | None, *, fork: bool
 ) -> dict[str, bool]:
     if event == "push" and ref == "refs/heads/master":
-        # Master only warms image caches because the pull request ran the dry run.
-        return {"release": False, "images": False, "warm": touches_images(files)}
+        # Every merge that can change what production runs ships there. The
+        # pull request already ran the package and notes checks.
+        ship = not docs_only(files)
+        return {"release": False, "images": ship, "deploy": ship}
     # A fork's token cannot push candidate images, so a fork builds none.
     images = not fork and (event != "pull_request" or touches_images(files))
-    return {"release": True, "images": images, "warm": False}
+    return {"release": True, "images": images, "deploy": False}
 
 
 def main() -> None:

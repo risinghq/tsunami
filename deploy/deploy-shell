@@ -1,0 +1,18 @@
+#!/bin/sh
+# Login shell of the tsdhn-deploy account (docs/deploy.md, "Deploy from CI").
+# Tailscale SSH runs a remote command as `SHELL -c COMMAND`, so this shell is
+# the account's whole interface: the command must be one full commit SHA, and
+# the shell hands it to the deploy script of the account's own clone. Install it
+# root-owned, outside the clone, so a deploy cannot change it.
+set -eu
+
+refuse() {
+	echo "usage: ssh tsdhn-deploy@HOST <full commit sha>" >&2
+	exit 64
+}
+
+[ "${1:-}" = -l ] && shift
+[ "$#" -eq 2 ] && [ "$1" = -c ] || refuse
+case $2 in *[!0-9a-f]* | "") refuse ;; esac
+[ "${#2}" -eq 40 ] || refuse
+exec /srv/tsdhn/repo/deploy/deploy.sh "$2"

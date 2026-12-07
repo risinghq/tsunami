@@ -6,7 +6,8 @@ name: Release
 #
 # A pull request builds the images and runs the compose smoke only when it
 # changes one of their inputs (scripts/ci/changes.py lists them). A manual run
-# and a tag run everything. A push to master only warms the image caches.
+# and a tag run everything. A push to master that changes more than docs builds,
+# smoke-tests and promotes the images, then deploys them to production.
 on:
   push:
     branches: ["master"]
@@ -39,7 +40,7 @@ jobs:
     outputs:
       release: ${{ steps.changes.outputs.release }}
       images: ${{ steps.changes.outputs.images }}
-      warm: ${{ steps.changes.outputs.warm }}
+      deploy: ${{ steps.changes.outputs.deploy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -149,13 +150,16 @@ jobs:
 
   # Later jobs on other runners pull candidate images, so they live in GHCR.
   # The changes job turns images off for a fork, whose token cannot write
-  # packages. Only a push to master writes the build cache (warm-image-cache):
-  # a cache written on a pull request is visible to that branch alone, and a
-  # few of them fill the repository's cache quota.
+  # packages. Only a push to master writes the build cache: a cache written on a
+  # pull request is visible to that branch alone, and a few of them fill the
+  # repository's cache quota. A tag waits for the version checks, so a
+  # mismatched tag publishes no image; master skips those checks.
   build-app-images:
     name: Build candidate Docker (${{ matrix.target }})
     needs: [changes, build-sdist-wheels]
-    if: needs.changes.outputs.images == 'true'
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.images == 'true'
+      && needs.build-sdist-wheels.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -209,6 +213,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.cache_scope }}
+          cache-to: ${{ github.ref == 'refs/heads/master' && format('type=gha,mode=max,scope={0}', matrix.cache_scope) || '' }}
           platforms: linux/amd64
           provenance: true
           sbom: true
@@ -289,53 +294,6 @@ jobs:
         if: always()
         run: docker compose down -v --remove-orphans
 
-  warm-image-cache:
-    name: Warm image caches
-    needs: changes
-    if: needs.changes.outputs.warm == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build api image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/api.Dockerfile
-          outputs: type=cacheonly
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-          platforms: linux/amd64
-          provenance: false
-
-      - name: Build web image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/web.Dockerfile
-          outputs: type=cacheonly
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-          platforms: linux/amd64
-          provenance: false
-
-      - name: Build backup image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/backup.Dockerfile
-          outputs: type=cacheonly
-          cache-from: type=gha,scope=backup
-          cache-to: type=gha,mode=max,scope=backup
-          platforms: linux/amd64
-          provenance: false
-
   promote-images:
     name: Promote Docker images
     needs: compose-smoke
@@ -390,6 +348,56 @@ jobs:
 
               cosign sign --yes "$release_ref" "$branch_ref" "$sha_ref"
           done
+
+      # The deploy job pulls these tags; the tag run later points the same
+      # commit's tag at its own build.
+      - name: Promote the master build for deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          set -euo pipefail
+          for image in $IMAGES; do
+              sha_ref="${IMAGE_REGISTRY}/${image}:sha-${GITHUB_SHA::7}"
+              docker buildx imagetools create -t "$sha_ref" "${IMAGE_REGISTRY}/${image}:${CANDIDATE_TAG}"
+              cosign sign --yes "$sha_ref"
+          done
+
+  # Tailscale admits the runner as tag:ci through GitHub's OIDC token for the
+  # production environment. The tailnet policy lets tag:ci reach only the main
+  # host's SSH, as tsdhn-deploy, whose login shell runs deploy/deploy.sh.
+  deploy:
+    name: Deploy to production
+    needs: [changes, promote-images]
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://tsunami.rising.sh
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+    steps:
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_OIDC_CLIENT_ID }}
+          audience: ${{ vars.TS_OIDC_AUDIENCE }}
+          tags: tag:ci
+          ping: ${{ vars.DEPLOY_HOST }}
+
+      - name: Deploy this commit
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          known_hosts="$RUNNER_TEMP/known_hosts"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$known_hosts" \
+              "tsdhn-deploy@${DEPLOY_HOST}" "$GITHUB_SHA"
 
   # A pull request that builds no images (no image input changed, or a fork)
   # skips promote-images; the notes check still runs. A run that builds images,

@@ -12,8 +12,9 @@ pytestmark = pytest.mark.skipif(
     reason="env-init.sh needs bash and openssl",
 )
 
+API_IMAGE = "ghcr.io/example/tsdhn-api@sha256:" + "0" * 64
+
 MAIN_ENV = {
-    "API_IMAGE": "ghcr.io/example/tsdhn-api:v1",
     "TSDHN_PRIVATE_ADDR": "100.64.0.1",
     "COMPUTE_WORKER_PASSWORD": "worker-secret",
     "COMPUTE_PURGER_PASSWORD": "purger-secret",
@@ -44,6 +45,15 @@ def _main_env(tmp_path: Path, **overrides: str | None) -> Path:
     return path
 
 
+def _worker(
+    tmp_path: Path, main: Path, image: str | None = API_IMAGE
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    images = tmp_path / "images.env"
+    images.write_text(f"API_IMAGE={image}\n" if image else "", encoding="utf-8")
+    target = tmp_path / "worker.env"
+    return _run("--worker", "--from", main, "--images", images, target), target
+
+
 def _read(path: Path) -> dict[str, str]:
     return dict(
         line.split("=", 1)
@@ -61,14 +71,13 @@ def test_worker_env_points_at_the_private_address_and_an_external_store(
         TSDHN_S3_SECURE="true",
         TSDHN_S3_REGION="auto",
     )
-    target = tmp_path / "worker.env"
 
-    result = _run("--worker", "--from", main, target)
+    result, target = _worker(tmp_path, main)
 
     assert result.returncode == 0, result.stderr
     env = _read(target)
     assert env["COMPUTE_RUNTIME_DATABASE_URL"] == "postgresql://100.64.0.1:5432/tsdhn"
-    assert env["API_IMAGE"] == MAIN_ENV["API_IMAGE"]
+    assert env["API_IMAGE"] == API_IMAGE
     assert env["TSDHN_S3_ENDPOINT"] == "acct.r2.cloudflarestorage.com"
     assert env["TSDHN_S3_SECURE"] == "true"
     assert env["TSDHN_S3_REGION"] == "auto"
@@ -80,10 +89,10 @@ def test_worker_env_carries_no_credential_a_worker_does_not_need(
     tmp_path: Path,
 ) -> None:
     main = _main_env(tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com")
-    target = tmp_path / "worker.env"
 
-    assert _run("--worker", "--from", main, target).returncode == 0
+    result, target = _worker(tmp_path, main)
 
+    assert result.returncode == 0, result.stderr
     text = target.read_text(encoding="utf-8")
     for secret in ("purger-secret", "producer-secret", "owner-secret"):
         assert secret not in text
@@ -93,9 +102,8 @@ def test_worker_env_reaches_the_bundled_storage_on_the_private_address(
     tmp_path: Path,
 ) -> None:
     main = _main_env(tmp_path)
-    target = tmp_path / "worker.env"
 
-    result = _run("--worker", "--from", main, target)
+    result, target = _worker(tmp_path, main)
 
     assert result.returncode == 0, result.stderr
     env = _read(target)
@@ -104,21 +112,28 @@ def test_worker_env_reaches_the_bundled_storage_on_the_private_address(
     assert env["TSDHN_S3_REGION"] == "us-east-1"
 
 
-@pytest.mark.parametrize(
-    "missing", ["TSDHN_PRIVATE_ADDR", "API_IMAGE", "COMPUTE_WORKER_PASSWORD"]
-)
+@pytest.mark.parametrize("missing", ["TSDHN_PRIVATE_ADDR", "COMPUTE_WORKER_PASSWORD"])
 def test_worker_env_stops_and_names_a_missing_value(
     tmp_path: Path, missing: str
 ) -> None:
     main = _main_env(
         tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com", **{missing: None}
     )
-    target = tmp_path / "worker.env"
 
-    result = _run("--worker", "--from", main, target)
+    result, target = _worker(tmp_path, main)
 
     assert result.returncode != 0
     assert missing in result.stderr
+    assert not target.exists()
+
+
+def test_worker_env_stops_before_the_main_host_runs_a_release(tmp_path: Path) -> None:
+    main = _main_env(tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com")
+
+    result, target = _worker(tmp_path, main, image=None)
+
+    assert result.returncode != 0
+    assert "API_IMAGE" in result.stderr
     assert not target.exists()
 
 
@@ -127,7 +142,7 @@ def test_env_init_refuses_to_overwrite_an_existing_file(tmp_path: Path) -> None:
     target = tmp_path / "worker.env"
     target.write_text("keep\n", encoding="utf-8")
 
-    result = _run("--worker", "--from", main, target)
+    result, _ = _worker(tmp_path, main)
 
     assert result.returncode != 0
     assert target.read_text(encoding="utf-8") == "keep\n"
