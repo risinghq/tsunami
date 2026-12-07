@@ -1,31 +1,37 @@
 #!/usr/bin/env bash
 # Restore the latest backup into a disposable copy of the production stack and
 # read a restored job through the API. See "Recovery test" in docs/deploy.md.
-# Usage: scripts/restore-drill.sh [--env-file FILE] [--snapshot ID] [--keep]
+# Usage: scripts/restore-drill.sh [--env-file FILE] [--images FILE] [--snapshot ID] [--keep]
+# The files default to /etc/tsdhn/prod.env and /srv/tsdhn/images.env.
 # The copy is its own Compose project and only reads the backup repository.
 # --keep leaves it running. The script prints the command that removes it.
 set -euo pipefail
 
 env_file=/etc/tsdhn/prod.env
+images_file=/srv/tsdhn/images.env
 snapshot=latest
 keep=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --env-file) env_file="${2:?--env-file needs a path}"; shift 2 ;;
+        --images) images_file="${2:?--images needs a path}"; shift 2 ;;
         --snapshot) snapshot="${2:?--snapshot needs an id}"; shift 2 ;;
         --keep) keep=1; shift ;;
-        *) echo "usage: $0 [--env-file FILE] [--snapshot ID] [--keep]" >&2; exit 2 ;;
+        *) echo "usage: $0 [--env-file FILE] [--images FILE] [--snapshot ID] [--keep]" >&2; exit 2 ;;
     esac
 done
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="tsdhn-drill-$(date +%s)"
-compose=(docker compose -p "$project" --env-file "$env_file" -f "$root/deploy/compose.prod.yml")
+compose=(docker compose -p "$project" --env-file "$env_file" --env-file "$images_file" \
+    -f "$root/deploy/compose.prod.yml")
 
-if [ ! -r "$env_file" ]; then
-    echo "cannot read $env_file; pass --env-file" >&2
-    exit 2
-fi
+for file in "$env_file" "$images_file"; do
+    if [ ! -r "$file" ]; then
+        echo "cannot read $file; pass --env-file and --images" >&2
+        exit 2
+    fi
+done
 if ! command -v jq >/dev/null; then
     echo "jq is required to read the API's answers" >&2
     exit 2

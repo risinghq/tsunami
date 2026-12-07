@@ -4,23 +4,27 @@
 #
 # With --worker, write the env file of a worker host instead, from the main
 # host's file. Run it on the main host and copy the result to the worker host.
-# Usage: scripts/env-init.sh --worker [--from MAIN_ENV] [path]
-#   MAIN_ENV defaults to /etc/tsdhn/prod.env and path to worker.env.
+# Usage: scripts/env-init.sh --worker [--from MAIN_ENV] [--images IMAGES_ENV] [path]
+#   MAIN_ENV defaults to /etc/tsdhn/prod.env, IMAGES_ENV to
+#   /srv/tsdhn/images.env and path to worker.env.
 set -euo pipefail
 
+usage="usage: $0 [path] | $0 --worker [--from MAIN_ENV] [--images IMAGES_ENV] [path]"
 worker=0
 source_env=/etc/tsdhn/prod.env
+images_env=/srv/tsdhn/images.env
 args=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --worker) worker=1; shift ;;
         --from) source_env="${2:?--from needs a path}"; shift 2 ;;
-        -*) echo "usage: $0 [path] | $0 --worker [--from MAIN_ENV] [path]" >&2; exit 2 ;;
+        --images) images_env="${2:?--images needs a path}"; shift 2 ;;
+        -*) echo "$usage" >&2; exit 2 ;;
         *) args+=("$1"); shift ;;
     esac
 done
 if [ "${#args[@]}" -gt 1 ]; then
-    echo "usage: $0 [path] | $0 --worker [--from MAIN_ENV] [path]" >&2
+    echo "$usage" >&2
     exit 2
 fi
 
@@ -45,10 +49,20 @@ if [ "$worker" = 1 ]; then
         echo "Cannot read $source_env; pass --from" >&2
         exit 1
     fi
+    if [ ! -r "$images_env" ]; then
+        echo "Cannot read $images_env; pass --images" >&2
+        exit 1
+    fi
 
     value() {
         sed -n "s/^$1=//p" "$source_env" | tail -n 1
     }
+    # Worker hosts pull the release the main host runs.
+    api_image="$(sed -n 's/^API_IMAGE=//p' "$images_env" | tail -n 1)"
+    if [ -z "$api_image" ]; then
+        echo "$images_env has no API_IMAGE; deploy the main host first" >&2
+        exit 1
+    fi
     require() {
         if [ -z "$(value "$1")" ]; then
             echo "Set $1 in $source_env first: $2" >&2
@@ -57,7 +71,6 @@ if [ "$worker" = 1 ]; then
     }
 
     require TSDHN_PRIVATE_ADDR "it is the address worker hosts reach PostgreSQL on"
-    require API_IMAGE "worker hosts pull the same release"
     require COMPUTE_WORKER_PASSWORD "run scripts/env-init.sh to generate it"
     require TSDHN_S3_ACCESS_KEY "it is the key of the output bucket"
     require TSDHN_S3_SECRET_KEY "it is the secret of the output bucket"
@@ -74,7 +87,7 @@ if [ "$worker" = 1 ]; then
     {
         echo "# Worker host. Written by scripts/env-init.sh --worker."
         echo "# Set TSDHN_WORKER_CONCURRENCY and TSDHN_NUMBA_THREADS for this host."
-        echo "API_IMAGE=$(value API_IMAGE)"
+        echo "API_IMAGE=$api_image"
         echo "COMPUTE_RUNTIME_DATABASE_URL=postgresql://$(value TSDHN_PRIVATE_ADDR):5432/tsdhn"
         echo "TSDHN_S3_ENDPOINT=$s3_endpoint"
         echo "TSDHN_S3_SECURE=${s3_secure:-false}"

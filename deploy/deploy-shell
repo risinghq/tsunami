@@ -2,12 +2,9 @@
 # Login shell of the tsdhn-deploy account (docs/deploy.md, "Deploy from CI").
 # Tailscale SSH runs a remote command as `SHELL -c COMMAND`, so this shell is
 # the account's whole interface: the command must be one full commit SHA, and
-# the shell deploys it as the checkout's owner. Install it root-owned; the
-# sudoers rule names the same deploy.sh path.
+# the shell hands it to the deploy script of the account's own clone. Install it
+# root-owned, outside the clone, so a deploy cannot change it.
 set -eu
-
-CHECKOUT_OWNER=dubu
-DEPLOY=/home/dubu/git/tsunami/deploy/deploy.sh
 
 refuse() {
 	echo "usage: ssh tsdhn-deploy@HOST <full commit sha>" >&2
@@ -18,4 +15,4 @@ refuse() {
 [ "$#" -eq 2 ] && [ "$1" = -c ] || refuse
 case $2 in *[!0-9a-f]* | "") refuse ;; esac
 [ "${#2}" -eq 40 ] || refuse
-exec sudo -n -H -u "$CHECKOUT_OWNER" "$DEPLOY" "$2"
+exec /srv/tsdhn/repo/deploy/deploy.sh "$2"

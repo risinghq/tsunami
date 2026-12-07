@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# docker compose for the production stack of the main host (docs/deploy.md,
+# "Host layout"). deploy.sh and the tsdhn-prod alias both run it, so a deploy
+# and a command by hand see the same settings, release and overlays.
+set -euo pipefail
+
+ROOT=${TSDHN_ROOT:-/srv/tsdhn}
+ENV_FILE=${TSDHN_ENV_FILE:-/etc/tsdhn/prod.env}
+IMAGES_FILE="$ROOT/images.env"
+DEPLOY="$ROOT/repo/deploy"
+
+die() {
+	echo "prod-compose: $*" >&2
+	exit 1
+}
+
+files=(-f "$DEPLOY/compose.prod.yml")
+overlays=$(sed -n 's/^TSDHN_COMPOSE_OVERLAYS=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")
+for overlay in $overlays; do
+	[[ $overlay =~ ^[a-z-]+$ && -f "$DEPLOY/compose.$overlay.yml" ]] ||
+		die "TSDHN_COMPOSE_OVERLAYS names $overlay, which has no deploy/compose.$overlay.yml"
+	files+=(-f "$DEPLOY/compose.$overlay.yml")
+done
+# images.env comes last so its pins win over any left in prod.env.
+exec docker compose --env-file "$ENV_FILE" --env-file "$IMAGES_FILE" "${files[@]}" "$@"

@@ -166,17 +166,18 @@ address.
 
 ### Images
 
+The release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` to
+GHCR. Each master build is tagged `sha-<short commit>`. The packages are public,
+so a host pulls them without a login.
+
 `API_IMAGE`, `WEB_IMAGE` and `BACKUP_IMAGE` are full image references with no
-default. Name a release tag or a digest, never a branch tag. Print the digest of
-a tag:
+default. They live in `/srv/tsdhn/images.env`, not in the env file:
+[`deploy/deploy.sh`](../deploy/deploy.sh) writes them, pinned by digest, for the
+commit it deploys. Print the digest of a tag:
 
 ```sh
 docker buildx imagetools inspect ghcr.io/risinghq/tsdhn-api:<tag>
 ```
-
-Set the reference to `ghcr.io/risinghq/tsdhn-api@sha256:<digest>` to pin it. The
-release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` to GHCR.
-The packages are public, so a host pulls them without a login.
 
 ### Forecast bathymetry
 
@@ -192,14 +193,52 @@ legacy job does not read it.
 To replace it, publish the new crop under a new `data-` tag and change the URL
 and checksum in `deploy/api.Dockerfile` and `mise.toml` together.
 
-### Configure
+### Host layout
 
-Secrets live in one file outside the repository, readable by root only. Create
-it from `.env.example` with generated secrets:
+The stack runs as the system user `tsdhn-deploy`, from a clone that only that
+user changes. The clone's `HEAD` is the commit that runs.
+
+| Path                    | Holds                                          | Owner and mode                         |
+| ----------------------- | ---------------------------------------------- | -------------------------------------- |
+| `/etc/tsdhn/prod.env`   | Settings and secrets                           | `root:tsdhn-deploy`, 640               |
+| `/srv/tsdhn/repo`       | Clone of the repository at the deployed commit | `tsdhn-deploy`                         |
+| `/srv/tsdhn/images.env` | The three image references, pinned by digest   | `tsdhn-deploy`, written by `deploy.sh` |
+| `/srv/tsdhn/backups`    | Database dumps taken before each deploy        | `tsdhn-deploy`, 700                    |
+
+`tsdhn-deploy` is in the `docker` group, which is root on the host in all but
+name, so it reads the env file without `sudo`. Its login shell,
+[`deploy/deploy-shell`](../deploy/deploy-shell), accepts one full commit SHA and
+nothing else ([Deploy from CI](#deploy-from-ci)). Create the user and the clone
+once:
 
 ```sh
-sudo install -d -m 700 /etc/tsdhn
-sudo scripts/env-init.sh /etc/tsdhn/prod.env
+curl -fsSL -o deploy-shell https://raw.githubusercontent.com/risinghq/tsunami/master/deploy/deploy-shell
+sudo install -o root -g root -m 755 deploy-shell /usr/local/bin/tsdhn-deploy-shell && rm deploy-shell
+grep -qx /usr/local/bin/tsdhn-deploy-shell /etc/shells ||
+  echo /usr/local/bin/tsdhn-deploy-shell | sudo tee -a /etc/shells
+sudo useradd --system --home-dir /srv/tsdhn --create-home \
+  --shell /usr/local/bin/tsdhn-deploy-shell --groups docker tsdhn-deploy
+sudo -u tsdhn-deploy git clone https://github.com/risinghq/tsunami.git /srv/tsdhn/repo
+```
+
+[`deploy/prod-compose`](../deploy/prod-compose) runs `docker compose` with the
+env file, `images.env`, `compose.prod.yml` and the overlays that
+`TSDHN_COMPOSE_OVERLAYS` names. Run every command by hand through it:
+
+```sh
+alias tsdhn-prod='sudo -u tsdhn-deploy /srv/tsdhn/repo/deploy/prod-compose'
+```
+
+Compose stops with the name of any missing required value.
+
+### Configure
+
+Create the env file from `.env.example` with generated secrets:
+
+```sh
+sudo install -d -m 750 -g tsdhn-deploy /etc/tsdhn
+sudo /srv/tsdhn/repo/scripts/env-init.sh /etc/tsdhn/prod.env
+sudo chgrp tsdhn-deploy /etc/tsdhn/prod.env && sudo chmod 640 /etc/tsdhn/prod.env
 sudo "$EDITOR" /etc/tsdhn/prod.env
 ```
 
@@ -208,11 +247,9 @@ Edit these values in the production section and above it:
 | Variable                  | Value                                                              |
 | ------------------------- | ------------------------------------------------------------------ |
 | `ORIGIN`                  | `https://tsunami.rising.sh`                                        |
-| `API_IMAGE`               | API image reference                                                |
-| `WEB_IMAGE`               | Web image reference                                                |
 | `TUNNEL_TOKEN`            | Token of the Cloudflare tunnel                                     |
 | `TSDHN_WEB_PORT`          | Loopback port for host checks, `3000` by default                   |
-| `BACKUP_IMAGE`            | Backup image reference                                             |
+| `TSDHN_COMPOSE_OVERLAYS`  | Overlays in `deploy/`, in order: `private`, `external-storage`     |
 | `BACKUP_REPOSITORY`       | restic repository on the bucket, `s3:https://HOST/BUCKET[/PREFIX]` |
 | `BACKUP_S3_ACCESS_KEY`    | Access key of the bucket, not of the storage service               |
 | `BACKUP_S3_SECRET_KEY`    | Secret key of the bucket                                           |
@@ -221,14 +258,6 @@ Edit these values in the production section and above it:
 `env-init` generates `BACKUP_PASSWORD`, which encrypts every backup.
 [Backup and restore](#backup-and-restore) says how to keep it. The worker reads
 `TSDHN_OUTPUT_RETENTION_DAYS` from the same file ([Settings](#settings)).
-
-Compose reads the file in the CLI, so run every command with `sudo` and name it:
-
-```sh
-alias tsdhn-prod='sudo docker compose --env-file /etc/tsdhn/prod.env -f deploy/compose.prod.yml'
-```
-
-Compose stops with the name of any missing required value.
 
 ### Cloudflare edge route
 
@@ -275,18 +304,18 @@ events, so use a named tunnel.
 
 ### Start, update and stop
 
+A merge to master deploys itself ([Deploy from CI](#deploy-from-ci)). Start the
+stack the first time, or deploy a master commit by hand, with the same script:
+
 ```sh
-tsdhn-prod pull
-tsdhn-prod up -d
+sudo -u tsdhn-deploy /srv/tsdhn/repo/deploy/deploy.sh <full commit sha>
 tsdhn-prod ps
 ```
 
 `up` waits for each dependency: PostgreSQL and the bundled storage are healthy,
 the migrations and role grants have completed, the API is healthy, then web,
-then `cloudflared`. A merge to master deploys itself
-([Deploy from CI](#deploy-from-ci)). To run another image by hand, change
-`API_IMAGE`, `WEB_IMAGE` and `BACKUP_IMAGE` and run the three commands again.
-Stop the stack and keep its volumes:
+then `cloudflared`. After a change to the env file, apply it with
+`tsdhn-prod up -d`. Stop the stack and keep its volumes:
 
 ```sh
 tsdhn-prod down
@@ -318,7 +347,7 @@ It holds no secret:
 GitHub OIDC token (environment production)
   -> Tailscale trust credential -> runner joins the tailnet as tag:ci
   -> SSH to tsdhn-deploy@<main host> (the policy allows nothing else for tag:ci)
-  -> login shell deploy/deploy-shell -> deploy/deploy.sh <commit>
+  -> login shell deploy-shell -> /srv/tsdhn/repo/deploy/deploy.sh <commit>
 ```
 
 Tailscale SSH authenticates the runner by its tailnet identity, so there is no
@@ -327,43 +356,47 @@ SSH key. The trust credential accepts only the subject
 admits only the master branch. The tailnet policy grants `tag:ci` port 22 on
 `tag:tsdhn-main` and the SSH user `tsdhn-deploy`, nothing more.
 
-[`deploy/deploy.sh`](../deploy/deploy.sh) refuses a commit that is not on
-master, does nothing for a commit older than the checkout, and then:
+[`deploy/deploy.sh`](../deploy/deploy.sh) runs from the clone of the
+[host layout](#host-layout). It refuses a commit that is not on master, does
+nothing for a commit older than the clone's `HEAD`, and then:
 
 1. pulls the three `sha-<short>` images and reads their digests;
-2. dumps the database to `~/backups/tsdhn/tsdhn-prod-pre-<short>.dump` and keeps
-   the newest 20 dumps;
-3. copies the env file to `/etc/tsdhn/prod.env.previous`;
-4. checks out the commit, pins `API_IMAGE`, `WEB_IMAGE` and `BACKUP_IMAGE` to
-   the digests and runs `up -d --wait --remove-orphans`;
+2. dumps the database to `/srv/tsdhn/backups/tsdhn-prod-pre-<short>.dump` and
+   keeps the newest 20 dumps;
+3. copies `images.env` to `images.env.previous`;
+4. checks out the commit, writes the digests to `images.env` and runs
+   `up -d --wait --remove-orphans`;
 5. checks `/health` on the loopback port and `$ORIGIN/login` through the tunnel.
 
-A failure in step 4 or 5 restores the previous env file and checkout and starts
-the stack again. Migrations do not run backwards: a migration that breaks the
-old code needs the dump, restored with `pg_restore --clean`. To undo a bad
-merge, revert it on master; the revert deploys like any merge. The same script
-deploys by hand from the checkout: `deploy/deploy.sh <full commit sha>`.
+A failure in step 4 or 5 restores the previous `images.env` and checkout and
+starts the stack again. Migrations do not run backwards: a migration that breaks
+the old code needs the dump, restored with `pg_restore --clean`. To undo a bad
+merge, revert it on master; the revert deploys like any merge. The first deploy
+on a host, with no `images.env` yet, skips steps 2 and 3.
+
+Worker hosts are not deployed: each keeps the `API_IMAGE` of its worker env
+([Add a worker host](#add-a-worker-host)).
 
 #### Prepare the main host for CI deploys
 
-Run these once on the main host, from the checkout. The login shell and the
-sudoers rule name the checkout's owner and path; edit the two variables at the
-top of `deploy/deploy-shell` if yours differ.
+Set up the [host layout](#host-layout) first. Tag the host `tag:tsdhn-main` and
+keep Tailscale SSH on (`tailscale set --ssh`). The tailnet policy needs the tag
+owner, a grant and an SSH rule:
 
-```sh
-sudo install -o root -g root -m 755 deploy/deploy-shell /usr/local/bin/tsdhn-deploy-shell
-grep -qx /usr/local/bin/tsdhn-deploy-shell /etc/shells ||
-  echo /usr/local/bin/tsdhn-deploy-shell | sudo tee -a /etc/shells
-sudo useradd --system --create-home --shell /usr/local/bin/tsdhn-deploy-shell tsdhn-deploy
-echo "tsdhn-deploy ALL=($USER) NOPASSWD: $PWD/deploy/deploy.sh" |
-  sudo tee /etc/sudoers.d/tsdhn-deploy
-sudo chmod 440 /etc/sudoers.d/tsdhn-deploy
-sudo visudo -c
+```json
+"tagOwners": { "tag:ci": ["group:admin"] },
+"grants": [
+  { "src": ["tag:ci"], "dst": ["tag:tsdhn-main"], "ip": ["tcp:22"] }
+],
+"ssh": [
+  { "action": "accept", "src": ["tag:ci"], "dst": ["tag:tsdhn-main"], "users": ["tsdhn-deploy"] }
+]
 ```
 
-The checkout's owner needs passwordless `sudo` for `docker` and for the env
-file. Tag the host `tag:tsdhn-main` and keep Tailscale SSH on
-(`tailscale set --ssh`).
+Create the trust credential under **Settings > Trust credentials** in the
+Tailscale admin console: OpenID Connect, issuer GitHub, subject
+`repo:risinghq/tsunami:environment:production`, scope `auth_keys` with the tag
+`tag:ci`.
 
 The `production` environment in the repository holds four variables:
 
@@ -416,12 +449,14 @@ fee.
    TSDHN_S3_SECRET_KEY=<Secret Access Key>
    ```
 
-5. Add [`compose.external-storage.yml`](../deploy/compose.external-storage.yml)
-   last in the `tsdhn-prod` alias. It removes the bundled RustFS and every wait
-   for it. Without it the stack still starts RustFS next to R2:
+5. Add `external-storage` last to `TSDHN_COMPOSE_OVERLAYS` in
+   `/etc/tsdhn/prod.env`.
+   [`compose.external-storage.yml`](../deploy/compose.external-storage.yml)
+   removes the bundled RustFS and every wait for it. Without it the stack still
+   starts RustFS next to R2:
 
    ```sh
-   alias tsdhn-prod='sudo docker compose --env-file /etc/tsdhn/prod.env -f deploy/compose.prod.yml -f deploy/compose.external-storage.yml'
+   TSDHN_COMPOSE_OVERLAYS="external-storage"
    ```
 
 6. Apply the change and read the health body. `storage_connected` must be
@@ -514,13 +549,19 @@ that stays above that means every worker is busy: add a host.
    TSDHN_PRIVATE_CIDR=100.64.0.0/10
    ```
 
-4. Name `compose.private.yml` in the command from now on. It publishes
-   PostgreSQL, and the bundled storage when it runs, on `TSDHN_PRIVATE_ADDR` and
-   nowhere else. A stack that does not name the file publishes nothing. If the
-   alias also names `compose.external-storage.yml`, keep that file last:
+4. Add `private` first to `TSDHN_COMPOSE_OVERLAYS`.
+   [`compose.private.yml`](../deploy/compose.private.yml) publishes PostgreSQL,
+   and the bundled storage when it runs, on `TSDHN_PRIVATE_ADDR` and nowhere
+   else. A stack without the overlay publishes nothing. Keep `external-storage`
+   last:
 
    ```sh
-   alias tsdhn-prod='sudo docker compose --env-file /etc/tsdhn/prod.env -f deploy/compose.prod.yml -f deploy/compose.private.yml'
+   TSDHN_COMPOSE_OVERLAYS="private external-storage"
+   ```
+
+   Apply it:
+
+   ```sh
    tsdhn-prod up -d
    tsdhn-prod ps postgres
    ```
@@ -544,8 +585,11 @@ object store keys, the image and the database address, and none of the other
 secrets:
 
 ```sh
-sudo scripts/env-init.sh --worker worker.env
+sudo /srv/tsdhn/repo/scripts/env-init.sh --worker worker.env
 ```
+
+It takes `API_IMAGE` from `/srv/tsdhn/images.env`, so the main host must have
+run a deploy first.
 
 Copy it to the worker host, and delete the copy on the main host. Copy
 [`deploy/compose.worker.yml`](../deploy/compose.worker.yml) of the same release
@@ -553,7 +597,7 @@ next to it:
 
 ```sh
 sudo cat worker.env | ssh admin@worker-host 'sudo install -D -m 600 /dev/stdin /etc/tsdhn/worker.env'
-scp deploy/compose.worker.yml admin@worker-host:compose.worker.yml
+scp /srv/tsdhn/repo/deploy/compose.worker.yml admin@worker-host:compose.worker.yml
 ssh admin@worker-host 'sudo install -m 644 compose.worker.yml /etc/tsdhn/compose.worker.yml && rm compose.worker.yml'
 sudo rm worker.env
 ```
@@ -618,8 +662,9 @@ sudo rm worker.env
 The worker host runs no retention pass. The main host deletes expired outputs
 and finished queue rows (`TSDHN_RETENTION_ENABLED=false` on the worker host).
 
-To deploy another release, change `API_IMAGE` in `/etc/tsdhn/prod.env` and in
-every worker env, then run `pull` and `up -d` on each host.
+A deploy moves only the main host. After each one, copy the `API_IMAGE` line of
+`/srv/tsdhn/images.env` into every worker env, then run `pull` and `up -d` on
+each worker host.
 
 #### Checkpoints stay on the host
 
@@ -699,10 +744,11 @@ bucket, which must exist and be empty. To restore into a bucket that holds
 leftovers, pass `--wipe-objects` before the snapshot: it deletes every object in
 the bucket that the snapshot does not contain.
 
-To rebuild a lost host, install Docker, copy `prod.env` back to
-`/etc/tsdhn/prod.env`, log in to the registry and start only the two stores
-(leave out `storage` for an external bucket). Starting the whole stack first
-would let `backup` write an empty snapshot:
+To rebuild a lost host, install Docker, set up the [host layout](#host-layout),
+copy `prod.env` back to `/etc/tsdhn/prod.env` and write `/srv/tsdhn/images.env`
+with the three `*_IMAGE` lines of the release to restore. Then start only the
+two stores (leave out `storage` for an external bucket). Starting the whole
+stack first would let `backup` write an empty snapshot:
 
 ```sh
 tsdhn-prod pull
@@ -723,10 +769,10 @@ deletes them again.
 ### Recovery test
 
 A backup counts once it has been restored. Run this on any host that has Docker,
-`jq`, the images and `prod.env`:
+`jq`, the images, `prod.env` and `images.env`:
 
 ```sh
-sudo scripts/restore-drill.sh --env-file /etc/tsdhn/prod.env
+sudo /srv/tsdhn/repo/scripts/restore-drill.sh --env-file /etc/tsdhn/prod.env --images /srv/tsdhn/images.env
 ```
 
 The script starts a second copy of the stack under its own Compose project name,
