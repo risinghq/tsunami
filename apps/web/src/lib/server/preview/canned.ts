@@ -121,11 +121,11 @@ function minimalPdf(text: string): string {
 const KM_PER_DEGREE = 111.2;
 
 function warningFor(magnitude: number, depth: number): string {
-  if (depth > 60 || magnitude < 7) return "El epicentro esta en el Mar y NO genera Tsunami";
-  if (magnitude >= 8.8) return "Genera un Tsunami grande y destructivo";
-  if (magnitude >= 8.3995) return "Genera un Tsunami potencialmente destructivo";
-  if (magnitude >= 7.9) return "Genera un Tsunami pequeno";
-  return "Probable Tsunami pequeno y local";
+  if (depth > 60 || magnitude < 7) return "El epicentro está en el mar y NO genera tsunami";
+  if (magnitude >= 8.8) return "Genera un tsunami grande y destructivo";
+  if (magnitude >= 8.3995) return "Genera un tsunami potencialmente destructivo";
+  if (magnitude >= 7.9) return "Genera un tsunami pequeño";
+  return "Probable tsunami pequeño y local";
 }
 
 /** The source parameters for an earthquake, from Wells and Coppersmith scaling. */

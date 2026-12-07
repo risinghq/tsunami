@@ -17,10 +17,10 @@ def test_calculate_distance_to_coast() -> None:
 @pytest.mark.parametrize(
     ("Mw", "h", "h0", "dist_min", "expected"),
     [
-        (7.5, 30, -100, 10, "Probable Tsunami pequeno y local"),
-        (8.9, 30, -100, 10, "Genera un Tsunami grande y destructivo"),
-        (7.0, 70, -100, 10, "El epicentro esta en el Mar y NO genera Tsunami"),
-        (6.5, 30, -100, 10, "El epicentro esta en el Mar y NO genera Tsunami"),
+        (7.5, 30, -100, 10, "Probable tsunami pequeño y local"),
+        (8.9, 30, -100, 10, "Genera un tsunami grande y destructivo"),
+        (7.0, 70, -100, 10, "El epicentro está en el mar y NO genera tsunami"),
+        (6.5, 30, -100, 10, "El epicentro está en el mar y NO genera tsunami"),
     ],
 )
 def test_determine_tsunami_warning(

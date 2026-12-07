@@ -18,16 +18,16 @@ def calculate_distance_to_coast(
     return float(min_deg) * MEAN_EARTH_KILOMETERS_PER_DEGREE
 
 
-LAND_NEAR_COAST_WARNING = "El epicentro esta en Tierra, pero podría generar Tsunami"
-LAND_NO_TSUNAMI_WARNING = "El epicentro esta en Tierra. NO genera Tsunami"
-SEA_NO_TSUNAMI_WARNING = "El epicentro esta en el Mar y NO genera Tsunami"
-NO_TSUNAMI_WARNING = "NO genera Tsunami"
+LAND_NEAR_COAST_WARNING = "El epicentro está en tierra, pero podría generar un tsunami"
+LAND_NO_TSUNAMI_WARNING = "El epicentro está en tierra. NO genera tsunami"
+SEA_NO_TSUNAMI_WARNING = "El epicentro está en el mar y NO genera tsunami"
+NO_TSUNAMI_WARNING = "NO genera tsunami"
 
 SEA_TSUNAMI_TIERS: tuple[tuple[float, str], ...] = (
-    (8.8, "Genera un Tsunami grande y destructivo"),
-    (8.3995, "Genera un Tsunami potencialmente destructivo"),
-    (7.9, "Genera un Tsunami pequeno"),
-    (7.0, "Probable Tsunami pequeno y local"),
+    (8.8, "Genera un tsunami grande y destructivo"),
+    (8.3995, "Genera un tsunami potencialmente destructivo"),
+    (7.9, "Genera un tsunami pequeño"),
+    (7.0, "Probable tsunami pequeño y local"),
 )
 
 

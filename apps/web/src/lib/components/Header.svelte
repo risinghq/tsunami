@@ -17,6 +17,8 @@
   const onQuakes = $derived(page.url.pathname.startsWith("/quakes"));
   const onForecasts = $derived(page.url.pathname.startsWith("/forecasts"));
   const onNew = $derived(page.url.pathname === "/new");
+  // A simulation page has its own primary action (retry, send), so the header steps back.
+  const onSimulation = $derived(/^\/simulations\/[^/]+/u.test(page.url.pathname));
   const initial = $derived(user ? (user.name || user.email).trim().charAt(0).toUpperCase() : "");
   const signIn = $derived(`/login?redirectTo=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
@@ -37,22 +39,25 @@
       <span class="brand-name">TSDHN</span>
     </a>
 
-    {#if user}
-      <a href="/simulations" class="link t-label-md" aria-current={onList ? "page" : undefined}>
-        Simulaciones
+    <!-- A member's row also holds the CTA and the account menu, so on a phone the links move into that menu. -->
+    <div class="links" class:member={user}>
+      {#if user}
+        <a href="/simulations" class="link t-label-md" aria-current={onList ? "page" : undefined}>
+          Simulaciones
+        </a>
+      {/if}
+      <a href="/quakes" class="link t-label-md" aria-current={onQuakes ? "page" : undefined}>Sismos</a>
+      <a href="/forecasts" class="link t-label-md" aria-current={onForecasts ? "page" : undefined}>
+        Pronósticos
       </a>
-    {/if}
-    <a href="/quakes" class="link t-label-md" aria-current={onQuakes ? "page" : undefined}>Sismos</a>
-    <a href="/forecasts" class="link t-label-md" aria-current={onForecasts ? "page" : undefined}>
-      Pronósticos
-    </a>
+    </div>
 
     <div class="actions">
       {#if !user}
         <Button href={signIn}>Iniciar sesión</Button>
       {:else}
         {#if !onNew}
-          <Button href="/new">Nueva simulación</Button>
+          <Button href="/new" variant={onSimulation ? "secondary" : "primary"}>Nueva simulación</Button>
         {/if}
         <DropdownMenu.Root>
         <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
@@ -61,6 +66,16 @@
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={8} class="menu">
             <p class="t-body-sm menu-email">{user.email}</p>
+            <div class="menu-links">
+              <DropdownMenu.Item onSelect={() => goto("/simulations")} class="menu-item t-label-md">
+                Simulaciones
+              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={() => goto("/quakes")} class="menu-item t-label-md">Sismos</DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={() => goto("/forecasts")} class="menu-item t-label-md">
+                Pronósticos
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator class="menu-separator" />
+            </div>
             <DropdownMenu.Item onSelect={signOut} class="menu-item t-label-md">Cerrar sesión</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
@@ -189,6 +204,17 @@
     scale: 0.98;
   }
 
+  .links {
+    display: flex;
+    gap: 4px;
+  }
+
+  :global(.menu-separator) {
+    height: 1px;
+    margin: 6px 0;
+    background: var(--border-faint);
+  }
+
   .actions {
     display: flex;
     align-items: center;
@@ -264,11 +290,19 @@
     .actions {
       gap: 4px;
     }
+
+    .links.member {
+      display: none;
+    }
   }
 
   @media (min-width: 640px) {
     .brand-name {
       display: inline;
+    }
+
+    :global(.menu-links) {
+      display: none;
     }
   }
 

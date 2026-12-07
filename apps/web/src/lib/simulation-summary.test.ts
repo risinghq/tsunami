@@ -32,7 +32,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
 describe("simulation summary", () => {
   it("keeps the verdict and drops the travel-time tables", () => {
     const params = { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, origin: "2026-10-09T21:05:00Z" };
-    const calculation = { ...calculationFor(params), tsunami_warning: "Genera un Tsunami pequeno" };
+    const calculation = { ...calculationFor(params), tsunami_warning: "Genera un tsunami pequeño" };
     const summary = summarize(sim({ calculation }));
 
     expect(summary).toEqual({
@@ -42,7 +42,7 @@ describe("simulation summary", () => {
       magnitude: 8.4,
       latitude: -17.6,
       longitude: -71.9,
-      warning: "Genera un Tsunami pequeno",
+      warning: "Genera un tsunami pequeño",
       progress: null,
     });
   });
