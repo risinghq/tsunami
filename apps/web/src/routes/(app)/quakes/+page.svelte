@@ -17,12 +17,16 @@
   });
 </script>
 
-<svelte:head><title>Sismos · TSDHN</title></svelte:head>
+<svelte:head>
+  <title>Sismos · TSDHN</title>
+  <link rel="alternate" type="application/atom+xml" title="Sismos · TSDHN" href="/quakes/feed.xml" />
+</svelte:head>
 
 <PageHeader>
   {#snippet title()}Sismos{/snippet}
   {#snippet description()}
     Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento.
+    <a href="/quakes/feed.xml" class="feed" type="application/atom+xml">Suscribirse al feed</a>
   {/snippet}
 </PageHeader>
 
@@ -72,6 +76,12 @@
 </div>
 
 <style>
+  .feed {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   li + li {
     border-top: 1px solid var(--border-faint);
   }
