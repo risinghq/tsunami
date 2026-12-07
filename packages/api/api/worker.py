@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import functools
 import logging
 import os
 import signal
@@ -194,14 +195,9 @@ class ConfigurationError(Exception):
     """The worker's settings cannot start it."""
 
 
-async def run_remote() -> None:
-    """Run jobs through the API's worker routes until cancelled."""
-    if not WORKER_API_URL:
-        raise ConfigurationError(
-            "TSDHN_WORKER_MODE=remote needs TSDHN_WORKER_API_URL, the base URL of "
-            "the worker routes"
-        )
-    async with remote_worker.open_client(WORKER_API_URL) as http:
+async def run_remote(api_url: str) -> None:
+    """Run jobs through the worker routes at `api_url` until cancelled."""
+    async with remote_worker.open_client(api_url) as http:
         serving = asyncio.create_task(
             remote_worker.serve(
                 http,
@@ -221,14 +217,20 @@ async def run_remote() -> None:
             await serving
 
 
-def _entry() -> Callable[[], Coroutine[Any, Any, None]]:
-    if WORKER_MODE == "direct":
+def entry_for(mode: str, api_url: str) -> Callable[[], Coroutine[Any, Any, None]]:
+    """The worker loop for `mode`, refused before it starts if its settings cannot work."""
+    if mode == "direct":
         return run
-    if WORKER_MODE == "remote":
-        return run_remote
-    raise ConfigurationError(
-        f"TSDHN_WORKER_MODE is {WORKER_MODE!r}; use 'direct' or 'remote'"
-    )
+    if mode != "remote":
+        raise ConfigurationError(
+            f"TSDHN_WORKER_MODE is {mode!r}; use 'direct' or 'remote'"
+        )
+    if not api_url:
+        raise ConfigurationError(
+            "TSDHN_WORKER_MODE=remote needs TSDHN_WORKER_API_URL, the base URL of "
+            "the worker routes"
+        )
+    return functools.partial(run_remote, api_url)
 
 
 def main() -> None:  # pragma: no cover
@@ -242,7 +244,7 @@ def main() -> None:  # pragma: no cover
 
     code = 0
     try:
-        asyncio.run(_entry()())
+        asyncio.run(entry_for(WORKER_MODE, WORKER_API_URL)())
     except (
         ConfigurationError,
         DatabaseUnreachable,

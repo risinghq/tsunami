@@ -59,13 +59,41 @@ REQUIRED = [spec for spec in OUTPUT_SPECS if spec.required]
 CHECKPOINT = "checkpoint"
 
 
+class Network(httpx2.AsyncBaseTransport):
+    """The link from the worker to the API, which fails the requests a test plants.
+
+    `faults` maps a route suffix to what its next request meets instead of the
+    API: a transport error or an HTTP status. Each fault is met once.
+    """
+
+    def __init__(self) -> None:
+        self._api = httpx2.ASGITransport(app=app)
+        self.faults: dict[str, Exception | int] = {}
+        self.met: list[str] = []
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        for route, fault in self.faults.items():
+            if request.url.path.endswith(route):
+                del self.faults[route]
+                self.met.append(route)
+                if isinstance(fault, Exception):
+                    raise fault
+                return httpx2.Response(fault)
+        return await self._api.handle_async_request(request)
+
+
+@pytest.fixture
+def network() -> Network:
+    return Network()
+
+
 @pytest_asyncio.fixture
 async def worker_http(
-    client: httpx2.AsyncClient, bucket: Bucket
+    client: httpx2.AsyncClient, bucket: Bucket, network: Network
 ) -> AsyncIterator[httpx2.AsyncClient]:
     """The worker's own client, based at the worker routes as deployed."""
     async with httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app),
+        transport=network,
         mounts={"https://storage.test": httpx2.MockTransport(bucket.serve)},
         base_url=f"{API}/worker",
     ) as http:
@@ -140,6 +168,49 @@ def _failing(_data: EarthquakeInput, _work_dir: Path, **_: Any) -> SimulationRes
     raise ValueError("the grid has no ocean cells")
 
 
+def _until_stopped(stopped: threading.Event) -> Any:
+    """A kernel that reports progress until the worker refuses a report."""
+
+    def running(
+        _data: EarthquakeInput, _work_dir: Path, *, on_progress: Any, **_: Any
+    ) -> SimulationResult:
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            try:
+                on_progress("Processing tsunami", {"step": "tsunami"})
+            except Exception:
+                stopped.set()
+                raise
+            time.sleep(0.02)
+        raise AssertionError("the kernel was never told to stop")
+
+    return running
+
+
+@contextlib.asynccontextmanager
+async def _serving(
+    client: httpx2.AsyncClient, worker_http: httpx2.AsyncClient, tmp_path: Path
+) -> AsyncIterator[None]:
+    """A worker host serving jobs as the deployed process does, until the block ends."""
+    serving = asyncio.create_task(
+        remote_worker.serve(
+            worker_http,
+            credential_file=tmp_path / "state" / "credential.json",
+            enrollment_code=await enrollment_code(client),
+            name="gpu-01",
+            jobs_dir=tmp_path / "jobs",
+            concurrency=1,
+            heartbeat_file=tmp_path / "heartbeat",
+        )
+    )
+    try:
+        yield
+    finally:
+        serving.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await serving
+
+
 @pytest.mark.asyncio
 async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
     client: httpx2.AsyncClient,
@@ -151,28 +222,11 @@ async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
     monkeypatch.setattr(tasks, "run_simulation", _finishing)
     use_timing(**WAITING)
     simulation_id = await submit(client)
-    credential_file = tmp_path / "state" / "credential.json"
-    jobs_dir = tmp_path / "jobs"
-    heartbeat = tmp_path / "heartbeat"
 
-    serving = asyncio.create_task(
-        remote_worker.serve(
-            worker_http,
-            credential_file=credential_file,
-            enrollment_code=await enrollment_code(client),
-            name="gpu-01",
-            jobs_dir=jobs_dir,
-            concurrency=1,
-            heartbeat_file=heartbeat,
-        )
-    )
-    try:
+    async with _serving(client, worker_http, tmp_path):
         await asyncio.wait_for(_until_status(client, simulation_id, "completed"), 30)
-    finally:
-        serving.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await serving
 
+    credential_file = tmp_path / "state" / "credential.json"
     assert credential_file.stat().st_mode & 0o777 == 0o600
     assert (await status(client, simulation_id))["step"] == "tsunami"
     for spec in REQUIRED:
@@ -180,8 +234,49 @@ async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
         assert published.status_code == 200, spec.name
         assert published.content == _content(spec.name), spec.name
         assert published.headers["Content-Type"] == spec.content_type, spec.name
-    assert heartbeat.exists()
-    assert _workspaces(jobs_dir) == []
+    assert (tmp_path / "heartbeat").exists()
+    assert _workspaces(tmp_path / "jobs") == []
+
+
+@pytest.mark.asyncio
+async def test_a_worker_rides_out_an_unreachable_or_failing_api(
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    network: Network,
+    use_timing: UseTiming,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed claim is retried, and a lost heartbeat or report leaves the run going."""
+
+    def through_the_outage(
+        data: EarthquakeInput, work_dir: Path, *, on_progress: Any, **rest: Any
+    ) -> SimulationResult:
+        on_progress("Processing tsunami", {"step": "tsunami"})
+        deadline = time.monotonic() + 10
+        while "/heartbeat" in network.faults and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return _finishing(data, work_dir, on_progress=on_progress, **rest)
+
+    monkeypatch.setattr(tasks, "run_simulation", through_the_outage)
+    monkeypatch.setattr(remote_worker, "RETRY_FIRST_SECONDS", 0.01)
+    # A short lease makes the worker heartbeat while the kernel runs.
+    use_timing(**WAITING, lease_seconds=0.4)
+    network.faults.update(
+        {
+            "/jobs/claim": httpx2.ConnectError("connection refused"),
+            "/progress": httpx2.ReadTimeout("no answer"),
+            "/heartbeat": 503,
+        }
+    )
+    simulation_id = await submit(client)
+
+    async with _serving(client, worker_http, tmp_path):
+        await asyncio.wait_for(_until_status(client, simulation_id, "completed"), 30)
+
+    assert sorted(network.met) == ["/heartbeat", "/jobs/claim", "/progress"]
+    published = await download(client, simulation_id, REQUIRED[0].name)
+    assert published.content == _content(REQUIRED[0].name)
 
 
 @pytest.mark.asyncio
@@ -201,6 +296,65 @@ async def test_a_kernel_error_fails_the_job_for_good(
 
     assert await queue_state(admin, job.job_id) == JobState.FAILED
     assert (await status(client, simulation_id))["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_a_failure_the_api_never_records_is_retried_after_its_lease_lapses(
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    network: Network,
+    use_timing: UseTiming,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tasks, "run_simulation", _failing)
+    first = await _enrolled(client, worker_http, tmp_path / "first")
+    second = await _enrolled(client, worker_http, tmp_path / "second")
+    simulation_id = await submit(client)
+    use_timing(lease_seconds=0.1)
+    job = await _claimed(first)
+    network.faults["/fail"] = 503
+
+    await run_job(first, job, jobs_dir=tmp_path / "jobs", heartbeat_file=None)
+
+    use_timing(**WAITING)
+    retried = await _claimed(second)
+    assert (retried.job_id, retried.attempt) == (job.job_id, 2)
+    assert (await status(client, simulation_id))["status"] != "failed"
+
+
+@pytest.mark.asyncio
+async def test_a_worker_revoked_mid_job_stops_its_kernel_and_its_service(
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    use_timing: UseTiming,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stopped = threading.Event()
+    monkeypatch.setattr(tasks, "run_simulation", _until_stopped(stopped))
+    granted = await obtain_credential(
+        worker_http,
+        tmp_path / "credential.json",
+        code=await enrollment_code(client),
+        name="gpu-01",
+    )
+    api = ComputeApi(worker_http, granted.token)
+    await submit(client)
+    use_timing(lease_seconds=0.4)
+    job = await _claimed(api)
+    running = asyncio.create_task(
+        run_job(api, job, jobs_dir=tmp_path / "jobs", heartbeat_file=None)
+    )
+
+    revoked = await client.post(
+        f"{API}/admin/remote-workers/{granted.worker_id}/revoke", headers=ADMIN
+    )
+    assert revoked.is_success
+
+    with pytest.raises(WorkerRevoked):
+        await asyncio.wait_for(running, 10)
+    assert await asyncio.to_thread(stopped.wait, 10)
 
 
 @pytest.mark.asyncio
@@ -268,21 +422,7 @@ async def test_a_cancelled_job_stops_its_kernel(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     stopped = threading.Event()
-
-    def running(
-        _data: EarthquakeInput, _work_dir: Path, *, on_progress: Any, **_: Any
-    ) -> SimulationResult:
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
-            try:
-                on_progress("Processing tsunami", {"step": "tsunami"})
-            except tasks.AbandonedAttempt:
-                stopped.set()
-                raise
-            time.sleep(0.02)
-        raise AssertionError("the kernel was never told to stop")
-
-    monkeypatch.setattr(tasks, "run_simulation", running)
+    monkeypatch.setattr(tasks, "run_simulation", _until_stopped(stopped))
     api = await _enrolled(client, worker_http, tmp_path)
     simulation_id = await submit(client)
     # A short lease makes the worker heartbeat, and so see the cancel, soon.

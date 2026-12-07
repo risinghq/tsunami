@@ -171,3 +171,17 @@ async def test_a_worker_that_cannot_reach_the_database_exits_naming_the_address(
     assert "hunter2" not in message
     assert raised.value.__cause__ is None
     assert not db.is_pool_open()
+
+
+@pytest.mark.parametrize(
+    ("mode", "api_url"),
+    [
+        pytest.param("remote", "", id="remote-without-api-url"),
+        pytest.param("hybrid", "https://api.test/api/v1/worker", id="unknown-mode"),
+    ],
+)
+def test_a_worker_whose_settings_cannot_work_refuses_to_start(
+    mode: str, api_url: str
+) -> None:
+    with pytest.raises(worker_module.ConfigurationError):
+        worker_module.entry_for(mode, api_url)
