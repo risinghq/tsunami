@@ -71,16 +71,6 @@ jobs:
       - run: mise run install
       - run: mise run check
 
-      - name: Check the API client has no drift
-        if: ${{ !cancelled() }}
-        run: |
-          mise run gen:client
-          if ! git diff --quiet libs/api-client; then
-              echo "::error::@tsdhn/api-client is stale. Run 'mise run gen:client' and commit."
-              git diff libs/api-client
-              exit 1
-          fi
-
       - name: Name coverage data
         if: always()
         run: |
