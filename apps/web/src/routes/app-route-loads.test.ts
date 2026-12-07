@@ -1,10 +1,12 @@
 import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { load as memberLayoutLoad } from "./(app)/(member)/+layout.server";
+import { load as newLoad } from "./(app)/(member)/new/+page.server";
+import { load as listLoad } from "./(app)/(member)/simulations/+page.server";
+import { load as simulationLoad } from "./(app)/(member)/simulations/[id]/+page.server";
 import { load as appLayoutLoad } from "./(app)/+layout.server";
-import { load as newLoad } from "./(app)/new/+page.server";
-import { load as listLoad } from "./(app)/simulations/+page.server";
-import { load as simulationLoad } from "./(app)/simulations/[id]/+page.server";
+import { load as rootLoad } from "./+page.server";
 
 const mocks = vi.hoisted(() => ({
   listSimulations: vi.fn(),
@@ -72,15 +74,29 @@ const PAST = {
 };
 
 describe("app layout load", () => {
-  it("sends a signed-out visitor to sign in and back to where they were going", () => {
+  it("sends a signed-out visitor of a member page to sign in and back to where they were going", () => {
     expectRedirect(
       () =>
-        appLayoutLoad({
+        memberLayoutLoad({
           locals: { user: null },
           url: new URL("https://web.example/simulations/abc?tab=1"),
         } as never),
       "/login?redirectTo=%2Fsimulations%2Fabc%3Ftab%3D1",
     );
+  });
+
+  it("lets a signed-out visitor through to the public pages", () => {
+    const result = appLayoutLoad({
+      locals: { user: null },
+      url: new URL("https://web.example/quakes"),
+    } as never);
+
+    expect(result).toEqual({ user: null });
+  });
+
+  it("opens the quake reports for a signed-out visitor at the site root", () => {
+    expectRedirect(() => rootLoad({ locals: { user: null } } as never), "/quakes");
+    expectRedirect(() => rootLoad({ locals: { user: { id: "u" } } } as never), "/simulations");
   });
 
   it("gives the header only the name and email", () => {

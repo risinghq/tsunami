@@ -2,6 +2,7 @@
   import Map from "#lib/components/Map.svelte";
   import PageHeader from "#lib/components/PageHeader.svelte";
   import QuakeMap from "#lib/components/QuakeMap.svelte";
+  import QuakeSource from "#lib/components/QuakeSource.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
@@ -162,6 +163,7 @@
         </Disclosure>
       </section>
     {/if}
+    <QuakeSource />
   </div>
 
   <div class="mapcol">

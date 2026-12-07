@@ -65,9 +65,19 @@ need the API token. The web app proxies the files, as it does a job's outputs.
 `/quakes` lists the events, newest first. `/quakes/{number}` shows one event:
 its largest intensity and PGA, a map with one layer per grid, and each station's
 recorded and predicted value. A failed map shows its `error` and the epicentre.
-Both pages need a signed-in user. The preview server
+Both pages and their files are public; the site root sends a signed-out visitor
+to `/quakes`. Simulations sit in the `(member)` route group, whose layout sends
+a signed-out visitor to sign in. The preview server
 (`bun --filter web serve:preview`) serves three synthetic events, one of them
 failed.
+
+## Data use
+
+IGP and CISMID allowed the site to republish values derived from their
+strong-motion records. The site does not republish the raw records or their PDF
+reports. Every quake page cites the source network and links to ACELDAT
+(`QuakeSource.svelte`). A new data source, such as CISMID's REDACIS, adds its
+own citation there before its events appear.
 
 ## Health
 

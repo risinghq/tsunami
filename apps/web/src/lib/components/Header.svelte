@@ -8,15 +8,16 @@
   import CornerConnector from "#lib/components/CornerConnector.svelte";
   import Button from "#lib/components/ui/Button.svelte";
 
-  let { user }: { user: { name: string; email: string } } = $props();
+  let { user }: { user: { name: string; email: string } | null } = $props();
 
   let scrollY = $state(0);
 
   const compact = $derived(scrollY > 8);
   const onList = $derived(page.url.pathname.startsWith("/simulations"));
   const onQuakes = $derived(page.url.pathname.startsWith("/quakes"));
-  const onNew =$derived(page.url.pathname === "/new");
-  const initial = $derived((user.name || user.email).trim().charAt(0).toUpperCase());
+  const onNew = $derived(page.url.pathname === "/new");
+  const initial = $derived(user ? (user.name || user.email).trim().charAt(0).toUpperCase() : "");
+  const signIn = $derived(`/login?redirectTo=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
   async function signOut() {
     await authClient.signOut();
@@ -35,16 +36,21 @@
       <span class="brand-name">TSDHN</span>
     </a>
 
-    <a href="/simulations" class="link t-label-md" aria-current={onList ? "page" : undefined}>
-      Simulaciones
-    </a>
+    {#if user}
+      <a href="/simulations" class="link t-label-md" aria-current={onList ? "page" : undefined}>
+        Simulaciones
+      </a>
+    {/if}
     <a href="/quakes" class="link t-label-md" aria-current={onQuakes ? "page" : undefined}>Sismos</a>
 
     <div class="actions">
-      {#if !onNew}
-        <Button href="/new">Nueva simulación</Button>
-      {/if}
-      <DropdownMenu.Root>
+      {#if !user}
+        <Button href={signIn}>Iniciar sesión</Button>
+      {:else}
+        {#if !onNew}
+          <Button href="/new">Nueva simulación</Button>
+        {/if}
+        <DropdownMenu.Root>
         <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
           {initial}
         </DropdownMenu.Trigger>
@@ -55,6 +61,7 @@
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
+      {/if}
     </div>
 
     <CornerConnector class="connector start" />

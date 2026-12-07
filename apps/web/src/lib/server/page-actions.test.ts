@@ -28,8 +28,8 @@ vi.mock("sveltekit-superforms", () => ({
 }));
 vi.mock("sveltekit-superforms/adapters", () => ({ zod4: mocks.zod4 }));
 
-import { actions as newActions } from "../../routes/(app)/new/+page.server";
-import { actions as simulationActions } from "../../routes/(app)/simulations/[id]/+page.server";
+import { actions as newActions } from "../../routes/(app)/(member)/new/+page.server";
+import { actions as simulationActions } from "../../routes/(app)/(member)/simulations/[id]/+page.server";
 
 const SIMULATION_ID = "11111111-1111-4111-8111-111111111111";
 const INPUT = {

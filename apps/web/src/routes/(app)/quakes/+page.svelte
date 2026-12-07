@@ -2,6 +2,7 @@
   import { invalidateAll } from "$app/navigation";
 
   import PageHeader from "#lib/components/PageHeader.svelte";
+  import QuakeSource from "#lib/components/QuakeSource.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
   import { formatAcceleration, formatDepth, formatIntensity } from "#lib/quakes.js";
@@ -67,6 +68,7 @@
       {/each}
     </ul>
   {/if}
+  <QuakeSource />
 </div>
 
 <style>
