@@ -175,22 +175,31 @@ def test_a_station_pulls_its_neighbourhood_toward_its_record() -> None:
 
 def test_write_lays_out_grids_stations_and_a_map(tmp_path: Path) -> None:
     station = Observation("S", EVENT.lon + 0.5, EVENT.lat, 0.5)
-    write(shakemap(EVENT, "crustal", [station]), tmp_path / "pga")
-    write(shakemap(EVENT, "crustal", [station], period=0.2), tmp_path / "psa")
+    write(shakemap(EVENT, "crustal", [station]), tmp_path)
+    write(shakemap(EVENT, "crustal", [station], period=0.2), tmp_path)
 
-    assert sorted(p.name for p in (tmp_path / "psa").iterdir()) == [
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "map.json",
+        "mmi.json",
+        "mmi.u16",
+        "pga-sigma.json",
+        "pga-sigma.u16",
+        "pga.geojson",
+        "pga.json",
+        "pga.u16",
         "psa0.2-sigma.json",
         "psa0.2-sigma.u16",
+        "psa0.2.geojson",
         "psa0.2.json",
         "psa0.2.u16",
-        "stations.geojson",
     ]
-    stations = json.loads((tmp_path / "pga" / "stations.geojson").read_text())
+    stations = json.loads((tmp_path / "pga.geojson").read_text())
     feature = stations["features"][0]
     assert feature["geometry"]["coordinates"] == [station.lon, station.lat]
     assert feature["properties"]["observed"] == 0.5
     assert 1.0 <= feature["properties"]["intensity"] <= 10.0
-    spec = json.loads((tmp_path / "pga" / "map.json").read_text())
+    spectral = json.loads((tmp_path / "psa0.2.geojson").read_text())
+    assert "intensity" not in spectral["features"][0]["properties"]
+    spec = json.loads((tmp_path / "map.json").read_text())
     kinds = [layer["kind"] for layer in spec["layers"]]
     assert kinds == ["grid", "contours", "coast", "markers", "markers"]
-    assert (tmp_path / "pga" / "mmi.u16").exists()

@@ -169,8 +169,9 @@ def write(shaking: Shaking, folder: Path) -> None:
     """Write the grids, the stations and, for PGA, an intensity map spec.
 
     `pga` or `psa<period>` holds the median in m/s² and `<name>-sigma` its ln
-    sigma. For PGA, `mmi` holds the intensity and `map.json` draws it with
-    tidemap.
+    sigma, and `<name>.geojson` the stations. For PGA, `mmi` holds the intensity
+    and `map.json` draws it with tidemap. Each period has its own names, so all
+    of an event's periods can share one folder.
     """
     folder.mkdir(parents=True, exist_ok=True)
     pga = shaking.period == 0.0
@@ -181,7 +182,7 @@ def write(shaking: Shaking, folder: Path) -> None:
     gridfile.write(
         folder / f"{name}-sigma", shaking.lon, shaking.lat, shaking.sigma, "ln"
     )
-    (folder / "stations.geojson").write_text(
+    (folder / f"{name}.geojson").write_text(
         json.dumps(_stations(shaking.residuals, pga=pga)) + "\n"
     )
     if pga:

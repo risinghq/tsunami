@@ -129,6 +129,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Quakes */
+        get: operations["list_quakes_api_v1_quakes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quakes/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quake */
+        get: operations["get_quake_api_v1_quakes__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quakes/{number}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quake File */
+        get: operations["get_quake_file_api_v1_quakes__number__files__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{simulation_id}/events": {
         parameters: {
             query?: never;
@@ -281,6 +332,62 @@ export interface components {
             simulation_id: string;
             /** Outputs */
             outputs: components["schemas"]["StoredOutput"][];
+        };
+        /**
+         * QuakeList
+         * @description Every mapped earthquake, newest first.
+         */
+        QuakeList: {
+            /** Quakes */
+            quakes: components["schemas"]["QuakeSummary"][];
+        };
+        /**
+         * QuakeSummary
+         * @description An earthquake IGP's accelerometers recorded, and its shaking map.
+         *
+         *     `number` is IGP's event number. Depth is in metres and PGA in m/s².
+         *     `stations` counts the stations IGP lists for the event and `records` the
+         *     records the map is conditioned on. `files` names the map's files; it is
+         *     empty when the map failed, and `error` says why.
+         */
+        QuakeSummary: {
+            /** Number */
+            number: number;
+            /** Origin */
+            origin: string;
+            /** Lon */
+            lon: number;
+            /** Lat */
+            lat: number;
+            /** Depth */
+            depth: number;
+            /** Magnitude */
+            magnitude: number;
+            /** Regime */
+            regime?: string | null;
+            /**
+             * Stations
+             * @default 0
+             */
+            stations: number;
+            /**
+             * Records
+             * @default 0
+             */
+            records: number;
+            /** Largest Intensity */
+            largest_intensity?: number | null;
+            /** Largest Pga */
+            largest_pga?: number | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Error */
+            error?: string | null;
+            /** Mapped At */
+            mapped_at: string;
         };
         /** StoredOutput */
         StoredOutput: {
@@ -549,6 +656,102 @@ export interface operations {
             };
             /** @description Retention deleted the files */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_quakes_api_v1_quakes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuakeList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quake_api_v1_quakes__number__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuakeSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quake_file_api_v1_quakes__number__files__name__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                number: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            307: {
                 headers: {
                     [name: string]: unknown;
                 };

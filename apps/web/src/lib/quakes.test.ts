@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+
+import { colorAt } from "./forecast-grid";
+import {
+  formatAcceleration,
+  formatDepth,
+  formatIntensity,
+  INTENSITY_RAMP,
+  INTENSITY_TOP,
+  layersOf,
+  loadQuakeLayer,
+  parseQuakeStations,
+  QUAKE_LAYERS,
+  regimeLabel,
+} from "./quakes";
+
+function station(name: string, distance: number, extra: Record<string, unknown> = {}) {
+  return {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [-77, -12] },
+    properties: {
+      station: name,
+      observed: 0.5,
+      predicted: 0.4,
+      residual: 0.22,
+      distance,
+      ...extra,
+    },
+  };
+}
+
+describe("layersOf", () => {
+  it("offers only layers whose grid and stations were written", () => {
+    const files = [
+      "mmi.json",
+      "mmi.u16",
+      "pga.json",
+      "pga.u16",
+      "pga.geojson",
+      "psa1.json",
+      "psa1.u16",
+    ];
+
+    expect(layersOf(files).map((layer) => layer.grid)).toEqual(["mmi", "pga"]);
+  });
+
+  it("offers nothing for a map that failed", () => {
+    expect(layersOf([])).toEqual([]);
+  });
+});
+
+describe("parseQuakeStations", () => {
+  it("reads stations nearest first with their position", () => {
+    const stations = parseQuakeStations({
+      type: "FeatureCollection",
+      features: [station("FAR", 90_000), station("NEAR", 20_000, { intensity: 5.4 })],
+    });
+
+    expect(stations.map((s) => s.station)).toEqual(["NEAR", "FAR"]);
+    expect(stations[0]).toMatchObject({ lon: -77, lat: -12, intensity: 5.4 });
+    expect(stations[1].intensity).toBeUndefined();
+  });
+
+  it("rejects a file without the model's values", () => {
+    const broken = {
+      type: "FeatureCollection",
+      features: [{ geometry: { coordinates: [0, 0] }, properties: {} }],
+    };
+
+    expect(() => parseQuakeStations(broken)).toThrow("incomplete");
+  });
+});
+
+describe("loadQuakeLayer", () => {
+  it("reads the grid and the stations of the layer's period", async () => {
+    const header = {
+      west: 280,
+      east: 281,
+      south: -1,
+      north: 0,
+      width: 2,
+      height: 2,
+      scale: 0.01,
+      nodata: 65535,
+      unit: "MMI",
+      order: "rows from north to south",
+    };
+    const files: Record<string, () => Response> = {
+      "/q/mmi.json": () => Response.json(header),
+      "/q/mmi.u16": () => new Response(new Uint16Array([100, 200, 300, 400]).buffer),
+      "/q/pga.geojson": () =>
+        Response.json({ type: "FeatureCollection", features: [station("A", 1)] }),
+    };
+    const fetch = ((url: string) =>
+      Promise.resolve(
+        files[url]?.() ?? new Response(null, { status: 404 }),
+      )) as typeof globalThis.fetch;
+
+    const layer = await loadQuakeLayer(fetch, "/q", QUAKE_LAYERS[0]);
+
+    expect(layer.grid.header.unit).toBe("MMI");
+    expect(layer.stations.map((s) => s.station)).toEqual(["A"]);
+  });
+
+  it("names the file that failed", async () => {
+    const fetch = (() =>
+      Promise.resolve(new Response(null, { status: 404 }))) as unknown as typeof globalThis.fetch;
+
+    await expect(loadQuakeLayer(fetch, "/q", QUAKE_LAYERS[1])).rejects.toThrow("answered 404");
+  });
+});
+
+describe("intensity", () => {
+  it("rounds to a Roman degree within I to X", () => {
+    expect(formatIntensity(5.4)).toBe("V");
+    expect(formatIntensity(5.5)).toBe("VI");
+    expect(formatIntensity(0.3)).toBe("I");
+    expect(formatIntensity(11)).toBe("X");
+  });
+
+  it("gives each degree its own ramp stop", () => {
+    expect(colorAt(INTENSITY_RAMP, 6 / INTENSITY_TOP)).toEqual([255, 255, 0]);
+    expect(colorAt(INTENSITY_RAMP, 10 / INTENSITY_TOP)).toEqual([200, 0, 0]);
+  });
+});
+
+describe("formatting", () => {
+  it("shows acceleration in cm/s² to three figures", () => {
+    expect(formatAcceleration(0.123456)).toBe("12.3 cm/s²");
+    expect(formatAcceleration(2.5)).toBe("250 cm/s²");
+  });
+
+  it("shows depth in kilometres", () => {
+    expect(formatDepth(33_400)).toBe("33 km");
+  });
+
+  it("names the tectonic regime in Spanish", () => {
+    expect(regimeLabel("interface")).toBe("Interplaca");
+    expect(regimeLabel(null)).toBeNull();
+  });
+});

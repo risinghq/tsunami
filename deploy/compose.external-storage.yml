@@ -9,6 +9,9 @@ services:
   worker:
     depends_on:
       storage: !reset null
+  quakes:
+    depends_on:
+      storage: !reset null
   backup:
     depends_on:
       storage: !reset null

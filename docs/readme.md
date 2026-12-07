@@ -24,6 +24,8 @@
     the kernel seam.
 14. [Inundation](inundation.md): Chorrillos flooded with GeoClaw for Mw 8.8 to
     9.0, against Davila et al. (2025).
+15. [Quakes](quakes.md): the service that maps the shaking of each earthquake
+    IGP's accelerometers record, and the routes that serve the maps.
 
 The root [README](../readme.md) covers installation and a first run.
 [Contributing](../.github/contributing.md) covers the contributor workflow.

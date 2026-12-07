@@ -189,11 +189,11 @@ stations. What is left at each station is kriged over the Jayaram and Baker
 because Peru has no Vs30 map. The region reaches as far as the median PGA stays
 above 0.014 m/s², and it widens to hold every station.
 
-`write` writes the median in m/s² and its ln sigma as tidemap grids,
-`stations.geojson` with each station's observed and predicted value, and for PGA
-the intensity grid (Worden et al. 2012, as ShakeMap applies it) with a
-`map.json` for tidemap. For event 20260847 (M4.6, 15 km), the model overpredicts
-all eight stations by a median factor of 1.7. The event term absorbs most of it.
+`write` writes the median in m/s² and its ln sigma as tidemap grids, a GeoJSON
+file of each station's observed and predicted value, and for PGA the intensity
+grid (Worden et al. 2012, as ShakeMap applies it) with a `map.json` for tidemap.
+For event 20260847 (M4.6, 15 km), the model overpredicts all eight stations by a
+median factor of 1.7. The event term absorbs most of it.
 
 ## Far-field phase
 

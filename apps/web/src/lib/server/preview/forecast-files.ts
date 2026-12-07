@@ -144,13 +144,13 @@ function tides(input: EarthquakeInput, records: ReturnType<typeof stations>) {
   };
 }
 
-const jsonFile = (filename: string, body: unknown): CannedFile => ({
+export const jsonFile = (filename: string, body: unknown): CannedFile => ({
   filename,
   content_type: "application/json",
   body: `${JSON.stringify(body)}\n`,
 });
 
-const gridFile = (filename: string, values: Uint16Array): CannedFile => ({
+export const gridFile = (filename: string, values: Uint16Array): CannedFile => ({
   filename,
   content_type: "application/octet-stream",
   body: littleEndian(values),

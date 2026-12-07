@@ -22,14 +22,15 @@ SvelteKit web app
 FastAPI compute service
   |-- compute.jobs and the rqueue task_queue schema
   |-- worker -> tsdhn engine -> object storage
+  |-- quakes -> IGP's ACELDAT -> shaking maps -> object storage
 ```
 
 Production has two host roles. The main host runs the web app, the compute API,
-PostgreSQL, the backup and the tunnel, and it runs a worker. A worker host runs
-only a worker. It reaches PostgreSQL over a private network and uploads outputs
-to object storage, so it needs nothing else from the main host. Any number of
-worker hosts can join. [Deploy](deploy.md#add-a-worker-host) describes the
-setup.
+PostgreSQL, the backup, the tunnel and the [quakes](quakes.md) service, and it
+runs a worker. A worker host runs only a worker. It reaches PostgreSQL over a
+private network and uploads outputs to object storage, so it needs nothing else
+from the main host. Any number of worker hosts can join.
+[Deploy](deploy.md#add-a-worker-host) describes the setup.
 
 The browser talks to the web app. The web app checks the session and handles the
 researcher-facing flow. Its server code calls the compute API at
@@ -167,6 +168,7 @@ which check reads which.
 | API     | `GET /api/v1/health` | 200, database and storage answer  | 503, the body names the dependency that failed |
 | Web     | `GET /health`        | 200, the database answers         | 503                                            |
 | Worker  | heartbeat file mtime | Fresh: touched less than 60 s ago | Absent or stale                                |
+| Quakes  | heartbeat file mtime | Touched within a poll plus 20 min | Absent or stale: a poll is stuck               |
 | Backup  | last-backup file     | Touched less than two intervals   | Absent or stale                                |
 
 The API body also carries `oldest_queued_age_seconds`, the wait of the job that
@@ -231,6 +233,7 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | Queue roles                            | `packages/api/api/queue_grants.py`      |
 | Web role grants                        | `packages/api/api/web_grants.py`        |
 | Output uploads and download URLs       | `packages/api/api/core/storage.py`      |
+| Quake poll and maps                    | `packages/api/api/quakes.py`            |
 
 ### Web app and client
 

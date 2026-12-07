@@ -1,0 +1,162 @@
+import { z } from "zod";
+
+import { type Grid, parseGrid, type Ramp } from "#lib/forecast-grid.js";
+
+/**
+ * A quake map's layers, as `tsunami.strongmotion.write` names its files. Each
+ * grid sits in `<grid>.json` and `<grid>.u16`; the stations of its period in
+ * `<stations>.geojson`. Intensity is derived from PGA, so it shows the PGA
+ * stations.
+ */
+export const QUAKE_LAYERS = [
+  { grid: "mmi", stations: "pga", label: "Intensidad" },
+  { grid: "pga", stations: "pga", label: "PGA" },
+  { grid: "psa0.3", stations: "psa0.3", label: "PSA 0.3 s" },
+  { grid: "psa1", stations: "psa1", label: "PSA 1 s" },
+  { grid: "psa3", stations: "psa3", label: "PSA 3 s" },
+] as const;
+
+export type QuakeLayer = (typeof QUAKE_LAYERS)[number];
+
+/** The layers whose files a map has, in display order. */
+export function layersOf(files: string[]): QuakeLayer[] {
+  const names = new Set(files);
+  return QUAKE_LAYERS.filter(
+    (layer) =>
+      names.has(`${layer.grid}.json`) &&
+      names.has(`${layer.grid}.u16`) &&
+      names.has(`${layer.stations}.geojson`),
+  );
+}
+
+export interface QuakeStation {
+  station: string;
+  lon: number;
+  lat: number;
+  /** m/s². */
+  observed: number;
+  /** The model's median before the stations condition it, in m/s². */
+  predicted: number;
+  /** ln(observed / predicted). */
+  residual: number;
+  /** Hypocentral distance in metres. */
+  distance: number;
+  /** MMI from the observed PGA; only on the PGA stations. */
+  intensity?: number;
+}
+
+const stationsSchema = z.object({
+  type: z.literal("FeatureCollection"),
+  features: z.array(
+    z.object({
+      geometry: z.object({ coordinates: z.tuple([z.number(), z.number()]) }),
+      properties: z.object({
+        station: z.string(),
+        observed: z.number(),
+        predicted: z.number(),
+        residual: z.number(),
+        distance: z.number(),
+        intensity: z.number().optional(),
+      }),
+    }),
+  ),
+});
+
+/** The stations of a map's GeoJSON file, nearest first. */
+export function parseQuakeStations(document: unknown): QuakeStation[] {
+  const result = stationsSchema.safeParse(document);
+  if (!result.success) throw new Error("The station file is incomplete");
+  return result.data.features
+    .map(({ geometry, properties }) => ({
+      ...properties,
+      lon: geometry.coordinates[0],
+      lat: geometry.coordinates[1],
+    }))
+    .sort((a, b) => a.distance - b.distance);
+}
+
+export interface QuakeLayerData {
+  grid: Grid;
+  stations: QuakeStation[];
+}
+
+/** Reads one layer from `base`, the page's `/files` route. */
+export async function loadQuakeLayer(
+  fetch: typeof globalThis.fetch,
+  base: string,
+  layer: QuakeLayer,
+): Promise<QuakeLayerData> {
+  async function file(name: string): Promise<Response> {
+    const response = await fetch(`${base}/${name}`);
+    if (!response.ok) throw new Error(`${name} answered ${response.status}`);
+    return response;
+  }
+  const [header, bytes, stations] = await Promise.all([
+    file(`${layer.grid}.json`).then((r) => r.json()),
+    file(`${layer.grid}.u16`).then((r) => r.arrayBuffer()),
+    file(`${layer.stations}.geojson`).then((r) => r.json()),
+  ]);
+  return { grid: parseGrid(header, bytes), stations: parseQuakeStations(stations) };
+}
+
+// USGS ShakeMap's intensity colours, from 0 (white) through I to X.
+export const INTENSITY_RAMP: Ramp = {
+  stops: [
+    [255, 255, 255],
+    [255, 255, 255],
+    [191, 204, 255],
+    [160, 230, 255],
+    [128, 255, 255],
+    [122, 255, 147],
+    [255, 255, 0],
+    [255, 200, 0],
+    [255, 145, 0],
+    [255, 0, 0],
+    [200, 0, 0],
+  ],
+};
+
+/** The top of the intensity scale; with INTENSITY_RAMP, MMI n gets stop n. */
+export const INTENSITY_TOP = 10;
+
+// ColorBrewer YlOrRd: weak shaking pale, strong shaking dark red.
+export const SHAKING_RAMP: Ramp = {
+  stops: [
+    [255, 255, 178],
+    [254, 204, 92],
+    [253, 141, 60],
+    [240, 59, 32],
+    [189, 0, 38],
+  ],
+};
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+
+/** "VI": an intensity rounded to its Roman degree, from I to X. */
+export function formatIntensity(mmi: number): string {
+  return ROMAN[Math.min(10, Math.max(1, Math.round(mmi))) - 1];
+}
+
+const accelerationFormat = new Intl.NumberFormat("es-PE", { maximumSignificantDigits: 3 });
+
+/** "12.3 cm/s²": IGP reports acceleration in cm/s² (gal); the maps store m/s². */
+export function formatAcceleration(metresPerSecond2: number): string {
+  return `${accelerationFormat.format(metresPerSecond2 * 100)} cm/s²`;
+}
+
+/** "15 km" from metres. */
+export function formatDepth(metres: number): string {
+  return `${Math.round(metres / 1000)} km`;
+}
+
+const REGIMES: Record<string, string> = {
+  crustal: "Cortical",
+  interface: "Interplaca",
+  slab: "Intraplaca",
+};
+
+/** The tectonic setting in Spanish, or null when the map has none. */
+export function regimeLabel(regime: string | null | undefined): string | null {
+  if (regime === null || regime === undefined || regime === "") return null;
+  return REGIMES[regime] ?? regime;
+}

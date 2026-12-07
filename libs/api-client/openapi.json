@@ -358,6 +358,176 @@
         }
       }
     },
+    "/api/v1/quakes": {
+      "get": {
+        "tags": [
+          "jobs",
+          "quakes"
+        ],
+        "summary": "List Quakes",
+        "operationId": "list_quakes_api_v1_quakes_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuakeList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quakes/{number}": {
+      "get": {
+        "tags": [
+          "jobs",
+          "quakes"
+        ],
+        "summary": "Get Quake",
+        "operationId": "get_quake_api_v1_quakes__number__get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuakeSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quakes/{number}/files/{name}": {
+      "get": {
+        "tags": [
+          "jobs",
+          "quakes"
+        ],
+        "summary": "Get Quake File",
+        "operationId": "get_quake_file_api_v1_quakes__number__files__name__get",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{simulation_id}/events": {
       "get": {
         "tags": [
@@ -806,6 +976,129 @@
           "outputs"
         ],
         "title": "OutputList"
+      },
+      "QuakeList": {
+        "properties": {
+          "quakes": {
+            "items": {
+              "$ref": "#/components/schemas/QuakeSummary"
+            },
+            "type": "array",
+            "title": "Quakes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quakes"
+        ],
+        "title": "QuakeList",
+        "description": "Every mapped earthquake, newest first."
+      },
+      "QuakeSummary": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "stations": {
+            "type": "integer",
+            "title": "Stations",
+            "default": 0
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records",
+            "default": 0
+          },
+          "largest_intensity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largest Intensity"
+          },
+          "largest_pga": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largest Pga"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "mapped_at": {
+            "type": "string",
+            "title": "Mapped At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "origin",
+          "lon",
+          "lat",
+          "depth",
+          "magnitude",
+          "mapped_at"
+        ],
+        "title": "QuakeSummary",
+        "description": "An earthquake IGP's accelerometers recorded, and its shaking map.\n\n`number` is IGP's event number. Depth is in metres and PGA in m/s\u00b2.\n`stations` counts the stations IGP lists for the event and `records` the\nrecords the map is conditioned on. `files` names the map's files; it is\nempty when the map failed, and `error` says why."
       },
       "StoredOutput": {
         "properties": {

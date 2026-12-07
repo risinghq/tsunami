@@ -1,0 +1,153 @@
+<script lang="ts">
+  import { invalidateAll } from "$app/navigation";
+
+  import PageHeader from "#lib/components/PageHeader.svelte";
+  import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
+  import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
+  import { formatAcceleration, formatDepth, formatIntensity } from "#lib/quakes.js";
+
+  let { data } = $props();
+
+  // The quake service maps an event soon after IGP lists it, so the list
+  // refreshes itself for a reader who leaves it open.
+  $effect(() => {
+    const timer = setInterval(() => void invalidateAll(), 60_000);
+    return () => clearInterval(timer);
+  });
+</script>
+
+<svelte:head><title>Sismos · TSDHN</title></svelte:head>
+
+<PageHeader>
+  {#snippet title()}Sismos{/snippet}
+  {#snippet description()}
+    Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento.
+  {/snippet}
+</PageHeader>
+
+<div class="page-content">
+  {#if data.quakes.length === 0}
+    <p class="t-body-md muted gutter empty">
+      Aún no hay sismos con mapa. La lista se actualiza sola cuando el IGP publica uno.
+    </p>
+  {:else}
+    <ul>
+      {#each data.quakes as quake (quake.number)}
+        {@const origin = new Date(quake.origin)}
+        <li>
+          <a href="/quakes/{quake.number}" class="row gutter">
+            <div class="main">
+              <p class="t-label-lg num title">
+                M {formatMagnitude(quake.magnitude)}
+                <span class="muted coords">· {formatCoordinates(quake.lat, quake.lon)}</span>
+              </p>
+              <p class="t-body-sm muted detail num">
+                {formatDepth(quake.depth)} de profundidad · {quake.stations}
+                {quake.stations === 1 ? "estación" : "estaciones"}
+                {#if quake.error}
+                  · <span class="warn">Sin mapa</span>
+                {:else if quake.largest_pga !== null && quake.largest_pga !== undefined}
+                  · PGA {formatAcceleration(quake.largest_pga)}
+                {/if}
+              </p>
+            </div>
+            <div class="side">
+              {#if quake.largest_intensity !== null && quake.largest_intensity !== undefined}
+                <span class="t-label-md degree" title="Mayor intensidad registrada">
+                  {formatIntensity(quake.largest_intensity)}
+                </span>
+              {/if}
+              <time class="t-body-sm muted" datetime={quake.origin} title={origin.toLocaleString("es-PE")}>
+                {formatWhen(origin)}
+              </time>
+            </div>
+            <ArrowIcon class="arrow" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  li + li {
+    border-top: 1px solid var(--border-faint);
+  }
+
+  li:last-child {
+    border-bottom: 1px solid var(--border-faint);
+  }
+
+  .empty {
+    padding-block: 32px;
+  }
+
+  .row {
+    display: flex;
+    min-height: 88px;
+    align-items: center;
+    gap: 16px;
+    padding-block: 14px;
+    transition: background-color 0.15s;
+  }
+
+  .row:hover {
+    background: var(--ink-alpha-2);
+  }
+
+  .main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .title,
+  .detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .coords {
+    font-weight: 400;
+  }
+
+  .muted {
+    color: var(--ink-alpha-64);
+  }
+
+  .warn {
+    color: var(--warn);
+  }
+
+  .side {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+
+  .degree {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row :global(.arrow) {
+    display: none;
+    flex-shrink: 0;
+    color: var(--ink-alpha-48);
+    transition:
+      transform 0.2s,
+      color 0.2s;
+  }
+
+  .row:hover :global(.arrow) {
+    color: var(--ink);
+    transform: translateX(2px);
+  }
+
+  @media (min-width: 640px) {
+    .row :global(.arrow) {
+      display: block;
+    }
+  }
+</style>
