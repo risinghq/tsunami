@@ -131,6 +131,12 @@
     });
   }
 
+  /** A muted OpenFreeMap basemap that follows the page theme, so the forecast colours carry the map. */
+  function basemapStyle(): string {
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    return `https://tiles.openfreemap.org/styles/${dark ? "dark" : "positron"}`;
+  }
+
   onMount(() => {
     setWorkerUrl(workerUrl);
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--heat-100").trim();
@@ -138,7 +144,7 @@
 
     map = new MapLibre({
       container,
-      style: "https://demotiles.maplibre.org/style.json",
+      style: basemapStyle(),
       center: start,
       zoom,
       cooperativeGestures: true,

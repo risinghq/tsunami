@@ -5,6 +5,7 @@
   import QuakeSource from "#lib/components/QuakeSource.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import { formatCoordinates, formatInstant, formatMagnitude } from "#lib/format.js";
   import {
@@ -17,6 +18,7 @@
     type QuakeLayerData,
     regimeLabel,
   } from "#lib/quakes.js";
+  import { canSimulate, earthquakeFromQuake } from "#lib/schema/earthquake.js";
 
   let { data } = $props();
 
@@ -24,6 +26,7 @@
   const base = $derived(`/quakes/${quake.number}/files`);
   const layers = $derived(layersOf(quake.files));
   const regime = $derived(regimeLabel(quake.regime));
+  const simulable = $derived(canSimulate(earthquakeFromQuake(quake)));
 
   let chosen = $state<QuakeLayer | null>(null);
   const layer = $derived(layers.find((l) => l.grid === chosen?.grid) ?? layers[0] ?? null);
@@ -66,6 +69,11 @@
     Sismo del {formatInstant(new Date(quake.origin))} UTC · {formatDepth(quake.depth)} de profundidad{regime
       ? ` · ${regime}`
       : ""}
+  {/snippet}
+  {#snippet actions()}
+    {#if simulable}
+      <Button href="/new?quake={quake.number}">Simular tsunami</Button>
+    {/if}
   {/snippet}
 </PageHeader>
 

@@ -18,4 +18,9 @@ export const variables = defineEnvVars({
   COMPUTE_API_URL: { schema: schema("http://localhost:8000") },
   COMPUTE_API_TOKEN: { schema: schema("tsdhn-build-token") },
   TSDHN_PREVIEW: { schema: z.string().optional() },
+  // A sign-in provider is offered only when both its client id and secret are set.
+  GOOGLE_CLIENT_ID: { schema: z.string().optional() },
+  GOOGLE_CLIENT_SECRET: { schema: z.string().optional() },
+  GITHUB_CLIENT_ID: { schema: z.string().optional() },
+  GITHUB_CLIENT_SECRET: { schema: z.string().optional() },
 });

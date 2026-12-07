@@ -1,8 +1,11 @@
+import type { Quake } from "@tsdhn/api-client";
 import { describe, expect, it } from "vitest";
 
 import {
+  canSimulate,
   defaultEarthquake,
   earthquakeFromInput,
+  earthquakeFromQuake,
   earthquakeSchema,
   toEarthquakeInput,
 } from "./earthquake";
@@ -106,6 +109,34 @@ describe("earthquake input", () => {
       const form = earthquakeFromInput(stored);
       expect(earthquakeSchema.safeParse(form).success).toBe(true);
       expect(toEarthquakeInput(form)).toEqual(stored);
+    });
+  });
+
+  describe("starting from an IGP quake report", () => {
+    const report = (overrides: Partial<Quake>) =>
+      ({
+        magnitude: 7.0,
+        depth: 35_400,
+        lat: -15.6,
+        lon: -75.2,
+        origin: "2026-11-02T08:14:37Z",
+        ...overrides,
+      }) as Quake;
+
+    it("fills the form in km and to the minute", () => {
+      expect(earthquakeFromQuake(report({}))).toEqual({
+        magnitude: 7.0,
+        depth: 35,
+        latitude: -15.6,
+        longitude: -75.2,
+        datetime: "2026-11-02T08:14",
+      });
+    });
+
+    it("offers a simulation only for a source the model accepts", () => {
+      expect(canSimulate(earthquakeFromQuake(report({})))).toBe(true);
+      expect(canSimulate(earthquakeFromQuake(report({ magnitude: 4.8 })))).toBe(false);
+      expect(canSimulate(earthquakeFromQuake(report({ lon: -40 })))).toBe(false);
     });
   });
 });

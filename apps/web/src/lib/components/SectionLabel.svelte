@@ -9,10 +9,12 @@
 <h2 {id} class="band label t-mono-xs">
   <CornerArcs />
   <span class="marker" aria-hidden="true"></span>
-  <span class="position" aria-hidden="true">
-    [ <span class="index">{pad(index)}</span> / {pad(total)} ] ·
+  <span class="text">
+    <span class="position" aria-hidden="true">
+      [ <span class="index">{pad(index)}</span> / {pad(total)} ] ·
+    </span>
+    <span class="title">{title}</span>
   </span>
-  <span class="title">{title}</span>
 </h2>
 
 <style>
@@ -29,6 +31,13 @@
     width: 2px;
     height: 16px;
     background: var(--heat-100);
+  }
+
+  .text {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
   }
 
   .position {

@@ -6,14 +6,17 @@
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
+  import SocialSignIn from "#lib/components/SocialSignIn.svelte";
 
-  let { form } = $props();
+  let { data, form } = $props();
   let loading = $state(false);
 </script>
 
 <svelte:head><title>Iniciar sesión · TSDHN</title></svelte:head>
 
 <AuthShell title="Iniciar sesión en TSDHN">
+  <SocialSignIn providers={data.providers} />
+
   <form
     method="POST"
     class="form"
@@ -25,8 +28,8 @@
       };
     }}
   >
-    {#if form?.message}
-      <Alert tone="error">{form.message}</Alert>
+    {#if form?.message ?? data.providerError}
+      <Alert tone="error">{form?.message ?? data.providerError}</Alert>
     {/if}
 
     <Field label="Correo">

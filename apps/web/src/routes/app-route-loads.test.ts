@@ -6,7 +6,8 @@ import { load as newLoad } from "./(app)/(member)/new/+page.server";
 import { load as listLoad } from "./(app)/(member)/simulations/+page.server";
 import { load as simulationLoad } from "./(app)/(member)/simulations/[id]/+page.server";
 import { load as appLayoutLoad } from "./(app)/+layout.server";
-import { load as rootLoad } from "./+page.server";
+import { load as rootLoad } from "./(app)/+page.server";
+import { computeClient } from "#lib/server/compute-api.js";
 
 const mocks = vi.hoisted(() => ({
   listSimulations: vi.fn(),
@@ -94,8 +95,8 @@ describe("app layout load", () => {
     expect(result).toEqual({ user: null });
   });
 
-  it("opens the quake reports for a signed-out visitor at the site root", () => {
-    expectRedirect(() => rootLoad({ locals: { user: null } } as never), "/quakes");
+  it("shows a visitor the landing page and sends a user to their simulations", () => {
+    expect(rootLoad({ locals: { user: null } } as never)).toBeUndefined();
     expectRedirect(() => rootLoad({ locals: { user: { id: "u" } } } as never), "/simulations");
   });
 
@@ -193,6 +194,37 @@ describe("new simulation load", () => {
     const form = await loadNewForm("/new?from=someone-elses");
 
     expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -20.5 });
+  });
+
+  it("starts from an IGP quake report", async () => {
+    const GET = vi.fn().mockResolvedValue({
+      data: {
+        magnitude: 7.1,
+        depth: 28_600,
+        lat: -15.6,
+        lon: -75.2,
+        origin: "2026-11-02T08:14:37Z",
+      },
+      response: { status: 200 },
+    });
+    vi.mocked(computeClient).mockReturnValue({ GET } as never);
+
+    const form = await loadNewForm("/new?quake=1042");
+
+    expect(GET).toHaveBeenCalledWith("/api/v1/quakes/{number}", {
+      params: { path: { number: 1042 } },
+    });
+    expect(form.data).toMatchObject({
+      magnitude: 7.1,
+      depth: 29,
+      latitude: -15.6,
+      longitude: -75.2,
+      datetime: "2026-11-02T08:14",
+    });
+  });
+
+  it("refuses a quake number that is not one", async () => {
+    await expectHttpError(loadNewForm("/new?quake=abc"), 404);
   });
 });
 
