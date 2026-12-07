@@ -528,6 +528,176 @@
         }
       }
     },
+    "/api/v1/forecasts": {
+      "get": {
+        "tags": [
+          "jobs",
+          "forecasts"
+        ],
+        "summary": "List Forecasts",
+        "operationId": "list_forecasts_api_v1_forecasts_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasts/{event}": {
+      "get": {
+        "tags": [
+          "jobs",
+          "forecasts"
+        ],
+        "summary": "Get Forecast",
+        "operationId": "get_forecast_api_v1_forecasts__event__get",
+        "parameters": [
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasts/{event}/files/{name}": {
+      "get": {
+        "tags": [
+          "jobs",
+          "forecasts"
+        ],
+        "summary": "Get Forecast File",
+        "operationId": "get_forecast_file_api_v1_forecasts__event__files__name__get",
+        "parameters": [
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{simulation_id}/events": {
       "get": {
         "tags": [
@@ -699,6 +869,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Origin"
+          },
+          "mechanism": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mechanism"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -710,6 +890,145 @@
           "origin"
         ],
         "title": "EarthquakeInput"
+      },
+      "ForecastList": {
+        "properties": {
+          "forecasts": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastSummary"
+            },
+            "type": "array",
+            "title": "Forecasts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "forecasts"
+        ],
+        "title": "ForecastList",
+        "description": "Every forecast, newest earthquake first."
+      },
+      "ForecastSummary": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude"
+          },
+          "magnitude_type": {
+            "type": "string",
+            "title": "Magnitude Type"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "fault": {
+            "type": "string",
+            "enum": [
+              "usgs",
+              "table"
+            ],
+            "title": "Fault"
+          },
+          "mechanism": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mechanism"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simulation_id": {
+            "type": "string",
+            "title": "Simulation Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalculationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "travel_times": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TsunamiTravelResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "origin",
+          "lon",
+          "lat",
+          "depth",
+          "magnitude",
+          "magnitude_type",
+          "place",
+          "fault",
+          "simulation_id",
+          "status",
+          "updated_at"
+        ],
+        "title": "ForecastSummary",
+        "description": "The tsunami forecast run on its own for a large offshore earthquake.\n\n`event` is the USGS event id. Depth is in kilometres. `fault` says where\nthe fault plane came from: `usgs` for the moment tensor in `mechanism`,\n`table` for the mecfoc table's, used until USGS publishes one.\n`simulation_id` names the compute job. `files` names the forecast's\noutputs once the job completes; `error` says why a job failed."
       },
       "HTTPValidationError": {
         "properties": {
@@ -948,6 +1267,36 @@
           "status"
         ],
         "title": "JobStatusResponse"
+      },
+      "Mechanism": {
+        "properties": {
+          "strike": {
+            "type": "number",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "title": "Strike"
+          },
+          "dip": {
+            "type": "number",
+            "maximum": 90.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Dip"
+          },
+          "rake": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Rake"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strike",
+          "dip",
+          "rake"
+        ],
+        "title": "Mechanism",
+        "description": "A fault plane in degrees, in the Aki and Richards convention."
       },
       "Model": {
         "type": "string",

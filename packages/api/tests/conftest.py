@@ -9,12 +9,14 @@ from collections.abc import AsyncIterator, Iterator
 import psycopg
 import pytest
 import pytest_asyncio
+from memory_bucket import Bucket
 from rqueue import Queue, migrations
 
 from api import migrate
 from api.core import db
 from api.core.queue import build_queue, set_queue
 from api.core.settings import COMPUTE_QUEUE_SCHEMA
+from api.core.storage import OutputStore
 from api.core.tasks import register_tasks
 from scripts.database import create_database, drop_database
 
@@ -64,3 +66,16 @@ async def queue(
     finally:
         set_queue(None)
         await db.close_pool()
+
+
+@pytest.fixture
+def bucket() -> Bucket:
+    return Bucket()
+
+
+@pytest.fixture
+def store(bucket: Bucket) -> OutputStore:
+    store = OutputStore.__new__(OutputStore)
+    store.bucket = "tsdhn-results"
+    store._client = bucket  # type: ignore[assignment]
+    return store

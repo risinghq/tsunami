@@ -201,6 +201,10 @@ services:
       TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
       TSDHN_QUAKE_POLL_SECONDS: ${TSDHN_QUAKE_POLL_SECONDS:-300}
       TSDHN_QUAKE_HEARTBEAT_FILE: /var/tmp/quakes-heartbeat
+      # Forecasts go through the compute API like any other job; see
+      # docs/forecasts.md.
+      TSDHN_FORECAST_COMPUTE_URL: http://api:8000/api/v1
+      COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
     command: ["tsdhn-quakes"]
     networks: [backend, offsite]
     logging: *logging

@@ -1,0 +1,50 @@
+{
+  "type": "Feature",
+  "id": "us6000uee5",
+  "properties": {
+    "mag": 7.4,
+    "products": {
+      "moment-tensor": [
+        {
+          "preferredWeight": 218,
+          "properties": {
+            "beachball-source": "us",
+            "derived-magnitude": "7.4",
+            "nodal-plane-1-dip": "74.17",
+            "nodal-plane-1-rake": "-157.01",
+            "nodal-plane-1-strike": "329.73",
+            "nodal-plane-2-dip": "67.93",
+            "nodal-plane-2-rake": "-17.12",
+            "nodal-plane-2-strike": "233.13"
+          }
+        },
+        {
+          "preferredWeight": 160,
+          "properties": {
+            "beachball-source": "us",
+            "derived-magnitude": "7.4",
+            "nodal-plane-1-dip": "84.54",
+            "nodal-plane-1-rake": "-34.29",
+            "nodal-plane-1-strike": "232.94",
+            "nodal-plane-2-dip": "55.89",
+            "nodal-plane-2-rake": "-173.4",
+            "nodal-plane-2-strike": "326.65"
+          }
+        },
+        {
+          "preferredWeight": 59,
+          "properties": {
+            "beachball-source": "us",
+            "derived-magnitude": "7.3",
+            "nodal-plane-1-dip": "83.38",
+            "nodal-plane-1-rake": "-7.32",
+            "nodal-plane-1-strike": "237.95",
+            "nodal-plane-2-dip": "82.73",
+            "nodal-plane-2-rake": "-173.33",
+            "nodal-plane-2-strike": "328.8"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,13 +1,12 @@
 import gzip
 import json
 from datetime import UTC, datetime
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import pytest
 import urllib3
-from minio.error import S3Error
+from memory_bucket import Bucket
 
 from api import quakes
 from api.core.storage import QUAKE_INDEX, OutputStore
@@ -51,68 +50,17 @@ class _Igp:
         return sum(url == STATIONS for url, _ in self.asked)
 
 
-class _Bucket:
-    """An object store held in memory."""
-
-    def __init__(self) -> None:
-        self.objects: dict[str, bytes] = {}
-
-    def bucket_exists(self, bucket_name: str) -> bool:
-        return True
-
-    def fput_object(
-        self, *, bucket_name: str, object_name: str, file_path: str, **_: Any
-    ) -> None:
-        self.objects[object_name] = Path(file_path).read_bytes()
-
-    def put_object(
-        self, *, bucket_name: str, object_name: str, data: BytesIO, **_: Any
-    ) -> None:
-        self.objects[object_name] = data.read()
-
-    def get_object(self, bucket_name: str, object_name: str) -> urllib3.HTTPResponse:
-        if object_name not in self.objects:
-            raise S3Error(
-                urllib3.HTTPResponse(status=404),
-                "NoSuchKey",
-                "The specified key does not exist.",
-                object_name,
-                "request",
-                "host",
-            )
-        return urllib3.HTTPResponse(
-            body=BytesIO(self.objects[object_name]), preload_content=False
-        )
-
-    def index(self) -> list[dict[str, Any]]:
-        listed: list[dict[str, Any]] = json.loads(self.objects[QUAKE_INDEX])
-        return listed
-
-
-@pytest.fixture
-def bucket() -> _Bucket:
-    return _Bucket()
-
-
-@pytest.fixture
-def store(bucket: _Bucket) -> OutputStore:
-    store = OutputStore.__new__(OutputStore)
-    store.bucket = "tsdhn-results"
-    store._client = bucket  # type: ignore[assignment]
-    return store
-
-
 def _poll(igp: _Igp, store: OutputStore, tmp_path: Path) -> int:
     source = quakes.Aceldat(igp, tmp_path)  # type: ignore[arg-type]
     return quakes.poll(source, store, NOW)
 
 
 def test_poll_maps_every_new_event_and_lists_it_newest_first(
-    bucket: _Bucket, store: OutputStore, tmp_path: Path
+    bucket: Bucket, store: OutputStore, tmp_path: Path
 ) -> None:
     assert _poll(_Igp(), store, tmp_path) == 3
 
-    index = bucket.index()
+    index = bucket.index(QUAKE_INDEX)
     assert [quake["number"] for quake in index] == [20260847, 20260838, 20260830]
     quake = index[0]
     assert quake["origin"] == "2026-12-05T21:55:35Z"
@@ -130,11 +78,11 @@ def test_poll_maps_every_new_event_and_lists_it_newest_first(
 
 
 def test_poll_remaps_only_a_recent_event_whose_stations_changed(
-    bucket: _Bucket, store: OutputStore, tmp_path: Path
+    bucket: Bucket, store: OutputStore, tmp_path: Path
 ) -> None:
     igp = _Igp()
     _poll(igp, store, tmp_path)
-    first = bucket.index()[0]["mapped_at"]
+    first = bucket.index(QUAKE_INDEX)[0]["mapped_at"]
 
     igp.asked.clear()
     assert _poll(igp, store, tmp_path) == 0
@@ -143,14 +91,14 @@ def test_poll_remaps_only_a_recent_event_whose_stations_changed(
 
     igp.stations["stats"] = igp.stations["stats"][1:]
     assert _poll(igp, store, tmp_path) == 1
-    index = bucket.index()
+    index = bucket.index(QUAKE_INDEX)
     assert [quake["number"] for quake in index] == [20260847, 20260838, 20260830]
     assert (index[0]["stations"], index[0]["records"]) == (7, 0)
     assert index[0]["mapped_at"] >= first
 
 
 def test_an_event_that_cannot_be_mapped_is_listed_with_the_reason(
-    bucket: _Bucket,
+    bucket: Bucket,
     store: OutputStore,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -162,13 +110,13 @@ def test_an_event_that_cannot_be_mapped_is_listed_with_the_reason(
 
     assert _poll(_Igp(), store, tmp_path) == 3
 
-    quake = bucket.index()[0]
+    quake = bucket.index(QUAKE_INDEX)[0]
     assert (quake["error"], quake["files"]) == ("no Vs30 grid", [])
     assert list(bucket.objects) == [QUAKE_INDEX]
 
 
 def test_an_igp_outage_ends_the_poll_before_anything_is_published(
-    bucket: _Bucket, store: OutputStore, tmp_path: Path
+    bucket: Bucket, store: OutputStore, tmp_path: Path
 ) -> None:
     class Down(_Igp):
         def request(
