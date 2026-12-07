@@ -313,17 +313,18 @@ services:
     <<: *backup
     restart: unless-stopped
     command: ["schedule"]
+    # restic reads a lock from its own hostname whose process is gone as stale,
+    # so a recreated container can clear the lock of the one it replaced.
+    hostname: tsdhn-backup
     healthcheck:
-      # A backup is overdue after two intervals.
-      test:
-        [
-          "CMD-SHELL",
-          "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/last-backup) )) -lt $$(( 2 * BACKUP_INTERVAL_SECONDS ))",
-        ]
+      # A backup is overdue after two intervals. The last one is recorded on
+      # the staging volume, so a recreated container is healthy at once.
+      test: ["CMD", "tsdhn-backup", "health"]
       interval: 5m
       timeout: 5s
       retries: 1
       start_period: 1h
+      start_interval: 5s
 
   # Restores the latest snapshot into an empty database and bucket. It runs
   # only when asked: `run --rm restore`.

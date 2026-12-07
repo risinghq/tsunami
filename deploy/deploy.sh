@@ -5,8 +5,10 @@
 # Runs as tsdhn-deploy from its own clone, whose HEAD is the deployed commit.
 # The images are the ones the release workflow promoted for this commit as
 # `sha-<short>`; images.env pins them by digest. A failure after the switch
-# restores the previous images.env and checkout. Migrations are not reversed:
-# the dump taken before the switch is the way back for the database.
+# restores the previous images.env and checkout, unless the new release changed
+# the schema. Migrations are not reversed, and the previous release cannot run
+# on a schema it does not know: the dump taken before the switch is the way back
+# for the database.
 set -euo pipefail
 
 ROOT=${TSDHN_ROOT:-/srv/tsdhn}
@@ -65,6 +67,14 @@ dump_database() {
 		tail -n +$((KEEP_DUMPS + 1)) | cut -d ' ' -f 2- | xargs -r rm --
 }
 
+# Prints a digest of the schema, or nothing when the database does not answer.
+# pg_dump 18 writes a random \restrict key unless it is given one.
+schema_digest() {
+	local schema
+	schema=$(compose exec -T postgres pg_dump -U tsdhn --schema-only --restrict-key=tsdhn tsdhn) || return 0
+	sha256sum <<<"$schema" | cut -d ' ' -f 1
+}
+
 check_site() {
 	local port origin
 	port=$(env_value TSDHN_WEB_PORT)
@@ -80,6 +90,12 @@ rollback() {
 	local status=$?
 	trap - EXIT
 	((status != 0)) || return 0
+	local schema
+	schema=$(schema_digest)
+	if [[ -n $schema_before && -n $schema && $schema != "$schema_before" ]]; then
+		echo "deploy: failed after migrating the schema; $previous cannot run on it, so the stack stays on this release" >&2
+		exit 3
+	fi
 	git -C "$REPO" checkout --quiet --detach "$previous"
 	if [[ -f $IMAGES_FILE.previous ]]; then
 		echo "deploy: failed; restoring $previous" >&2
@@ -114,7 +130,9 @@ main() {
 	done
 	# Without images.env nothing has run here yet: no database, nothing to restore.
 	rm -f "$IMAGES_FILE.previous"
+	schema_before=
 	if [[ -f $IMAGES_FILE ]]; then
+		schema_before=$(schema_digest)
 		dump_database "$short"
 		cp "$IMAGES_FILE" "$IMAGES_FILE.previous"
 	fi

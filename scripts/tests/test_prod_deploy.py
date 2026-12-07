@@ -109,9 +109,14 @@ def test_prod_compose_refuses_an_unknown_overlay(
 
 
 # RELEASED lists the short commits whose images the registry holds; cosign runs
-# as `docker run` and fails when COSIGN_FAILS is set.
+# as `docker run` and fails when COSIGN_FAILS is set. The database schema is
+# SCHEMA_FILE, and starting a release migrates it when MIGRATES is set.
 FAKE_DOCKER = """#!/bin/sh
 echo "$*" >> "$DOCKER_LOG"
+case "$*" in
+*" pg_dump "*"--schema-only"*) cat "$SCHEMA_FILE" ;;
+*" up -d "*) [ -z "$MIGRATES" ] || echo "ALTER TABLE jobs;" >> "$SCHEMA_FILE" ;;
+esac
 for last; do :; done
 case "$1 $2" in
 "image inspect")
@@ -158,6 +163,7 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
     (tmp_path / "prod.env").write_text(
         "ORIGIN=https://example.org\nTSDHN_WEB_PORT=3000\n"
     )
+    (tmp_path / "schema.sql").write_text("CREATE TABLE jobs;\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name, text in (("docker", FAKE_DOCKER), ("curl", FAKE_CURL)):
@@ -170,6 +176,7 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
         "TSDHN_ROOT": str(root),
         "TSDHN_ENV_FILE": str(tmp_path / "prod.env"),
         "DOCKER_LOG": str(tmp_path / "docker.log"),
+        "SCHEMA_FILE": str(tmp_path / "schema.sql"),
     }
     return env, root, shas
 
@@ -225,6 +232,28 @@ def test_deploy_restores_the_previous_release_when_the_site_fails(
         if " up -d " in f"{line} "
     ]
     assert len(ups) == 2
+
+
+def test_a_failed_deploy_that_migrated_the_schema_keeps_the_new_release(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+
+    result = deploy({**env, "CURL_FAILS": "1", "MIGRATES": "1"}, root, shas[1])
+
+    assert result.returncode == 3
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
+    assert (
+        (root / "images.env")
+        .read_text()
+        .startswith("API_IMAGE=ghcr.io/risinghq/tsdhn-api@sha256:")
+    )
+    ups = [
+        line
+        for line in Path(env["DOCKER_LOG"]).read_text().splitlines()
+        if " up -d " in f"{line} "
+    ]
+    assert len(ups) == 1
 
 
 def test_deploy_does_nothing_for_a_commit_the_host_already_runs(

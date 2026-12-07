@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import subprocess
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
@@ -30,6 +32,7 @@ from docker_lab import (
     S3_SECRET,
     Lab,
     Service,
+    docker,
     require_docker,
 )
 from fastapi import FastAPI
@@ -428,3 +431,86 @@ def test_restore_refuses_a_bucket_that_already_holds_objects(
     names = [o.object_name for o in client.list_objects(BUCKET, recursive=True)]
     assert "unrelated/keep.txt" not in names
     assert any(name and name.endswith("/outputs/calculation.json") for name in names)
+
+
+@pytest.fixture(scope="module")
+def second_offsite(lab: Lab) -> Service:
+    """A backup bucket of its own, so its snapshots stay out of `offsite`."""
+    service = lab.storage("second-offsite-s3")
+    lab.client(service).make_bucket(OFFSITE_BUCKET)
+    return service
+
+
+def test_a_recreated_backup_container_is_healthy_after_a_backup(
+    lab: Lab, source: tuple[Site, str], second_offsite: Service
+) -> None:
+    site, _simulation_id = source
+    staging = ("-v", f"{lab.volume('staging')}:/backup")
+
+    def run(command: str) -> subprocess.CompletedProcess[bytes]:
+        return lab.run_backup_image(
+            [command],
+            database=site.database,
+            objects=site.objects,
+            offsite=second_offsite,
+            docker_flags=staging,
+        )
+
+    assert run("health").returncode != 0
+    backup = run("backup")
+    assert backup.returncode == 0, backup.stdout + backup.stderr
+    assert run("health").returncode == 0
+
+
+def test_a_backup_clears_the_lock_of_a_backup_killed_with_its_container(
+    lab: Lab, source: tuple[Site, str], second_offsite: Service
+) -> None:
+    site, _simulation_id = source
+    hostname = ("--hostname", "tsdhn-backup")
+
+    def run(
+        command: list[str],
+        *,
+        entrypoint: str | None = None,
+        flags: tuple[str, ...] = (),
+    ) -> subprocess.CompletedProcess[bytes]:
+        return lab.run_backup_image(
+            command,
+            database=site.database,
+            objects=site.objects,
+            offsite=second_offsite,
+            entrypoint=entrypoint,
+            docker_flags=flags,
+        )
+
+    def locks() -> list[str]:
+        listed = run(["list", "locks", "--no-lock"], entrypoint="restic")
+        assert listed.returncode == 0, listed.stderr
+        return listed.stdout.decode().split()
+
+    first = run(["backup"], flags=hostname)
+    assert first.returncode == 0, first.stdout + first.stderr
+    # The forks move restic past the PIDs the next container uses, where its
+    # lock would otherwise name a live process. Restic holds the lock until
+    # its stdin closes, which it never does.
+    holder = run(
+        [
+            "-c",
+            "i=0; while [ $i -lt 300 ]; do /bin/true; i=$((i + 1)); done; "
+            "sleep 3600 | restic backup --stdin --stdin-filename held",
+        ],
+        entrypoint="sh",
+        flags=(*hostname, "-d"),
+    )
+    assert holder.returncode == 0, holder.stderr
+    try:
+        deadline = time.monotonic() + 60
+        while not locks():
+            assert time.monotonic() < deadline, "the killed backup never took a lock"
+    finally:
+        docker("kill", holder.stdout.decode().strip())
+
+    after = run(["backup"], flags=hostname)
+
+    assert after.returncode == 0, after.stdout + after.stderr
+    assert locks() == []
