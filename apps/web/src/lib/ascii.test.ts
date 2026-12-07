@@ -43,7 +43,7 @@ describe("ascii field", () => {
 
   it("grows the wave as it travels toward the coast", () => {
     const ink = (travel: number) =>
-      renderAscii(waveAt(travel), 80, 24).replaceAll(/\s/g, "").length;
+      renderAscii(waveAt(travel), 80, 24).replaceAll(/\s/gu, "").length;
 
     expect(ink(0)).toBeLessThan(ink(0.5));
     expect(ink(0.5)).toBeLessThan(ink(1));

@@ -14,7 +14,8 @@ describe("scrambleFrame", () => {
 
   it("keeps spaces so the words hold their shape", () => {
     const noise = scrambleFrame(text, 0, 7);
-    expect([...noise].map((char) => char === " ")).toEqual([...text].map((char) => char === " "));
+    const spaces = (line: string) => Array.from(line, (char) => char === " ");
+    expect(spaces(noise)).toEqual(spaces(text));
   });
 
   it("resolves from the start and repeats the same frame for the same seed", () => {

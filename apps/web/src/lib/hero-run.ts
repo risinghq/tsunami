@@ -61,9 +61,10 @@ export const heroRunSeenKey = "tsdhn:hero-run-seen";
 /**
  * Runs in the document head, before the first paint. It marks the page when the
  * replay will play, so the server's finished frame is hidden instead of shown and
- * then rewound when the page hydrates.
+ * then rewound when the page hydrates. The whole tag lives here because a Svelte
+ * file's linter reads a `<script>` in a template string as the component's own.
  */
-export const heroRunGateScript = `try{if(!sessionStorage.getItem(${JSON.stringify(heroRunSeenKey)})&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.dataset.heroRun="pending"}catch(e){}`;
+export const heroRunGateTag = `<script>try{if(!sessionStorage.getItem(${JSON.stringify(heroRunSeenKey)})&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.dataset.heroRun="pending"}catch(e){}</script>`;
 
 export const heroStages = ["Ruptura", "Propagación", "Lista"] as const;
 

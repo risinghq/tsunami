@@ -6,7 +6,7 @@
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
-  import { heroRunGateScript } from "#lib/hero-run.js";
+  import { heroRunGateTag } from "#lib/hero-run.js";
 
   /** The wave behind the hero follows the replay in the card. */
   let travel = $state(1);
@@ -62,7 +62,7 @@
     content="Simule un tsunami a partir de un sismo y obtenga la hora de llegada de la ola a los puertos del Perú."
   />
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- a constant from hero-run.ts, no user input -->
-  {@html `<script>${heroRunGateScript}</script>`}
+  {@html heroRunGateTag}
 </svelte:head>
 
 <section class="hero" aria-labelledby="hero-title">
