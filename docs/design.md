@@ -236,13 +236,15 @@ language as the rest of the system.
 ## Users
 
 Each screen serves one of three readers. Copy speaks to them as "usted", in
-plain Spanish, with the number before the adjective.
+plain Spanish, with the number before the adjective. A visitor without an
+account reads the same technical pages as the others; there is no simplified
+public version.
 
-| Reader           | Account | Comes to                                      | Path                                                                           |
-| ---------------- | ------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| Duty operator    | Yes     | Learn which ports a quake reaches, and when   | IGP quake → "Simular tsunami" → result, or `/new` for a quake not yet reported |
-| Researcher       | Yes     | Run scenarios, compare models, take the files | `/new` → result → repeat with changed values                                   |
-| Public and press | No      | See what the IGP recorded and its shaking map | Landing → `/quakes` → one quake                                                |
+| Reader        | Account | Comes to                                      | Path                                                                           |
+| ------------- | ------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Duty operator | Yes     | Learn which ports a quake reaches, and when   | IGP quake → "Simular tsunami" → result, or `/new` for a quake not yet reported |
+| Researcher    | Yes     | Run scenarios, compare models, take the files | `/new` → result → repeat with changed values                                   |
+| Visitor       | No      | See what the IGP recorded and its shaking map | Landing → `/quakes` → one quake                                                |
 
 The stories the screens must keep working:
 
