@@ -142,9 +142,9 @@ psa = rotd50(record.north, record.east, record.step)  # at spectra.PERIODS
 ```
 
 `read_events` and `read_stations` read the answers of
-[ACELDAT](https://www.igp.gob.pe/servicios/aceldat-peru/), IGP's service over the
-national accelerometer network, which lists the M4.5 and larger events it has
-processed. `read_record` reads one station's corrected three-component
+[ACELDAT](https://www.igp.gob.pe/servicios/aceldat-peru/), IGP's service over
+the national accelerometer network, which lists the M4.5 and larger events it
+has processed. `read_record` reads one station's corrected three-component
 acceleration in m/s².
 
 `motion` high-passes a component at 0.1 Hz with a zero-phase Butterworth filter,
