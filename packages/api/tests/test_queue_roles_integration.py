@@ -208,6 +208,25 @@ async def test_the_producer_can_enqueue_and_read_but_not_transition(
 
 
 @pytest.mark.asyncio
+async def test_the_producer_reads_worker_heartbeats_but_cannot_write_one(
+    queue: Queue, roles: Roles
+) -> None:
+    connection = await roles.connect(roles.producer)
+    try:
+        await connection.fetchval(
+            f"SELECT count(*) FROM {SCHEMA}.runtime_heartbeats"  # noqa: S608
+        )
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(
+                f"INSERT INTO {SCHEMA}.runtime_heartbeats "  # noqa: S608
+                "(kind, instance, queue) VALUES ('worker', 'fake', $1)",
+                COMPUTE_QUEUE,
+            )
+    finally:
+        await connection.close()
+
+
+@pytest.mark.asyncio
 async def test_the_producer_reaches_compute_jobs_for_reads_and_inserts_only(
     queue: Queue, roles: Roles
 ) -> None:

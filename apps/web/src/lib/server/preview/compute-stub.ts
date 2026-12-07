@@ -9,6 +9,7 @@ import { MODELS, type Model } from "#lib/schema/model.js";
 import { computeJob, type ComputeJob } from "#lib/server/db/compute.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
+import { previewOverview } from "./admin-overview.js";
 import { calculationFor, filesFor, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
 import { jobInput } from "./job-input.js";
 import { createForecastPreview } from "./forecast-events.js";
@@ -272,6 +273,9 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     const job = /^\/api\/v1\/jobs\/([^/]+)\/(events|outputs\/([^/]+))$/u.exec(path);
     if (job !== null && request.method === "GET") return jobRoute(db, job[1], job[3]);
 
+    if (request.method === "GET" && path === "/api/v1/admin/overview") {
+      return previewOverview(db).then((overview) => json(overview));
+    }
     if (request.method === "GET" && path === "/api/v1/quakes") {
       return Promise.resolve(json({ quakes: quakesNow().map((quake) => quake.summary) }));
     }

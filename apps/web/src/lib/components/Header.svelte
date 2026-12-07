@@ -8,7 +8,7 @@
   import CornerConnector from "#lib/components/CornerConnector.svelte";
   import Button from "#lib/components/ui/Button.svelte";
 
-  let { user }: { user: { name: string; email: string } | null } = $props();
+  let { user }: { user: { name: string; email: string; admin: boolean } | null } = $props();
 
   let scrollY = $state(0);
 
@@ -76,6 +76,10 @@
               </DropdownMenu.Item>
               <DropdownMenu.Separator class="menu-separator" />
             </div>
+            {#if user.admin}
+              <DropdownMenu.Item onSelect={() => goto("/admin")} class="menu-item t-label-md">Administración</DropdownMenu.Item>
+              <DropdownMenu.Separator class="menu-separator" />
+            {/if}
             <DropdownMenu.Item onSelect={signOut} class="menu-item t-label-md">Cerrar sesión</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>

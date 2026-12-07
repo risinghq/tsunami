@@ -20,6 +20,7 @@ from api.core.settings import SSE_MAX_DURATION
 from api.core.storage import forecast_key, output_store, quake_key
 from api.core.tasks import enqueue_simulation
 from api.schemas import (
+    AdminOverview,
     CalculationPreview,
     ForecastList,
     ForecastSummary,
@@ -91,6 +92,16 @@ async def health(response: Response) -> HealthStatus:
         storage_connected=storage_connected,
         oldest_queued_age_seconds=queue_age,
     )
+
+
+@router.get("/admin/overview", response_model=AdminOverview, tags=["admin"])
+async def admin_overview() -> AdminOverview:
+    """The workers, the queue and the newest jobs, for the operators' page."""
+    queue = get_queue()
+    overview = await repository.admin_overview(
+        queue_schema=queue.schema, queue_name=queue.name
+    )
+    return AdminOverview.model_validate(overview)
 
 
 @ops_router.get("/version", response_model=VersionInfo)

@@ -12,6 +12,11 @@ from tsdhn.domain import (
 )
 
 __all__ = [
+    "AdminJob",
+    "AdminOverview",
+    "AdminQueue",
+    "AdminWorker",
+    "AdminWorkerJob",
     "CalculationPreview",
     "ForecastList",
     "ForecastSummary",
@@ -164,3 +169,55 @@ class ForecastList(BaseModel):
     """Every forecast, newest earthquake first."""
 
     forecasts: list[ForecastSummary]
+
+
+class AdminWorkerJob(BaseModel):
+    """A compute job a worker holds a lease on now."""
+
+    simulation_id: str
+    model: str
+    step: str | None = None
+    started_at: str | None = None
+
+
+class AdminWorker(BaseModel):
+    """A worker that sent a heartbeat in the last day.
+
+    `online` is false once the worker has been silent for a minute, the
+    staleness rqueue's readiness check uses.
+    """
+
+    worker_id: str
+    last_seen_at: str
+    online: bool
+    jobs: list[AdminWorkerJob]
+
+
+class AdminQueue(BaseModel):
+    """Jobs waiting and running now, and those that finished in the last day."""
+
+    queued: int
+    running: int
+    completed_last_day: int
+    failed_last_day: int
+    oldest_queued_age_seconds: float
+
+
+class AdminJob(BaseModel):
+    """One recent compute job. `worker_id` ran its last attempt."""
+
+    simulation_id: str
+    status: str
+    model: str
+    step: str | None = None
+    error: str | None = None
+    worker_id: str | None = None
+    created_at: str
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
+class AdminOverview(BaseModel):
+    workers: list[AdminWorker]
+    queue: AdminQueue
+    recent_jobs: list[AdminJob]

@@ -44,6 +44,11 @@ const STEP_LABEL: Partial<Record<string, string>> = {
   forecast: "Propagación del tsunami",
 };
 
+/** The worker's step in the user's words. */
+export function stepLabel(step: string | null): string {
+  return (step === null ? undefined : STEP_LABEL[step]) ?? "Preparando el cálculo";
+}
+
 export interface Progress {
   /** What the worker is doing now, in the user's words. */
   label: string;
@@ -65,7 +70,7 @@ export function progressOf(job: {
   if (job.status === "queued") {
     return { label: "Esperando su turno en la cola", percent: null, position: null };
   }
-  const label = (job.step === null ? undefined : STEP_LABEL[job.step]) ?? "Preparando el cálculo";
+  const label = stepLabel(job.step);
   if (job.stepIndex === null || job.totalSteps === null || job.totalSteps === 0) {
     return { label, percent: null, position: null };
   }

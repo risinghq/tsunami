@@ -79,6 +79,8 @@ def queue_roles() -> tuple[QueueRole, ...]:
             capabilities=(Capability.PRODUCE,),
             # `create_or_get_job` inserts and reads. No route updates a row.
             compute_privileges="SELECT, INSERT",
+            # The admin overview lists the workers from their heartbeats.
+            extra_queue_privileges=(("runtime_heartbeats", "SELECT"),),
         ),
         QueueRole(
             name=COMPUTE_WORKER_ROLE,

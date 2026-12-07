@@ -58,6 +58,57 @@
         }
       }
     },
+    "/api/v1/admin/overview": {
+      "get": {
+        "tags": [
+          "jobs",
+          "admin"
+        ],
+        "summary": "Admin Overview",
+        "description": "The workers, the queue and the newest jobs, for the operators' page.",
+        "operationId": "admin_overview_api_v1_admin_overview_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/calculations": {
       "post": {
         "tags": [
@@ -758,6 +809,225 @@
   },
   "components": {
     "schemas": {
+      "AdminJob": {
+        "properties": {
+          "simulation_id": {
+            "type": "string",
+            "title": "Simulation Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "worker_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "simulation_id",
+          "status",
+          "model",
+          "created_at"
+        ],
+        "title": "AdminJob",
+        "description": "One recent compute job. `worker_id` ran its last attempt."
+      },
+      "AdminOverview": {
+        "properties": {
+          "workers": {
+            "items": {
+              "$ref": "#/components/schemas/AdminWorker"
+            },
+            "type": "array",
+            "title": "Workers"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/AdminQueue"
+          },
+          "recent_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/AdminJob"
+            },
+            "type": "array",
+            "title": "Recent Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workers",
+          "queue",
+          "recent_jobs"
+        ],
+        "title": "AdminOverview"
+      },
+      "AdminQueue": {
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          },
+          "completed_last_day": {
+            "type": "integer",
+            "title": "Completed Last Day"
+          },
+          "failed_last_day": {
+            "type": "integer",
+            "title": "Failed Last Day"
+          },
+          "oldest_queued_age_seconds": {
+            "type": "number",
+            "title": "Oldest Queued Age Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queued",
+          "running",
+          "completed_last_day",
+          "failed_last_day",
+          "oldest_queued_age_seconds"
+        ],
+        "title": "AdminQueue",
+        "description": "Jobs waiting and running now, and those that finished in the last day."
+      },
+      "AdminWorker": {
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "title": "Worker Id"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "title": "Last Seen At"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/AdminWorkerJob"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worker_id",
+          "last_seen_at",
+          "online",
+          "jobs"
+        ],
+        "title": "AdminWorker",
+        "description": "A worker that sent a heartbeat in the last day.\n\n`online` is false once the worker has been silent for a minute, the\nstaleness rqueue's readiness check uses."
+      },
+      "AdminWorkerJob": {
+        "properties": {
+          "simulation_id": {
+            "type": "string",
+            "title": "Simulation Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "simulation_id",
+          "model"
+        ],
+        "title": "AdminWorkerJob",
+        "description": "A compute job a worker holds a lease on now."
+      },
       "CalculationPreview": {
         "properties": {
           "calculation": {

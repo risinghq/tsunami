@@ -255,12 +255,17 @@ Edit these values in the production section and above it:
 | `GOOGLE_CLIENT_SECRET`    | Secret of that client                                              |
 | `GITHUB_CLIENT_ID`        | Optional. GitHub OAuth App for sign-in                             |
 | `GITHUB_CLIENT_SECRET`    | Secret of that app                                                 |
+| `ADMIN_EMAILS`            | Optional. Comma-separated emails that may open `/admin`            |
 
 A sign-in provider appears only when both of its values are set. Register
 `https://tsunami.rising.sh/api/auth/callback/google` and `.../callback/github`
 as the callback URLs. An account made with a password does not link to a Google
 or GitHub sign-in with the same email, because the password account's email is
 not verified; that user keeps signing in with the password.
+
+`/admin` shows the workers, the queue and the recent jobs. It opens for a
+signed-in user whose email is in `ADMIN_EMAILS` and is verified, so an admin
+signs in with Google or GitHub. Anyone else gets a 404.
 
 `env-init` generates `BACKUP_PASSWORD`, which encrypts every backup.
 [Backup and restore](#backup-and-restore) says how to keep it. The worker reads

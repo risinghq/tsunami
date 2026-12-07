@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Overview
+         * @description The workers, the queue and the newest jobs, for the operators' page.
+         */
+        get: operations["admin_overview_api_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calculations": {
         parameters: {
             query?: never;
@@ -255,6 +275,85 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminJob
+         * @description One recent compute job. `worker_id` ran its last attempt.
+         */
+        AdminJob: {
+            /** Simulation Id */
+            simulation_id: string;
+            /** Status */
+            status: string;
+            /** Model */
+            model: string;
+            /** Step */
+            step?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Worker Id */
+            worker_id?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+        };
+        /** AdminOverview */
+        AdminOverview: {
+            /** Workers */
+            workers: components["schemas"]["AdminWorker"][];
+            queue: components["schemas"]["AdminQueue"];
+            /** Recent Jobs */
+            recent_jobs: components["schemas"]["AdminJob"][];
+        };
+        /**
+         * AdminQueue
+         * @description Jobs waiting and running now, and those that finished in the last day.
+         */
+        AdminQueue: {
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+            /** Completed Last Day */
+            completed_last_day: number;
+            /** Failed Last Day */
+            failed_last_day: number;
+            /** Oldest Queued Age Seconds */
+            oldest_queued_age_seconds: number;
+        };
+        /**
+         * AdminWorker
+         * @description A worker that sent a heartbeat in the last day.
+         *
+         *     `online` is false once the worker has been silent for a minute, the
+         *     staleness rqueue's readiness check uses.
+         */
+        AdminWorker: {
+            /** Worker Id */
+            worker_id: string;
+            /** Last Seen At */
+            last_seen_at: string;
+            /** Online */
+            online: boolean;
+            /** Jobs */
+            jobs: components["schemas"]["AdminWorkerJob"][];
+        };
+        /**
+         * AdminWorkerJob
+         * @description A compute job a worker holds a lease on now.
+         */
+        AdminWorkerJob: {
+            /** Simulation Id */
+            simulation_id: string;
+            /** Model */
+            model: string;
+            /** Step */
+            step?: string | null;
+            /** Started At */
+            started_at?: string | null;
+        };
         /**
          * CalculationPreview
          * @description Preview data returned before committing to a queued simulation.
@@ -607,6 +706,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+        };
+    };
+    admin_overview_api_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

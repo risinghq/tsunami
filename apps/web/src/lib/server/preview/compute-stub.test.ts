@@ -264,3 +264,29 @@ describe("compute stub quakes", () => {
     expect(stub.quakeFile(`${QUAKE_FILES_PREFIX}398/pga.json`).status).toBe(404);
   });
 });
+
+describe("compute stub admin overview", () => {
+  const overviewSchema = z.object({
+    workers: z.array(
+      z.object({ worker_id: z.string(), online: z.boolean(), jobs: z.array(z.unknown()) }),
+    ),
+    queue: z.object({ queued: z.number(), running: z.number() }),
+    recent_jobs: z.array(
+      z.object({ simulation_id: z.string(), status: z.string(), created_at: z.string() }),
+    ),
+  });
+
+  it("reports the preview database's jobs, newest first, and one worker of each state", async () => {
+    const response = await call("/api/v1/admin/overview");
+    expect(response.status).toBe(200);
+    const overview = overviewSchema.parse(await response.json());
+
+    const jobs = overview.recent_jobs;
+    expect(jobs.map((job) => job.simulation_id)).toContain(COMPLETED);
+    const created = jobs.map((job) => job.created_at);
+    expect(created).toEqual([...created].sort().reverse());
+    expect(overview.queue.running).toBe(jobs.filter((job) => job.status === "running").length);
+    expect(overview.workers.map((worker) => worker.online)).toEqual([true, false]);
+    expect(overview.workers[0].jobs).toHaveLength(overview.queue.running);
+  });
+});
