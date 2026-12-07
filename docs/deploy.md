@@ -392,14 +392,14 @@ starts the stack again, if the schema is the one from before step 4. Migrations
 do not run backwards, and the previous release cannot run on a schema it does
 not know. So when the new release migrated the schema, the deploy keeps the new
 release running and leaves the failure to fix. To go back past a migration,
-restore the dump from step 2 with `pg_restore --clean`. To undo a bad
-merge, revert it on master; the revert deploys like any merge. The first deploy
-on a host, with no `images.env` yet, skips steps 2 and 3.
+restore the dump from step 2 with `pg_restore --clean`. To undo a bad merge,
+revert it on master; the revert deploys like any merge. The first deploy on a
+host, with no `images.env` yet, skips steps 2 and 3.
 
-A deploy that failed after the switch exits 3, rolled back or not. `pull-deploy` then writes the commit to
-`/srv/tsdhn/failed` and does not try it again; the next released commit deploys
-as usual. A deploy that failed before the switch, such as a registry outage,
-changed nothing and is retried on the next run.
+A deploy that failed after the switch exits 3, rolled back or not. `pull-deploy`
+then writes the commit to `/srv/tsdhn/failed` and does not try it again; the
+next released commit deploys as usual. A deploy that failed before the switch,
+such as a registry outage, changed nothing and is retried on the next run.
 
 The signature check means a write to the registry alone cannot deploy an image.
 The image must come from `release.yml` running on master or a version tag for
@@ -439,8 +439,8 @@ that rolled back once its cause is fixed, delete `/srv/tsdhn/failed`.
 | `backup`      | Last successful backup less than two intervals ago            |
 
 [Architecture](architecture.md#health-signals) defines what each signal means,
-including the states of the worker's heartbeat file. `backup` reads the time
-of its last backup from its staging volume, so a recreated container is healthy
+including the states of the worker's heartbeat file. `backup` reads the time of
+its last backup from its staging volume, so a recreated container is healthy
 within seconds. On a new host it has one hour to finish its first backup.
 
 ### Object storage on R2
@@ -644,13 +644,12 @@ the `BACKUP_IMAGE`. Every `BACKUP_INTERVAL_SECONDS` (a day) it:
 5. checks the repository's structure and reads one fourteenth of its data, so a
    damaged pack shows up within two weeks.
 
-A finished backup touches `last-backup` in the staging volume. The service
-reads it at start and waits until the next backup is due, so a deploy that
-recreates the container neither starts a backup nor waits for one. Each
-backup first removes stale restic locks: those of a dead process on the
-service's fixed hostname, `tsdhn-backup`, and any older than 30 minutes. A
-backup killed with its container leaves such a lock, and restic refuses to
-prune while it remains.
+A finished backup touches `last-backup` in the staging volume. The service reads
+it at start and waits until the next backup is due, so a deploy that recreates
+the container neither starts a backup nor waits for one. Each backup first
+removes stale restic locks: those of a dead process on the service's fixed
+hostname, `tsdhn-backup`, and any older than 30 minutes. A backup killed with
+its container leaves such a lock, and restic refuses to prune while it remains.
 
 A failed backup is logged, writes no snapshot and is tried again after 15
 minutes. That includes a storage service that does not answer or rejects its
