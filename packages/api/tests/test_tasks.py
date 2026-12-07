@@ -256,7 +256,7 @@ async def test_run_simulation_task_records_failure_and_preserves_workspace(
         _conn: Any,
         current_id: Any,
         current_external: Any,
-        exc: Exception,
+        error_type: str,
         *,
         step: str | None,
         will_retry: bool,
@@ -266,7 +266,7 @@ async def test_run_simulation_task_records_failure_and_preserves_workspace(
             {
                 "job_id": current_id,
                 "simulation_id": current_external,
-                "exception": exc,
+                "error_type": error_type,
                 "step": step,
                 "will_retry": will_retry,
             }
@@ -287,7 +287,8 @@ async def test_run_simulation_task_records_failure_and_preserves_workspace(
     assert len(failures) == 1
     assert failures[0]["job_id"] == job_id
     assert failures[0]["simulation_id"] == simulation_id
-    assert isinstance(failures[0]["exception"], TransientInfraError)
+    # Only the class name reaches compute.jobs, which clients read.
+    assert failures[0]["error_type"] == "TransientInfraError"
     assert failures[0]["step"] == "tsunami"
     assert failures[0]["will_retry"] is will_retry
     assert work_dir.exists()
@@ -322,7 +323,7 @@ async def test_a_failure_reports_the_job_budget_not_the_registered_one(
         _conn: Any,
         _current_id: Any,
         _current_external: Any,
-        _exc: Exception,
+        _error_type: str,
         *,
         step: str | None,
         will_retry: bool,

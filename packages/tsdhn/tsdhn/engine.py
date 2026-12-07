@@ -20,7 +20,9 @@ from tsdhn.runtime import RuntimeContext
 from tsdhn.utils.file_utils import prepare_work_dir
 
 __all__ = [
+    "OUTPUT_SPECS",
     "OutputFile",
+    "OutputSpec",
     "ProgressCallback",
     "SimulationEngine",
     "SimulationOutputs",
@@ -53,6 +55,63 @@ class OutputFile:
     name: str
     path: Path
     content_type: str
+
+
+@dataclass(frozen=True)
+class OutputSpec:
+    """One file a run can publish. `required` files exist after every run."""
+
+    name: str
+    relative_path: str
+    content_type: str
+    required: bool
+
+    @property
+    def filename(self) -> str:
+        return Path(self.relative_path).name
+
+
+# Each stored file name is unique, because outputs are stored flat by file name.
+OUTPUT_SPECS: tuple[OutputSpec, ...] = (
+    OutputSpec("input", "input.json", "application/json", required=True),
+    OutputSpec("runtime", "runtime.json", "application/json", required=True),
+    OutputSpec("calculation", "calculation.json", "application/json", required=True),
+    OutputSpec(
+        "travel_times_json", "travel_times.json", "application/json", required=True
+    ),
+    OutputSpec("travel_times_csv", "travel_times.csv", "text/csv", required=True),
+    OutputSpec("max_height_map", "maxola.pdf", "application/pdf", required=False),
+    OutputSpec("arrival_time_map", "ttt.pdf", "application/pdf", required=False),
+    OutputSpec("mareogram", "mareograma.svg", "image/svg+xml", required=False),
+    OutputSpec(
+        "max_height_grid",
+        "forecast/zmax.u16",
+        "application/octet-stream",
+        required=False,
+    ),
+    OutputSpec(
+        "max_height_grid_header",
+        "forecast/zmax.json",
+        "application/json",
+        required=False,
+    ),
+    OutputSpec(
+        "arrival_time_grid",
+        "forecast/arrival.u16",
+        "application/octet-stream",
+        required=False,
+    ),
+    OutputSpec(
+        "arrival_time_grid_header",
+        "forecast/arrival.json",
+        "application/json",
+        required=False,
+    ),
+    OutputSpec(
+        "station_records", "forecast/stations.json", "application/json", required=False
+    ),
+    OutputSpec("tides", "forecast/tides.json", "application/json", required=False),
+)
 
 
 @dataclass(frozen=True)
@@ -181,27 +240,10 @@ def write_simulation_outputs(
     )
 
     outputs = [
-        OutputFile("input", root / "input.json", "application/json"),
-        OutputFile("runtime", root / "runtime.json", "application/json"),
-        OutputFile("calculation", root / "calculation.json", "application/json"),
-        OutputFile("travel_times_json", root / "travel_times.json", "application/json"),
-        OutputFile("travel_times_csv", root / "travel_times.csv", "text/csv"),
+        OutputFile(spec.name, root / spec.relative_path, spec.content_type)
+        for spec in OUTPUT_SPECS
+        if spec.required or (root / spec.relative_path).is_file()
     ]
-    for name, relative_path, content_type in (
-        ("max_height_map", "maxola.pdf", "application/pdf"),
-        ("arrival_time_map", "ttt.pdf", "application/pdf"),
-        ("mareogram", "mareograma.svg", "image/svg+xml"),
-        ("max_height_grid", "forecast/zmax.u16", "application/octet-stream"),
-        ("max_height_grid_header", "forecast/zmax.json", "application/json"),
-        ("arrival_time_grid", "forecast/arrival.u16", "application/octet-stream"),
-        ("arrival_time_grid_header", "forecast/arrival.json", "application/json"),
-        ("station_records", "forecast/stations.json", "application/json"),
-        ("tides", "forecast/tides.json", "application/json"),
-    ):
-        path = root / relative_path
-        if path.is_file():
-            outputs.append(OutputFile(name, path, content_type))
-
     return SimulationOutputs(root=root, files=tuple(outputs))
 
 

@@ -96,7 +96,7 @@ run = [
 
 [tasks.check]
 description = "Run every check that needs no services; the entry for CI and for a contributor before a push"
-depends = ["lint", "typecheck:py", "test:py", "build:py", "check:web"]
+depends = ["lint", "typecheck:py", "test:py", "build:py", "check:web", "check:client"]
 
 [tasks."coverage:merge"]
 description = "Combine the recorded Python coverage data into reports"
@@ -139,6 +139,17 @@ run = "uv audit --locked --preview-features audit-command"
 [tasks."gen:client"]
 description = "Regenerate the TypeScript API client from the FastAPI schema"
 run = "bun run scripts/gen-client.ts"
+
+[tasks."check:client"]
+description = "Fail when the TypeScript API client does not match the FastAPI schema"
+run = """
+before=$(git diff --no-ext-diff libs/api-client | sha256sum)
+bun run scripts/gen-client.ts
+if [ "$(git diff --no-ext-diff libs/api-client | sha256sum)" != "$before" ]; then
+  echo "@tsdhn/api-client was stale. It is regenerated now; commit libs/api-client." >&2
+  exit 1
+fi
+"""
 
 [tasks."model:bathy"]
 description = "Download the forecast model's Pacific bathymetry into model/bathy"

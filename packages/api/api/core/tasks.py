@@ -458,13 +458,14 @@ async def _record_failure(
     `context.will_retry` reads the job's own attempt budget, which
     `Admin.retry_job` can raise. The registered `TRANSIENT_RETRY` cannot.
     """
+    logger.exception("Simulation failed for compute job %s", compute_job_id)
     try:
         async with db.acquire() as conn:
             await repository.record_failure(
                 conn,
                 compute_job_id,
                 simulation_id,
-                exc,
+                type(exc).__name__,
                 step=await repository.get_current_step(conn, compute_job_id),
                 will_retry=context.will_retry(exc),
                 attempt=context.attempt,

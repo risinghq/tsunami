@@ -23,6 +23,7 @@ __all__ = [
     "enroll",
     "list_open_enrollments",
     "list_workers",
+    "record_seen",
     "revoke",
 ]
 
@@ -156,3 +157,22 @@ async def revoke(worker_id: uuid.UUID) -> datetime | None:
             worker_id,
         )
     return revoked_at
+
+
+async def record_seen(
+    worker_id: uuid.UUID, *, host: str | None, image_digest: str | None
+) -> None:
+    """Stamp when a worker last asked for work, from which host and image."""
+    async with acquire() as conn, transient_connection_errors(conn):
+        await conn.execute(
+            """
+            UPDATE compute.workers
+            SET last_seen_at = now(),
+                last_host = coalesce($2, last_host),
+                last_image_digest = coalesce($3, last_image_digest)
+            WHERE id = $1
+            """,
+            worker_id,
+            host,
+            image_digest,
+        )

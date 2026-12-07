@@ -310,7 +310,7 @@ async def test_list_abandoned_work_dirs_returns_old_terminal_jobs(
                 conn,
                 job_id,
                 external_id,
-                RuntimeError("worker vanished"),
+                "RuntimeError",
                 step="tsunami",
                 will_retry=False,
                 attempt=1,
@@ -352,7 +352,7 @@ async def test_record_failure_keeps_running_for_a_transient_retry(
             conn,
             compute_job_id,
             simulation_id,
-            TransientInfraError("object storage down"),
+            "TransientInfraError",
             step="maxola",
             will_retry=True,
             attempt=1,
@@ -377,7 +377,7 @@ async def test_record_failure_persists_a_sanitized_terminal_error(
             conn,
             compute_job_id,
             simulation_id,
-            FileNotFoundError("/private/jobs/secret/tsunami"),
+            "FileNotFoundError",
             step="tsunami",
             will_retry=False,
             attempt=1,
@@ -387,7 +387,6 @@ async def test_record_failure_persists_a_sanitized_terminal_error(
     assert status["status"] == "failed"
     assert status["details"] == "Pipeline failed - check error logs"
     assert status["error"] == "Simulation failed at step 'tsunami' (FileNotFoundError)"
-    assert "/private/jobs" not in status["error"]
 
 
 @pytest.mark.asyncio
@@ -507,7 +506,7 @@ async def test_record_failure_never_overwrites_a_finished_job(queue: Queue) -> N
             conn,
             compute_job_id,
             simulation_id,
-            TransientInfraError("output upload failed"),
+            "TransientInfraError",
             step="point_ttt",
             will_retry=True,
             attempt=1,
@@ -516,7 +515,7 @@ async def test_record_failure_never_overwrites_a_finished_job(queue: Queue) -> N
             conn,
             compute_job_id,
             simulation_id,
-            RuntimeError("bad epicenter"),
+            "RuntimeError",
             step="point_ttt",
             will_retry=False,
             attempt=1,
@@ -597,7 +596,7 @@ async def test_a_reclaimed_job_does_not_keep_the_previous_failure(
             conn,
             compute_job_id,
             simulation_id,
-            RuntimeError("bad epicenter"),
+            "RuntimeError",
             step="tsunami",
             will_retry=False,
             attempt=1,

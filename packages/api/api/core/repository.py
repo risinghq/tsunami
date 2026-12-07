@@ -44,8 +44,11 @@ __all__ = [
     "mark_started",
     "oldest_queued_age_seconds",
     "reconcile_terminal_jobs",
+    "record_completion",
     "record_failure",
     "record_progress",
+    "result_manifest",
+    "stored_outputs",
 ]
 
 logger = logging.getLogger(__name__)
@@ -73,7 +76,8 @@ _COLUMNS = """
   id, simulation_id, status, model, input_params::text AS input_params, details, step,
   step_index, total_steps, calculation::text AS calculation,
   travel_times::text AS travel_times, outputs::text AS outputs, error,
-  created_at, updated_at, started_at, finished_at, outputs_expired_at
+  created_at, updated_at, started_at, finished_at, outputs_expired_at,
+  remote_worker_id
 """
 
 
@@ -147,7 +151,7 @@ def status_from_row(row: JobRow) -> dict[str, Any]:
     }
 
 
-def _public_error(e: Exception, step: str | None) -> str:
+def _public_error(error_type: str, step: str | None) -> str:
     """The user-facing error stored in compute.jobs.error.
 
     Raw exception messages embed server filesystem paths (jobs dir, model
@@ -155,8 +159,8 @@ def _public_error(e: Exception, step: str | None) -> str:
     the full traceback stays in the worker logs.
     """
     if step:
-        return f"Simulation failed at step '{step}' ({type(e).__name__})"
-    return f"Simulation failed ({type(e).__name__})"
+        return f"Simulation failed at step '{step}' ({error_type})"
+    return f"Simulation failed ({error_type})"
 
 
 async def fetch_by_id(conn: asyncpg.Connection, job_id: uuid.UUID) -> JobRow | None:
@@ -579,6 +583,8 @@ async def mark_started(
     job_uuid: uuid.UUID,
     simulation_id: uuid.UUID,
     attempt: int,
+    *,
+    remote_worker_id: uuid.UUID | None = None,
 ) -> bool:
     """Claim this row for `attempt` and return whether the claim was won.
 
@@ -607,6 +613,9 @@ async def mark_started(
     A reclaimed row has the previous attempt's `error` and `finished_at`
     cleared, because `status_from_row` returns both to clients beside the new
     `running`.
+
+    `remote_worker_id` names the remote worker that holds the attempt, and is
+    NULL for a worker on the main host.
     """
     # asyncpg autocommits each statement. The transaction keeps the NOTIFY with
     # its UPDATE, so no client wakes to an uncommitted state.
@@ -615,7 +624,7 @@ async def mark_started(
             """
             UPDATE compute.jobs
             SET status = $1, details = $2, owner_attempt = $3,
-                error = NULL, finished_at = NULL,
+                remote_worker_id = $7, error = NULL, finished_at = NULL,
                 started_at = COALESCE(started_at, now()), updated_at = now()
             WHERE id = $4
               AND (owner_attempt IS NULL OR owner_attempt <= $3)
@@ -629,6 +638,7 @@ async def mark_started(
             job_uuid,
             JobStatus.COMPLETED.value,
             JobStatus.FAILED.value,
+            remote_worker_id,
         )
         if claimed is None:
             return False
@@ -697,7 +707,7 @@ async def record_failure(
     conn: asyncpg.Connection,
     job_uuid: uuid.UUID,
     simulation_id: uuid.UUID,
-    exc: Exception,
+    error_type: str,
     *,
     step: str | None,
     will_retry: bool,
@@ -712,15 +722,17 @@ async def record_failure(
     The terminal guard matters because `complete_job` can fail after its UPDATE
     committed, since a connection lost at commit is ambiguous. The caller then
     reports a failure for a job that is finished.
+
+    `error_type` is an exception class name. It is the only part of the error
+    that users see.
     """
-    logger.exception("Simulation failed for compute job %s", job_uuid)
     async with transient_connection_errors(conn), conn.transaction():
         if will_retry:
             await conn.execute(
                 "UPDATE compute.jobs SET details = $1, updated_at = now() "
                 "WHERE id = $2 AND owner_attempt = $3 "
                 "AND status <> ALL($4::text[])",
-                f"Retrying after transient error ({type(exc).__name__})",
+                f"Retrying after transient error ({error_type})",
                 job_uuid,
                 attempt,
                 TERMINAL_STATUSES,
@@ -736,7 +748,7 @@ async def record_failure(
                 """,
                 JobStatus.FAILED.value,
                 FAILED_JOB_DETAILS,
-                _public_error(exc, step),
+                _public_error(error_type, step),
                 job_uuid,
                 attempt,
                 TERMINAL_STATUSES,
@@ -744,15 +756,108 @@ async def record_failure(
         await _notify(conn, simulation_id)
 
 
+def stored_outputs(
+    simulation_id: str, files: list[tuple[str, str, str]]
+) -> list[StoredOutput]:
+    """Describe each `(name, filename, content_type)` as compute.jobs stores it."""
+    return [
+        {
+            "name": name,
+            "key": f"simulations/{simulation_id}/outputs/{filename}",
+            "filename": filename,
+            "content_type": content_type,
+        }
+        for name, filename, content_type in files
+    ]
+
+
+def result_manifest(
+    row: JobRow,
+    *,
+    calculation: dict[str, Any],
+    travel_times: dict[str, Any],
+    outputs: list[StoredOutput],
+    finished_at: datetime,
+) -> dict[str, Any]:
+    """The `metadata.json` stored beside a completed job's outputs."""
+    return {
+        "simulation_id": str(row["simulation_id"]),
+        "compute_job_id": str(row["id"]),
+        "status": JobStatus.COMPLETED.value,
+        "created_at": iso(row["created_at"]),
+        "started_at": iso(row["started_at"]),
+        "finished_at": finished_at.isoformat(),
+        "calculation": calculation,
+        "travel_times": travel_times,
+        "outputs": outputs,
+    }
+
+
 async def complete_job(
     conn: asyncpg.Connection, row: JobRow, result: SimulationResult, attempt: int
 ) -> bool:
-    """Upload the result and commit its manifest with the terminal state.
+    """Upload the result, then record it with `record_completion`.
 
-    Returns whether the manifest landed. The upload has happened by the time
-    the UPDATE runs, so a refused write leaves objects in object storage that
-    compute.jobs does not point at. The refusal is logged with the object
-    location, and the caller must be able to tell.
+    Returns whether the completion was recorded. The upload has happened by
+    the time the UPDATE runs, so a refused write leaves objects in object
+    storage that compute.jobs does not point at.
+    """
+    now = datetime.now().astimezone()
+    simulation_id = str(row["simulation_id"])
+    calculation = result.calculation.model_dump(mode="json")
+    travel_times = result.travel_times.model_dump(mode="json")
+    outputs = stored_outputs(
+        simulation_id,
+        [
+            (output.name, output.path.name, output.content_type)
+            for output in result.outputs.files
+        ],
+    )
+    metadata = result_manifest(
+        row,
+        calculation=calculation,
+        travel_times=travel_times,
+        outputs=outputs,
+        finished_at=now,
+    )
+    # The storage client is blocking. Uploading on the event loop would stall every
+    # other coroutine in the worker, heartbeats included.
+    bucket, metadata_key = await anyio.to_thread.run_sync(
+        lambda: output_store.upload_simulation_result(
+            simulation_id=simulation_id,
+            compute_job_id=str(row["id"]),
+            outputs=result.outputs,
+            metadata=metadata,
+        )
+    )
+    async with transient_connection_errors(conn), conn.transaction():
+        return await record_completion(
+            conn,
+            row,
+            calculation=calculation,
+            travel_times=travel_times,
+            outputs=outputs,
+            result_location=(bucket, metadata_key),
+            finished_at=now,
+            attempt=attempt,
+        )
+
+
+async def record_completion(
+    conn: asyncpg.Connection,
+    row: JobRow,
+    *,
+    calculation: dict[str, Any],
+    travel_times: dict[str, Any],
+    outputs: list[StoredOutput],
+    result_location: tuple[str, str],
+    finished_at: datetime,
+    attempt: int,
+) -> bool:
+    """Commit an uploaded result's manifest with the terminal state.
+
+    Returns whether the write landed. The caller holds the transaction, so a
+    remote completion can commit the queue's `complete` with it.
 
     The UPDATE is fenced on `owner_attempt` and on the row not being terminal,
     as in `record_progress`. An attempt that reconciliation failed is still the
@@ -760,82 +865,45 @@ async def complete_job(
     to `completed` under a queue row that says `failed`.
 
     Refusing discards a real result. Recording it would leave the two systems
-    permanently disagreeing with nothing left to reconcile them.
+    permanently disagreeing with nothing left to reconcile them. The refusal is
+    logged with the object location, because nothing in compute.jobs points
+    at those objects.
     """
-    now = datetime.now().astimezone()
-    simulation_id = str(row["simulation_id"])
-    compute_job_id = str(row["id"])
-    calculation = result.calculation.model_dump(mode="json")
-    travel_times = result.travel_times.model_dump(mode="json")
-
-    outputs: list[StoredOutput] = [
-        {
-            "name": output.name,
-            "key": f"simulations/{simulation_id}/outputs/{output.path.name}",
-            "filename": output.path.name,
-            "content_type": output.content_type,
-        }
-        for output in result.outputs.files
-    ]
-
-    metadata = {
-        "simulation_id": simulation_id,
-        "compute_job_id": compute_job_id,
-        "status": JobStatus.COMPLETED.value,
-        "created_at": iso(row["created_at"]),
-        "started_at": iso(row["started_at"]),
-        "finished_at": now.isoformat(),
-        "calculation": calculation,
-        "travel_times": travel_times,
-        "outputs": outputs,
-    }
-    # The storage client is blocking. Uploading on the event loop would stall every
-    # other coroutine in the worker, heartbeats included.
-    bucket, metadata_key = await anyio.to_thread.run_sync(
-        lambda: output_store.upload_simulation_result(
-            simulation_id=simulation_id,
-            compute_job_id=compute_job_id,
-            outputs=result.outputs,
-            metadata=metadata,
-        )
+    bucket, metadata_key = result_location
+    written = await conn.fetchval(
+        """
+        UPDATE compute.jobs
+        SET status = $1, details = $2, calculation = $3::text::jsonb,
+            travel_times = $4::text::jsonb, outputs = $5::text::jsonb,
+            result_bucket = $6, result_key = $7, error = NULL,
+            finished_at = $8, updated_at = now()
+        WHERE id = $9 AND owner_attempt = $10
+          AND status <> ALL($11::text[])
+        RETURNING id
+        """,
+        JobStatus.COMPLETED.value,
+        "Simulation completed successfully",
+        json.dumps(calculation),
+        json.dumps(travel_times),
+        json.dumps(outputs),
+        bucket,
+        metadata_key,
+        finished_at,
+        row["id"],
+        attempt,
+        TERMINAL_STATUSES,
     )
-
-    async with transient_connection_errors(conn), conn.transaction():
-        written = await conn.fetchval(
-            """
-            UPDATE compute.jobs
-            SET status = $1, details = $2, calculation = $3::text::jsonb,
-                travel_times = $4::text::jsonb, outputs = $5::text::jsonb,
-                result_bucket = $6, result_key = $7, error = NULL,
-                finished_at = $8, updated_at = now()
-            WHERE id = $9 AND owner_attempt = $10
-              AND status <> ALL($11::text[])
-            RETURNING id
-            """,
-            JobStatus.COMPLETED.value,
-            "Simulation completed successfully",
-            json.dumps(calculation),
-            json.dumps(travel_times),
-            json.dumps(outputs),
-            bucket,
-            metadata_key,
-            now,
+    if written is None:
+        logger.error(
+            "Compute job %s is no longer attempt %d's to finish (a newer "
+            "attempt owns it, or the queue already gave up on it and the "
+            "row was reconciled); its result was uploaded to %s/%s but not "
+            "recorded, and nothing in compute.jobs now points at it",
             row["id"],
             attempt,
-            TERMINAL_STATUSES,
+            bucket,
+            metadata_key,
         )
-        if written is None:
-            logger.error(
-                "Compute job %s is no longer attempt %d's to finish (a newer "
-                "attempt owns it, or the queue already gave up on it and the "
-                "row was reconciled); its result was "
-                "uploaded to %s/%s but not recorded, and nothing in compute.jobs "
-                "now points at it",
-                compute_job_id,
-                attempt,
-                bucket,
-                metadata_key,
-            )
-            return False
-        await _notify(conn, row["simulation_id"])
+        return False
+    await _notify(conn, row["simulation_id"])
     return True
