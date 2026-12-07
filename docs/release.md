@@ -2,7 +2,9 @@
 
 The `Release` workflow, [`release.yml`](../.github/workflows/release.yml),
 builds the wheels, the model bundle and the three container images. It publishes
-them when you push a tag that matches `v*.*.*`.
+them when you push a tag that matches `v*.*.*`. A push to master that changes
+more than documentation builds the images, tags them `sha-<short commit>` and
+deploys them to production ([Deploy from CI](deploy.md#deploy-from-ci)).
 
 ## What a release ships
 
@@ -58,7 +60,11 @@ notes, which makes it a release pull request. The list of inputs is
 | `compose-smoke`      | The candidate images start and pass the smoke test.        |
 | `promote-images`     | Every candidate image exists in the registry.              |
 | `release-notes`      | The notes file and the model bundle are present.           |
-| `warm-image-cache`   | Nothing. It fills the build cache after a push to master.  |
+
+A push to master runs `changes`, the three image jobs, `promote-images` and
+`deploy`. `promote-images` tags the tested candidates `sha-<short commit>` and
+signs them with cosign; `deploy` ships that commit to production. A push that
+changes only documentation runs none of them.
 
 The image jobs push candidate images, tagged `candidate-<run id>`, because jobs
 on other runners pull them. The tag has no attempt number: a rerun of the failed
@@ -69,7 +75,6 @@ changed no image input.
 ## Image build cache
 
 A build cache written on a pull request is visible to that branch alone. Other
-branches read the default branch's cache. So only a push to master writes it:
-when the push changes an image input, `warm-image-cache` rebuilds the three
-images into the cache alone. It pushes no image to GHCR and promotes none. Pull
-requests, manual runs and tag runs read the cache and do not write it.
+branches read the default branch's cache. So only the image build of a push to
+master writes it. Pull requests, manual runs and tag runs read the cache and do
+not write it.

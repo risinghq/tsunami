@@ -75,21 +75,23 @@ describes the references, the Fortran tools and the MATLAB capture.
 A `Changes` job at the top of CI and Release reads the diff and turns jobs off
 ([`changes.py`](../scripts/ci/changes.py)). A skipped job reports as skipped, so
 a required check is never left pending. Only a pull request skips jobs in CI. In
-Release, a manual run and a tag run every job, and a push to master runs only
-`Warm image caches`.
+Release, a manual run and a tag run every job but the deploy. A push to master
+that changes more than documentation runs the image jobs, the promotion and
+`Deploy to production`, and skips the package and notes jobs, which ran on its
+pull request.
 
-| Job                                                 | Workflow | Runs when the change is       |
-| --------------------------------------------------- | -------- | ----------------------------- |
-| `Check`, with the API client drift check            | CI       | not documentation only        |
-| `Persistence integration`                           | CI       | not documentation only        |
-| `Diff coverage gates`                               | CI       | not documentation only        |
-| `Docs format`                                       | CI       | documentation only            |
-| `CodeQL`, `Dependency audit` (both)                 | Security | any                           |
-| `Build sdist + wheels`                              | Release  | any pull request              |
-| `Build model asset bundle`, `Create GitHub release` | Release  | any pull request              |
-| `Build candidate Docker` (three), `Compose smoke`   | Release  | an image input                |
-| `Promote Docker images`                             | Release  | an image input                |
-| `Warm image caches`                                 | Release  | a push to master, image input |
+| Job                                                 | Workflow | Runs when the change is    |
+| --------------------------------------------------- | -------- | -------------------------- |
+| `Check`, with the API client drift check            | CI       | not documentation only     |
+| `Persistence integration`                           | CI       | not documentation only     |
+| `Diff coverage gates`                               | CI       | not documentation only     |
+| `Docs format`                                       | CI       | documentation only         |
+| `CodeQL`, `Dependency audit` (both)                 | Security | any                        |
+| `Build sdist + wheels`                              | Release  | any pull request           |
+| `Build model asset bundle`, `Create GitHub release` | Release  | any pull request           |
+| `Build candidate Docker` (three), `Compose smoke`   | Release  | an image input             |
+| `Promote Docker images`                             | Release  | an image input             |
+| `Deploy to production`                              | Release  | a push to master, not docs |
 
 Documentation is every file matching `*.md` or `docs/**`. A pull request from a
 fork cannot push images, so it runs the image jobs on no change. On a pull

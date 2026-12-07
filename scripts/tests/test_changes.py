@@ -137,7 +137,7 @@ def test_pull_request_that_changes_an_image_input_builds_the_images(repo, paths)
     assert run(repo, "release", "pull_request", "refs/pull/1/merge") == {
         "release": "true",
         "images": "true",
-        "warm": "false",
+        "deploy": "false",
     }
 
 
@@ -146,7 +146,7 @@ def test_fork_pull_request_that_changes_an_image_input_builds_no_images(repo):
     assert run(repo, "release", "pull_request", "refs/pull/1/merge", fork=True) == {
         "release": "true",
         "images": "false",
-        "warm": "false",
+        "deploy": "false",
     }
 
 
@@ -158,7 +158,7 @@ def test_pull_request_that_changes_no_image_input_keeps_only_the_cheap_jobs(
     assert run(repo, "release", "pull_request", "refs/pull/1/merge") == {
         "release": "true",
         "images": "false",
-        "warm": "false",
+        "deploy": "false",
     }
 
 
@@ -171,30 +171,35 @@ def test_manual_and_tag_runs_always_build_the_images(repo, event, ref):
     assert run(repo, "release", event, ref, ZEROS) == {
         "release": "true",
         "images": "true",
-        "warm": "false",
+        "deploy": "false",
     }
 
 
-def test_master_push_warms_the_caches_only_when_an_image_input_changed(repo):
-    commit_files(repo, ["deploy/web.Dockerfile"], "image input")
+SHIP = {"release": "false", "images": "true", "deploy": "true"}
+
+
+@pytest.mark.parametrize("paths", CODE + NO_IMAGE_PATHS[1:])
+def test_master_push_that_changes_code_builds_and_deploys(repo, paths):
+    commit_files(repo, paths, "code")
     before = git(repo, "rev-parse", "HEAD^")
-    expected = {"release": "false", "images": "false", "warm": "true"}
+    assert run(repo, "release", "push", "refs/heads/master", before) == SHIP
+
+
+@pytest.mark.parametrize("paths", DOCS_ONLY)
+def test_master_push_that_changes_only_docs_ships_nothing(repo, paths):
+    commit_files(repo, paths, "docs")
+    before = git(repo, "rev-parse", "HEAD^")
+    expected = {"release": "false", "images": "false", "deploy": "false"}
     assert run(repo, "release", "push", "refs/heads/master", before) == expected
 
-    commit_files(repo, ["docs/release.md"], "docs")
-    before = git(repo, "rev-parse", "HEAD^")
-    expected = {"release": "false", "images": "false", "warm": "false"}
-    assert run(repo, "release", "push", "refs/heads/master", before) == expected
 
-
-def test_master_push_without_a_base_warms_the_caches(repo):
+def test_master_push_without_a_base_builds_and_deploys(repo):
     commit_files(repo, ["docs/release.md"], "docs")
-    expected = {"release": "false", "images": "false", "warm": "true"}
-    assert run(repo, "release", "push", "refs/heads/master", ZEROS) == expected
+    assert run(repo, "release", "push", "refs/heads/master", ZEROS) == SHIP
 
 
 def test_master_push_sees_every_commit_since_the_previous_head(repo):
     before = git(repo, "rev-parse", "HEAD")
-    commit_files(repo, ["uv.lock"], "lock")
+    commit_files(repo, ["apps/web/src/lib/page.ts"], "code")
     commit_files(repo, ["docs/release.md"], "docs")
-    assert run(repo, "release", "push", "refs/heads/master", before)["warm"] == "true"
+    assert run(repo, "release", "push", "refs/heads/master", before) == SHIP

@@ -283,9 +283,10 @@ tsdhn-prod ps
 
 `up` waits for each dependency: PostgreSQL and the bundled storage are healthy,
 the migrations and role grants have completed, the API is healthy, then web,
-then `cloudflared`. To deploy another release, change `API_IMAGE` and
-`WEB_IMAGE` and run the three commands again. Stop the stack and keep its
-volumes:
+then `cloudflared`. A merge to master deploys itself
+([Deploy from CI](#deploy-from-ci)). To run another image by hand, change
+`API_IMAGE`, `WEB_IMAGE` and `BACKUP_IMAGE` and run the three commands again.
+Stop the stack and keep its volumes:
 
 ```sh
 tsdhn-prod down
@@ -305,6 +306,73 @@ curl -sS -H 'Origin: https://127.0.0.1:3000' --data-urlencode name=you \
 ```
 
 Through the tunnel the browser sends the public origin, which matches.
+
+### Deploy from CI
+
+Each push to master that changes more than documentation ends in the `deploy`
+job of the release workflow ([Release](release.md#dry-run)). The job runs after
+the images passed the compose smoke and were promoted as `sha-<short commit>`.
+It holds no secret:
+
+```text
+GitHub OIDC token (environment production)
+  -> Tailscale trust credential -> runner joins the tailnet as tag:ci
+  -> SSH to tsdhn-deploy@<main host> (the policy allows nothing else for tag:ci)
+  -> login shell deploy/deploy-shell -> deploy/deploy.sh <commit>
+```
+
+Tailscale SSH authenticates the runner by its tailnet identity, so there is no
+SSH key. The trust credential accepts only the subject
+`repo:risinghq/tsunami:environment:production`, and the `production` environment
+admits only the master branch. The tailnet policy grants `tag:ci` port 22 on
+`tag:tsdhn-main` and the SSH user `tsdhn-deploy`, nothing more.
+
+[`deploy/deploy.sh`](../deploy/deploy.sh) refuses a commit that is not on
+master, does nothing for a commit older than the checkout, and then:
+
+1. pulls the three `sha-<short>` images and reads their digests;
+2. dumps the database to `~/backups/tsdhn/tsdhn-prod-pre-<short>.dump` and keeps
+   the newest 20 dumps;
+3. copies the env file to `/etc/tsdhn/prod.env.previous`;
+4. checks out the commit, pins `API_IMAGE`, `WEB_IMAGE` and `BACKUP_IMAGE` to
+   the digests and runs `up -d --wait --remove-orphans`;
+5. checks `/health` on the loopback port and `$ORIGIN/login` through the tunnel.
+
+A failure in step 4 or 5 restores the previous env file and checkout and starts
+the stack again. Migrations do not run backwards: a migration that breaks the
+old code needs the dump, restored with `pg_restore --clean`. To undo a bad
+merge, revert it on master; the revert deploys like any merge. The same script
+deploys by hand from the checkout: `deploy/deploy.sh <full commit sha>`.
+
+#### Prepare the main host for CI deploys
+
+Run these once on the main host, from the checkout. The login shell and the
+sudoers rule name the checkout's owner and path; edit the two variables at the
+top of `deploy/deploy-shell` if yours differ.
+
+```sh
+sudo install -o root -g root -m 755 deploy/deploy-shell /usr/local/bin/tsdhn-deploy-shell
+grep -qx /usr/local/bin/tsdhn-deploy-shell /etc/shells ||
+  echo /usr/local/bin/tsdhn-deploy-shell | sudo tee -a /etc/shells
+sudo useradd --system --create-home --shell /usr/local/bin/tsdhn-deploy-shell tsdhn-deploy
+echo "tsdhn-deploy ALL=($USER) NOPASSWD: $PWD/deploy/deploy.sh" |
+  sudo tee /etc/sudoers.d/tsdhn-deploy
+sudo chmod 440 /etc/sudoers.d/tsdhn-deploy
+sudo visudo -c
+```
+
+The checkout's owner needs passwordless `sudo` for `docker` and for the env
+file. Tag the host `tag:tsdhn-main` and keep Tailscale SSH on
+(`tailscale set --ssh`).
+
+The `production` environment in the repository holds four variables:
+
+| Variable             | Value                                                                     |
+| -------------------- | ------------------------------------------------------------------------- |
+| `TS_OIDC_CLIENT_ID`  | Client ID of the Tailscale trust credential                               |
+| `TS_OIDC_AUDIENCE`   | Audience of the same credential                                           |
+| `DEPLOY_HOST`        | Tailscale address of the main host                                        |
+| `DEPLOY_KNOWN_HOSTS` | Its host key line, from `ssh-keyscan -t ed25519 <address>` on the tailnet |
 
 ### Health checks
 
