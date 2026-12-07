@@ -206,18 +206,13 @@ user changes. The clone's `HEAD` is the commit that runs.
 | `/srv/tsdhn/backups`    | Database dumps taken before each deploy        | `tsdhn-deploy`, 700                    |
 
 `tsdhn-deploy` is in the `docker` group, which is root on the host in all but
-name, so it reads the env file without `sudo`. Its login shell,
-[`deploy/deploy-shell`](../deploy/deploy-shell), accepts one full commit SHA and
-nothing else ([Deploy from CI](#deploy-from-ci)). Create the user and the clone
-once:
+name, so it reads the env file without `sudo`. It has no login shell: nothing
+logs in as it, and only the deploy timer and `sudo -u` run its commands
+([Deploys](#deploys)). Create the user and the clone once:
 
 ```sh
-curl -fsSL -o deploy-shell https://raw.githubusercontent.com/risinghq/tsunami/master/deploy/deploy-shell
-sudo install -o root -g root -m 755 deploy-shell /usr/local/bin/tsdhn-deploy-shell && rm deploy-shell
-grep -qx /usr/local/bin/tsdhn-deploy-shell /etc/shells ||
-  echo /usr/local/bin/tsdhn-deploy-shell | sudo tee -a /etc/shells
 sudo useradd --system --home-dir /srv/tsdhn --create-home \
-  --shell /usr/local/bin/tsdhn-deploy-shell --groups docker tsdhn-deploy
+  --shell /usr/sbin/nologin --groups docker tsdhn-deploy
 sudo -u tsdhn-deploy git clone https://github.com/risinghq/tsunami.git /srv/tsdhn/repo
 ```
 
@@ -304,8 +299,8 @@ events, so use a named tunnel.
 
 ### Start, update and stop
 
-A merge to master deploys itself ([Deploy from CI](#deploy-from-ci)). Start the
-stack the first time, or deploy a master commit by hand, with the same script:
+A merge to master deploys itself ([Deploys](#deploys)). Start the stack the
+first time, or deploy a master commit by hand, with the same script:
 
 ```sh
 sudo -u tsdhn-deploy /srv/tsdhn/repo/deploy/deploy.sh <full commit sha>
@@ -336,31 +331,33 @@ curl -sS -H 'Origin: https://127.0.0.1:3000' --data-urlencode name=you \
 
 Through the tunnel the browser sends the public origin, which matches.
 
-### Deploy from CI
+### Deploys
 
-Each push to master that changes more than documentation ends in the `deploy`
-job of the release workflow ([Release](release.md#dry-run)). The job runs after
-the images passed the compose smoke and were promoted as `sha-<short commit>`.
-It holds no secret:
+The main host deploys itself. Nothing outside it can start a deploy: CI holds no
+credential for the host, and the host accepts no connection for deploys. A
+systemd timer runs [`deploy/pull-deploy`](../deploy/pull-deploy) as
+`tsdhn-deploy` every two minutes:
 
 ```text
-GitHub OIDC token (environment production)
-  -> Tailscale trust credential -> runner joins the tailnet as tag:ci
-  -> SSH to tsdhn-deploy@<main host> (the policy allows nothing else for tag:ci)
-  -> login shell deploy-shell -> /srv/tsdhn/repo/deploy/deploy.sh <commit>
+tsdhn-deploy.timer -> pull-deploy
+  -> git fetch origin master; walk the commits after HEAD, newest first
+  -> first commit whose tsdhn-backup:sha-<short> image exists
+  -> deploy.sh <commit>
 ```
 
-Tailscale SSH authenticates the runner by its tailnet identity, so there is no
-SSH key. The trust credential accepts only the token subject of the `production`
-environment (below), and that environment admits only the master branch. The
-tailnet policy grants `tag:ci` port 22 on `tag:tsdhn-main` and the SSH user
-`tsdhn-deploy`, nothing more.
+The registry is the release record. The release workflow tags a master commit's
+images `sha-<short commit>` only after they passed the compose smoke, and it
+promotes `tsdhn-backup` last, so a commit whose backup tag exists has all three
+images ([Release](release.md#dry-run)). A commit that changes only documentation
+builds no images and is never deployed; the next released commit carries it.
 
 [`deploy/deploy.sh`](../deploy/deploy.sh) runs from the clone of the
 [host layout](#host-layout). It refuses a commit that is not on master, does
 nothing for a commit older than the clone's `HEAD`, and then:
 
-1. pulls the three `sha-<short>` images and reads their digests;
+1. pulls the three `sha-<short>` images, reads their digests and checks with
+   cosign that the release workflow on master signed each digest for this
+   commit;
 2. dumps the database to `/srv/tsdhn/backups/tsdhn-prod-pre-<short>.dump` and
    keeps the newest 20 dumps;
 3. copies `images.env` to `images.env.previous`;
@@ -374,43 +371,34 @@ the old code needs the dump, restored with `pg_restore --clean`. To undo a bad
 merge, revert it on master; the revert deploys like any merge. The first deploy
 on a host, with no `images.env` yet, skips steps 2 and 3.
 
+A deploy that rolled back exits 3. `pull-deploy` then writes the commit to
+`/srv/tsdhn/failed` and does not try it again; the next released commit deploys
+as usual. A deploy that failed before the switch, such as a registry outage,
+changed nothing and is retried on the next run.
+
+The signature check means a write to the registry alone cannot deploy an image.
+The image must come from `release.yml` running on master or a version tag for
+the same commit, which GitHub's OIDC identity in the Sigstore certificate
+proves.
+
 Worker hosts are not deployed: each keeps the `API_IMAGE` of its worker env
 ([Add a worker host](#add-a-worker-host)).
 
-#### Prepare the main host for CI deploys
+#### Install the deploy timer
 
-Set up the [host layout](#host-layout) first. Tag the host `tag:tsdhn-main` and
-keep Tailscale SSH on (`tailscale set --ssh`). The tailnet policy needs the tag
-owner, a grant and an SSH rule:
+Set up the [host layout](#host-layout) and start the stack once by hand
+([Start, update and stop](#start-update-and-stop)). Then install the units from
+the clone:
 
-```json
-"tagOwners": { "tag:ci": ["group:admin"] },
-"grants": [
-  { "src": ["tag:ci"], "dst": ["tag:tsdhn-main"], "ip": ["tcp:22"] }
-],
-"ssh": [
-  { "action": "accept", "src": ["tag:ci"], "dst": ["tag:tsdhn-main"], "users": ["tsdhn-deploy"] }
-]
+```sh
+sudo install -m 644 /srv/tsdhn/repo/deploy/systemd/tsdhn-deploy.service \
+  /srv/tsdhn/repo/deploy/systemd/tsdhn-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tsdhn-deploy.timer
 ```
 
-Create the trust credential under **Settings > Trust credentials** in the
-Tailscale admin console: OpenID Connect, issuer GitHub, scope `auth_keys` with
-the tag `tag:ci`, and the subject
-`repo:risinghq@208422269/tsunami@920134484:environment:production`. The
-repository uses GitHub's immutable subject, which adds the owner and repository
-IDs so a renamed or recreated repository cannot reuse the credential. Read the
-IDs with `gh api repos/risinghq/tsunami --jq '"\(.owner.id) \(.id)"'`. A token
-whose subject differs fails at the tailnet step with `failed to exchange JWT`
-(403).
-
-The `production` environment in the repository holds four variables:
-
-| Variable             | Value                                                                     |
-| -------------------- | ------------------------------------------------------------------------- |
-| `TS_OIDC_CLIENT_ID`  | Client ID of the Tailscale trust credential                               |
-| `TS_OIDC_AUDIENCE`   | Audience of the same credential                                           |
-| `DEPLOY_HOST`        | Tailscale address of the main host                                        |
-| `DEPLOY_KNOWN_HOSTS` | Its host key line, from `ssh-keyscan -t ed25519 <address>` on the tailnet |
+Read what each run did with `journalctl -u tsdhn-deploy`. To deploy a commit
+that rolled back once its cause is fixed, delete `/srv/tsdhn/failed`.
 
 ### Health checks
 

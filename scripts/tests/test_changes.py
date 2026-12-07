@@ -137,7 +137,6 @@ def test_pull_request_that_changes_an_image_input_builds_the_images(repo, paths)
     assert run(repo, "release", "pull_request", "refs/pull/1/merge") == {
         "release": "true",
         "images": "true",
-        "deploy": "false",
     }
 
 
@@ -146,7 +145,6 @@ def test_fork_pull_request_that_changes_an_image_input_builds_no_images(repo):
     assert run(repo, "release", "pull_request", "refs/pull/1/merge", fork=True) == {
         "release": "true",
         "images": "false",
-        "deploy": "false",
     }
 
 
@@ -158,7 +156,6 @@ def test_pull_request_that_changes_no_image_input_keeps_only_the_cheap_jobs(
     assert run(repo, "release", "pull_request", "refs/pull/1/merge") == {
         "release": "true",
         "images": "false",
-        "deploy": "false",
     }
 
 
@@ -171,15 +168,14 @@ def test_manual_and_tag_runs_always_build_the_images(repo, event, ref):
     assert run(repo, "release", event, ref, ZEROS) == {
         "release": "true",
         "images": "true",
-        "deploy": "false",
     }
 
 
-SHIP = {"release": "false", "images": "true", "deploy": "true"}
+SHIP = {"release": "false", "images": "true"}
 
 
 @pytest.mark.parametrize("paths", CODE + NO_IMAGE_PATHS[1:])
-def test_master_push_that_changes_code_builds_and_deploys(repo, paths):
+def test_master_push_that_changes_code_builds_the_images(repo, paths):
     commit_files(repo, paths, "code")
     before = git(repo, "rev-parse", "HEAD^")
     assert run(repo, "release", "push", "refs/heads/master", before) == SHIP
@@ -189,11 +185,11 @@ def test_master_push_that_changes_code_builds_and_deploys(repo, paths):
 def test_master_push_that_changes_only_docs_ships_nothing(repo, paths):
     commit_files(repo, paths, "docs")
     before = git(repo, "rev-parse", "HEAD^")
-    expected = {"release": "false", "images": "false", "deploy": "false"}
+    expected = {"release": "false", "images": "false"}
     assert run(repo, "release", "push", "refs/heads/master", before) == expected
 
 
-def test_master_push_without_a_base_builds_and_deploys(repo):
+def test_master_push_without_a_base_builds_the_images(repo):
     commit_files(repo, ["docs/release.md"], "docs")
     assert run(repo, "release", "push", "refs/heads/master", ZEROS) == SHIP
 

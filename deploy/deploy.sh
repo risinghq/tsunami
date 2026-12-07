@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploy one master commit to the production host. docs/deploy.md, "Deploy from
-# CI", describes the layout, the trigger and the rollback.
+# Deploy one master commit to the production host. docs/deploy.md, "Deploys",
+# describes the layout, the trigger and the rollback.
 #
 # Runs as tsdhn-deploy from its own clone, whose HEAD is the deployed commit.
 # The images are the ones the release workflow promoted for this commit as
@@ -17,6 +17,9 @@ DUMPS="$ROOT/backups"
 KEEP_DUMPS=20
 REGISTRY=ghcr.io/risinghq
 IMAGES=(api web backup)
+COSIGN=ghcr.io/sigstore/cosign/cosign:v2.4.3@sha256:c77247c92f4dfea851c70555738226498393e34e2f9ca83cb959e51c230e4ad7
+# The release workflow signs keylessly as itself, on master or a version tag.
+SIGNER='^https://github\.com/risinghq/tsunami/\.github/workflows/release\.yml@refs/(heads/master|tags/v[0-9.]+)$'
 
 die() {
 	echo "deploy: $*" >&2
@@ -38,6 +41,17 @@ pull_pinned() {
 	docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" |
 		grep -m 1 "^$REGISTRY/tsdhn-$name@sha256:" ||
 		die "$ref has no registry digest"
+}
+
+# Refuses an image the release workflow did not sign while building commit SHA,
+# so a registry write alone cannot put an image into production.
+verify_signature() {
+	local image=$1 sha=$2 out
+	out=$(docker run --rm "$COSIGN" verify \
+		--certificate-oidc-issuer https://token.actions.githubusercontent.com \
+		--certificate-identity-regexp "$SIGNER" \
+		--certificate-github-workflow-sha "$sha" "$image" 2>&1) ||
+		die "$image is not signed by the release workflow for $sha: $out"
 }
 
 dump_database() {
@@ -74,7 +88,8 @@ rollback() {
 	else
 		echo "deploy: the first deploy failed; the stack is left as it is" >&2
 	fi
-	exit 1
+	# pull-deploy reads this status as "do not retry this commit".
+	exit 3
 }
 
 main() {
@@ -95,6 +110,7 @@ main() {
 	declare -A pinned
 	for name in "${IMAGES[@]}"; do
 		pinned[$name]=$(pull_pinned "$name" "$short")
+		verify_signature "${pinned[$name]}" "$sha"
 	done
 	# Without images.env nothing has run here yet: no database, nothing to restore.
 	rm -f "$IMAGES_FILE.previous"

@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
-SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 @pytest.fixture
@@ -109,6 +108,8 @@ def test_prod_compose_refuses_an_unknown_overlay(
     assert result.stdout == ""
 
 
+# RELEASED lists the short commits whose images the registry holds; cosign runs
+# as `docker run` and fails when COSIGN_FAILS is set.
 FAKE_DOCKER = """#!/bin/sh
 echo "$*" >> "$DOCKER_LOG"
 for last; do :; done
@@ -116,6 +117,10 @@ case "$1 $2" in
 "image inspect")
     name=${last##*/}
     echo "ghcr.io/risinghq/${name%%:*}@sha256:$(printf '%064d' 7)" ;;
+"manifest inspect")
+    case " $RELEASED " in *" ${last##*:sha-} "*) ;; *) exit 1 ;; esac ;;
+"run --rm")
+    [ -z "$COSIGN_FAILS" ] || { echo "no matching signatures"; exit 1; } ;;
 esac
 """
 FAKE_CURL = '#!/bin/sh\n[ -z "$CURL_FAILS" ]\n'
@@ -135,7 +140,7 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
     origin = tmp_path / "origin"
     (origin / "deploy").mkdir(parents=True)
     git(origin, "init", "-q", "-b", "master")
-    for name in ("deploy.sh", "prod-compose"):
+    for name in ("deploy.sh", "prod-compose", "pull-deploy"):
         (origin / "deploy" / name).write_bytes((DEPLOY / name).read_bytes())
         (origin / "deploy" / name).chmod(0o755)
     (origin / "deploy" / "compose.prod.yml").write_text("services: {}\n")
@@ -210,7 +215,7 @@ def test_deploy_restores_the_previous_release_when_the_site_fails(
 
     result = deploy({**env, "CURL_FAILS": "1"}, root, shas[1])
 
-    assert result.returncode == 1
+    assert result.returncode == 3
     assert f"restoring {shas[0]}" in result.stderr
     assert git(root / "repo", "rev-parse", "HEAD") == shas[0]
     assert (root / "images.env").read_text() == "API_IMAGE=old\n"
@@ -259,25 +264,87 @@ def test_first_deploy_skips_the_dump(
     assert "pg_dump" not in Path(env["DOCKER_LOG"]).read_text()
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        [],
-        ["-c"],
-        ["-c", SHA[:7]],
-        ["-c", SHA.upper()],
-        ["-c", f"{SHA}; id"],
-        ["-c", SHA, "extra"],
-        ["-i"],
-    ],
-)
-def test_deploy_shell_refuses_anything_but_one_full_sha(args: list[str]) -> None:
-    result = subprocess.run(
-        ["sh", DEPLOY / "deploy-shell", *args],
+def test_deploy_refuses_an_image_the_release_workflow_did_not_sign(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+
+    result = deploy({**env, "COSIGN_FAILS": "1"}, root, shas[1])
+
+    assert result.returncode == 1
+    assert "not signed by the release workflow" in result.stderr
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[0]
+    assert (root / "images.env").read_text() == "API_IMAGE=old\n"
+    assert " up -d " not in Path(env["DOCKER_LOG"]).read_text()
+
+
+def pull_deploy(
+    env: dict[str, str], root: Path, *released: str
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [root / "repo" / "deploy" / "pull-deploy"],
+        env={**env, "RELEASED": " ".join(sha[:7] for sha in released)},
         capture_output=True,
         text=True,
         check=False,
     )
 
-    assert result.returncode == 64
-    assert "usage" in result.stderr
+
+def test_pull_deploy_runs_the_newest_released_commit(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+    origin = root.parent / "origin"
+    (origin / "readme.md").write_text("docs only, no images\n")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "docs")
+
+    result = pull_deploy(env, root, shas[1])
+
+    assert result.returncode == 0, result.stderr
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
+
+
+def test_pull_deploy_waits_while_nothing_new_is_released(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+
+    result = pull_deploy(env, root)
+
+    assert result.returncode == 0, result.stderr
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[0]
+    assert "pull --quiet" not in Path(env["DOCKER_LOG"]).read_text()
+
+
+def test_pull_deploy_does_not_retry_a_release_that_rolled_back(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+    env = {**env, "CURL_FAILS": "1"}
+
+    first = pull_deploy(env, root, shas[1])
+    pulls_after_first = Path(env["DOCKER_LOG"]).read_text().count("pull --quiet")
+    second = pull_deploy(env, root, shas[1])
+
+    assert first.returncode == 3
+    assert (root / "failed").read_text() == f"{shas[1]}\n"
+    assert second.returncode == 0, second.stderr
+    assert "rolled back before" in second.stderr
+    log = Path(env["DOCKER_LOG"]).read_text()
+    assert log.count("pull --quiet") == pulls_after_first
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[0]
+
+
+def test_pull_deploy_retries_a_release_that_failed_before_the_switch(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+
+    first = pull_deploy({**env, "COSIGN_FAILS": "1"}, root, shas[1])
+    second = pull_deploy(env, root, shas[1])
+
+    assert first.returncode == 1
+    assert not (root / "failed").exists()
+    assert second.returncode == 0, second.stderr
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
