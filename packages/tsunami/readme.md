@@ -111,6 +111,54 @@ separates, leaving the tsunami's window out of the fit, and subtracts them.
 of each, the lag that best aligns the model with the observation, and the
 correlation and RMS misfit at that lag.
 
+## Strong motion
+
+```python
+from tsunami.observations import fetch
+from tsunami.strongmotion import (
+    EVENTS,
+    STATIONS,
+    events_query,
+    motion,
+    read_events,
+    read_record,
+    read_stations,
+    record_url,
+    rotd50,
+    stations_query,
+)
+
+event = read_events(fetch(EVENTS, Path("sm/2026.json"), query=events_query(2026)))[0]
+stations = read_stations(
+    fetch(STATIONS, Path(f"sm/{event.number}.json"), query=stations_query(event))
+)
+record = read_record(
+    fetch(record_url(event, stations[0]), Path(f"sm/{stations[0].channel}.txt"))
+)
+peaks = {
+    name: motion(series, record.step) for name, series in record.components.items()
+}
+psa = rotd50(record.north, record.east, record.step)  # at spectra.PERIODS
+```
+
+`read_events` and `read_stations` read the answers of
+[ACELDAT](https://www.igp.gob.pe/servicios/aceldat-peru/), IGP's service over
+the national accelerometer network, which lists the M4.5 and larger events it
+has processed. `read_record` reads one station's corrected three-component
+acceleration in m/s².
+
+`motion` high-passes a component at 0.1 Hz with a zero-phase Butterworth filter,
+padded as Boore (2005) prescribes, and integrates it. It returns PGA, PGV, PGD,
+the Arias intensity, the cumulative absolute velocity and the 5–95% significant
+duration. `spectrum` gives the 5%-damped pseudo-spectral acceleration of one
+component and `rotd50` the median over azimuth of the two horizontals (Boore
+2010). The oscillator steps exactly for acceleration that is linear between
+samples, and a period shorter than 20 samples is computed on a band-limited
+resampling. For event 20260847, PGA agrees with Table 1 of IGP's report on 21 of
+24 components. On the other three, IGP's figure comes from a window of the
+trace, and a later peak outside it is larger. The spectra agree with pyrotd
+within 1%.
+
 ## Far-field phase
 
 ```python
