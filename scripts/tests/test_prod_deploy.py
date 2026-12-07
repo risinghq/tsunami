@@ -74,6 +74,27 @@ def test_prod_compose_adds_the_overlays_in_their_order(host: dict[str, str]) -> 
     ]
 
 
+def test_prod_compose_runs_docker_in_the_deploy_directory(
+    host: dict[str, str], tmp_path: Path
+) -> None:
+    docker = Path(host["PATH"].split(":")[0]) / "docker"
+    docker.write_text("#!/bin/sh\npwd\n")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    result = subprocess.run(
+        [DEPLOY / "prod-compose", "ps"],
+        env=host,
+        cwd=elsewhere,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == f"{host['TSDHN_ROOT']}/repo/deploy"
+
+
 @pytest.mark.parametrize("overlay", ["missing", "../prod"])
 def test_prod_compose_refuses_an_unknown_overlay(
     host: dict[str, str], overlay: str

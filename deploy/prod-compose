@@ -21,5 +21,8 @@ for overlay in $overlays; do
 		die "TSDHN_COMPOSE_OVERLAYS names $overlay, which has no deploy/compose.$overlay.yml"
 	files+=(-f "$DEPLOY/compose.$overlay.yml")
 done
+# Compose reads the working directory, and the caller's may be closed to
+# tsdhn-deploy when the alias runs it through sudo.
+cd "$DEPLOY"
 # images.env comes last so its pins win over any left in prod.env.
 exec docker compose --env-file "$ENV_FILE" --env-file "$IMAGES_FILE" "${files[@]}" "$@"
