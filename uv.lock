@@ -1547,6 +1547,7 @@ dependencies = [
     { name = "h5py" },
     { name = "numba" },
     { name = "numpy" },
+    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -1554,6 +1555,7 @@ requires-dist = [
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "numba", specifier = ">=0.68.1" },
     { name = "numpy", specifier = ">=2.5.4" },
+    { name = "scipy", specifier = ">=1.18.1" },
 ]
 
 [[package]]
