@@ -82,6 +82,14 @@ class Lab:
         self.network = f"tsdhn-bk-{self.tag}"
         self.image = f"tsdhn-backup:test-{self.tag}"
         self._containers: list[str] = []
+        self._volumes: list[str] = []
+
+    def volume(self, name: str) -> str:
+        """A named volume that outlives the containers using it."""
+        volume = f"{self.network}-{name}"
+        docker("volume", "create", volume)
+        self._volumes.append(volume)
+        return volume
 
     def setup_network(self) -> None:
         docker("network", "create", self.network)
@@ -96,6 +104,8 @@ class Lab:
     def teardown(self) -> None:
         if self._containers:
             docker("rm", "-f", "-v", *self._containers, check=False)
+        if self._volumes:
+            docker("volume", "rm", "-f", *self._volumes, check=False)
         docker("network", "rm", self.network, check=False)
         docker("rmi", self.image, check=False)
 
@@ -195,6 +205,7 @@ class Lab:
         password: str = BACKUP_PASSWORD,
         entrypoint: str | None = None,
         overrides: dict[str, str] | None = None,
+        docker_flags: tuple[str, ...] = (),
     ) -> subprocess.CompletedProcess[bytes]:
         env = {
             "RESTIC_REPOSITORY": f"s3:http://{offsite.name}:9000/{OFFSITE_BUCKET}",
@@ -214,6 +225,7 @@ class Lab:
         flags = [
             part for key, value in env.items() for part in ("-e", f"{key}={value}")
         ]
+        flags += docker_flags
         if entrypoint is not None:
             flags += ["--entrypoint", entrypoint]
         return docker(
