@@ -169,7 +169,9 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
     return env, root, shas
 
 
-def deploy(env: dict[str, str], root: Path, sha: str) -> subprocess.CompletedProcess[str]:
+def deploy(
+    env: dict[str, str], root: Path, sha: str
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [root / "repo" / "deploy" / "deploy.sh", sha],
         env=env,
