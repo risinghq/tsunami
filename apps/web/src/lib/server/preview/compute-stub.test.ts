@@ -11,12 +11,8 @@ import { previewSchema } from "#lib/schema/compute.js";
 import { simulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
-import {
-  COMPUTE_STUB_PREFIX,
-  createComputeStub,
-  FILES_PREFIX,
-  QUAKE_FILES_PREFIX,
-} from "./compute-stub.js";
+import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
+import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
 import { createPreviewDatabase } from "./database.js";
 
 const TOKEN = "stub-token";

@@ -65,7 +65,7 @@ describe("worker pass-through", () => {
     async (path) => {
       const { run, upstream } = call(GET, path);
 
-      const caught: unknown = await run.then(
+      const caught: unknown = await Promise.resolve(run).then(
         () => null,
         (error: unknown) => error,
       );
