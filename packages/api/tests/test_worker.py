@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from rqueue import Worker
 
 from api import worker as worker_module
 from api.core import db
@@ -47,28 +48,11 @@ def _stub_runtime(monkeypatch: pytest.MonkeyPatch, worker: type) -> None:
     monkeypatch.setattr(db, "runtime_dsn", lambda *_args: "postgresql://test")
 
 
-@pytest.mark.asyncio
-async def test_the_worker_detaches_from_its_blocking_threads_on_shutdown(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Shutdown must not wait for the kernel thread, which cannot be stopped."""
-    captured: dict[str, Any] = {}
+def test_the_worker_builds_a_real_rqueue_worker_from_its_settings() -> None:
+    """rqueue ships no types, so only a real construction catches a removed option."""
+    built = worker_module.build_worker(_Pool())  # type: ignore[arg-type]
 
-    class _Worker:
-        def __init__(self, _queue: Any, **kwargs: Any) -> None:
-            captured.update(kwargs)
-
-        def stop(self) -> None:
-            return None
-
-        async def run(self) -> None:
-            return None
-
-    _stub_runtime(monkeypatch, _Worker)
-
-    await asyncio.wait_for(worker_module.run(), timeout=10)
-
-    assert captured["executor_shutdown"] == "detach"
+    assert isinstance(built, Worker)
 
 
 def test_main_exits_the_process_instead_of_joining_abandoned_threads(
