@@ -20,7 +20,7 @@ from tsdhn.forecast import BATHYMETRY
 from tsdhn.legacy import STAGES
 from tsdhn.runtime import RuntimeContext
 from tsdhn.tides import load_tides
-from tsunami.scenario import NODATA
+from tsunami.gridfile import NODATA
 from tsunami.tide import predict
 
 ORIGIN = datetime(2026, 1, 1, tzinfo=UTC)
