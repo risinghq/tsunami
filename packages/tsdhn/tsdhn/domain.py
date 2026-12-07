@@ -2,10 +2,18 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
 # The legacy pipeline draws PDF maps. The forecast writes grids for a web map.
 type Model = Literal["legacy", "forecast"]
+
+
+class Mechanism(BaseModel):
+    """A fault plane in degrees, in the Aki and Richards convention."""
+
+    strike: float = Field(ge=0, le=360)
+    dip: float = Field(gt=0, le=90)
+    rake: float = Field(ge=-180, le=180)
 
 
 class JobStatus(Enum):
@@ -21,6 +29,9 @@ class EarthquakeInput(BaseModel):
     lat0: float
     lon0: float
     origin: AwareDatetime
+    # A measured plane, such as a moment tensor's. Without one the fault comes
+    # from the mecfoc table and thrusts.
+    mechanism: Mechanism | None = None
 
     @field_validator("lon0")
     @classmethod

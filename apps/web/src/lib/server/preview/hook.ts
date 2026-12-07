@@ -9,13 +9,14 @@ import {
   FILES_PREFIX,
   QUAKE_FILES_PREFIX,
 } from "./compute-stub.js";
+import { FORECAST_FILES_PREFIX } from "./forecast-events.js";
 import { DEMO_USER } from "./canned.js";
 
 /** These pages remain signed out. All other pages sign in the demo user first. The landing page is
  * here because a signed-in user is redirected past it. */
 const SIGNED_OUT_PAGES = new Set(["/", "/login", "/signup"]);
 /** Public pages keep whatever session the visitor has, so a reviewer sees them as a reader does. */
-const PUBLIC_PREFIX = "/quakes";
+const PUBLIC_PREFIXES = ["/quakes", "/forecasts"];
 
 interface Options {
   auth: typeof Auth;
@@ -32,10 +33,11 @@ export function createPreviewHandle({ auth, db, computeApiToken }: Options): Han
     if (pathname.startsWith(COMPUTE_STUB_PREFIX)) return stub.handle(event.request);
     if (pathname.startsWith(FILES_PREFIX)) return stub.file(pathname);
     if (pathname.startsWith(QUAKE_FILES_PREFIX)) return stub.quakeFile(pathname);
+    if (pathname.startsWith(FORECAST_FILES_PREFIX)) return stub.forecastFile(pathname);
 
     if (
       SIGNED_OUT_PAGES.has(pathname) ||
-      pathname.startsWith(PUBLIC_PREFIX) ||
+      PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
       pathname.startsWith("/api/auth")
     ) {
       return resolve(event);

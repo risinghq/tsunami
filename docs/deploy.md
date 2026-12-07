@@ -35,6 +35,7 @@ apply when a variable is unset.
 | `TSDHN_NUMBA_THREADS`                                               | all visible CPUs                                 | Threads for the solver                                              |
 | `TSDHN_QUAKE_POLL_SECONDS`                                          | `300`                                            | Seconds between two [quake](quakes.md) polls of ACELDAT             |
 | `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll  |
+| `TSDHN_FORECAST_COMPUTE_URL`                                        | empty                                            | Compute API the quakes service submits [forecasts](forecasts.md) to |
 | `TSDHN_LOG_LEVEL`                                                   | `INFO`                                           | Log level                                                           |
 | `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API uploads to and signs download URLs for           |
 | `TSDHN_S3_ACCESS_KEY`, `TSDHN_S3_SECRET_KEY`                        | `tsdhn-local`, `tsdhn-local-secret`              | S3 credentials                                                      |
@@ -144,18 +145,19 @@ simulations on more machines.
 
 ### Networks and ports
 
-| Network   | Members                                                         | Reach                                                     |
-| --------- | --------------------------------------------------------------- | --------------------------------------------------------- |
-| `backend` | PostgreSQL, storage, API, worker, quakes, one-shot jobs and web | Internal: no route to the internet                        |
-| `edge`    | web and `cloudflared`                                           | Outbound to Cloudflare                                    |
-| `offsite` | API, worker, quakes, `backup` and `restore`                     | Outbound to object storage, ACELDAT and the backup bucket |
-| `private` | PostgreSQL, with `compose.private.yml` only                     | Carries the port that worker hosts connect through        |
+| Network   | Members                                                         | Reach                                                           |
+| --------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| `backend` | PostgreSQL, storage, API, worker, quakes, one-shot jobs and web | Internal: no route to the internet                              |
+| `edge`    | web and `cloudflared`                                           | Outbound to Cloudflare                                          |
+| `offsite` | API, worker, quakes, `backup` and `restore`                     | Outbound to object storage, ACELDAT, USGS and the backup bucket |
+| `private` | PostgreSQL, with `compose.private.yml` only                     | Carries the port that worker hosts connect through              |
 
 Members of `backend` reach each other and nothing else. Only web also joins
 `edge`, so `cloudflared` reaches web and no other service. The API and the
 worker join `offsite` to reach an external object store, and the quakes service
-joins it to reach IGP's ACELDAT as well. The backup services join `backend` to
-read PostgreSQL and storage and `offsite` to reach the bucket.
+joins it to reach IGP's ACELDAT and the USGS event feed as well. The backup
+services join `backend` to read PostgreSQL and storage and `offsite` to reach
+the bucket.
 
 Only web publishes a port, on `127.0.0.1:${TSDHN_WEB_PORT}` for checks from the
 host. Storage and the API publish nothing, and the RustFS console is off.

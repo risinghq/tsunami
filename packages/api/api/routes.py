@@ -17,10 +17,12 @@ from api.core.db import notify_channel
 from api.core.errors import OutputsExpiredError, TransientInfraError
 from api.core.queue import get_queue
 from api.core.settings import SSE_MAX_DURATION
-from api.core.storage import output_store, quake_key
+from api.core.storage import forecast_key, output_store, quake_key
 from api.core.tasks import enqueue_simulation
 from api.schemas import (
     CalculationPreview,
+    ForecastList,
+    ForecastSummary,
     HealthStatus,
     JobCreated,
     JobRequest,
@@ -196,13 +198,24 @@ async def get_output(simulation_id: str, name: str) -> RedirectResponse:
     return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
 
-async def _quakes() -> list[QuakeSummary]:
+async def _index(load: Any) -> list[dict[str, Any]]:
     try:
-        index = await anyio.to_thread.run_sync(output_store.quakes)
+        return await anyio.to_thread.run_sync(load)
     except TransientInfraError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)
         ) from e
+
+
+async def _download(key: str, filename: str) -> RedirectResponse:
+    url = await anyio.to_thread.run_sync(
+        partial(output_store.presigned_url, key, filename=filename)
+    )
+    return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+
+
+async def _quakes() -> list[QuakeSummary]:
+    index = await _index(output_store.quakes)
     return [QuakeSummary.model_validate(quake) for quake in index]
 
 
@@ -238,14 +251,45 @@ async def get_quake_file(number: int, name: str) -> RedirectResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No file '{name}' in the map of event {number}",
         )
-    url = await anyio.to_thread.run_sync(
-        partial(
-            output_store.presigned_url,
-            quake_key(number, name),
-            filename=f"{number}-{name}",
+    return await _download(quake_key(number, name), f"{number}-{name}")
+
+
+async def _forecast(event: str) -> ForecastSummary:
+    index = await _index(output_store.forecasts)
+    forecast = next((f for f in index if f["event"] == event), None)
+    if forecast is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No forecast of event {event}",
         )
-    )
-    return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+    return ForecastSummary.model_validate(forecast)
+
+
+@router.get("/forecasts", response_model=ForecastList, tags=["forecasts"])
+async def list_forecasts() -> ForecastList:
+    index = await _index(output_store.forecasts)
+    return ForecastList(forecasts=[ForecastSummary.model_validate(f) for f in index])
+
+
+@router.get("/forecasts/{event}", response_model=ForecastSummary, tags=["forecasts"])
+async def get_forecast(event: str) -> ForecastSummary:
+    return await _forecast(event)
+
+
+@router.get(
+    "/forecasts/{event}/files/{name}",
+    status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    response_class=RedirectResponse,
+    tags=["forecasts"],
+)
+async def get_forecast_file(event: str, name: str) -> RedirectResponse:
+    forecast = await _forecast(event)
+    if name not in forecast.files:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No file '{name}' in the forecast of event {event}",
+        )
+    return await _download(forecast_key(event, name), f"{event}-{name}")
 
 
 @router.get("/jobs/{simulation_id}/events")

@@ -492,6 +492,86 @@ def test_quakes_are_unavailable_while_storage_is_down(
     assert response.status_code == 503
 
 
+FORECAST = {
+    "event": "us6000uee5",
+    "origin": "2026-12-05T08:12:44Z",
+    "lon": 177.1494,
+    "lat": 51.7693,
+    "depth": 10.0,
+    "magnitude": 7.4,
+    "magnitude_type": "mww",
+    "place": "295 km ESE of Attu Station, Alaska",
+    "fault": "usgs",
+    "mechanism": {"strike": 233.13, "dip": 67.93, "rake": -17.12},
+    "simulation_id": SIMULATION_ID,
+    "status": "completed",
+    "files": ["max_height_grid", "tides"],
+    "updated_at": "2026-12-05T09:00:00Z",
+}
+
+
+def test_forecasts_require_a_token(client: TestClient) -> None:
+    assert client.get("/api/v1/forecasts").status_code == 401
+
+
+def test_forecasts_list_the_index(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(output_store, "forecasts", lambda: [FORECAST])
+
+    listed = client.get("/api/v1/forecasts", headers=_auth())
+    one = client.get("/api/v1/forecasts/us6000uee5", headers=_auth())
+    missing = client.get("/api/v1/forecasts/us0", headers=_auth())
+
+    assert listed.json()["forecasts"][0]["event"] == "us6000uee5"
+    assert one.json()["mechanism"]["dip"] == 67.93
+    assert missing.status_code == 404
+
+
+def test_forecast_file_redirects_only_for_a_listed_file(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(output_store, "forecasts", lambda: [FORECAST])
+    monkeypatch.setattr(
+        output_store,
+        "presigned_url",
+        lambda key, *, filename: f"https://storage.example/{key}?name={filename}",
+    )
+
+    found = client.get(
+        "/api/v1/forecasts/us6000uee5/files/tides",
+        headers=_auth(),
+        follow_redirects=False,
+    )
+    unlisted = client.get(
+        "/api/v1/forecasts/us6000uee5/files/station_records",
+        headers=_auth(),
+        follow_redirects=False,
+    )
+
+    assert found.status_code == 307
+    assert found.headers["location"] == (
+        "https://storage.example/forecasts/us6000uee5/tides?name=us6000uee5-tides"
+    )
+    assert unlisted.status_code == 404
+
+
+def test_a_legacy_job_takes_no_mechanism(client: TestClient) -> None:
+    mechanism = {"strike": 10.0, "dip": 20.0, "rake": 90.0}
+
+    response = client.post(
+        "/api/v1/jobs",
+        headers=_auth(),
+        json={
+            "simulation_id": SIMULATION_ID,
+            "input": SAMPLE | {"mechanism": mechanism},
+            "model": "legacy",
+        },
+    )
+
+    assert response.status_code == 422
+
+
 def test_job_events_maps_an_invalid_job_id_to_not_found(client: TestClient) -> None:
     response = client.get(
         "/api/v1/jobs/not-a-uuid/events",

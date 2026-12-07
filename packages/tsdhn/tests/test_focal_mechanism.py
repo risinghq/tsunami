@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from tsdhn.calculator import TsunamiCalculator, nearest_focal_mechanism
-from tsdhn.domain import EarthquakeInput
+from tsdhn.domain import EarthquakeInput, Mechanism
 from tsdhn.fault_plane import Hypocentre, fault_plane
 from tsdhn.utils.geo import to_0_360
 
@@ -97,3 +97,18 @@ def test_preview_and_simulation_pick_the_mechanism_across_greenwich(
 
     assert (preview.azimuth, preview.dip) == (100.0, 20.0)
     assert (plane.strike, plane.dip) == (100.0, 20.0)
+
+
+def test_a_given_mechanism_replaces_the_table_plane() -> None:
+    data = EarthquakeInput(
+        Mw=8.5,
+        h=20.0,
+        lat0=56.0,
+        lon0=-156.0,
+        origin=NOW,
+        mechanism=Mechanism(strike=233.0, dip=68.0, rake=-17.0),
+    )
+
+    preview = TsunamiCalculator(MODEL_DIR).calculate_earthquake_parameters(data)
+
+    assert (preview.azimuth, preview.dip) == (233.0, 68.0)

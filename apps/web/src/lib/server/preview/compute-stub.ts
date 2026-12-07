@@ -11,6 +11,7 @@ import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
 import { calculationFor, filesFor, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
 import { jobInput } from "./job-input.js";
+import { createForecastPreview } from "./forecast-events.js";
 import { type PreviewQuake, previewQuakes } from "./quake-files.js";
 
 export const COMPUTE_STUB_PREFIX = "/_preview/compute";
@@ -257,6 +258,7 @@ function quakeFile(quakes: PreviewQuake[], pathname: string): Response {
 export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
   let quakes: PreviewQuake[] | undefined;
   const quakesNow = () => (quakes ??= previewQuakes());
+  const forecasts = createForecastPreview();
 
   function handle(request: Request): Promise<Response> {
     if (request.headers.get("authorization") !== `Bearer ${token}`) {
@@ -278,6 +280,8 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
       const name = quake[2] === undefined ? undefined : decodeURIComponent(quake[2]);
       return Promise.resolve(quakeRoute(quakesNow(), quake[1], name));
     }
+    const forecast = request.method === "GET" ? forecasts.api(path) : undefined;
+    if (forecast !== undefined) return Promise.resolve(forecast);
     return Promise.resolve(json({ detail: "Not found" }, 404));
   }
 
@@ -285,5 +289,6 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     handle,
     file: (pathname: string) => file(db, pathname),
     quakeFile: (pathname: string) => quakeFile(quakesNow(), pathname),
+    forecastFile: forecasts.file,
   };
 }

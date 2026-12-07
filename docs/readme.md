@@ -26,6 +26,8 @@
     9.0, against Davila et al. (2025).
 15. [Quakes](quakes.md): the service that maps the shaking of each earthquake
     IGP's accelerometers record, and the routes that serve the maps.
+16. [Forecasts](forecasts.md): the tsunami forecast that runs on its own for
+    each large offshore earthquake USGS lists.
 
 The root [README](../readme.md) covers installation and a first run.
 [Contributing](../.github/contributing.md) covers the contributor workflow.

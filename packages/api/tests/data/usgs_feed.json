@@ -1,0 +1,123 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "generated": 1796659793000,
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=7&starttime=2025-06-01&orderby=time&limit=3",
+    "title": "USGS Earthquakes",
+    "status": 200,
+    "api": "2.8.4",
+    "limit": 3,
+    "offset": 1
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 7.4,
+        "place": "295 km ESE of Attu Station, Alaska",
+        "time": 1796008061480,
+        "updated": 1796613472445,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000uee5",
+        "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000uee5&format=geojson",
+        "felt": 24,
+        "cdi": 3.8,
+        "mmi": 7.875,
+        "alert": "green",
+        "status": "reviewed",
+        "tsunami": 1,
+        "sig": 852,
+        "net": "us",
+        "code": "6000uee5",
+        "ids": ",attpaoox,us6000uee5,aka2026xrhoeg,",
+        "sources": ",at,us,ak,",
+        "types": ",dyfi,event-sequence,finite-fault,general-text,ground-failure,impact-link,losspager,moment-tensor,oaf,origin,phase-data,shakemap,",
+        "nst": 82,
+        "dmin": 0.901,
+        "rms": 1.42,
+        "gap": 37,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 7.4 - 295 km ESE of Attu Station, Alaska"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [177.1494, 51.7693, 10]
+      },
+      "id": "us6000uee5"
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 7,
+        "place": "192 km ENE of Nagqu, China",
+        "time": 1792679620279,
+        "updated": 1795881799876,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u43g",
+        "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000u43g&format=geojson",
+        "felt": 9,
+        "cdi": 7.4,
+        "mmi": 8.75,
+        "alert": "orange",
+        "status": "reviewed",
+        "tsunami": 0,
+        "sig": 1007,
+        "net": "us",
+        "code": "6000u43g",
+        "ids": ",us6000u43g,usauto6000u43g,attnbcg6,",
+        "sources": ",us,usauto,at,",
+        "types": ",dyfi,finite-fault,general-text,ground-failure,impact-text,internal-moment-tensor,internal-origin,losspager,moment-tensor,origin,phase-data,shakemap,",
+        "nst": 134,
+        "dmin": 8.941,
+        "rms": 0.9,
+        "gap": 22,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 7.0 - 192 km ENE of Nagqu, China"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [93.8178, 32.3547, 18]
+      },
+      "id": "us6000u43g"
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 7.7,
+        "place": "10 km WSW of Pitaloza Arriba, Panama",
+        "time": 1791568565537,
+        "updated": 1796647126200,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u18k",
+        "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000u18k&format=geojson",
+        "felt": 2027,
+        "cdi": 7.9,
+        "mmi": 8.09,
+        "alert": "orange",
+        "status": "reviewed",
+        "tsunami": 0,
+        "sig": 1790,
+        "net": "us",
+        "code": "6000u18k",
+        "ids": ",pt26282000,us6000u18k,usauto6000u18k,",
+        "sources": ",pt,us,usauto,",
+        "types": ",dyfi,event-sequence,finite-fault,general-text,ground-failure,impact-text,internal-moment-tensor,losspager,moment-tensor,oaf,origin,phase-data,shakemap,",
+        "nst": 107,
+        "dmin": 1.797,
+        "rms": 0.62,
+        "gap": 62,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 7.7 - 10 km WSW of Pitaloza Arriba, Panama"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-80.7566, 7.6069, 10]
+      },
+      "id": "us6000u18k"
+    }
+  ],
+  "bbox": [-80.7566, 7.6069, 10, 177.1494, 51.7693, 18]
+}

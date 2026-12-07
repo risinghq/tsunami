@@ -41,6 +41,15 @@ describe("preview handle", () => {
     expect(signInEmail).not.toHaveBeenCalled();
   });
 
+  it("serves the forecast pages signed out, as a reader sees them", async () => {
+    const { auth, getSession, signInEmail } = fakeAuth(null);
+    const { resolve } = await visit("/forecasts/pv0000pr01", auth);
+
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(getSession).not.toHaveBeenCalled();
+    expect(signInEmail).not.toHaveBeenCalled();
+  });
+
   it("serves the landing page signed out, as a visitor sees it", async () => {
     const { auth, signInEmail } = fakeAuth(null);
     const { resolve } = await visit("/", auth);

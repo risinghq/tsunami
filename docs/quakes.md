@@ -4,7 +4,8 @@ The `quakes` service maps the shaking of every earthquake that IGP's
 accelerometer network records. Researchers and DHN operators read the maps in
 the web app under `/quakes`. The science is in the
 [strong-motion section](../packages/tsunami/readme.md#shaking-maps) of the
-`tsunami` package.
+`tsunami` package. The same service runs the tsunami forecast of large offshore
+earthquakes; see [Forecasts](forecasts.md).
 
 ## The poll
 

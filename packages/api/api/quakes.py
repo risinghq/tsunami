@@ -7,6 +7,10 @@ lists a different number of stations for it. Each map goes to object storage
 under `quakes/{number}/`, and `quakes/index.json` lists every map; the compute
 API serves both. Nothing here touches the database.
 
+When `TSDHN_FORECAST_COMPUTE_URL` is set, each poll also runs
+`api.forecasts.poll`, which queues the tsunami forecast of large offshore
+earthquakes.
+
 Run one instance per deployment, on the main host.
 """
 
@@ -22,10 +26,18 @@ from types import FrameType
 import numpy as np
 import urllib3
 
+from api import forecasts
 from api.core.errors import TransientInfraError
-from api.core.settings import LOG_LEVEL, QUAKE_HEARTBEAT_FILE, QUAKE_POLL_SECONDS
+from api.core.settings import (
+    FORECAST_COMPUTE_TOKEN,
+    FORECAST_COMPUTE_URL,
+    LOG_LEVEL,
+    QUAKE_HEARTBEAT_FILE,
+    QUAKE_POLL_SECONDS,
+)
 from api.core.storage import OutputStore, output_store
 from api.schemas import QuakeSummary
+from api.usgs import Usgs
 from tsunami.strongmotion import (
     EVENTS,
     LARGER,
@@ -52,7 +64,7 @@ logger = logging.getLogger(__name__)
 PERIODS = (0.0, 0.3, 1.0, 3.0)
 REVISIT = timedelta(days=3)
 
-_IGP_FAILURES = (urllib3.exceptions.HTTPError, OSError)
+_UNANSWERED = (urllib3.exceptions.HTTPError, OSError)
 
 
 class Aceldat:
@@ -248,7 +260,17 @@ def main() -> None:  # pragma: no cover
         retries=urllib3.Retry(total=3, backoff_factor=2.0),
         headers={"User-Agent": "tsunami-quakes"},
     )
-    logger.info("mapping ACELDAT events every %d s", QUAKE_POLL_SECONDS)
+    usgs = Usgs(http)
+    compute = (
+        forecasts.Compute(http, FORECAST_COMPUTE_URL, FORECAST_COMPUTE_TOKEN)
+        if FORECAST_COMPUTE_URL
+        else None
+    )
+    logger.info(
+        "mapping ACELDAT events every %d s, %s",
+        QUAKE_POLL_SECONDS,
+        "forecasting large offshore ones" if compute else "forecasting none",
+    )
     while not stop.is_set():
         with tempfile.TemporaryDirectory(prefix="aceldat-") as name:
             try:
@@ -258,8 +280,17 @@ def main() -> None:  # pragma: no cover
                     datetime.now(UTC),
                     checkpoint,
                 )
-            except _IGP_FAILURES as error:
+            except _UNANSWERED as error:
                 logger.warning("ACELDAT did not answer: %s", error)
+            except TransientInfraError as error:
+                logger.warning("%s", error)
+        if compute is not None and not stop.is_set():
+            try:
+                forecasts.poll(
+                    usgs, compute, output_store, datetime.now(UTC), checkpoint
+                )
+            except _UNANSWERED as error:
+                logger.warning("USGS or the compute API did not answer: %s", error)
             except TransientInfraError as error:
                 logger.warning("%s", error)
         _beat()

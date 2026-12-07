@@ -1,16 +1,20 @@
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from tsdhn.domain import (
     CalculationResponse,
     EarthquakeInput,
+    Mechanism,
     Model,
     TsunamiTravelResponse,
 )
 
 __all__ = [
     "CalculationPreview",
+    "ForecastList",
+    "ForecastSummary",
     "HealthStatus",
     "JobCreated",
     "JobRequest",
@@ -34,6 +38,13 @@ class JobRequest(BaseModel):
     simulation_id: UUID
     input: EarthquakeInput
     model: Model
+
+    @model_validator(mode="after")
+    def legacy_takes_no_mechanism(self) -> Self:
+        # The legacy stages place their fault from the mecfoc table.
+        if self.model == "legacy" and self.input.mechanism is not None:
+            raise ValueError("the legacy model takes no mechanism")
+        return self
 
 
 class JobCreated(BaseModel):
@@ -115,3 +126,41 @@ class QuakeList(BaseModel):
     """Every mapped earthquake, newest first."""
 
     quakes: list[QuakeSummary]
+
+
+Fault = Literal["usgs", "table"]
+
+
+class ForecastSummary(BaseModel):
+    """The tsunami forecast run on its own for a large offshore earthquake.
+
+    `event` is the USGS event id. Depth is in kilometres. `fault` says where
+    the fault plane came from: `usgs` for the moment tensor in `mechanism`,
+    `table` for the mecfoc table's, used until USGS publishes one.
+    `simulation_id` names the compute job. `files` names the forecast's
+    outputs once the job completes; `error` says why a job failed.
+    """
+
+    event: str
+    origin: str
+    lon: float
+    lat: float
+    depth: float
+    magnitude: float
+    magnitude_type: str
+    place: str
+    fault: Fault
+    mechanism: Mechanism | None = None
+    simulation_id: str
+    status: str
+    calculation: CalculationResponse | None = None
+    travel_times: TsunamiTravelResponse | None = None
+    files: list[str] = []
+    error: str | None = None
+    updated_at: str
+
+
+class ForecastList(BaseModel):
+    """Every forecast, newest earthquake first."""
+
+    forecasts: list[ForecastSummary]

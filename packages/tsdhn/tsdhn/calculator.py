@@ -169,9 +169,12 @@ class TsunamiCalculator:
     ) -> CalculationResponse:
         L, W = rupture_dimensions(data.Mw)  # km
         M0, D = average_slip(data.Mw, L, W)  # N*m, m
-        azimuth, dip = nearest_focal_mechanism(
-            self.mechanism_data, data.lon0, data.lat0
-        )
+        if data.mechanism is not None:
+            azimuth, dip = data.mechanism.strike, data.mechanism.dip
+        else:
+            azimuth, dip = nearest_focal_mechanism(
+                self.mechanism_data, data.lon0, data.lat0
+            )
         rect_params, rect_corners = calculate_rectangle_parameters(
             L, W, data.lon0, data.lat0, azimuth, dip
         )

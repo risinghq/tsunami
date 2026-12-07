@@ -1,0 +1,53 @@
+"""An object store held in memory, for tests of what the API stores."""
+
+import json
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+import urllib3
+from minio.commonconfig import CopySource
+from minio.error import S3Error
+
+
+class Bucket:
+    """An object store held in memory."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+
+    def bucket_exists(self, bucket_name: str) -> bool:
+        return True
+
+    def fput_object(
+        self, *, bucket_name: str, object_name: str, file_path: str, **_: Any
+    ) -> None:
+        self.objects[object_name] = Path(file_path).read_bytes()
+
+    def put_object(
+        self, *, bucket_name: str, object_name: str, data: BytesIO, **_: Any
+    ) -> None:
+        self.objects[object_name] = data.read()
+
+    def get_object(self, bucket_name: str, object_name: str) -> urllib3.HTTPResponse:
+        if object_name not in self.objects:
+            raise S3Error(
+                urllib3.HTTPResponse(status=404),
+                "NoSuchKey",
+                "The specified key does not exist.",
+                object_name,
+                "request",
+                "host",
+            )
+        return urllib3.HTTPResponse(
+            body=BytesIO(self.objects[object_name]), preload_content=False
+        )
+
+    def copy_object(
+        self, bucket_name: str, object_name: str, source: CopySource
+    ) -> None:
+        self.objects[object_name] = self.objects[source.object_name]
+
+    def index(self, key: str) -> list[dict[str, Any]]:
+        listed: list[dict[str, Any]] = json.loads(self.objects[key])
+        return listed

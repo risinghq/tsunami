@@ -180,6 +180,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Forecasts */
+        get: operations["list_forecasts_api_v1_forecasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Forecast */
+        get: operations["get_forecast_api_v1_forecasts__event__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/{event}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Forecast File */
+        get: operations["get_forecast_file_api_v1_forecasts__event__files__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{simulation_id}/events": {
         parameters: {
             query?: never;
@@ -256,6 +307,64 @@ export interface components {
              * Format: date-time
              */
             origin: string;
+            mechanism?: components["schemas"]["Mechanism"] | null;
+        };
+        /**
+         * ForecastList
+         * @description Every forecast, newest earthquake first.
+         */
+        ForecastList: {
+            /** Forecasts */
+            forecasts: components["schemas"]["ForecastSummary"][];
+        };
+        /**
+         * ForecastSummary
+         * @description The tsunami forecast run on its own for a large offshore earthquake.
+         *
+         *     `event` is the USGS event id. Depth is in kilometres. `fault` says where
+         *     the fault plane came from: `usgs` for the moment tensor in `mechanism`,
+         *     `table` for the mecfoc table's, used until USGS publishes one.
+         *     `simulation_id` names the compute job. `files` names the forecast's
+         *     outputs once the job completes; `error` says why a job failed.
+         */
+        ForecastSummary: {
+            /** Event */
+            event: string;
+            /** Origin */
+            origin: string;
+            /** Lon */
+            lon: number;
+            /** Lat */
+            lat: number;
+            /** Depth */
+            depth: number;
+            /** Magnitude */
+            magnitude: number;
+            /** Magnitude Type */
+            magnitude_type: string;
+            /** Place */
+            place: string;
+            /**
+             * Fault
+             * @enum {string}
+             */
+            fault: "usgs" | "table";
+            mechanism?: components["schemas"]["Mechanism"] | null;
+            /** Simulation Id */
+            simulation_id: string;
+            /** Status */
+            status: string;
+            calculation?: components["schemas"]["CalculationResponse"] | null;
+            travel_times?: components["schemas"]["TsunamiTravelResponse"] | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Error */
+            error?: string | null;
+            /** Updated At */
+            updated_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -323,6 +432,18 @@ export interface components {
             outputs: string[];
             /** Outputs Expired At */
             outputs_expired_at?: string | null;
+        };
+        /**
+         * Mechanism
+         * @description A fault plane in degrees, in the Aki and Richards convention.
+         */
+        Mechanism: {
+            /** Strike */
+            strike: number;
+            /** Dip */
+            dip: number;
+            /** Rake */
+            rake: number;
         };
         /** @enum {string} */
         Model: "legacy" | "forecast";
@@ -744,6 +865,102 @@ export interface operations {
             };
             path: {
                 number: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_forecasts_api_v1_forecasts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forecast_api_v1_forecasts__event__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                event: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forecast_file_api_v1_forecasts__event__files__name__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                event: string;
                 name: string;
             };
             cookie?: never;
