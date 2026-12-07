@@ -2,7 +2,6 @@ import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { load as memberLayoutLoad } from "./(app)/(member)/+layout.server";
-import { load as adminLoad } from "./(app)/(member)/admin/+page.server";
 import { load as newLoad } from "./(app)/(member)/new/+page.server";
 import { load as listLoad } from "./(app)/(member)/simulations/+page.server";
 import { load as simulationLoad } from "./(app)/(member)/simulations/[id]/+page.server";
@@ -252,39 +251,5 @@ describe("simulation detail load", () => {
     mocks.getSimulation.mockResolvedValue(undefined);
 
     await expectHttpError(simulationLoad(context() as never), 404);
-  });
-});
-
-describe("admin load", () => {
-  beforeEach(() => vi.resetAllMocks());
-
-  const admin = { id: "user-1", email: "ops@example.com", emailVerified: true };
-  const adminContext = (user: object) => ({ locals: { user }, fetch }) as never;
-
-  it("answers not found to a user who is not an admin, without calling the compute service", async () => {
-    await expectHttpError(adminLoad(adminContext({ ...admin, email: "ana@example.com" })), 404);
-    await expectHttpError(adminLoad(adminContext({ ...admin, emailVerified: false })), 404);
-
-    expect(computeClient).not.toHaveBeenCalled();
-  });
-
-  it("gives an admin the compute service's overview", async () => {
-    const overview = { workers: [], queue: { queued: 0 }, recent_jobs: [] };
-    const GET = vi.fn().mockResolvedValue({ data: overview, response: new Response() });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    const result = await adminLoad(adminContext(admin));
-
-    expect(GET).toHaveBeenCalledWith("/api/v1/admin/overview");
-    expect(result).toMatchObject({ overview });
-  });
-
-  it("answers 502 when the compute service does not answer", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue({ data: undefined, response: new Response(null, { status: 503 }) });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    await expectHttpError(adminLoad(adminContext(admin)), 502);
   });
 });

@@ -1,7 +1,7 @@
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, StringConstraints, model_validator
 
 from tsdhn.domain import (
     CalculationResponse,
@@ -18,17 +18,25 @@ __all__ = [
     "AdminWorker",
     "AdminWorkerJob",
     "CalculationPreview",
+    "EnrollmentIssued",
+    "EnrollmentRequest",
     "ForecastList",
     "ForecastSummary",
     "HealthStatus",
     "JobCreated",
     "JobRequest",
     "JobStatusResponse",
+    "OpenEnrollment",
     "OutputList",
     "QuakeList",
     "QuakeSummary",
+    "RemoteWorker",
+    "RemoteWorkerList",
     "StoredOutput",
     "VersionInfo",
+    "WorkerCredential",
+    "WorkerEnrollRequest",
+    "WorkerIdentity",
 ]
 
 
@@ -221,3 +229,64 @@ class AdminOverview(BaseModel):
     workers: list[AdminWorker]
     queue: AdminQueue
     recent_jobs: list[AdminJob]
+
+
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+
+
+class EnrollmentRequest(BaseModel):
+    institution: Label
+
+
+class EnrollmentIssued(BaseModel):
+    """A one-time code. The API keeps only its digest, so it is shown once."""
+
+    code: str
+    institution: str
+    expires_at: str
+
+
+class OpenEnrollment(BaseModel):
+    """A code that is not used yet and has not expired."""
+
+    id: str
+    institution: str
+    created_at: str
+    expires_at: str
+
+
+class RemoteWorker(BaseModel):
+    """A worker that joined with an enrollment code. `revoked_at` ends its token."""
+
+    worker_id: str
+    name: str
+    institution: str
+    created_at: str
+    revoked_at: str | None = None
+    last_seen_at: str | None = None
+    last_host: str | None = None
+    last_image_digest: str | None = None
+
+
+class RemoteWorkerList(BaseModel):
+    workers: list[RemoteWorker]
+    open_enrollments: list[OpenEnrollment]
+
+
+class WorkerEnrollRequest(BaseModel):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+    name: Label
+
+
+class WorkerIdentity(BaseModel):
+    worker_id: str
+    name: str
+    institution: str
+
+
+class WorkerCredential(WorkerIdentity):
+    """The worker's token. The API keeps only its digest, so it is shown once."""
+
+    token: str

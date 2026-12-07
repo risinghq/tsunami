@@ -805,6 +805,261 @@
           }
         }
       }
+    },
+    "/api/v1/admin/enrollments": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create Enrollment",
+        "description": "Issue a one-time code that lets one worker of `institution` join.",
+        "operationId": "create_enrollment_api_v1_admin_enrollments_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentIssued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/remote-workers": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Remote Workers",
+        "description": "Every enrolled worker, and the codes still waiting to be used.",
+        "operationId": "list_remote_workers_api_v1_admin_remote_workers_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteWorkerList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/remote-workers/{worker_id}/revoke": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Revoke Remote Worker",
+        "description": "End a worker's token. Its next call is refused.",
+        "operationId": "revoke_remote_worker_api_v1_admin_remote_workers__worker_id__revoke_post",
+        "parameters": [
+          {
+            "name": "worker_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Worker Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/enroll": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Enroll",
+        "description": "Trade a one-time enrollment code for this worker's own token.",
+        "operationId": "enroll_api_v1_worker_enroll_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerEnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerCredential"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/me": {
+      "get": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Me",
+        "description": "Who the token belongs to. A worker calls this to check its token.",
+        "operationId": "me_api_v1_worker_me_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerIdentity"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1160,6 +1415,45 @@
           "origin"
         ],
         "title": "EarthquakeInput"
+      },
+      "EnrollmentIssued": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "institution",
+          "expires_at"
+        ],
+        "title": "EnrollmentIssued",
+        "description": "A one-time code. The API keeps only its digest, so it is shown once."
+      },
+      "EnrollmentRequest": {
+        "properties": {
+          "institution": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Institution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "institution"
+        ],
+        "title": "EnrollmentRequest"
       },
       "ForecastList": {
         "properties": {
@@ -1575,6 +1869,35 @@
           "forecast"
         ]
       },
+      "OpenEnrollment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "institution",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "OpenEnrollment",
+        "description": "A code that is not used yet and has not expired."
+      },
       "OutputList": {
         "properties": {
           "simulation_id": {
@@ -1719,6 +2042,103 @@
         "title": "QuakeSummary",
         "description": "An earthquake IGP's accelerometers recorded, and its shaking map.\n\n`number` is IGP's event number. Depth is in metres and PGA in m/s\u00b2.\n`stations` counts the stations IGP lists for the event and `records` the\nrecords the map is conditioned on. `files` names the map's files; it is\nempty when the map failed, and `error` says why."
       },
+      "RemoteWorker": {
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "title": "Worker Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Host"
+          },
+          "last_image_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Image Digest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worker_id",
+          "name",
+          "institution",
+          "created_at"
+        ],
+        "title": "RemoteWorker",
+        "description": "A worker that joined with an enrollment code. `revoked_at` ends its token."
+      },
+      "RemoteWorkerList": {
+        "properties": {
+          "workers": {
+            "items": {
+              "$ref": "#/components/schemas/RemoteWorker"
+            },
+            "type": "array",
+            "title": "Workers"
+          },
+          "open_enrollments": {
+            "items": {
+              "$ref": "#/components/schemas/OpenEnrollment"
+            },
+            "type": "array",
+            "title": "Open Enrollments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workers",
+          "open_enrollments"
+        ],
+        "title": "RemoteWorkerList"
+      },
       "StoredOutput": {
         "properties": {
           "name": {
@@ -1825,6 +2245,79 @@
           "version"
         ],
         "title": "VersionInfo"
+      },
+      "WorkerCredential": {
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "title": "Worker Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worker_id",
+          "name",
+          "institution",
+          "token"
+        ],
+        "title": "WorkerCredential",
+        "description": "The worker's token. The API keeps only its digest, so it is shown once."
+      },
+      "WorkerEnrollRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "WorkerEnrollRequest"
+      },
+      "WorkerIdentity": {
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "title": "Worker Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worker_id",
+          "name",
+          "institution"
+        ],
+        "title": "WorkerIdentity"
       }
     }
   }

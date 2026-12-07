@@ -1,15 +1,19 @@
 <script lang="ts">
+  import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
 
   import PageHeader from "#lib/components/PageHeader.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
+  import Alert from "#lib/components/ui/Alert.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
+  import Field from "#lib/components/ui/Field.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatSeconds, modelLabel, runTime, shortId } from "#lib/admin-overview.js";
   import { formatWhen } from "#lib/format.js";
   import { stepLabel } from "#lib/simulation-status.js";
 
-  let { data } = $props();
+  let { data, form } = $props();
 
   const overview = $derived(data.overview);
   const queue = $derived(overview.queue);
@@ -24,6 +28,11 @@
   });
 
   const when = (iso: string) => formatWhen(new Date(iso), now);
+  const remote = $derived(data.remote);
+
+  function confirmRevoke(event: SubmitEvent, name: string) {
+    if (!confirm(`¿Revocar a ${name}? Su próxima llamada será rechazada.`)) event.preventDefault();
+  }
 </script>
 
 <svelte:head><title>Administración · TSDHN</title></svelte:head>
@@ -34,7 +43,7 @@
 </PageHeader>
 
 <div class="page-content">
-  <SectionLabel index={1} total={3} title="Cola" id="queue-title" />
+  <SectionLabel index={1} total={4} title="Cola" id="queue-title" />
   <section aria-labelledby="queue-title" class="gutter block">
     <dl class="stats">
       <div class="stat">
@@ -59,7 +68,7 @@
     </dl>
   </section>
 
-  <SectionLabel index={2} total={3} title="Trabajadores" id="workers-title" />
+  <SectionLabel index={2} total={4} title="Trabajadores" id="workers-title" />
   <section aria-labelledby="workers-title">
     {#if overview.workers.length === 0}
       <p class="t-body-md muted gutter block">
@@ -92,7 +101,7 @@
     {/if}
   </section>
 
-  <SectionLabel index={3} total={3} title="Trabajos recientes" id="jobs-title" />
+  <SectionLabel index={3} total={4} title="Trabajos recientes" id="jobs-title" />
   <section aria-labelledby="jobs-title">
     {#if overview.recent_jobs.length === 0}
       <p class="t-body-md muted gutter block">Aún no hay trabajos.</p>
@@ -123,6 +132,87 @@
                   {when(job.created_at)}
                 </time>{ran === null ? "" : ` · ${ran}`}
               </p>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <SectionLabel index={4} total={4} title="Trabajadores remotos" id="remote-title" />
+  <section aria-labelledby="remote-title">
+    <form method="POST" action="?/enroll" use:enhance class="gutter block enroll">
+      <Field
+        label="Institución"
+        hint="Un código sirve para un trabajador y vence en 7 días."
+        error={form?.enrollError}
+      >
+        {#snippet children(props)}
+          <input
+            {...props}
+            name="institution"
+            maxlength="80"
+            autocomplete="organization"
+            value={form?.institution ?? ""}
+            class="control"
+          />
+        {/snippet}
+      </Field>
+      <Button type="submit" variant="secondary">Crear código</Button>
+    </form>
+
+    {#if form?.enrollment}
+      <div class="gutter issued">
+        <Alert title="Código para {form.enrollment.institution}">
+          <p>Entrégalo al responsable del trabajador. Solo se muestra ahora; vence {when(form.enrollment.expires_at)}.</p>
+          <p class="t-mono-sm code">{form.enrollment.code}</p>
+        </Alert>
+      </div>
+    {/if}
+
+    {#if form?.revokeError}
+      <div class="gutter issued"><Alert tone="error">{form.revokeError}</Alert></div>
+    {/if}
+
+    {#if remote.workers.length === 0 && remote.open_enrollments.length === 0}
+      <p class="t-body-md muted gutter block">Ninguna institución se ha unido todavía.</p>
+    {:else}
+      <ul>
+        {#each remote.workers as worker (worker.worker_id)}
+          <li class="row gutter">
+            <div class="main">
+              <p class="t-label-lg ellipsis">{worker.name}</p>
+              <p class="t-body-sm muted ellipsis">
+                {worker.institution} · se unió {when(worker.created_at)}{worker.last_seen_at
+                  ? ` · última señal ${when(worker.last_seen_at)}`
+                  : ""}{worker.last_host ? ` · ${worker.last_host}` : ""}
+              </p>
+            </div>
+            <div class="side">
+              {#if worker.revoked_at}
+                <p class="t-body-sm danger">Revocado {when(worker.revoked_at)}</p>
+              {:else}
+                <form
+                  method="POST"
+                  action="?/revoke"
+                  use:enhance
+                  onsubmit={(event) => confirmRevoke(event, worker.name)}
+                >
+                  <input type="hidden" name="worker_id" value={worker.worker_id} />
+                  <Button type="submit" variant="tertiary">Revocar</Button>
+                </form>
+              {/if}
+            </div>
+          </li>
+        {/each}
+        {#each remote.open_enrollments as code (code.id)}
+          <li class="row gutter">
+            <div class="main">
+              <p class="t-label-lg ellipsis">{code.institution}</p>
+              <p class="t-body-sm muted">Código sin usar · creado {when(code.created_at)}</p>
+            </div>
+            <div class="side">
+              <p class="t-body-sm muted">Vence {when(code.expires_at)}</p>
             </div>
           </li>
         {/each}
@@ -201,6 +291,31 @@
 
   .dot.online {
     background: var(--ok);
+  }
+
+  .enroll {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 16px;
+  }
+
+  .enroll > :global(.field) {
+    flex: 1 1 240px;
+  }
+
+  .enroll > :global(.button) {
+    margin-top: 26px;
+  }
+
+  .issued {
+    padding-bottom: 24px;
+  }
+
+  .code {
+    margin-top: 8px;
+    user-select: all;
+    word-break: break-all;
   }
 
   .trace {

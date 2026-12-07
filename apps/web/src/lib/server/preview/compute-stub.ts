@@ -13,11 +13,11 @@ import { previewOverview } from "./admin-overview.js";
 import { calculationFor, filesFor, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
 import { jobInput } from "./job-input.js";
 import { createForecastPreview } from "./forecast-events.js";
-import { type PreviewQuake, previewQuakes } from "./quake-files.js";
+import { createQuakePreview } from "./quake-routes.js";
+import { createRemoteWorkersPreview } from "./remote-workers.js";
 
 export const COMPUTE_STUB_PREFIX = "/_preview/compute";
 export const FILES_PREFIX = "/_preview/files/";
-export const QUAKE_FILES_PREFIX = "/_preview/quake-files/";
 
 /** Source depth beyond which a submitted simulation fails, as a deep quake makes no tsunami. */
 const DEEPEST_SOURCE_KM = 300;
@@ -237,29 +237,11 @@ async function file(db: SimulationDatabase, pathname: string): Promise<Response>
   });
 }
 
-/** A quake's summary, or a redirect to one of its files when `name` is given. */
-function quakeRoute(quakes: PreviewQuake[], number: string, name: string | undefined): Response {
-  const found = quakes.find((quake) => String(quake.summary.number) === number);
-  if (found === undefined) return json({ detail: "Quake not found" }, 404);
-  if (name === undefined) return json(found.summary);
-  if (!(name in found.files)) return json({ detail: "File not found" }, 404);
-  const location = `${QUAKE_FILES_PREFIX}${number}/${encodeURIComponent(name)}`;
-  return new Response(null, { status: 307, headers: { location } });
-}
-
-function quakeFile(quakes: PreviewQuake[], pathname: string): Response {
-  const [number, name] = pathname.slice(QUAKE_FILES_PREFIX.length).split("/");
-  const quake = quakes.find((candidate) => String(candidate.summary.number) === number);
-  const output = name === undefined ? undefined : quake?.files[decodeURIComponent(name)];
-  if (output === undefined) return json({ detail: "Not found" }, 404);
-  return new Response(output.body, { headers: { "content-type": output.content_type } });
-}
-
 /** Implements the compute API against the preview database. */
 export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
-  let quakes: PreviewQuake[] | undefined;
-  const quakesNow = () => (quakes ??= previewQuakes());
+  const quakes = createQuakePreview();
   const forecasts = createForecastPreview();
+  const remoteWorkers = createRemoteWorkersPreview();
 
   function handle(request: Request): Promise<Response> {
     if (request.headers.get("authorization") !== `Bearer ${token}`) {
@@ -276,23 +258,19 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     if (request.method === "GET" && path === "/api/v1/admin/overview") {
       return previewOverview(db).then((overview) => json(overview));
     }
-    if (request.method === "GET" && path === "/api/v1/quakes") {
-      return Promise.resolve(json({ quakes: quakesNow().map((quake) => quake.summary) }));
-    }
-    const quake = /^\/api\/v1\/quakes\/(\d+)(?:\/files\/([^/]+))?$/u.exec(path);
-    if (quake !== null && request.method === "GET") {
-      const name = quake[2] === undefined ? undefined : decodeURIComponent(quake[2]);
-      return Promise.resolve(quakeRoute(quakesNow(), quake[1], name));
-    }
+    const quake = request.method === "GET" ? quakes.api(path) : undefined;
+    if (quake !== undefined) return Promise.resolve(quake);
     const forecast = request.method === "GET" ? forecasts.api(path) : undefined;
     if (forecast !== undefined) return Promise.resolve(forecast);
-    return Promise.resolve(json({ detail: "Not found" }, 404));
+    return (
+      remoteWorkers.route(path, request) ?? Promise.resolve(json({ detail: "Not found" }, 404))
+    );
   }
 
   return {
     handle,
     file: (pathname: string) => file(db, pathname),
-    quakeFile: (pathname: string) => quakeFile(quakesNow(), pathname),
+    quakeFile: quakes.file,
     forecastFile: forecasts.file,
   };
 }

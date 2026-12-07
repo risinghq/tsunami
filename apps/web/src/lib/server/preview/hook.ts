@@ -3,12 +3,8 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import type { auth as Auth } from "#lib/server/auth.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
-import {
-  COMPUTE_STUB_PREFIX,
-  createComputeStub,
-  FILES_PREFIX,
-  QUAKE_FILES_PREFIX,
-} from "./compute-stub.js";
+import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
+import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
 import { FORECAST_FILES_PREFIX } from "./forecast-events.js";
 import { DEMO_USER } from "./canned.js";
 
