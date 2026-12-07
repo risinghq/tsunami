@@ -1,7 +1,9 @@
 """The remote worker runs jobs through the real routes, against PostgreSQL.
 
-The worker's HTTP client reaches the API in process and the object store
-through a fake that keeps each presigned PUT in the in-memory bucket.
+The worker reaches the API in process and the object store through the
+in-memory bucket. Only the kernel is replaced. Each test reads the outcome the
+way its readers do: clients through the job routes and their downloads,
+operators through rqueue's `Admin`, and the host through the worker's files.
 """
 
 from __future__ import annotations
@@ -10,7 +12,6 @@ import asyncio
 import contextlib
 import threading
 import time
-import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -18,41 +19,36 @@ from typing import Any
 import httpx2
 import pytest
 import pytest_asyncio
+from conftest import UseTiming
 from memory_bucket import Bucket
-from queue_roles import Roles
-from rqueue import Admin, Queue
-from test_remote_jobs_integration import (
+from remote_api import (
     ADMIN,
+    API,
     CALCULATION,
-    TOKEN,
     TRAVEL_TIMES,
-    _job,
-    _queue_state,
-    _submit,
+    WAITING,
+    download,
+    enrollment_code,
+    queue_state,
+    status,
+    submit,
 )
+from rqueue import JobState
+from rqueue.admin import Admin
 
-from api import remote_job_routes, remote_worker
-from api.core import broker, tasks
-from api.core.settings import COMPUTE_QUEUE_SCHEMA
-from api.core.storage import OutputStore
+from api import remote_worker
+from api.core import tasks
 from api.main import app
 from api.remote_worker import (
     ComputeApi,
-    Credential,
     EnrollmentRefused,
     WorkerRevoked,
     obtain_credential,
     run_job,
-    save_credential,
 )
 from api.schemas import ClaimedJob
 from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResponse
-from tsdhn.engine import (
-    OUTPUT_SPECS,
-    OutputFile,
-    SimulationOutputs,
-    SimulationResult,
-)
+from tsdhn.engine import OUTPUT_SPECS, OutputFile, SimulationOutputs, SimulationResult
 from tsdhn.runtime import RuntimeContext
 
 pytestmark = pytest.mark.integration
@@ -61,66 +57,29 @@ HOST = "gpu-01.lab"
 REQUIRED = [spec for spec in OUTPUT_SPECS if spec.required]
 
 
-class ObjectStore:
-    """Serves presigned PUTs into the bucket, or refuses them when told to."""
-
-    def __init__(self, bucket: Bucket) -> None:
-        self.bucket = bucket
-        self.refuse = False
-        self.content_types: dict[str, str] = {}
-
-    def handle(self, request: httpx2.Request) -> httpx2.Response:
-        if self.refuse:
-            return httpx2.Response(403)
-        key = request.url.path.split("/tsdhn-results/", 1)[1]
-        self.bucket.objects[key] = request.content
-        self.content_types[key] = request.headers["Content-Type"]
-        return httpx2.Response(200)
-
-
-@pytest.fixture
-def object_store(bucket: Bucket) -> ObjectStore:
-    return ObjectStore(bucket)
-
-
 @pytest_asyncio.fixture
-async def http(
-    queue: Queue,
-    roles: Roles,
-    store: OutputStore,
-    object_store: ObjectStore,
-    monkeypatch: pytest.MonkeyPatch,
+async def worker_http(
+    client: httpx2.AsyncClient, bucket: Bucket
 ) -> AsyncIterator[httpx2.AsyncClient]:
-    """The worker's client: the API on the test database plus the object store."""
-    monkeypatch.setenv("COMPUTE_API_TOKEN", TOKEN)
-    monkeypatch.setattr(remote_job_routes, "output_store", store)
-    monkeypatch.setattr(remote_job_routes, "CLAIM_WAIT_SECONDS", 0.0)
-    await broker.open_broker(roles.url(roles.worker))
-    try:
-        async with httpx2.AsyncClient(
-            transport=httpx2.ASGITransport(app=app),
-            mounts={"https://storage.test": httpx2.MockTransport(object_store.handle)},
-            base_url="http://api/api/v1/worker",
-        ) as client:
-            yield client
-    finally:
-        await broker.close_broker()
+    """The worker's own client, based at the worker routes as deployed."""
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        mounts={"https://storage.test": httpx2.MockTransport(bucket.serve)},
+        base_url=f"{API}/worker",
+    ) as http:
+        yield http
 
 
-async def _code(http: httpx2.AsyncClient) -> str:
-    issued = await http.post(
-        "http://api/api/v1/admin/enrollments",
-        json={"institution": "UNMSM"},
-        headers=ADMIN,
-    )
-    return str(issued.json()["code"])
-
-
-async def _enrolled(http: httpx2.AsyncClient, tmp_path: Path) -> ComputeApi:
+async def _enrolled(
+    client: httpx2.AsyncClient, worker_http: httpx2.AsyncClient, tmp_path: Path
+) -> ComputeApi:
     credential = await obtain_credential(
-        http, tmp_path / "credential.json", code=await _code(http), name="gpu-01"
+        worker_http,
+        tmp_path / "credential.json",
+        code=await enrollment_code(client),
+        name="gpu-01",
     )
-    return ComputeApi(http, credential.token)
+    return ComputeApi(worker_http, credential.token)
 
 
 async def _claimed(api: ComputeApi) -> ClaimedJob:
@@ -129,12 +88,29 @@ async def _claimed(api: ComputeApi) -> ClaimedJob:
     return job
 
 
+async def _until_status(
+    client: httpx2.AsyncClient, simulation_id: str, expected: str
+) -> None:
+    while (await status(client, simulation_id))["status"] != expected:
+        await asyncio.sleep(0.02)
+
+
+def _workspaces(jobs_dir: Path) -> list[Path]:
+    if not jobs_dir.is_dir():
+        return []
+    return [entry for entry in jobs_dir.iterdir() if entry.is_dir()]
+
+
+def _content(name: str) -> bytes:
+    return f'{{"output": "{name}"}}'.encode()
+
+
 def _result(work_dir: Path) -> SimulationResult:
     files = []
     for spec in REQUIRED:
         path = work_dir / spec.relative_path
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f'{{"output": "{spec.name}"}}', encoding="utf-8")
+        path.write_bytes(_content(spec.name))
         files.append(OutputFile(spec.name, path, spec.content_type))
     return SimulationResult(
         calculation=CalculationResponse.model_validate(CALCULATION),
@@ -145,15 +121,10 @@ def _result(work_dir: Path) -> SimulationResult:
 
 
 def _finishing(
-    _data: EarthquakeInput,
-    work_dir: Path,
-    *,
-    resume: bool,
-    model: str,
-    on_progress: Any,
+    _data: EarthquakeInput, work_dir: Path, *, on_progress: Any, **_: Any
 ) -> SimulationResult:
-    # The kernel's last report names the outputs, which the progress route
-    # does not accept, so the worker must drop it.
+    # The kernel's last report names its outputs, which the progress route
+    # does not take; the run must still complete.
     on_progress(
         "Processing tsunami",
         {"step": "tsunami", "step_index": 3, "total_steps": 8, "outputs": ["input"]},
@@ -165,30 +136,26 @@ def _failing(_data: EarthquakeInput, _work_dir: Path, **_: Any) -> SimulationRes
     raise ValueError("the grid has no ocean cells")
 
 
-async def _until_status(simulation_id: uuid.UUID, status: str) -> None:
-    while (await _job(simulation_id))["status"] != status:
-        await asyncio.sleep(0.05)
-
-
 @pytest.mark.asyncio
-async def test_a_served_worker_enrolls_runs_a_job_and_uploads_its_outputs(
-    http: httpx2.AsyncClient,
-    bucket: Bucket,
-    object_store: ObjectStore,
+async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    use_timing: UseTiming,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(tasks, "run_simulation", _finishing)
-    simulation_id = await _submit()
+    use_timing(**WAITING)
+    simulation_id = await submit(client)
     credential_file = tmp_path / "state" / "credential.json"
     jobs_dir = tmp_path / "jobs"
     heartbeat = tmp_path / "heartbeat"
 
     serving = asyncio.create_task(
         remote_worker.serve(
-            http,
+            worker_http,
             credential_file=credential_file,
-            enrollment_code=await _code(http),
+            enrollment_code=await enrollment_code(client),
             name="gpu-01",
             jobs_dir=jobs_dir,
             concurrency=1,
@@ -196,86 +163,102 @@ async def test_a_served_worker_enrolls_runs_a_job_and_uploads_its_outputs(
         )
     )
     try:
-        await asyncio.wait_for(_until_status(simulation_id, "completed"), 30)
+        await asyncio.wait_for(_until_status(client, simulation_id, "completed"), 30)
     finally:
         serving.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await serving
 
     assert credential_file.stat().st_mode & 0o777 == 0o600
-    finished = await _job(simulation_id)
-    assert finished["step"] == "tsunami"
+    assert (await status(client, simulation_id))["step"] == "tsunami"
     for spec in REQUIRED:
-        key = f"simulations/{simulation_id}/outputs/{spec.filename}"
-        assert bucket.objects[key] == f'{{"output": "{spec.name}"}}'.encode()
-        assert object_store.content_types[key] == spec.content_type
+        published = await download(client, simulation_id, spec.name)
+        assert published.status_code == 200, spec.name
+        assert published.content == _content(spec.name), spec.name
+        assert published.headers["Content-Type"] == spec.content_type, spec.name
     assert heartbeat.exists()
-    assert not (jobs_dir / str(simulation_id)).exists()
+    assert _workspaces(jobs_dir) == []
 
 
 @pytest.mark.asyncio
 async def test_a_kernel_error_fails_the_job_for_good(
-    http: httpx2.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    admin: Admin,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(tasks, "run_simulation", _failing)
-    api = await _enrolled(http, tmp_path)
-    simulation_id = await _submit()
+    api = await _enrolled(client, worker_http, tmp_path)
+    simulation_id = await submit(client)
     job = await _claimed(api)
 
     await run_job(api, job, jobs_dir=tmp_path / "jobs", heartbeat_file=None)
 
-    assert await _queue_state(str(job.job_id)) == "failed"
-    assert (await _job(simulation_id))["status"] == "failed"
+    assert await queue_state(admin, job.job_id) == JobState.FAILED
+    assert (await status(client, simulation_id))["status"] == "failed"
 
 
 @pytest.mark.asyncio
 async def test_a_refused_upload_is_retried_and_keeps_the_workspace(
-    http: httpx2.AsyncClient,
-    object_store: ObjectStore,
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    bucket: Bucket,
+    admin: Admin,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(tasks, "run_simulation", _finishing)
-    object_store.refuse = True
-    api = await _enrolled(http, tmp_path)
-    simulation_id = await _submit()
+    bucket.refuse_puts = True
+    api = await _enrolled(client, worker_http, tmp_path)
+    simulation_id = await submit(client)
     job = await _claimed(api)
 
     await run_job(api, job, jobs_dir=tmp_path / "jobs", heartbeat_file=None)
 
-    assert await _queue_state(str(job.job_id)) == "pending"
-    assert (tmp_path / "jobs" / str(simulation_id)).is_dir()
+    assert await queue_state(admin, job.job_id) == JobState.PENDING
+    assert (await status(client, simulation_id))["status"] != "failed"
+    assert len(_workspaces(tmp_path / "jobs")) == 1
 
 
 @pytest.mark.asyncio
-async def test_a_worker_that_lost_its_lease_stands_down_silently(
-    http: httpx2.AsyncClient,
+async def test_a_worker_whose_job_was_taken_over_stands_down_silently(
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
     bucket: Bucket,
+    admin: Admin,
+    use_timing: UseTiming,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The late worker neither reports nor publishes, and keeps its workspace."""
     monkeypatch.setattr(tasks, "run_simulation", _finishing)
-    api = await _enrolled(http, tmp_path)
-    simulation_id = await _submit()
-    claimed = await _claimed(api)
-    stale = claimed.model_copy(update={"lease_token": uuid.uuid4()})
-    state = await _queue_state(str(claimed.job_id))
-    checkpoint = tmp_path / "jobs" / str(simulation_id) / "checkpoint"
-    checkpoint.parent.mkdir(parents=True)
-    checkpoint.write_text("step 2", encoding="utf-8")
+    late = await _enrolled(client, worker_http, tmp_path / "late")
+    other = await _enrolled(client, worker_http, tmp_path / "other")
+    simulation_id = await submit(client)
+    use_timing(lease_seconds=0.1)
+    lapsed = await _claimed(late)
+    use_timing(**WAITING)
+    taken = await _claimed(other)
+    assert taken.attempt == 2
 
-    await run_job(api, stale, jobs_dir=tmp_path / "jobs", heartbeat_file=None)
+    jobs_dir = tmp_path / "late" / "jobs"
+    await asyncio.wait_for(
+        run_job(late, lapsed, jobs_dir=jobs_dir, heartbeat_file=None), 10
+    )
 
-    assert await _queue_state(str(claimed.job_id)) == state
-    assert (await _job(simulation_id))["status"] == "running"
+    assert await queue_state(admin, taken.job_id) == JobState.LEASED
+    assert (await status(client, simulation_id))["status"] == "running"
     assert not bucket.objects
-    assert checkpoint.read_text(encoding="utf-8") == "step 2"
+    assert len(_workspaces(jobs_dir)) == 1
 
 
 @pytest.mark.asyncio
 async def test_a_cancelled_job_stops_its_kernel(
-    http: httpx2.AsyncClient,
-    queue: Queue,
+    client: httpx2.AsyncClient,
+    worker_http: httpx2.AsyncClient,
+    admin: Admin,
+    use_timing: UseTiming,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -295,36 +278,41 @@ async def test_a_cancelled_job_stops_its_kernel(
         raise AssertionError("the kernel was never told to stop")
 
     monkeypatch.setattr(tasks, "run_simulation", running)
-    api = await _enrolled(http, tmp_path)
-    simulation_id = await _submit()
-    claimed = await _claimed(api)
-    await Admin(queue.pool, schema=COMPUTE_QUEUE_SCHEMA).cancel_job(claimed.job_id)
-    job = claimed.model_copy(update={"lease_seconds": 0.2})
+    api = await _enrolled(client, worker_http, tmp_path)
+    simulation_id = await submit(client)
+    # A short lease makes the worker heartbeat, and so see the cancel, soon.
+    use_timing(lease_seconds=0.4)
+    job = await _claimed(api)
+    await admin.cancel_job(job.job_id)
 
     await asyncio.wait_for(
         run_job(api, job, jobs_dir=tmp_path / "jobs", heartbeat_file=None), 10
     )
 
     assert await asyncio.to_thread(stopped.wait, 10)
-    assert (await _job(simulation_id))["status"] != "completed"
+    assert (await status(client, simulation_id))["status"] != "completed"
 
 
 @pytest.mark.asyncio
-async def test_a_revoked_token_stops_the_worker(
-    http: httpx2.AsyncClient, tmp_path: Path
+async def test_a_revoked_worker_stops_serving(
+    client: httpx2.AsyncClient, worker_http: httpx2.AsyncClient, tmp_path: Path
 ) -> None:
     credential_file = tmp_path / "credential.json"
-    save_credential(
+    granted = await obtain_credential(
+        worker_http,
         credential_file,
-        Credential(
-            worker_id=str(uuid.uuid4()), name="gpu-01", institution="UNMSM", token="x"
-        ),
+        code=await enrollment_code(client),
+        name="gpu-01",
     )
+    revoked = await client.post(
+        f"{API}/admin/remote-workers/{granted.worker_id}/revoke", headers=ADMIN
+    )
+    assert revoked.is_success
 
     with pytest.raises(WorkerRevoked):
         await asyncio.wait_for(
             remote_worker.serve(
-                http,
+                worker_http,
                 credential_file=credential_file,
                 enrollment_code="",
                 name="gpu-01",
@@ -337,21 +325,33 @@ async def test_a_revoked_token_stops_the_worker(
 
 
 @pytest.mark.asyncio
-async def test_enrollment_is_refused_without_a_valid_code_and_kept_once_granted(
-    http: httpx2.AsyncClient, tmp_path: Path
+@pytest.mark.parametrize(
+    "code",
+    [pytest.param("", id="no-code"), pytest.param("unknown", id="unknown-code")],
+)
+async def test_enrollment_without_a_valid_code_is_refused(
+    worker_http: httpx2.AsyncClient, tmp_path: Path, code: str
 ) -> None:
     credential_file = tmp_path / "credential.json"
 
     with pytest.raises(EnrollmentRefused):
-        await obtain_credential(http, credential_file, code="", name="gpu-01")
-    with pytest.raises(EnrollmentRefused):
-        await obtain_credential(http, credential_file, code="unknown", name="gpu-01")
+        await obtain_credential(worker_http, credential_file, code=code, name="gpu-01")
     assert not credential_file.exists()
 
+
+@pytest.mark.asyncio
+async def test_a_granted_credential_is_kept_across_starts(
+    client: httpx2.AsyncClient, worker_http: httpx2.AsyncClient, tmp_path: Path
+) -> None:
+    credential_file = tmp_path / "credential.json"
     granted = await obtain_credential(
-        http, credential_file, code=await _code(http), name="gpu-01"
+        worker_http,
+        credential_file,
+        code=await enrollment_code(client),
+        name="gpu-01",
     )
-    kept = await obtain_credential(http, credential_file, code="", name="gpu-01")
+
+    kept = await obtain_credential(worker_http, credential_file, code="", name="gpu-01")
 
     assert kept == granted
     assert granted.institution == "UNMSM"

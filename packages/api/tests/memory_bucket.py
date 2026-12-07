@@ -17,6 +17,9 @@ class Bucket:
 
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        self.content_types: dict[str, str] = {}
+        # Set to make every presigned PUT fail, as a store that is down would.
+        self.refuse_puts = False
 
     def bucket_exists(self, bucket_name: str) -> bool:
         return True
@@ -45,12 +48,29 @@ class Bucket:
     ) -> str:
         return f"https://storage.test/{bucket_name}/{object_name}?expires={expires}"
 
-    def receive(self, request: httpx2.Request) -> httpx2.Response:
-        """Store the body of a PUT to a URL from `presigned_put_object`."""
+    def presigned_get_object(
+        self, *, bucket_name: str, object_name: str, **_: Any
+    ) -> str:
+        return f"https://storage.test/{bucket_name}/{object_name}"
+
+    def serve(self, request: httpx2.Request) -> httpx2.Response:
+        """Answer a request to a presigned URL, as the object store would."""
+        _bucket, object_name = request.url.path.lstrip("/").split("/", 1)
+        if request.method == "GET":
+            if object_name not in self.objects:
+                return httpx2.Response(404)
+            return httpx2.Response(
+                200,
+                content=self.objects[object_name],
+                headers={"Content-Type": self.content_types.get(object_name, "")},
+            )
         if request.method != "PUT":
             return httpx2.Response(405)
-        _bucket, object_name = request.url.path.lstrip("/").split("/", 1)
+        if self.refuse_puts:
+            return httpx2.Response(403)
         self.objects[object_name] = request.read()
+        if "Content-Type" in request.headers:
+            self.content_types[object_name] = request.headers["Content-Type"]
         return httpx2.Response(200)
 
     def copy_object(
