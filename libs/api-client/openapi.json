@@ -1060,6 +1060,405 @@
           }
         }
       }
+    },
+    "/api/v1/worker/jobs/claim": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Claim",
+        "description": "Lease the next simulation, waiting up to `CLAIM_WAIT_SECONDS` for one.",
+        "operationId": "claim_api_v1_worker_jobs_claim_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimedJob"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No job arrived during the wait"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/jobs/{job_id}/heartbeat": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Heartbeat",
+        "description": "Extend the lease by `LEASE_SECONDS`.",
+        "operationId": "heartbeat_api_v1_worker_jobs__job_id__heartbeat_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaseHeld"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/jobs/{job_id}/progress": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Progress",
+        "description": "Publish one progress update to the job's watchers.",
+        "operationId": "progress_api_v1_worker_jobs__job_id__progress_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/jobs/{job_id}/uploads": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Uploads",
+        "description": "Presign a PUT for each named output.",
+        "operationId": "uploads_api_v1_worker_jobs__job_id__uploads_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTargets"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/jobs/{job_id}/complete": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Complete",
+        "description": "Record the finished run and end the lease, in one transaction.",
+        "operationId": "complete_api_v1_worker_jobs__job_id__complete_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/jobs/{job_id}/fail": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Fail",
+        "description": "End the attempt with an error. A transient one is retried while attempts last.",
+        "operationId": "fail_api_v1_worker_jobs__job_id__fail_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailureReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureRecorded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1372,6 +1771,122 @@
         ],
         "title": "CalculationResponse"
       },
+      "ClaimRequest": {
+        "properties": {
+          "host": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host"
+          },
+          "image_digest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Digest"
+          }
+        },
+        "type": "object",
+        "title": "ClaimRequest",
+        "description": "Where the worker runs. The admin page shows both."
+      },
+      "ClaimedJob": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "lease_token": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease Token"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "lease_seconds": {
+            "type": "number",
+            "title": "Lease Seconds"
+          },
+          "compute_job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Compute Job Id"
+          },
+          "simulation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Simulation Id"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Model"
+          },
+          "input": {
+            "$ref": "#/components/schemas/EarthquakeInput"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "lease_token",
+          "attempt",
+          "lease_seconds",
+          "compute_job_id",
+          "simulation_id",
+          "model",
+          "input"
+        ],
+        "title": "ClaimedJob",
+        "description": "A leased simulation. Every later call names `job_id` and `lease_token`."
+      },
+      "CompletionReport": {
+        "properties": {
+          "lease_token": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease Token"
+          },
+          "calculation": {
+            "$ref": "#/components/schemas/CalculationResponse"
+          },
+          "travel_times": {
+            "$ref": "#/components/schemas/TsunamiTravelResponse"
+          },
+          "outputs": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Outputs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lease_token",
+          "calculation",
+          "travel_times",
+          "outputs"
+        ],
+        "title": "CompletionReport",
+        "description": "The finished run. Every named output must be uploaded already."
+      },
       "EarthquakeInput": {
         "properties": {
           "Mw": {
@@ -1454,6 +1969,51 @@
           "institution"
         ],
         "title": "EnrollmentRequest"
+      },
+      "FailureRecorded": {
+        "properties": {
+          "will_retry": {
+            "type": "boolean",
+            "title": "Will Retry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "will_retry"
+        ],
+        "title": "FailureRecorded"
+      },
+      "FailureReport": {
+        "properties": {
+          "lease_token": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease Token"
+          },
+          "error_type": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,99}$",
+            "title": "Error Type"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Message",
+            "default": ""
+          },
+          "transient": {
+            "type": "boolean",
+            "title": "Transient",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "lease_token",
+          "error_type"
+        ],
+        "title": "FailureReport",
+        "description": "A failed run. `message` stays in the queue's history, not on the job."
       },
       "ForecastList": {
         "properties": {
@@ -1647,6 +2207,25 @@
         ],
         "title": "HealthStatus"
       },
+      "HeartbeatResponse": {
+        "properties": {
+          "cancel_requested": {
+            "type": "boolean",
+            "title": "Cancel Requested"
+          },
+          "lease_seconds": {
+            "type": "number",
+            "title": "Lease Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cancel_requested",
+          "lease_seconds"
+        ],
+        "title": "HeartbeatResponse",
+        "description": "Whether an operator asked to stop the job. The worker stops when true."
+      },
       "JobCreated": {
         "properties": {
           "simulation_id": {
@@ -1832,6 +2411,20 @@
         ],
         "title": "JobStatusResponse"
       },
+      "LeaseHeld": {
+        "properties": {
+          "lease_token": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lease_token"
+        ],
+        "title": "LeaseHeld"
+      },
       "Mechanism": {
         "properties": {
           "strike": {
@@ -1918,6 +2511,85 @@
           "outputs"
         ],
         "title": "OutputList"
+      },
+      "ProgressReport": {
+        "properties": {
+          "lease_token": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease Token"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          },
+          "total_steps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Steps"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalculationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "travel_times": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TsunamiTravelResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "lease_token",
+          "message"
+        ],
+        "title": "ProgressReport"
       },
       "QuakeList": {
         "properties": {
@@ -2187,6 +2859,76 @@
         ],
         "title": "TsunamiTravelResponse",
         "description": "The first wave's arrival at each port, in UTC, and its distance in km."
+      },
+      "UploadRequest": {
+        "properties": {
+          "lease_token": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease Token"
+          },
+          "outputs": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Outputs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lease_token",
+          "outputs"
+        ],
+        "title": "UploadRequest"
+      },
+      "UploadTarget": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "content_type",
+          "expires_at"
+        ],
+        "title": "UploadTarget",
+        "description": "A presigned PUT for one output. The PUT must send `content_type`."
+      },
+      "UploadTargets": {
+        "properties": {
+          "uploads": {
+            "items": {
+              "$ref": "#/components/schemas/UploadTarget"
+            },
+            "type": "array",
+            "title": "Uploads"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uploads"
+        ],
+        "title": "UploadTargets"
       },
       "ValidationError": {
         "properties": {

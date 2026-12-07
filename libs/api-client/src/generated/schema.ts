@@ -371,6 +371,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/worker/jobs/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim
+         * @description Lease the next simulation, waiting up to `CLAIM_WAIT_SECONDS` for one.
+         */
+        post: operations["claim_api_v1_worker_jobs_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/jobs/{job_id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Heartbeat
+         * @description Extend the lease by `LEASE_SECONDS`.
+         */
+        post: operations["heartbeat_api_v1_worker_jobs__job_id__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/jobs/{job_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Progress
+         * @description Publish one progress update to the job's watchers.
+         */
+        post: operations["progress_api_v1_worker_jobs__job_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/jobs/{job_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uploads
+         * @description Presign a PUT for each named output.
+         */
+        post: operations["uploads_api_v1_worker_jobs__job_id__uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/jobs/{job_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete
+         * @description Record the finished run and end the lease, in one transaction.
+         */
+        post: operations["complete_api_v1_worker_jobs__job_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/jobs/{job_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fail
+         * @description End the attempt with an error. A transient one is retried while attempts last.
+         */
+        post: operations["fail_api_v1_worker_jobs__job_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -491,6 +611,63 @@ export interface components {
                 [key: string]: number;
             }[];
         };
+        /**
+         * ClaimRequest
+         * @description Where the worker runs. The admin page shows both.
+         */
+        ClaimRequest: {
+            /** Host */
+            host?: string | null;
+            /** Image Digest */
+            image_digest?: string | null;
+        };
+        /**
+         * ClaimedJob
+         * @description A leased simulation. Every later call names `job_id` and `lease_token`.
+         */
+        ClaimedJob: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Lease Token
+             * Format: uuid
+             */
+            lease_token: string;
+            /** Attempt */
+            attempt: number;
+            /** Lease Seconds */
+            lease_seconds: number;
+            /**
+             * Compute Job Id
+             * Format: uuid
+             */
+            compute_job_id: string;
+            /**
+             * Simulation Id
+             * Format: uuid
+             */
+            simulation_id: string;
+            model: components["schemas"]["Model"];
+            input: components["schemas"]["EarthquakeInput"];
+        };
+        /**
+         * CompletionReport
+         * @description The finished run. Every named output must be uploaded already.
+         */
+        CompletionReport: {
+            /**
+             * Lease Token
+             * Format: uuid
+             */
+            lease_token: string;
+            calculation: components["schemas"]["CalculationResponse"];
+            travel_times: components["schemas"]["TsunamiTravelResponse"];
+            /** Outputs */
+            outputs: string[];
+        };
         /** EarthquakeInput */
         EarthquakeInput: {
             /** Mw */
@@ -524,6 +701,34 @@ export interface components {
         EnrollmentRequest: {
             /** Institution */
             institution: string;
+        };
+        /** FailureRecorded */
+        FailureRecorded: {
+            /** Will Retry */
+            will_retry: boolean;
+        };
+        /**
+         * FailureReport
+         * @description A failed run. `message` stays in the queue's history, not on the job.
+         */
+        FailureReport: {
+            /**
+             * Lease Token
+             * Format: uuid
+             */
+            lease_token: string;
+            /** Error Type */
+            error_type: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Transient
+             * @default false
+             */
+            transient: boolean;
         };
         /**
          * ForecastList
@@ -600,6 +805,16 @@ export interface components {
             /** Oldest Queued Age Seconds */
             oldest_queued_age_seconds: number | null;
         };
+        /**
+         * HeartbeatResponse
+         * @description Whether an operator asked to stop the job. The worker stops when true.
+         */
+        HeartbeatResponse: {
+            /** Cancel Requested */
+            cancel_requested: boolean;
+            /** Lease Seconds */
+            lease_seconds: number;
+        };
         /** JobCreated */
         JobCreated: {
             /** Simulation Id */
@@ -649,6 +864,14 @@ export interface components {
             /** Outputs Expired At */
             outputs_expired_at?: string | null;
         };
+        /** LeaseHeld */
+        LeaseHeld: {
+            /**
+             * Lease Token
+             * Format: uuid
+             */
+            lease_token: string;
+        };
         /**
          * Mechanism
          * @description A fault plane in degrees, in the Aki and Richards convention.
@@ -683,6 +906,24 @@ export interface components {
             simulation_id: string;
             /** Outputs */
             outputs: components["schemas"]["StoredOutput"][];
+        };
+        /** ProgressReport */
+        ProgressReport: {
+            /**
+             * Lease Token
+             * Format: uuid
+             */
+            lease_token: string;
+            /** Message */
+            message: string;
+            /** Step */
+            step?: string | null;
+            /** Step Index */
+            step_index?: number | null;
+            /** Total Steps */
+            total_steps?: number | null;
+            calculation?: components["schemas"]["CalculationResponse"] | null;
+            travel_times?: components["schemas"]["TsunamiTravelResponse"] | null;
         };
         /**
          * QuakeList
@@ -791,6 +1032,35 @@ export interface components {
             distances: {
                 [key: string]: number;
             };
+        };
+        /** UploadRequest */
+        UploadRequest: {
+            /**
+             * Lease Token
+             * Format: uuid
+             */
+            lease_token: string;
+            /** Outputs */
+            outputs: string[];
+        };
+        /**
+         * UploadTarget
+         * @description A presigned PUT for one output. The PUT must send `content_type`.
+         */
+        UploadTarget: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Content Type */
+            content_type: string;
+            /** Expires At */
+            expires_at: string;
+        };
+        /** UploadTargets */
+        UploadTargets: {
+            /** Uploads */
+            uploads: components["schemas"]["UploadTarget"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -1486,6 +1756,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkerIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_api_v1_worker_jobs_claim_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimedJob"];
+                };
+            };
+            /** @description No job arrived during the wait */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeat_api_v1_worker_jobs__job_id__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaseHeld"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeartbeatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_api_v1_worker_jobs__job_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploads_api_v1_worker_jobs__job_id__uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTargets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_api_v1_worker_jobs__job_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletionReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fail_api_v1_worker_jobs__job_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailureReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailureRecorded"];
                 };
             };
             /** @description Validation Error */
