@@ -243,8 +243,10 @@ def test_a_failed_deploy_that_migrated_the_schema_keeps_the_new_release(
 
     assert result.returncode == 3
     assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
-    assert (root / "images.env").read_text().startswith(
-        "API_IMAGE=ghcr.io/risinghq/tsdhn-api@sha256:"
+    assert (
+        (root / "images.env")
+        .read_text()
+        .startswith("API_IMAGE=ghcr.io/risinghq/tsdhn-api@sha256:")
     )
     ups = [
         line
