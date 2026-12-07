@@ -1067,7 +1067,7 @@
           "worker"
         ],
         "summary": "Claim",
-        "description": "Lease the next simulation, waiting up to `CLAIM_WAIT_SECONDS` for one.",
+        "description": "Lease the next simulation, waiting up to `claim_wait_seconds` for one.",
         "operationId": "claim_api_v1_worker_jobs_claim_post",
         "parameters": [
           {
@@ -1130,7 +1130,7 @@
           "worker"
         ],
         "summary": "Heartbeat",
-        "description": "Extend the lease by `LEASE_SECONDS`.",
+        "description": "Extend the lease by `lease_seconds`.",
         "operationId": "heartbeat_api_v1_worker_jobs__job_id__heartbeat_post",
         "parameters": [
           {

@@ -382,7 +382,7 @@ export interface paths {
         put?: never;
         /**
          * Claim
-         * @description Lease the next simulation, waiting up to `CLAIM_WAIT_SECONDS` for one.
+         * @description Lease the next simulation, waiting up to `claim_wait_seconds` for one.
          */
         post: operations["claim_api_v1_worker_jobs_claim_post"];
         delete?: never;
@@ -402,7 +402,7 @@ export interface paths {
         put?: never;
         /**
          * Heartbeat
-         * @description Extend the lease by `LEASE_SECONDS`.
+         * @description Extend the lease by `lease_seconds`.
          */
         post: operations["heartbeat_api_v1_worker_jobs__job_id__heartbeat_post"];
         delete?: never;
