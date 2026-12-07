@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tsunami import gridfile
 from tsunami.domain import Grid, read_elevation, spacing
 from tsunami.gauges import Gauge, Placement, place
 from tsunami.initial import surface
@@ -53,9 +54,6 @@ OCEAN_DEPTH = 4000.0
 # station. The largest wave on the Peruvian coast often comes one to three
 # hours after the first, as shelf and edge waves (Ioualalen et al. 2013).
 AFTER = 3 * 3600.0
-
-# A quantised grid keeps this value where there is land or no wave.
-NODATA = 65535
 
 
 @dataclass(frozen=True)
@@ -220,17 +218,17 @@ def forecast(
 
 
 def write(result: Forecast, folder: Path) -> None:
-    """Write zmax and arrival as quantised grids, and the stations as JSON.
+    """Write zmax and arrival as grid files, and the stations as JSON.
 
-    Each grid is `NAME.u16`, little-endian unsigned 16-bit values in rows from
-    north to south, with `NAME.json` beside it: the bounds of the cell centres,
-    the shape, and the scale that turns a value back into metres or seconds.
-    NODATA marks land and cells no wave reached. `stations.json` holds the
+    The grids are in metres and seconds, as tsunami.gridfile writes them, with
+    NODATA on land and in cells no wave reached. `stations.json` holds the
     sample times and each station's record, arrival and peak.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    _write_grid(folder / "zmax", result.grid, result.zmax, "m")
-    _write_grid(folder / "arrival", result.grid, result.arrival, "s")
+    gridfile.write(folder / "zmax", result.grid.lon, result.grid.lat, result.zmax, "m")
+    gridfile.write(
+        folder / "arrival", result.grid.lon, result.grid.lat, result.arrival, "s"
+    )
     stations = []
     arrivals = result.arrivals()
     for column, placement in enumerate(result.placements):
@@ -258,26 +256,3 @@ def write(result: Forecast, folder: Path) -> None:
         "skipped": result.skipped,
     }
     (folder / "stations.json").write_text(json.dumps(document) + "\n")
-
-
-def _write_grid(stem: Path, grid: Grid, values: Array, unit: str) -> None:
-    finite = np.isfinite(values)
-    top = float(values[finite].max()) if finite.any() else 0.0
-    # The finest scale that keeps the largest value under NODATA.
-    scale = top / (NODATA - 1) if top > 0.0 else 1.0
-    quantised = np.full(values.shape, NODATA, dtype="<u2")
-    quantised[finite] = np.rint(np.maximum(values[finite], 0.0) / scale)
-    stem.with_suffix(".u16").write_bytes(quantised[::-1].tobytes())
-    header = {
-        "west": float(grid.lon[0]),
-        "east": float(grid.lon[-1]),
-        "south": float(grid.lat[0]),
-        "north": float(grid.lat[-1]),
-        "width": int(grid.lon.size),
-        "height": int(grid.lat.size),
-        "scale": scale,
-        "nodata": NODATA,
-        "unit": unit,
-        "order": "rows from north to south",
-    }
-    stem.with_suffix(".json").write_text(json.dumps(header) + "\n")
