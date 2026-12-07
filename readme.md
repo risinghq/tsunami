@@ -35,7 +35,7 @@ uv run tsdhn calc --mw 8.0 --lat -20.5 --lon -70.5
 │ Dip (deg)            │ 14.0                      │
 │ Coast distance (km)  │ 115.5                     │
 │ Epicenter location   │ mar                       │
-│ Tsunami warning      │ Genera un Tsunami pequeno │
+│ Tsunami warning      │ Genera un tsunami pequeño │
 └──────────────────────┴───────────────────────────┘
            Tsunami arrival times
 ┏━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓

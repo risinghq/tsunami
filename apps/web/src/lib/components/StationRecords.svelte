@@ -85,7 +85,7 @@
       <th scope="col">Estación</th>
       <th scope="col">Arribo</th>
       <th scope="col">Altura máxima</th>
-      {#if tides}<th scope="col">Marea al arribo</th><th scope="col">Nivel máximo</th>{/if}
+      {#if tides}<th scope="col" class="at-arrival">Marea al arribo</th><th scope="col">Nivel máximo</th>{/if}
     </tr>
   </thead>
   <tbody>
@@ -98,7 +98,7 @@
         <td class="num">{s.arrival === null ? "No llega" : formatDuration(s.arrival / 60)}</td>
         <td class="num">{formatHeight(s.peak)}</td>
         {#if tides}
-          <td class="num">{sLevel?.arrival == null ? "—" : formatHeight(sLevel.arrival)}</td>
+          <td class="num at-arrival">{sLevel?.arrival == null ? "—" : formatHeight(sLevel.arrival)}</td>
           <td class="num">{sLevel ? formatHeight(sLevel.highest) : "—"}</td>
         {/if}
       </tr>
@@ -254,11 +254,21 @@
   }
 
   .num {
+    padding-left: 12px;
     font-variant-numeric: tabular-nums;
     text-align: right;
+    white-space: nowrap;
+  }
+
+  /* A phone fits four columns; the tide at arrival is the one a reader can spare. */
+  @media (width < 640px) {
+    .at-arrival {
+      display: none;
+    }
   }
 
   thead th:not(:first-child) {
+    padding-left: 12px;
     text-align: right;
   }
 

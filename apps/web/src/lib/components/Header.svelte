@@ -17,6 +17,8 @@
   const onQuakes = $derived(page.url.pathname.startsWith("/quakes"));
   const onForecasts = $derived(page.url.pathname.startsWith("/forecasts"));
   const onNew = $derived(page.url.pathname === "/new");
+  // A simulation page has its own primary action (retry, send), so the header steps back.
+  const onSimulation = $derived(/^\/simulations\/[^/]+/.test(page.url.pathname));
   const initial = $derived(user ? (user.name || user.email).trim().charAt(0).toUpperCase() : "");
   const signIn = $derived(`/login?redirectTo=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
@@ -55,7 +57,7 @@
         <Button href={signIn}>Iniciar sesión</Button>
       {:else}
         {#if !onNew}
-          <Button href="/new">Nueva simulación</Button>
+          <Button href="/new" variant={onSimulation ? "secondary" : "primary"}>Nueva simulación</Button>
         {/if}
         <DropdownMenu.Root>
         <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
