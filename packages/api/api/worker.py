@@ -118,18 +118,24 @@ async def open_worker_pool() -> asyncpg.Pool:
         ) from None
 
 
+def build_worker(pool: asyncpg.Pool) -> Worker:
+    """Serve the simulation queue on `pool` with this host's settings.
+
+    rqueue's shutdown does not wait for the kernel thread, which runs for the
+    length of a simulation; `main()` ends the process instead.
+    """
+    return Worker(
+        register_tasks(build_queue(pool)),
+        worker_id=worker_id(),
+        concurrency=WORKER_CONCURRENCY,
+        lease_duration=WORKER_LEASE_SECONDS,
+    )
+
+
 async def run() -> None:
     pool = await open_worker_pool()
     try:
-        worker = Worker(
-            register_tasks(build_queue(pool)),
-            worker_id=worker_id(),
-            concurrency=WORKER_CONCURRENCY,
-            lease_duration=WORKER_LEASE_SECONDS,
-            # "wait" would block shutdown on the kernel thread for the length of
-            # the simulation.
-            executor_shutdown="detach",
-        )
+        worker = build_worker(pool)
 
         loop = asyncio.get_running_loop()
         for received in (signal.SIGTERM, signal.SIGINT):
