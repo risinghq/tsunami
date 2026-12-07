@@ -159,6 +159,42 @@ resampling. For event 20260847, PGA agrees with Table 1 of IGP's report on 21 of
 trace, and a later peak outside it is larger. The spectra agree with pyrotd
 within 1%.
 
+### Shaking maps
+
+```python
+from tsunami.strongmotion import observe, read_record, regime, shakemap, write
+
+records = [read_record(path) for path in Path("sm").glob("*.txt")]
+kind = regime(event.lon, event.lat, event.depth)
+shaking = shakemap(event, kind, [observe(r) for r in records])
+write(shaking, Path("maps/20260847"))  # then: tidemap render map.json -o map.png
+```
+
+`shakemap` predicts the geometric-mean horizontal PGA, or PSA with `period=`,
+from Zhao et al. (2006). That one model covers crustal, interface and intraslab
+events. It matches OpenQuake's ZHAO06 verification tables within 0.4%. The
+distance is from the hypocentre, which is all IGP reports.
+
+`regime` compares the hypocentre with the top of the Nazca slab from Slab2
+(Hayes et al. 2018), as Garcia et al. (2012) do for ShakeMap. An event more than
+15 km above the slab, or where there is no slab, is crustal. One within 15 km of
+it and no deeper than 60 km is interface. The rest are intraslab.
+`scripts/slab2_peru.py` cuts the Slab2 grid to the 0.1° table the package ships,
+which covers 86-64° W and 24° S-4° N.
+
+The stations then condition the map as USGS ShakeMap does (Worden et al. 2018).
+The mean residual shifts the whole map, shrunk toward zero when there are few
+stations. What is left at each station is kriged over the Jayaram and Baker
+(2009) correlation, about 8.5 km for PGA. Every cell is rock at Vs30 760 m/s,
+because Peru has no Vs30 map. The region reaches as far as the median PGA stays
+above 0.014 m/s², and it widens to hold every station.
+
+`write` writes the median in m/s² and its ln sigma as tidemap grids,
+`stations.geojson` with each station's observed and predicted value, and for PGA
+the intensity grid (Worden et al. 2012, as ShakeMap applies it) with a
+`map.json` for tidemap. For event 20260847 (M4.6, 15 km), the model overpredicts
+all eight stations by a median factor of 1.7. The event term absorbs most of it.
+
 ## Far-field phase
 
 ```python
