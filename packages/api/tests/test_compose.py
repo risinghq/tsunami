@@ -37,11 +37,7 @@ MAIN_ENV = {
 
 WORKER_ENV = {
     "API_IMAGE": "ghcr.io/example/tsdhn-api:v1",
-    "COMPUTE_RUNTIME_DATABASE_URL": "postgresql://100.64.0.1:5432/tsdhn",
-    "COMPUTE_WORKER_PASSWORD": "x",
-    "TSDHN_S3_ENDPOINT": "s3.example.org",
-    "TSDHN_S3_ACCESS_KEY": "access",
-    "TSDHN_S3_SECRET_KEY": "secret",
+    "TSDHN_WORKER_API_URL": "https://example.org/api/worker",
 }
 
 
@@ -104,24 +100,17 @@ def test_postgres_publishes_a_port_only_with_the_private_file(tmp_path: Path) ->
     ]
 
 
-def test_the_worker_host_and_the_main_host_connect_to_the_store_the_same_way(
+def test_the_worker_host_runs_remote_with_no_database_or_bucket_credential(
     tmp_path: Path,
 ) -> None:
-    env = {**WORKER_ENV}
-    main = _services(
-        tmp_path,
-        {**MAIN_ENV, "TSDHN_S3_ENDPOINT": env["TSDHN_S3_ENDPOINT"]},
-        "compose.prod.yml",
-    )["worker"]["environment"]
-    remote = _services(tmp_path, env, "compose.worker.yml")["worker"]["environment"]
+    services = _services(tmp_path, WORKER_ENV, "compose.worker.yml")
 
-    for name in (
-        "TSDHN_S3_ENDPOINT",
-        "TSDHN_S3_SECURE",
-        "TSDHN_S3_REGION",
-        "TSDHN_S3_BUCKET",
-    ):
-        assert remote[name] == main[name], name
+    assert list(services) == ["worker"]
+    env = services["worker"]["environment"]
+    assert env["TSDHN_WORKER_MODE"] == "remote"
+    assert env["TSDHN_WORKER_API_URL"] == "https://example.org/api/worker"
+    held = [n for n in env if n.startswith(("COMPUTE_", "TSDHN_S3_", "POSTGRES"))]
+    assert held == []
 
 
 @pytest.mark.parametrize("missing", sorted(set(WORKER_ENV)))

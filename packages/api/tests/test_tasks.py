@@ -691,8 +691,12 @@ async def test_a_kernel_cancelled_before_its_thread_starts_never_runs(
         pytest.fail("a cancelled kernel must not run")
 
     monkeypatch.setattr(tasks_module, "run_simulation", run_simulation)
+
+    async def write_progress(_message: str, _details: dict[str, Any]) -> bool:
+        return True
+
     kernel = tasks_module._Kernel(
-        uuid.uuid4(), uuid.uuid4(), 1, asyncio.get_running_loop()
+        write_progress, "superseded", asyncio.get_running_loop()
     )
     claim, _resume = tasks.claim_workspace(tmp_path, 1)
 

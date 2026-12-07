@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(
 API_IMAGE = "ghcr.io/example/tsdhn-api@sha256:" + "0" * 64
 
 MAIN_ENV = {
-    "TSDHN_PRIVATE_ADDR": "100.64.0.1",
+    "ORIGIN": "https://tsunami.example.org/",
     "COMPUTE_WORKER_PASSWORD": "worker-secret",
     "COMPUTE_PURGER_PASSWORD": "purger-secret",
     "COMPUTE_PRODUCER_PASSWORD": "producer-secret",
@@ -62,75 +62,37 @@ def _read(path: Path) -> dict[str, str]:
     )
 
 
-def test_worker_env_points_at_the_private_address_and_an_external_store(
-    tmp_path: Path,
-) -> None:
-    main = _main_env(
-        tmp_path,
-        TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com",
-        TSDHN_S3_SECURE="true",
-        TSDHN_S3_REGION="auto",
-    )
-
-    result, target = _worker(tmp_path, main)
+def test_worker_env_points_at_the_site_worker_routes(tmp_path: Path) -> None:
+    result, target = _worker(tmp_path, _main_env(tmp_path))
 
     assert result.returncode == 0, result.stderr
     env = _read(target)
-    assert env["COMPUTE_RUNTIME_DATABASE_URL"] == "postgresql://100.64.0.1:5432/tsdhn"
     assert env["API_IMAGE"] == API_IMAGE
-    assert env["TSDHN_S3_ENDPOINT"] == "acct.r2.cloudflarestorage.com"
-    assert env["TSDHN_S3_SECURE"] == "true"
-    assert env["TSDHN_S3_REGION"] == "auto"
-    assert env["COMPUTE_WORKER_PASSWORD"] == "worker-secret"
+    assert env["TSDHN_WORKER_API_URL"] == "https://tsunami.example.org/api/worker"
+    assert env["TSDHN_ENROLLMENT_CODE"] == ""
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
-def test_worker_env_carries_no_credential_a_worker_does_not_need(
-    tmp_path: Path,
-) -> None:
-    main = _main_env(tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com")
-
-    result, target = _worker(tmp_path, main)
+def test_worker_env_carries_no_credential_of_the_main_host(tmp_path: Path) -> None:
+    result, target = _worker(tmp_path, _main_env(tmp_path))
 
     assert result.returncode == 0, result.stderr
     text = target.read_text(encoding="utf-8")
-    for secret in ("purger-secret", "producer-secret", "owner-secret"):
-        assert secret not in text
+    for name, value in MAIN_ENV.items():
+        if name != "ORIGIN":
+            assert value not in text, name
 
 
-def test_worker_env_reaches_the_bundled_storage_on_the_private_address(
-    tmp_path: Path,
-) -> None:
-    main = _main_env(tmp_path)
-
-    result, target = _worker(tmp_path, main)
-
-    assert result.returncode == 0, result.stderr
-    env = _read(target)
-    assert env["TSDHN_S3_ENDPOINT"] == "100.64.0.1:9000"
-    assert env["TSDHN_S3_SECURE"] == "false"
-    assert env["TSDHN_S3_REGION"] == "us-east-1"
-
-
-@pytest.mark.parametrize("missing", ["TSDHN_PRIVATE_ADDR", "COMPUTE_WORKER_PASSWORD"])
-def test_worker_env_stops_and_names_a_missing_value(
-    tmp_path: Path, missing: str
-) -> None:
-    main = _main_env(
-        tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com", **{missing: None}
-    )
-
-    result, target = _worker(tmp_path, main)
+def test_worker_env_stops_without_the_site_address(tmp_path: Path) -> None:
+    result, target = _worker(tmp_path, _main_env(tmp_path, ORIGIN=None))
 
     assert result.returncode != 0
-    assert missing in result.stderr
+    assert "ORIGIN" in result.stderr
     assert not target.exists()
 
 
 def test_worker_env_stops_before_the_main_host_runs_a_release(tmp_path: Path) -> None:
-    main = _main_env(tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com")
-
-    result, target = _worker(tmp_path, main, image=None)
+    result, target = _worker(tmp_path, _main_env(tmp_path), image=None)
 
     assert result.returncode != 0
     assert "API_IMAGE" in result.stderr
@@ -138,7 +100,7 @@ def test_worker_env_stops_before_the_main_host_runs_a_release(tmp_path: Path) ->
 
 
 def test_env_init_refuses_to_overwrite_an_existing_file(tmp_path: Path) -> None:
-    main = _main_env(tmp_path, TSDHN_S3_ENDPOINT="acct.r2.cloudflarestorage.com")
+    main = _main_env(tmp_path)
     target = tmp_path / "worker.env"
     target.write_text("keep\n", encoding="utf-8")
 

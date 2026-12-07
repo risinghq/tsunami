@@ -20,6 +20,7 @@ __all__ = [
     "COMPUTE_WORKER_ROLE",
     "DB_POOL_MAX_SIZE",
     "DB_POOL_MIN_SIZE",
+    "ENROLLMENT_CODE",
     "FORECAST_COMPUTE_TOKEN",
     "FORECAST_COMPUTE_URL",
     "JOBS_DIR",
@@ -37,10 +38,14 @@ __all__ = [
     "S3_SECRET_KEY",
     "S3_SECURE",
     "SSE_MAX_DURATION",
+    "WORKER_API_URL",
     "WORKER_CONCURRENCY",
+    "WORKER_CREDENTIAL_FILE",
     "WORKER_HEARTBEAT_FILE",
     "WORKER_ID",
     "WORKER_LEASE_SECONDS",
+    "WORKER_MODE",
+    "WORKER_NAME",
     "api_pool_size",
     "worker_pool_size",
 ]
@@ -85,6 +90,25 @@ WORKER_HEARTBEAT_FILE: Path | None = (
     Path(os.environ["TSDHN_WORKER_HEARTBEAT_FILE"])
     if os.environ.get("TSDHN_WORKER_HEARTBEAT_FILE")
     else None
+)
+
+
+# `direct` consumes the queue over the private network with the worker role.
+# `remote` runs jobs through the API's worker routes and holds no database or
+# storage credentials; it uploads to presigned URLs, so the store must be
+# reachable from the worker's network.
+WORKER_MODE = os.environ.get("TSDHN_WORKER_MODE", "direct")
+# The base of the worker routes: `https://SITE/api/worker` through the public
+# site, or `http://api:8000/api/v1/worker` on the API's own network.
+WORKER_API_URL = os.environ.get("TSDHN_WORKER_API_URL", "").rstrip("/")
+# Spent on the first start. The credential it buys is kept in
+# WORKER_CREDENTIAL_FILE, so later starts ignore it.
+ENROLLMENT_CODE = os.environ.get("TSDHN_ENROLLMENT_CODE", "")
+WORKER_NAME = os.environ.get("TSDHN_WORKER_NAME", "")
+WORKER_CREDENTIAL_FILE = Path(
+    os.environ.get(
+        "TSDHN_WORKER_CREDENTIAL_FILE", "/var/lib/tsdhn/worker-credential.json"
+    )
 )
 
 
