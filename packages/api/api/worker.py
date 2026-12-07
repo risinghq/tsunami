@@ -1,16 +1,20 @@
 import asyncio
+import contextlib
+import functools
 import logging
 import os
 import signal
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
+from typing import Any
 
 import asyncpg
 import numba
 from rqueue import Admin, Worker
 
+from api import remote_worker
 from api.core import db
 from api.core.model_assets import require_model_assets
 from api.core.queue import build_queue
@@ -21,14 +25,20 @@ from api.core.settings import (
     COMPUTE_QUEUE_SCHEMA,
     COMPUTE_WORKER_PASSWORD,
     COMPUTE_WORKER_ROLE,
+    ENROLLMENT_CODE,
+    JOBS_DIR,
     LOG_LEVEL,
     NUMBA_THREADS,
     OUTPUT_RETENTION_DAYS,
     RETENTION_ENABLED,
+    WORKER_API_URL,
     WORKER_CONCURRENCY,
+    WORKER_CREDENTIAL_FILE,
     WORKER_HEARTBEAT_FILE,
     WORKER_ID,
     WORKER_LEASE_SECONDS,
+    WORKER_MODE,
+    WORKER_NAME,
     worker_pool_size,
 )
 from api.core.tasks import (
@@ -181,6 +191,48 @@ async def run() -> None:
         await db.close_pool()
 
 
+class ConfigurationError(Exception):
+    """The worker's settings cannot start it."""
+
+
+async def run_remote(api_url: str) -> None:
+    """Run jobs through the worker routes at `api_url` until cancelled."""
+    async with remote_worker.open_client(api_url) as http:
+        serving = asyncio.create_task(
+            remote_worker.serve(
+                http,
+                credential_file=WORKER_CREDENTIAL_FILE,
+                enrollment_code=ENROLLMENT_CODE,
+                name=WORKER_NAME or remote_worker.default_name(),
+                jobs_dir=JOBS_DIR,
+                concurrency=WORKER_CONCURRENCY,
+                heartbeat_file=WORKER_HEARTBEAT_FILE,
+            )
+        )
+        loop = asyncio.get_running_loop()
+        for received in (signal.SIGTERM, signal.SIGINT):
+            # A running simulation's lease lapses and another worker resumes it.
+            loop.add_signal_handler(received, serving.cancel)
+        with contextlib.suppress(asyncio.CancelledError):
+            await serving
+
+
+def entry_for(mode: str, api_url: str) -> Callable[[], Coroutine[Any, Any, None]]:
+    """The worker loop for `mode`, refused before it starts if its settings cannot work."""
+    if mode == "direct":
+        return run
+    if mode != "remote":
+        raise ConfigurationError(
+            f"TSDHN_WORKER_MODE is {mode!r}; use 'direct' or 'remote'"
+        )
+    if not api_url:
+        raise ConfigurationError(
+            "TSDHN_WORKER_MODE=remote needs TSDHN_WORKER_API_URL, the base URL of "
+            "the worker routes"
+        )
+    return functools.partial(run_remote, api_url)
+
+
 def main() -> None:  # pragma: no cover
     require_model_assets()
     if NUMBA_THREADS is not None:
@@ -192,8 +244,13 @@ def main() -> None:  # pragma: no cover
 
     code = 0
     try:
-        asyncio.run(run())
-    except DatabaseUnreachable as error:
+        asyncio.run(entry_for(WORKER_MODE, WORKER_API_URL)())
+    except (
+        ConfigurationError,
+        DatabaseUnreachable,
+        remote_worker.EnrollmentRefused,
+        remote_worker.WorkerRevoked,
+    ) as error:
         logger.error("%s", error)
         code = 1
 

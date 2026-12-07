@@ -4,22 +4,28 @@ from __future__ import annotations
 
 import os
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from dataclasses import replace
+from typing import Any
 
+import httpx2
 import psycopg
 import pytest
 import pytest_asyncio
 from memory_bucket import Bucket
 from queue_roles import ROLE_PASSWORD, Roles
+from remote_api import IMMEDIATE, TOKEN
 from rqueue import Queue, migrations
+from rqueue.admin import Admin
 from rqueue.roles import revoke_role
 
-from api import migrate, queue_grants
-from api.core import db
+from api import migrate, queue_grants, remote_job_routes, routes
+from api.core import broker, db
 from api.core.queue import build_queue, set_queue
 from api.core.settings import COMPUTE_QUEUE_SCHEMA
 from api.core.storage import OutputStore
 from api.core.tasks import register_tasks
+from api.main import app
 from scripts.database import create_database, drop_database
 
 LOCAL_DATABASE_URL = (
@@ -109,3 +115,53 @@ async def roles(
                 await revoke_role(
                     connection, role=role, schema=COMPUTE_QUEUE_SCHEMA, drop=True
                 )
+
+
+UseTiming = Callable[..., None]
+
+
+@pytest_asyncio.fixture
+async def client(
+    queue: Queue,
+    roles: Roles,
+    store: OutputStore,
+    bucket: Bucket,
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[httpx2.AsyncClient]:
+    """The API on the test database, its broker connected as the worker role.
+
+    Presigned URLs reach the in-memory bucket, so uploads and downloads go
+    through the store the API reads.
+    """
+    monkeypatch.setenv("COMPUTE_API_TOKEN", TOKEN)
+    monkeypatch.setattr(remote_job_routes, "output_store", store)
+    monkeypatch.setattr(routes, "output_store", store)
+    app.dependency_overrides[remote_job_routes.timing] = lambda: IMMEDIATE
+    await broker.open_broker(roles.url(roles.worker))
+    try:
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app),
+            mounts={"https://storage.test": httpx2.MockTransport(bucket.serve)},
+            base_url="http://api",
+        ) as http:
+            yield http
+    finally:
+        await broker.close_broker()
+        app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def use_timing() -> UseTiming:
+    """Set the worker routes' timing for the calls that follow."""
+
+    def use(**changes: Any) -> None:
+        timing = replace(IMMEDIATE, **changes)
+        app.dependency_overrides[remote_job_routes.timing] = lambda: timing
+
+    return use
+
+
+@pytest.fixture
+def admin(queue: Queue) -> Admin:
+    """The queue as an operator sees it."""
+    return Admin(db.get_pool(), schema=COMPUTE_QUEUE_SCHEMA)

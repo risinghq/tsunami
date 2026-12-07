@@ -32,6 +32,11 @@ apply when a variable is unset.
 | `TSDHN_WORKER_LEASE_SECONDS`                                        | `60`                                             | Queue lease length                                                  |
 | `TSDHN_WORKER_ID`                                                   | empty                                            | Worker name in queue records                                        |
 | `TSDHN_WORKER_HEARTBEAT_FILE`                                       | empty                                            | File the worker touches every 10 seconds while the database answers |
+| `TSDHN_WORKER_MODE`                                                 | `direct`                                         | `remote` runs jobs through the API's worker routes                  |
+| `TSDHN_WORKER_API_URL`                                              | none (required when remote)                      | Base URL of the worker routes, `https://SITE/api/worker`            |
+| `TSDHN_ENROLLMENT_CODE`                                             | empty                                            | One-time code a remote worker trades for its token on first start   |
+| `TSDHN_WORKER_NAME`                                                 | the host name                                    | Name a remote worker enrolls under                                  |
+| `TSDHN_WORKER_CREDENTIAL_FILE`                                      | `/var/lib/tsdhn/worker-credential.json`          | File that keeps a remote worker's token                             |
 | `TSDHN_NUMBA_THREADS`                                               | all visible CPUs                                 | Threads for the solver                                              |
 | `TSDHN_QUAKE_POLL_SECONDS`                                          | `300`                                            | Seconds between two [quake](quakes.md) polls of ACELDAT             |
 | `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll  |
@@ -150,7 +155,7 @@ simulations on more machines.
 | `backend` | PostgreSQL, storage, API, worker, quakes, one-shot jobs and web | Internal: no route to the internet                              |
 | `edge`    | web and `cloudflared`                                           | Outbound to Cloudflare                                          |
 | `offsite` | API, worker, quakes, `backup` and `restore`                     | Outbound to object storage, ACELDAT, USGS and the backup bucket |
-| `private` | PostgreSQL, with `compose.private.yml` only                     | Carries the port that worker hosts connect through              |
+| `private` | PostgreSQL, with `compose.private.yml` only                     | Carries a database port for hosts on a private network          |
 
 Members of `backend` reach each other and nothing else. Only web also joins
 `edge`, so `cloudflared` reaches web and no other service. The API and the
@@ -161,10 +166,10 @@ the bucket.
 
 Only web publishes a port, on `127.0.0.1:${TSDHN_WEB_PORT}` for checks from the
 host. Storage and the API publish nothing, and the RustFS console is off.
-PostgreSQL publishes a port on `TSDHN_PRIVATE_ADDR` once you
-[add a worker host](#add-a-worker-host), and nothing before. Web proxies the
-progress stream and the output downloads, so the API and storage need no public
-address.
+PostgreSQL publishes a port on `TSDHN_PRIVATE_ADDR` only with
+`compose.private.yml`. Worker hosts do not need it: they reach the API through
+web. Web proxies the progress stream, the output downloads and the worker
+routes, so the API and storage need no public address.
 
 ### Images
 
@@ -438,8 +443,8 @@ finish its first run before a missing file counts as unhealthy.
 
 Outputs go to the bundled RustFS unless you name an external S3-compatible
 store. [Cloudflare R2](https://developers.cloudflare.com/r2/) is the store to
-use with worker hosts: they upload to it directly, and downloads cost no egress
-fee.
+use with worker hosts: they upload to it directly through signed URLs, and
+downloads cost no egress fee.
 
 1. In the Cloudflare dashboard, open **Storage & databases > R2 > Overview**.
    Create a bucket named `tsdhn-results`.
@@ -491,10 +496,12 @@ bucket does not hold.
 ### Add a worker host
 
 One main host runs web, the API, PostgreSQL, the backup and the tunnel. Any
-number of worker hosts run only the worker. A worker host pulls the API image
-that the main host runs, claims jobs from PostgreSQL over a private network and
-uploads outputs to the object store. It builds nothing and keeps no data that
-the stack needs.
+number of worker hosts run only the worker, at the institutions that lend the
+compute. A worker host pulls the API image that the main host runs, takes jobs
+over the site's HTTPS worker routes and uploads outputs to URLs the API signs.
+It holds no database or bucket credential, opens no port and needs no private
+network: only outbound HTTPS to the site and to the object store. It keeps no
+data that the stack needs.
 
 The signal to add a host is the age of the oldest queued job. Read it on the
 main host:
@@ -520,122 +527,41 @@ that stays above that means every worker is busy: add a host.
 
 #### Prepare the main host
 
-1. Join the main host and the worker host to one private network. With
-   [Tailscale](https://tailscale.com/kb/1347/installation), install it on both
-   hosts and run `sudo tailscale up`. With WireGuard, give each host an address
-   in a subnet that only these hosts share. Print the main host's address:
-
-   ```sh
-   tailscale ip -4
-   ```
-
-   The network must let the worker host open TCP 5432 on the main host, and 9000
-   too with the bundled RustFS. A Tailscale policy denies traffic it does not
-   grant, and a policy that grants only SSH between servers also blocks these
-   ports. Tag the hosts and grant the ports in the tailnet policy:
-
-   ```json
-   "grants": [
-     {
-       "src": ["tag:tsdhn-worker"],
-       "dst": ["tag:tsdhn-main"],
-       "ip": ["tcp:5432", "tcp:9000"]
-     }
-   ]
-   ```
-
-2. Keep the outputs in a store that worker hosts reach. Use
-   [R2](#object-storage-on-r2): its token reaches one bucket. With the bundled
-   RustFS, leave `TSDHN_S3_ENDPOINT` unset: the worker env points at the main
-   host's private address, where the stack publishes RustFS. The worker env then
-   carries the RustFS root key, which reads and deletes every object, so give it
-   only to hosts you trust as much as the main host.
-3. In `/etc/tsdhn/prod.env`, set the address and the network that workers
-   connect from. `100.64.0.0/10` is the Tailscale range and the default. Use the
-   WireGuard subnet otherwise:
-
-   ```sh
-   TSDHN_PRIVATE_ADDR=<address from step 1>
-   TSDHN_PRIVATE_CIDR=100.64.0.0/10
-   ```
-
-4. Add `private` first to `TSDHN_COMPOSE_OVERLAYS`.
-   [`compose.private.yml`](../deploy/compose.private.yml) publishes PostgreSQL,
-   and the bundled storage when it runs, on `TSDHN_PRIVATE_ADDR` and nowhere
-   else. A stack without the overlay publishes nothing. Keep `external-storage`
-   last:
-
-   ```sh
-   TSDHN_COMPOSE_OVERLAYS="private external-storage"
-   ```
-
-   Apply it:
-
-   ```sh
-   tsdhn-prod up -d
-   tsdhn-prod ps postgres
-   ```
-
-   `ps` lists `<address>:5432->5432/tcp`.
-
-PostgreSQL accepts the `tsdhn_worker` role on the database `tsdhn` from
-`TSDHN_PRIVATE_CIDR` with a `scram-sha-256` password, and the other containers
-of the stack. It rejects every other connection. PostgreSQL does not use TLS:
-the private network encrypts the traffic. PostgreSQL reads the rule at start.
-After you change `TSDHN_PRIVATE_CIDR`, recreate it:
-
-```sh
-tsdhn-prod up -d --force-recreate postgres
-```
+1. Keep the outputs in [R2](#object-storage-on-r2). A worker host uploads to the
+   address the API signs, and the bundled RustFS has no address outside the main
+   host.
+2. On `/admin`, under **Trabajadores remotos**, enter the institution that runs
+   the host and select **Crear código**. The page shows the code once. It lets
+   one worker enroll and expires in 7 days.
 
 #### Prepare the worker env
 
-Generate the worker env on the main host. It holds the worker role password, the
-object store keys, the image and the database address, and none of the other
-secrets:
+Generate the worker env on the main host:
 
 ```sh
 sudo /srv/tsdhn/repo/scripts/env-init.sh --worker worker.env
 ```
 
-It takes `API_IMAGE` from `/srv/tsdhn/images.env`, so the main host must have
-run a deploy first.
-
-Copy it to the worker host, and delete the copy on the main host. Copy
+It writes `API_IMAGE` from `/srv/tsdhn/images.env`, so the main host must have
+run a deploy first, and `TSDHN_WORKER_API_URL` from `ORIGIN` in
+`/etc/tsdhn/prod.env`. It carries no secret of the main host. Hand it and
 [`deploy/compose.worker.yml`](../deploy/compose.worker.yml) of the same release
-next to it:
-
-```sh
-sudo cat worker.env | ssh admin@worker-host 'sudo install -D -m 600 /dev/stdin /etc/tsdhn/worker.env'
-scp /srv/tsdhn/repo/deploy/compose.worker.yml admin@worker-host:compose.worker.yml
-ssh admin@worker-host 'sudo install -m 644 compose.worker.yml /etc/tsdhn/compose.worker.yml && rm compose.worker.yml'
-sudo rm worker.env
-```
+to whoever runs the worker host, with the enrollment code.
 
 #### Set up the worker host
 
 1. Install Docker Engine with the Compose plugin from
-   [docs.docker.com](https://docs.docker.com/engine/install/). Join the private
-   network as above.
-2. Check that the host reaches the main host's ports. Each command prints
-   `open`. One that hangs for 3 seconds and prints `closed` means the network
-   policy blocks the port:
+   [docs.docker.com](https://docs.docker.com/engine/install/).
+2. Put the env at `/etc/tsdhn/worker.env` with mode 600 and the Compose file at
+   `/etc/tsdhn/compose.worker.yml`.
+3. In `/etc/tsdhn/worker.env`, paste the code and set the size of the host:
 
-   ```sh
-   for port in 5432 9000; do
-     timeout 3 bash -c "</dev/tcp/<main address>/$port" && echo "$port open" || echo "$port closed"
-   done
-   ```
-
-   With R2, only 5432 matters.
-
-3. Set the size of the host in `/etc/tsdhn/worker.env`:
-
-   | Variable                   | Value                                                     |
-   | -------------------------- | --------------------------------------------------------- |
-   | `TSDHN_WORKER_CONCURRENCY` | Simulations this host runs at once, `1` default           |
-   | `TSDHN_NUMBA_THREADS`      | CPUs divided by the concurrency, rounded down             |
-   | `TSDHN_WORKER_ID`          | Name in queue records, `tsdhn-worker-HOST-PID` by default |
+   | Variable                   | Value                                           |
+   | -------------------------- | ----------------------------------------------- |
+   | `TSDHN_ENROLLMENT_CODE`    | The code from `/admin`                          |
+   | `TSDHN_WORKER_CONCURRENCY` | Simulations this host runs at once, `1` default |
+   | `TSDHN_NUMBA_THREADS`      | CPUs divided by the concurrency, rounded down   |
+   | `TSDHN_WORKER_NAME`        | Name on `/admin`, the host name by default      |
 
    A host with 16 CPUs that runs 2 simulations sets `TSDHN_NUMBA_THREADS=8`.
    Each simulation peaks near 0.8 GiB of memory
@@ -648,29 +574,26 @@ sudo rm worker.env
    alias tsdhn-worker='sudo docker compose --env-file /etc/tsdhn/worker.env -f /etc/tsdhn/compose.worker.yml'
    tsdhn-worker pull
    tsdhn-worker up -d --wait
-   tsdhn-worker ps
-   ```
-
-   `ps` shows `healthy` once the worker has touched its heartbeat file in the
-   last 60 seconds. The worker touches it every 10 seconds while it reaches the
-   database. The log says which queue it serves:
-
-   ```sh
    tsdhn-worker logs worker
    ```
 
-   Compose stops with the name of any required value that the env file lacks. A
-   worker that cannot reach PostgreSQL logs `cannot reach the database at
-   <address>:5432` and restarts. Run the check of step 2 again.
+   On the first start the worker trades the code for its own token, keeps the
+   token in the `credential` volume and logs
+   `enrolled as worker NAME for INSTITUTION`. Later starts reuse the token and
+   ignore the code, so clear `TSDHN_ENROLLMENT_CODE` once the host has enrolled.
+   A worker whose code is unknown, used or expired logs that the API refused it
+   and exits: ask for a new code.
 
-5. On the main host, list the jobs that run and the worker that holds each:
+   `ps` shows `healthy` once the worker has touched its heartbeat file in the
+   last 60 seconds. The worker touches it after every claim, which waits at most
+   20 seconds for a job, and while it runs one. Compose stops with the name of
+   any required value that the env file lacks.
 
-   ```sh
-   tsdhn-prod exec postgres psql -U tsdhn -d tsdhn -c "SELECT worker_id, count(*) FROM task_queue.jobs WHERE state = 'leased' GROUP BY worker_id"
-   ```
+5. On `/admin`, the host is listed under **Trabajadores remotos** with the time
+   it was last seen.
 
 The worker host runs no retention pass. The main host deletes expired outputs
-and finished queue rows (`TSDHN_RETENTION_ENABLED=false` on the worker host).
+and finished queue rows.
 
 A deploy moves only the main host. After each one, copy the `API_IMAGE` line of
 `/srv/tsdhn/images.env` into every worker env, then run `pull` and `up -d` on
@@ -680,21 +603,26 @@ each worker host.
 
 A running job writes checkpoints to the `jobs-data` volume of the host that runs
 it. They are not uploaded. A job that moves to another host starts over from the
-first step.
+first step. A workspace left by a job the host lost is deleted after 24 hours.
 
 #### Remove a worker host
 
 Stop it:
 
 ```sh
-tsdhn-worker down
+tsdhn-worker down -v
 ```
 
-Add `-v` to delete the workspaces too. A job the host was running stays leased
-until its lease ends, 60 seconds (`TSDHN_WORKER_LEASE_SECONDS`). Then another
+`-v` deletes the token and the workspaces. A job the host was running stays
+leased until its lease ends, 120 seconds after the last heartbeat. Then another
 worker takes the job and starts it over. Every take-over counts as an attempt,
-and a job fails after three. To lose no work, wait until the query above lists
-no job for the host before you stop it.
+and a job fails after three.
+
+To end a host you do not control, select **Revocar** next to it on `/admin`. Its
+next call is refused: the worker logs that its token was revoked and exits, and
+Docker restarts it into the same refusal until the host runs
+`tsdhn-worker down`. A job it held goes to another worker when the lease ends.
+To bring the host back, issue a new code: a revoked token never works again.
 
 ### Backup and restore
 

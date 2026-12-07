@@ -63,42 +63,21 @@ if [ "$worker" = 1 ]; then
         echo "$images_env has no API_IMAGE; deploy the main host first" >&2
         exit 1
     fi
-    require() {
-        if [ -z "$(value "$1")" ]; then
-            echo "Set $1 in $source_env first: $2" >&2
-            exit 1
-        fi
-    }
-
-    require TSDHN_PRIVATE_ADDR "it is the address worker hosts reach PostgreSQL on"
-    require COMPUTE_WORKER_PASSWORD "run scripts/env-init.sh to generate it"
-    require TSDHN_S3_ACCESS_KEY "it is the key of the output bucket"
-    require TSDHN_S3_SECRET_KEY "it is the secret of the output bucket"
-
-    # An external store is reached at its own address. The bundled storage is
-    # published on the private address, which compose.private.yml opens. The
-    # fallbacks are the defaults of compose.prod.yml, so both hosts sign and
-    # connect the same way.
-    s3_endpoint="$(value TSDHN_S3_ENDPOINT)"
-    s3_endpoint="${s3_endpoint:-$(value TSDHN_PRIVATE_ADDR):9000}"
-    s3_secure="$(value TSDHN_S3_SECURE)"
-    s3_region="$(value TSDHN_S3_REGION)"
+    # A worker host reaches the API through the public site, so it needs the
+    # site's address and no credential of the main host.
+    origin="$(value ORIGIN)"
+    if [ -z "$origin" ]; then
+        echo "Set ORIGIN in $source_env first: it is the public URL of the site" >&2
+        exit 1
+    fi
 
     {
         echo "# Worker host. Written by scripts/env-init.sh --worker."
+        echo "# Paste an enrollment code from the admin page before the first start."
         echo "# Set TSDHN_WORKER_CONCURRENCY and TSDHN_NUMBA_THREADS for this host."
         echo "API_IMAGE=$api_image"
-        echo "COMPUTE_RUNTIME_DATABASE_URL=postgresql://$(value TSDHN_PRIVATE_ADDR):5432/tsdhn"
-        echo "TSDHN_S3_ENDPOINT=$s3_endpoint"
-        echo "TSDHN_S3_SECURE=${s3_secure:-false}"
-        echo "TSDHN_S3_REGION=${s3_region:-us-east-1}"
-        for name in COMPUTE_QUEUE COMPUTE_QUEUE_SCHEMA COMPUTE_WORKER_ROLE \
-            COMPUTE_WORKER_PASSWORD TSDHN_S3_ACCESS_KEY TSDHN_S3_SECRET_KEY \
-            TSDHN_S3_BUCKET; do
-            if [ -n "$(value "$name")" ]; then
-                echo "$name=$(value "$name")"
-            fi
-        done
+        echo "TSDHN_WORKER_API_URL=${origin%/}/api/worker"
+        echo "TSDHN_ENROLLMENT_CODE="
         echo "TSDHN_WORKER_CONCURRENCY=1"
         echo "TSDHN_NUMBA_THREADS="
     } > "$tmp_file"

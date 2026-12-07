@@ -34,7 +34,7 @@ RUN apt-get update \
 
 RUN groupadd -r appuser \
  && useradd --no-log-init -r -g appuser -m -d /app -s /bin/bash -c "application-user" appuser \
- && install -d -o appuser -g appuser /var/tmp/jobs
+ && install -d -o appuser -g appuser /var/tmp/jobs /var/lib/tsdhn
 
 WORKDIR /app
 COPY --from=build /opt/uv-python /opt/uv-python

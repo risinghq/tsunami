@@ -27,9 +27,10 @@ FastAPI compute service
 
 Production has two host roles. The main host runs the web app, the compute API,
 PostgreSQL, the backup, the tunnel and the [quakes](quakes.md) service, and it
-runs a worker. A worker host runs only a worker. It reaches PostgreSQL over a
-private network and uploads outputs to object storage, so it needs nothing else
-from the main host. Any number of worker hosts can join.
+runs a worker. A worker host runs only a worker. It enrolls once with a code
+from `/admin`, then takes jobs and reports results over the site's HTTPS worker
+routes and uploads outputs to URLs the API signs. It holds no database or bucket
+credential. Any number of worker hosts can join.
 [Deploy](deploy.md#add-a-worker-host) describes the setup.
 
 The browser talks to the web app. The web app checks the session and handles the
