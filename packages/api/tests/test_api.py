@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from api import __version__, routes
 from api import main as main_module
 from api.core import db, repository
-from api.core.errors import OutputsExpiredError
+from api.core.errors import OutputsExpiredError, TransientInfraError
 from api.core.storage import output_store
 from api.main import app
 
@@ -414,6 +414,82 @@ def test_output_download_maps_an_unknown_job_to_not_found(
     )
 
     assert response.status_code == 404
+
+
+QUAKE = {
+    "number": 20260847,
+    "origin": "2026-12-05T21:55:35Z",
+    "lon": -75.77,
+    "lat": -7.98,
+    "depth": 15000.0,
+    "magnitude": 4.6,
+    "regime": "crustal",
+    "stations": 8,
+    "records": 1,
+    "largest_intensity": 3.1,
+    "largest_pga": 0.12,
+    "files": ["map.json", "mmi.u16"],
+    "mapped_at": "2026-12-05T22:10:00Z",
+}
+
+
+def test_quakes_require_a_token(client: TestClient) -> None:
+    assert client.get("/api/v1/quakes").status_code == 401
+
+
+def test_quakes_list_the_index(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(output_store, "quakes", lambda: [QUAKE])
+
+    listed = client.get("/api/v1/quakes", headers=_auth())
+    one = client.get("/api/v1/quakes/20260847", headers=_auth())
+    missing = client.get("/api/v1/quakes/1", headers=_auth())
+
+    assert listed.json()["quakes"][0]["number"] == 20260847
+    assert one.json()["files"] == ["map.json", "mmi.u16"]
+    assert missing.status_code == 404
+
+
+def test_quake_file_redirects_only_for_a_listed_file(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(output_store, "quakes", lambda: [QUAKE])
+    monkeypatch.setattr(
+        output_store,
+        "presigned_url",
+        lambda key, *, filename: f"https://storage.example/{key}?name={filename}",
+    )
+
+    found = client.get(
+        "/api/v1/quakes/20260847/files/mmi.u16",
+        headers=_auth(),
+        follow_redirects=False,
+    )
+    unlisted = client.get(
+        "/api/v1/quakes/20260847/files/secret.txt",
+        headers=_auth(),
+        follow_redirects=False,
+    )
+
+    assert found.status_code == 307
+    assert found.headers["location"] == (
+        "https://storage.example/quakes/20260847/mmi.u16?name=20260847-mmi.u16"
+    )
+    assert unlisted.status_code == 404
+
+
+def test_quakes_are_unavailable_while_storage_is_down(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def down() -> list[dict[str, Any]]:
+        raise TransientInfraError("reading the quake index failed")
+
+    monkeypatch.setattr(output_store, "quakes", down)
+
+    response = client.get("/api/v1/quakes", headers=_auth())
+
+    assert response.status_code == 503
 
 
 def test_job_events_maps_an_invalid_job_id_to_not_found(client: TestClient) -> None:

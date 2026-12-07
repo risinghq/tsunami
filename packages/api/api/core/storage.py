@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timedelta
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import urllib3
@@ -20,9 +21,13 @@ from api.core.settings import (
 )
 from tsdhn.engine import SimulationOutputs
 
-__all__ = ["OutputStore", "output_store"]
+__all__ = ["QUAKES", "QUAKE_INDEX", "OutputStore", "output_store", "quake_key"]
 
 _UNREACHABLE = (S3ClientError, urllib3.exceptions.HTTPError, OSError)
+
+# Quake maps never expire: retention only deletes under `simulations/`.
+QUAKES = "quakes"
+QUAKE_INDEX = f"{QUAKES}/index.json"
 
 
 class OutputStore:
@@ -131,6 +136,50 @@ class OutputStore:
             raise TransientInfraError("deleting expired outputs failed") from e
         return len(names)
 
+    def quakes(self) -> list[dict[str, Any]]:
+        """Return the quake index, or an empty one before the first map."""
+        try:
+            response = self._client.get_object(self.bucket, QUAKE_INDEX)
+            try:
+                index: list[dict[str, Any]] = json.loads(response.read())
+            finally:
+                response.close()
+                response.release_conn()
+        except S3Error as e:
+            if e.code == "NoSuchKey":
+                return []
+            raise TransientInfraError("reading the quake index failed") from e
+        except _UNREACHABLE as e:
+            raise TransientInfraError("reading the quake index failed") from e
+        return index
+
+    def publish_quake(
+        self, number: int, folder: Path, index: list[dict[str, Any]]
+    ) -> None:
+        """Upload a quake's map files, then the index that lists them.
+
+        The index goes last, so it never names a file that is not there yet.
+        """
+        try:
+            self.ensure_bucket()
+            for path in sorted(folder.iterdir()):
+                self._client.fput_object(
+                    bucket_name=self.bucket,
+                    object_name=quake_key(number, path.name),
+                    file_path=str(path),
+                    content_type=_content_type(path.name),
+                )
+            payload = json.dumps(index, separators=(",", ":")).encode("utf-8")
+            self._client.put_object(
+                bucket_name=self.bucket,
+                object_name=QUAKE_INDEX,
+                data=BytesIO(payload),
+                length=len(payload),
+                content_type="application/json",
+            )
+        except _UNREACHABLE as e:
+            raise TransientInfraError("publishing the quake map failed") from e
+
     def presigned_url(self, object_name: str, *, filename: str) -> str:
         """Return a short-lived URL for downloading an output file."""
         try:
@@ -146,6 +195,18 @@ class OutputStore:
             )
         except _UNREACHABLE as e:
             raise TransientInfraError("presigning output URL failed") from e
+
+
+def quake_key(number: int, name: str) -> str:
+    return f"{QUAKES}/{number}/{name}"
+
+
+def _content_type(name: str) -> str:
+    if name.endswith(".geojson"):
+        return "application/geo+json"
+    if name.endswith(".json"):
+        return "application/json"
+    return "application/octet-stream"
 
 
 def iso(value: datetime | None) -> str | None:

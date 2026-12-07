@@ -3,7 +3,12 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import type { auth as Auth } from "#lib/server/auth.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
-import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
+import {
+  COMPUTE_STUB_PREFIX,
+  createComputeStub,
+  FILES_PREFIX,
+  QUAKE_FILES_PREFIX,
+} from "./compute-stub.js";
 import { DEMO_USER } from "./canned.js";
 
 /** These pages remain signed out. All other pages sign in the demo user first. */
@@ -23,6 +28,7 @@ export function createPreviewHandle({ auth, db, computeApiToken }: Options): Han
     const { pathname } = event.url;
     if (pathname.startsWith(COMPUTE_STUB_PREFIX)) return stub.handle(event.request);
     if (pathname.startsWith(FILES_PREFIX)) return stub.file(pathname);
+    if (pathname.startsWith(QUAKE_FILES_PREFIX)) return stub.quakeFile(pathname);
 
     if (SIGNED_OUT_PAGES.has(pathname) || pathname.startsWith("/api/auth")) return resolve(event);
     if (await auth.api.getSession({ headers: event.request.headers })) return resolve(event);

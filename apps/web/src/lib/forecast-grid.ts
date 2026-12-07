@@ -1,11 +1,14 @@
 import { z } from "zod";
 
 /**
- * The forecast's maximum height and arrival time grids, as the worker writes
- * them: little-endian u16 values in rows from north to south, beside a JSON
- * header. `value × scale` is metres or seconds; `nodata` marks land and cells
- * the wave never reached.
+ * A grid as `tsunami.gridfile` writes it: little-endian u16 values in rows
+ * from north to south, beside a JSON header. `value × scale` is in `unit`.
+ * The forecast writes heights in metres and arrival times in seconds, where
+ * `nodata` marks land and cells the wave never reached. A quake map writes
+ * shaking in m/s², its ln sigma, and intensity in MMI.
  */
+export const GRID_UNITS = ["m", "s", "MMI", "m/s²", "ln"] as const;
+
 export interface GridHeader {
   /** Bounds of the cell centres, in degrees. West may be on 0..360. */
   west: number;
@@ -16,7 +19,7 @@ export interface GridHeader {
   height: number;
   scale: number;
   nodata: number;
-  unit: "m" | "s";
+  unit: (typeof GRID_UNITS)[number];
 }
 
 export interface Grid {
@@ -35,7 +38,7 @@ const gridHeaderSchema = z.object({
   height: z.number(),
   scale: z.number(),
   nodata: z.number(),
-  unit: z.enum(["m", "s"]),
+  unit: z.enum(GRID_UNITS),
 }) satisfies z.ZodType<GridHeader>;
 
 export function parseGrid(header: unknown, bytes: ArrayBuffer): Grid {
@@ -80,7 +83,7 @@ function wrap(lon: number): number {
   return ((((lon + 180) % 360) + 360) % 360) - 180;
 }
 
-/** The value of the cell nearest to a point, in metres or seconds, or null off the sea. */
+/** The value of the cell nearest to a point, in the grid's unit, or null off the sea. */
 export function valueAt({ header, values }: Grid, lon: number, lat: number): number | null {
   const { dx, dy } = steps(header);
   // Distance east of the westmost centre, on any longitude convention.
@@ -93,7 +96,7 @@ export function valueAt({ header, values }: Grid, lon: number, lat: number): num
   return raw === header.nodata ? null : raw * header.scale;
 }
 
-/** The largest value on the grid, in metres or seconds; 0 for an empty grid. */
+/** The largest value on the grid, in the grid's unit; 0 for an empty grid. */
 export function gridMax({ header, values }: Grid): number {
   let top = 0;
   for (const raw of values) if (raw !== header.nodata && raw > top) top = raw;
@@ -167,7 +170,7 @@ export function rampGradient(ramp: Ramp): string {
 
 export interface PaintOptions {
   ramp: Ramp;
-  /** The value at the top of the ramp, in metres or seconds. */
+  /** The value at the top of the ramp, in the grid's unit. */
   top: number;
   /** Leave cells above `top` clear instead of giving them the top colour. */
   clearAbove?: boolean;

@@ -14,7 +14,8 @@
 
   const compact = $derived(scrollY > 8);
   const onList = $derived(page.url.pathname.startsWith("/simulations"));
-  const onNew = $derived(page.url.pathname === "/new");
+  const onQuakes = $derived(page.url.pathname.startsWith("/quakes"));
+  const onNew =$derived(page.url.pathname === "/new");
   const initial = $derived((user.name || user.email).trim().charAt(0).toUpperCase());
 
   async function signOut() {
@@ -37,6 +38,7 @@
     <a href="/simulations" class="link t-label-md" aria-current={onList ? "page" : undefined}>
       Simulaciones
     </a>
+    <a href="/quakes" class="link t-label-md" aria-current={onQuakes ? "page" : undefined}>Sismos</a>
 
     <div class="actions">
       {#if !onNew}

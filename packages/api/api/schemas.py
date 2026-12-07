@@ -16,6 +16,8 @@ __all__ = [
     "JobRequest",
     "JobStatusResponse",
     "OutputList",
+    "QuakeList",
+    "QuakeSummary",
     "StoredOutput",
     "VersionInfo",
 ]
@@ -82,3 +84,34 @@ class HealthStatus(BaseModel):
 class VersionInfo(BaseModel):
     name: str
     version: str
+
+
+class QuakeSummary(BaseModel):
+    """An earthquake IGP's accelerometers recorded, and its shaking map.
+
+    `number` is IGP's event number. Depth is in metres and PGA in m/s².
+    `stations` counts the stations IGP lists for the event and `records` the
+    records the map is conditioned on. `files` names the map's files; it is
+    empty when the map failed, and `error` says why.
+    """
+
+    number: int
+    origin: str
+    lon: float
+    lat: float
+    depth: float
+    magnitude: float
+    regime: str | None = None
+    stations: int = 0
+    records: int = 0
+    largest_intensity: float | None = None
+    largest_pga: float | None = None
+    files: list[str] = []
+    error: str | None = None
+    mapped_at: str
+
+
+class QuakeList(BaseModel):
+    """Every mapped earthquake, newest first."""
+
+    quakes: list[QuakeSummary]

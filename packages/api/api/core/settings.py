@@ -25,6 +25,8 @@ __all__ = [
     "NUMBA_THREADS",
     "OUTPUT_RETENTION_DAYS",
     "OUTPUT_URL_TTL",
+    "QUAKE_HEARTBEAT_FILE",
+    "QUAKE_POLL_SECONDS",
     "RETENTION_ENABLED",
     "S3_ACCESS_KEY",
     "S3_BUCKET",
@@ -173,6 +175,13 @@ RETENTION_ENABLED = os.environ.get("TSDHN_RETENTION_ENABLED", "true").lower() no
     "false",
     "no",
 }
+
+QUAKE_POLL_SECONDS = int(os.environ.get("TSDHN_QUAKE_POLL_SECONDS", "300"))
+QUAKE_HEARTBEAT_FILE: Path | None = (
+    Path(os.environ["TSDHN_QUAKE_HEARTBEAT_FILE"])
+    if os.environ.get("TSDHN_QUAKE_HEARTBEAT_FILE")
+    else None
+)
 
 SSE_MAX_DURATION = int(os.environ.get("TSDHN_SSE_MAX_DURATION_SECONDS", str(30 * 60)))
 

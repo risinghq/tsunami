@@ -14,10 +14,10 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from api import __version__
 from api.core import db, repository
 from api.core.db import notify_channel
-from api.core.errors import OutputsExpiredError
+from api.core.errors import OutputsExpiredError, TransientInfraError
 from api.core.queue import get_queue
 from api.core.settings import SSE_MAX_DURATION
-from api.core.storage import output_store
+from api.core.storage import output_store, quake_key
 from api.core.tasks import enqueue_simulation
 from api.schemas import (
     CalculationPreview,
@@ -26,6 +26,8 @@ from api.schemas import (
     JobRequest,
     JobStatusResponse,
     OutputList,
+    QuakeList,
+    QuakeSummary,
     StoredOutput,
     VersionInfo,
 )
@@ -190,6 +192,58 @@ async def get_output(simulation_id: str, name: str) -> RedirectResponse:
 
     url = await anyio.to_thread.run_sync(
         partial(output_store.presigned_url, match["key"], filename=match["filename"])
+    )
+    return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+
+
+async def _quakes() -> list[QuakeSummary]:
+    try:
+        index = await anyio.to_thread.run_sync(output_store.quakes)
+    except TransientInfraError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)
+        ) from e
+    return [QuakeSummary.model_validate(quake) for quake in index]
+
+
+async def _quake(number: int) -> QuakeSummary:
+    quake = next((q for q in await _quakes() if q.number == number), None)
+    if quake is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"No map of event {number}"
+        )
+    return quake
+
+
+@router.get("/quakes", response_model=QuakeList, tags=["quakes"])
+async def list_quakes() -> QuakeList:
+    return QuakeList(quakes=await _quakes())
+
+
+@router.get("/quakes/{number}", response_model=QuakeSummary, tags=["quakes"])
+async def get_quake(number: int) -> QuakeSummary:
+    return await _quake(number)
+
+
+@router.get(
+    "/quakes/{number}/files/{name}",
+    status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    response_class=RedirectResponse,
+    tags=["quakes"],
+)
+async def get_quake_file(number: int, name: str) -> RedirectResponse:
+    quake = await _quake(number)
+    if name not in quake.files:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No file '{name}' in the map of event {number}",
+        )
+    url = await anyio.to_thread.run_sync(
+        partial(
+            output_store.presigned_url,
+            quake_key(number, name),
+            filename=f"{number}-{name}",
+        )
     )
     return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 

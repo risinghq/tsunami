@@ -5,6 +5,7 @@ export type * from "./generated/schema";
 
 export type Calculation = components["schemas"]["CalculationResponse"];
 export type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
+export type Quake = components["schemas"]["QuakeSummary"];
 
 export interface TsdhnClientOptions {
   baseUrl: string;

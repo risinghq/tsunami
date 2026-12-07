@@ -26,6 +26,7 @@ tsdhn-worker = "api.worker:main"
 tsdhn-compute-migrate = "api.migrate:main"
 tsdhn-web-grants = "api.web_grants:main"
 tsdhn-queue-grants = "api.queue_grants:main"
+tsdhn-quakes = "api.quakes:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
