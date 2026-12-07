@@ -36,10 +36,24 @@ function bump(x: number, center: number, width: number): number {
   return 1 / (1 + offset * offset);
 }
 
-/** Open water with a low swell on the left that gathers into one tall crest toward the right. */
-export const waveShape: AsciiShape = (x, y) => {
-  const crest =
-    0.78 - 0.14 * bump(x, 0.22, 0.1) - 0.62 * bump(x, 0.7, 0.11) - 0.2 * bump(x, 0.9, 0.05);
-  if (y < crest) return 0;
-  return 0.12 + (0.88 * (y - crest)) / (1 - crest);
-};
+/**
+ * Open water with a low swell on the left and a crest that travels right,
+ * growing as it nears the coast. At `travel` 1 the crest stands tall near the
+ * right edge with a breaker ahead of it.
+ */
+export function waveAt(travel: number): AsciiShape {
+  const center = 0.3 + 0.4 * travel;
+  const height = 0.3 + 0.32 * travel;
+  const breaker = 0.2 * travel;
+  return (x, y) => {
+    const crest =
+      0.78 -
+      0.14 * bump(x, 0.22, 0.1) -
+      height * bump(x, center, 0.11) -
+      breaker * bump(x, 0.9, 0.05);
+    if (y < crest) return 0;
+    return 0.12 + (0.88 * (y - crest)) / (1 - crest);
+  };
+}
+
+export const waveShape: AsciiShape = waveAt(1);
