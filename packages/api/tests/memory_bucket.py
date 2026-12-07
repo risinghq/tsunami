@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import urllib3
 from minio.commonconfig import CopySource
 from minio.error import S3Error
@@ -43,6 +44,14 @@ class Bucket:
         self, *, bucket_name: str, object_name: str, expires: timedelta
     ) -> str:
         return f"https://storage.test/{bucket_name}/{object_name}?expires={expires}"
+
+    def receive(self, request: httpx2.Request) -> httpx2.Response:
+        """Store the body of a PUT to a URL from `presigned_put_object`."""
+        if request.method != "PUT":
+            return httpx2.Response(405)
+        _bucket, object_name = request.url.path.lstrip("/").split("/", 1)
+        self.objects[object_name] = request.read()
+        return httpx2.Response(200)
 
     def copy_object(
         self, bucket_name: str, object_name: str, source: CopySource

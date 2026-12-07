@@ -11,21 +11,22 @@ records the result.
 """
 
 import asyncio
-import logging
-import time
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from rqueue import JobState, Lease, LeaseLost
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
+from rqueue import JobState, Lease
 
 from api.core import repository, workers
 from api.core.broker import Broker, get_broker
 from api.core.db import JobRow, transient_connection_errors
 from api.core.storage import output_store
-from api.core.tasks import RUN_SIMULATION, decode_payload
+from api.core.tasks import RUN_SIMULATION, TRANSIENT_RETRY, decode_payload
 from api.schemas import (
     ClaimedJob,
     ClaimRequest,
@@ -43,26 +44,35 @@ from api.worker_routes import require_worker
 from tsdhn.domain import EarthquakeInput, JobStatus
 from tsdhn.engine import OUTPUT_SPECS, OutputSpec
 
-__all__ = ["CLAIM_WAIT_SECONDS", "LEASE_SECONDS", "router"]
-
-logger = logging.getLogger(__name__)
+__all__ = ["Timing", "lease_lost", "router", "timing"]
 
 router = APIRouter(prefix="/api/v1/worker/jobs", tags=["worker"])
 
-# A remote worker heartbeats over the internet, so the lease allows a few
-# missed beats. A worker should beat every `LEASE_SECONDS / 4`.
-LEASE_SECONDS = 120.0
 
-# How long `claim` holds a request open for work to arrive, and how often it
-# looks in the meantime. The wait stays under common proxy idle timeouts.
-CLAIM_WAIT_SECONDS = 20.0
-_CLAIM_POLL_SECONDS = 1.5
+@dataclass(frozen=True)
+class Timing:
+    """How long leases last, how long a claim waits, and when a retry runs."""
+
+    # A remote worker heartbeats over the internet, so the lease allows a few
+    # missed beats. A worker should beat every `lease_seconds / 4`.
+    lease_seconds: float = 120.0
+    # The wait stays under common proxy idle timeouts.
+    claim_wait_seconds: float = 20.0
+    claim_poll_seconds: float = 1.5
+    # Seconds before attempt N's transient failure runs again.
+    retry_backoff: Callable[[int], float] = TRANSIENT_RETRY.backoff_seconds
+
+
+def timing() -> Timing:
+    return Timing()
+
 
 UPLOAD_URL_TTL = timedelta(hours=1)
 
 _SPECS: dict[str, OutputSpec] = {spec.name: spec for spec in OUTPUT_SPECS}
 
 RemoteWorker = Annotated[workers.RemoteWorker, Depends(require_worker)]
+RouteTiming = Annotated[Timing, Depends(timing)]
 
 
 def _broker() -> Broker:
@@ -82,10 +92,17 @@ def _queue_worker_id(worker: workers.RemoteWorker) -> str:
     return f"remote:{worker['id']}"
 
 
+_LEASE_LOST = "This worker no longer holds the job; stop running it"
+
+
 def _lease_lost() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail="This worker no longer holds the job; stop running it",
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_LEASE_LOST)
+
+
+async def lease_lost(_request: Request, _exc: Exception) -> JSONResponse:
+    """Answer 409 to a call whose lease token stopped being current mid-route."""
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT, content={"detail": _LEASE_LOST}
     )
 
 
@@ -95,38 +112,46 @@ def _lease_lost() -> HTTPException:
     responses={204: {"description": "No job arrived during the wait"}},
 )
 async def claim(
-    req: ClaimRequest, worker: RemoteWorker, broker: ActiveBroker
+    req: ClaimRequest, worker: RemoteWorker, broker: ActiveBroker, timing: RouteTiming
 ) -> ClaimedJob | Response:
-    """Lease the next simulation, waiting up to `CLAIM_WAIT_SECONDS` for one."""
+    """Lease the next simulation, waiting up to `claim_wait_seconds` for one."""
     await workers.record_seen(
         worker["id"], host=req.host, image_digest=req.image_digest
     )
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timing.claim_wait_seconds
+    while True:
+        claimed = await _claim_once(broker, worker, timing)
+        if claimed is not None:
+            return claimed
+        if loop.time() >= deadline:
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
+        await asyncio.sleep(timing.claim_poll_seconds)
+
+
+async def _claim_once(
+    broker: Broker, worker: workers.RemoteWorker, timing: Timing
+) -> ClaimedJob | None:
     async with broker.acquire() as conn:
         # Nothing else returns a lapsed remote lease to the queue when no
-        # local worker runs, so each claim does it first.
+        # local worker runs, so each look does it first.
         await broker.queue.recover_expired_leases(conn)
-
-    deadline = time.monotonic() + CLAIM_WAIT_SECONDS
-    while True:
-        async with broker.acquire() as conn:
-            leases = await broker.queue.claim(
-                conn,
-                worker_id=_queue_worker_id(worker),
-                tasks=[RUN_SIMULATION],
-                limit=1,
-                lease_seconds=LEASE_SECONDS,
-            )
-        for lease in leases:
-            claimed = await _start(broker, lease, worker)
-            if claimed is not None:
-                return claimed
-        if time.monotonic() >= deadline:
-            return Response(status_code=status.HTTP_204_NO_CONTENT)
-        await asyncio.sleep(_CLAIM_POLL_SECONDS)
+        leases = await broker.queue.claim(
+            conn,
+            worker_id=_queue_worker_id(worker),
+            tasks=[RUN_SIMULATION],
+            limit=1,
+            lease_seconds=timing.lease_seconds,
+        )
+    for lease in leases:
+        claimed = await _start(broker, lease, worker, timing)
+        if claimed is not None:
+            return claimed
+    return None
 
 
 async def _start(
-    broker: Broker, lease: Lease, worker: workers.RemoteWorker
+    broker: Broker, lease: Lease, worker: workers.RemoteWorker, timing: Timing
 ) -> ClaimedJob | None:
     """Mark the leased job running for this worker, or settle the lease.
 
@@ -170,7 +195,7 @@ async def _start(
         job_id=lease.job.id,
         lease_token=lease.token,
         attempt=lease.job.attempt,
-        lease_seconds=LEASE_SECONDS,
+        lease_seconds=timing.lease_seconds,
         compute_job_id=compute_job_id,
         simulation_id=row["simulation_id"],
         model=row["model"],
@@ -207,10 +232,7 @@ async def _held(
 
     Raises 409 when the token is stale or names another worker's lease.
     """
-    try:
-        lease = await broker.queue.lease(conn, job_id=job_id, token=token)
-    except LeaseLost as e:
-        raise _lease_lost() from e
+    lease = await broker.queue.lease(conn, job_id=job_id, token=token)
     if lease.job.worker_id != _queue_worker_id(worker):
         raise _lease_lost()
     row = await repository.fetch_by_id(conn, decode_payload(lease.job.payload))
@@ -221,19 +243,20 @@ async def _held(
 
 @router.post("/{job_id}/heartbeat", response_model=HeartbeatResponse)
 async def heartbeat(
-    job_id: uuid.UUID, req: LeaseHeld, worker: RemoteWorker, broker: ActiveBroker
+    job_id: uuid.UUID,
+    req: LeaseHeld,
+    worker: RemoteWorker,
+    broker: ActiveBroker,
+    timing: RouteTiming,
 ) -> HeartbeatResponse:
-    """Extend the lease by `LEASE_SECONDS`."""
+    """Extend the lease by `lease_seconds`."""
     async with broker.acquire() as conn:
         lease, _row = await _held(conn, broker, job_id, req.lease_token, worker)
-        try:
-            cancel_requested = await broker.queue.heartbeat(
-                conn, lease, lease_seconds=LEASE_SECONDS
-            )
-        except LeaseLost as e:
-            raise _lease_lost() from e
+        cancel_requested = await broker.queue.heartbeat(
+            conn, lease, lease_seconds=timing.lease_seconds
+        )
     return HeartbeatResponse(
-        cancel_requested=cancel_requested, lease_seconds=LEASE_SECONDS
+        cancel_requested=cancel_requested, lease_seconds=timing.lease_seconds
     )
 
 
@@ -353,66 +376,64 @@ async def complete(
         output_store.put_manifest, str(simulation_id), manifest
     )
 
-    async with broker.acquire() as conn:
-        try:
-            async with transient_connection_errors(conn), conn.transaction():
-                lease, row = await _held(conn, broker, job_id, req.lease_token, worker)
-                recorded = await repository.record_completion(
-                    conn,
-                    row,
-                    calculation=calculation,
-                    travel_times=travel_times,
-                    outputs=outputs,
-                    result_location=location,
-                    finished_at=finished_at,
-                    attempt=lease.job.attempt,
-                )
-                if recorded:
-                    await broker.queue.complete(conn, lease)
-        except LeaseLost as e:
-            raise _lease_lost() from e
-        if not recorded:
-            await _cancel(conn, broker, lease)
-            raise _lease_lost()
-
-
-async def _cancel(conn: asyncpg.Connection, broker: Broker, lease: Lease) -> None:
-    """End a lease whose attempt lost the job row, if it is still current."""
-    try:
-        await broker.queue.cancel(
-            conn, lease, reason=f"Attempt {lease.job.attempt} no longer owns the job"
+    async with (
+        broker.acquire() as conn,
+        transient_connection_errors(conn),
+        conn.transaction(),
+    ):
+        lease, row = await _held(conn, broker, job_id, req.lease_token, worker)
+        recorded = await repository.record_completion(
+            conn,
+            row,
+            calculation=calculation,
+            travel_times=travel_times,
+            outputs=outputs,
+            result_location=location,
+            finished_at=finished_at,
+            attempt=lease.job.attempt,
         )
-    except LeaseLost:
-        logger.info("Lease on job %s ended before it was cancelled", lease.job.id)
+        if not recorded:
+            # The row finished by another path. The lease lapses, and the
+            # next claim's stand-down settles the queue job.
+            raise _lease_lost()
+        await broker.queue.complete(conn, lease)
 
 
 @router.post("/{job_id}/fail", response_model=FailureRecorded)
 async def fail(
-    job_id: uuid.UUID, req: FailureReport, worker: RemoteWorker, broker: ActiveBroker
+    job_id: uuid.UUID,
+    req: FailureReport,
+    worker: RemoteWorker,
+    broker: ActiveBroker,
+    timing: RouteTiming,
 ) -> FailureRecorded:
     """End the attempt with an error. A transient one is retried while attempts last."""
-    async with broker.acquire() as conn:
-        try:
-            async with transient_connection_errors(conn), conn.transaction():
-                lease, row = await _held(conn, broker, job_id, req.lease_token, worker)
-                step = await repository.get_current_step(conn, row["id"])
-                job = await broker.queue.fail(
-                    conn,
-                    lease,
-                    error_type=req.error_type,
-                    message=req.message,
-                    retry=req.transient,
-                )
-                will_retry = job.state == JobState.PENDING
-                await repository.record_failure(
-                    conn,
-                    row["id"],
-                    row["simulation_id"],
-                    req.error_type,
-                    step=step,
-                    will_retry=will_retry,
-                    attempt=lease.job.attempt,
-                )
-        except LeaseLost as e:
-            raise _lease_lost() from e
+    async with (
+        broker.acquire() as conn,
+        transient_connection_errors(conn),
+        conn.transaction(),
+    ):
+        lease, row = await _held(conn, broker, job_id, req.lease_token, worker)
+        step = await repository.get_current_step(conn, row["id"])
+        retry_at = datetime.now(UTC) + timedelta(
+            seconds=timing.retry_backoff(lease.job.attempt)
+        )
+        job = await broker.queue.fail(
+            conn,
+            lease,
+            error_type=req.error_type,
+            message=req.message,
+            retry=req.transient,
+            retry_at=retry_at,
+        )
+        will_retry = job.state == JobState.PENDING
+        await repository.record_failure(
+            conn,
+            row["id"],
+            row["simulation_id"],
+            req.error_type,
+            step=step,
+            will_retry=will_retry,
+            attempt=lease.job.attempt,
+        )
     return FailureRecorded(will_retry=will_retry)
