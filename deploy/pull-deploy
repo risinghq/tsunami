@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Deploy the newest released master commit when it is newer than what this host
+# runs. A systemd timer runs it as tsdhn-deploy (docs/deploy.md, "Deploys").
+#
+# The registry is the release record: the release workflow tags a master
+# commit's images `sha-<short>` only after its compose smoke passed, and it
+# promotes backup last, so a commit whose backup tag exists has all three.
+# The host only makes outbound requests; nothing outside it starts a deploy.
+set -euo pipefail
+
+ROOT=${TSDHN_ROOT:-/srv/tsdhn}
+REPO="$ROOT/repo"
+# The commit whose deploy rolled back. It is not retried; a newer release is.
+FAILED="$ROOT/failed"
+SEARCH=50
+ROLLED_BACK=3
+
+released() {
+	docker manifest inspect "ghcr.io/risinghq/tsdhn-backup:sha-${1::7}" >/dev/null 2>&1
+}
+
+main() {
+	local sha status=0
+	cd "$REPO"
+	git fetch --quiet origin master
+	for sha in $(git rev-list --max-count="$SEARCH" origin/master ^HEAD); do
+		released "$sha" || continue
+		if [[ -f $FAILED && $(<"$FAILED") == "$sha" ]]; then
+			echo "pull-deploy: $sha rolled back before; waiting for a newer release" >&2
+			return 0
+		fi
+		"$REPO/deploy/deploy.sh" "$sha" || status=$?
+		if ((status == ROLLED_BACK)); then
+			echo "$sha" >"$FAILED"
+		fi
+		return "$status"
+	done
+}
+
+# The deploy replaces this file mid-run; exit before bash reads past main.
+main "$@"
+exit

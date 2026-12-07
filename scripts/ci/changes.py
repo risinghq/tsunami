@@ -81,13 +81,13 @@ def release(
     event: str, ref: str, files: list[str] | None, *, fork: bool
 ) -> dict[str, bool]:
     if event == "push" and ref == "refs/heads/master":
-        # Every merge that can change what production runs ships there. The
-        # pull request already ran the package and notes checks.
-        ship = not docs_only(files)
-        return {"release": False, "images": ship, "deploy": ship}
+        # Every merge that can change what production runs gets released
+        # images, which the production host then pulls. The pull request
+        # already ran the package and notes checks.
+        return {"release": False, "images": not docs_only(files)}
     # A fork's token cannot push candidate images, so a fork builds none.
     images = not fork and (event != "pull_request" or touches_images(files))
-    return {"release": True, "images": images, "deploy": False}
+    return {"release": True, "images": images}
 
 
 def main() -> None:

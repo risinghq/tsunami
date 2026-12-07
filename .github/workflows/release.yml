@@ -7,7 +7,7 @@ name: Release
 # A pull request builds the images and runs the compose smoke only when it
 # changes one of their inputs (scripts/ci/changes.py lists them). A manual run
 # and a tag run everything. A push to master that changes more than docs builds,
-# smoke-tests and promotes the images, then deploys them to production.
+# smoke-tests and promotes the images; the production host pulls them.
 on:
   push:
     branches: ["master"]
@@ -40,7 +40,6 @@ jobs:
     outputs:
       release: ${{ steps.changes.outputs.release }}
       images: ${{ steps.changes.outputs.images }}
-      deploy: ${{ steps.changes.outputs.deploy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -353,8 +352,10 @@ jobs:
               cosign sign --yes "$release_ref" "$branch_ref" "$sha_ref"
           done
 
-      # The deploy job pulls these tags; the tag run later points the same
-      # commit's tag at its own build.
+      # This tag is the release: the production host deploys the newest master
+      # commit whose tsdhn-backup tag exists (deploy/pull-deploy), so backup
+      # goes last. The tag run later points the same commit's tag at its own
+      # build.
       - name: Promote the master build for deploy
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
@@ -364,46 +365,6 @@ jobs:
               docker buildx imagetools create -t "$sha_ref" "${IMAGE_REGISTRY}/${image}:${CANDIDATE_TAG}"
               cosign sign --yes "$sha_ref"
           done
-
-  # Tailscale admits the runner as tag:ci through GitHub's OIDC token for the
-  # production environment. The tailnet policy lets tag:ci reach only the main
-  # host's SSH, as tsdhn-deploy, whose login shell runs deploy/deploy.sh.
-  deploy:
-    name: Deploy to production
-    needs: [changes, promote-images]
-    if: >-
-      ${{ !cancelled() && needs.promote-images.result == 'success'
-      && needs.changes.outputs.deploy == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: production
-      url: https://tsunami.rising.sh
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    permissions:
-      id-token: write
-    steps:
-      - name: Join the tailnet
-        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
-        with:
-          oauth-client-id: ${{ vars.TS_OIDC_CLIENT_ID }}
-          audience: ${{ vars.TS_OIDC_AUDIENCE }}
-          tags: tag:ci
-          ping: ${{ vars.DEPLOY_HOST }}
-
-      - name: Deploy this commit
-        env:
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          known_hosts="$RUNNER_TEMP/known_hosts"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
-              -o UserKnownHostsFile="$known_hosts" \
-              "tsdhn-deploy@${DEPLOY_HOST}" "$GITHUB_SHA"
 
   # A pull request that builds no images (no image input changed, or a fork)
   # skips promote-images; the notes check still runs. A run that builds images,
