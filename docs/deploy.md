@@ -351,10 +351,10 @@ GitHub OIDC token (environment production)
 ```
 
 Tailscale SSH authenticates the runner by its tailnet identity, so there is no
-SSH key. The trust credential accepts only the subject
-`repo:risinghq/tsunami:environment:production`, and the `production` environment
-admits only the master branch. The tailnet policy grants `tag:ci` port 22 on
-`tag:tsdhn-main` and the SSH user `tsdhn-deploy`, nothing more.
+SSH key. The trust credential accepts only the token subject of the `production`
+environment (below), and that environment admits only the master branch. The
+tailnet policy grants `tag:ci` port 22 on `tag:tsdhn-main` and the SSH user
+`tsdhn-deploy`, nothing more.
 
 [`deploy/deploy.sh`](../deploy/deploy.sh) runs from the clone of the
 [host layout](#host-layout). It refuses a commit that is not on master, does
@@ -394,9 +394,14 @@ owner, a grant and an SSH rule:
 ```
 
 Create the trust credential under **Settings > Trust credentials** in the
-Tailscale admin console: OpenID Connect, issuer GitHub, subject
-`repo:risinghq/tsunami:environment:production`, scope `auth_keys` with the tag
-`tag:ci`.
+Tailscale admin console: OpenID Connect, issuer GitHub, scope `auth_keys` with
+the tag `tag:ci`, and the subject
+`repo:risinghq@208422269/tsunami@920134484:environment:production`. The
+repository uses GitHub's immutable subject, which adds the owner and repository
+IDs so a renamed or recreated repository cannot reuse the credential. Read the
+IDs with `gh api repos/risinghq/tsunami --jq '"\(.owner.id) \(.id)"'`. A token
+whose subject differs fails at the tailnet step with `failed to exchange JWT`
+(403).
 
 The `production` environment in the repository holds four variables:
 
