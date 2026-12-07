@@ -113,20 +113,60 @@ class OutputStore:
                     },
                 )
 
-            payload = json.dumps(
-                metadata, ensure_ascii=True, separators=(",", ":")
-            ).encode("utf-8")
-            self._client.put_object(
-                bucket_name=self.bucket,
-                object_name=metadata_key,
-                data=BytesIO(payload),
-                length=len(payload),
-                content_type="application/json",
-            )
+            self._put_json(metadata_key, metadata)
         except _UNREACHABLE as e:
             raise TransientInfraError("output upload failed") from e
 
         return self.bucket, metadata_key
+
+    def presigned_upload_url(self, object_name: str, *, ttl: timedelta) -> str:
+        """Return a URL a remote worker can PUT one output file to."""
+        try:
+            return self._client.presigned_put_object(
+                bucket_name=self.bucket, object_name=object_name, expires=ttl
+            )
+        except _UNREACHABLE as e:
+            raise TransientInfraError("presigning upload URL failed") from e
+
+    def missing_objects(self, object_names: list[str]) -> list[str]:
+        """Return the names in `object_names` that the bucket does not hold."""
+        missing = []
+        try:
+            for name in object_names:
+                try:
+                    self._client.stat_object(self.bucket, name)
+                except S3Error as e:
+                    # A HEAD response has no body, so minio names every 404
+                    # on an object `NoSuchKey`.
+                    if e.code != "NoSuchKey":
+                        raise
+                    missing.append(name)
+        except _UNREACHABLE as e:
+            raise TransientInfraError("checking uploaded outputs failed") from e
+        return missing
+
+    def put_manifest(
+        self, simulation_id: str, metadata: dict[str, Any]
+    ) -> tuple[str, str]:
+        """Store a completed job's `metadata.json` and return where it is."""
+        metadata_key = f"simulations/{simulation_id}/metadata.json"
+        try:
+            self._put_json(metadata_key, metadata)
+        except _UNREACHABLE as e:
+            raise TransientInfraError("storing the result manifest failed") from e
+        return self.bucket, metadata_key
+
+    def _put_json(self, key: str, data: dict[str, Any]) -> None:
+        payload = json.dumps(data, ensure_ascii=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        self._client.put_object(
+            bucket_name=self.bucket,
+            object_name=key,
+            data=BytesIO(payload),
+            length=len(payload),
+            content_type="application/json",
+        )
 
     def delete_simulation_outputs(self, simulation_id: str) -> int:
         """Delete every object stored for a simulation and return how many.

@@ -10,9 +10,11 @@ import psycopg
 import pytest
 import pytest_asyncio
 from memory_bucket import Bucket
+from queue_roles import ROLE_PASSWORD, Roles
 from rqueue import Queue, migrations
+from rqueue.roles import revoke_role
 
-from api import migrate
+from api import migrate, queue_grants
 from api.core import db
 from api.core.queue import build_queue, set_queue
 from api.core.settings import COMPUTE_QUEUE_SCHEMA
@@ -79,3 +81,31 @@ def store(bucket: Bucket) -> OutputStore:
     store.bucket = "tsdhn-results"
     store._client = bucket  # type: ignore[assignment]
     return store
+
+
+@pytest_asyncio.fixture
+async def roles(
+    queue: Queue, isolated_database: str, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Roles]:
+    """Provision the three roles the way `tsdhn-queue-grants` does."""
+    provisioned = Roles(isolated_database, uuid.uuid4().hex[:12])
+    monkeypatch.setattr(queue_grants, "COMPUTE_PRODUCER_ROLE", provisioned.producer)
+    monkeypatch.setattr(queue_grants, "COMPUTE_WORKER_ROLE", provisioned.worker)
+    monkeypatch.setattr(queue_grants, "COMPUTE_PURGER_ROLE", provisioned.purger)
+    for setting in (
+        "COMPUTE_PRODUCER_PASSWORD",
+        "COMPUTE_WORKER_PASSWORD",
+        "COMPUTE_PURGER_PASSWORD",
+    ):
+        monkeypatch.setattr(queue_grants, setting, ROLE_PASSWORD)
+
+    async with db.acquire() as connection:
+        await queue_grants.provision_queue_roles(connection)
+    try:
+        yield provisioned
+    finally:
+        async with db.acquire() as connection:
+            for role in provisioned.all:
+                await revoke_role(
+                    connection, role=role, schema=COMPUTE_QUEUE_SCHEMA, drop=True
+                )

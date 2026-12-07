@@ -9,16 +9,13 @@ never run has to be refused by PostgreSQL, not by application code.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlsplit
 
 import asyncpg
 import pytest
-import pytest_asyncio
+from queue_roles import Roles
 from rqueue import Admin, Queue, RetryPolicy, TaskContext, Worker
-from rqueue.roles import revoke_role
 
 from api import queue_grants
 from api import worker as worker_module
@@ -26,62 +23,10 @@ from api.core import db
 from api.core.lifecycle import JOB_RETENTION
 from api.core.settings import COMPUTE_QUEUE, COMPUTE_QUEUE_SCHEMA
 from api.core.tasks import RUN_SIMULATION, purge_finished_jobs
-from scripts.database import database_target
 
 pytestmark = pytest.mark.integration
 
 SCHEMA = COMPUTE_QUEUE_SCHEMA
-# A disposable role in a disposable database. The cluster trusts localhost.
-ROLE_PASSWORD = "queue-role-test-password"
-
-
-class Roles:
-    """The three provisioned role names, and how to connect as one."""
-
-    def __init__(self, database_url: str, suffix: str) -> None:
-        self.database_url = database_url
-        self.producer = f"tsdhn_test_producer_{suffix}"
-        self.worker = f"tsdhn_test_worker_{suffix}"
-        self.purger = f"tsdhn_test_purger_{suffix}"
-
-    @property
-    def all(self) -> tuple[str, ...]:
-        return (self.producer, self.worker, self.purger)
-
-    def url(self, role: str) -> str:
-        name = urlsplit(self.database_url).path.lstrip("/")
-        return database_target(
-            self.database_url, name, user=role, password=ROLE_PASSWORD
-        ).database_url
-
-    async def connect(self, role: str) -> asyncpg.Connection:
-        return await asyncpg.connect(self.url(role))
-
-
-@pytest_asyncio.fixture
-async def roles(
-    queue: Queue, isolated_database: str, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[Roles]:
-    """Provision the three roles the way `tsdhn-queue-grants` does."""
-    provisioned = Roles(isolated_database, uuid.uuid4().hex[:12])
-    monkeypatch.setattr(queue_grants, "COMPUTE_PRODUCER_ROLE", provisioned.producer)
-    monkeypatch.setattr(queue_grants, "COMPUTE_WORKER_ROLE", provisioned.worker)
-    monkeypatch.setattr(queue_grants, "COMPUTE_PURGER_ROLE", provisioned.purger)
-    for setting in (
-        "COMPUTE_PRODUCER_PASSWORD",
-        "COMPUTE_WORKER_PASSWORD",
-        "COMPUTE_PURGER_PASSWORD",
-    ):
-        monkeypatch.setattr(queue_grants, setting, ROLE_PASSWORD)
-
-    async with db.acquire() as connection:
-        await queue_grants.provision_queue_roles(connection)
-    try:
-        yield provisioned
-    finally:
-        async with db.acquire() as connection:
-            for role in provisioned.all:
-                await revoke_role(connection, role=role, schema=SCHEMA, drop=True)
 
 
 @pytest.mark.asyncio

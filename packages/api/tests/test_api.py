@@ -754,18 +754,3 @@ async def test_the_notification_bridge_reports_the_keepalive_timeout(
     wakeups: asyncio.Queue[None] = asyncio.Queue(maxsize=1)
 
     assert await routes_module._wait_for_notification(wakeups) is False
-
-
-def test_public_error_does_not_leak_exception_message() -> None:
-    leaky = FileNotFoundError(
-        "[Errno 2] No such file or directory: '/home/user/tsdhn/jobs/f5171f2a/tsunami'"
-    )
-
-    with_step = repository._public_error(leaky, "tsunami")
-    without_step = repository._public_error(leaky, None)
-
-    assert with_step == "Simulation failed at step 'tsunami' (FileNotFoundError)"
-    assert without_step == "Simulation failed (FileNotFoundError)"
-    for message in (with_step, without_step):
-        assert "/home/" not in message
-        assert "jobs" not in message

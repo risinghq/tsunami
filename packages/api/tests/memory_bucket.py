@@ -1,6 +1,7 @@
 """An object store held in memory, for tests of what the API stores."""
 
 import json
+from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,25 @@ class Bucket:
         self.objects[object_name] = data.read()
 
     def get_object(self, bucket_name: str, object_name: str) -> urllib3.HTTPResponse:
+        self._require(object_name)
+        return urllib3.HTTPResponse(
+            body=BytesIO(self.objects[object_name]), preload_content=False
+        )
+
+    def stat_object(self, bucket_name: str, object_name: str) -> None:
+        self._require(object_name)
+
+    def presigned_put_object(
+        self, *, bucket_name: str, object_name: str, expires: timedelta
+    ) -> str:
+        return f"https://storage.test/{bucket_name}/{object_name}?expires={expires}"
+
+    def copy_object(
+        self, bucket_name: str, object_name: str, source: CopySource
+    ) -> None:
+        self.objects[object_name] = self.objects[source.object_name]
+
+    def _require(self, object_name: str) -> None:
         if object_name not in self.objects:
             raise S3Error(
                 urllib3.HTTPResponse(status=404),
@@ -39,14 +59,6 @@ class Bucket:
                 "request",
                 "host",
             )
-        return urllib3.HTTPResponse(
-            body=BytesIO(self.objects[object_name]), preload_content=False
-        )
-
-    def copy_object(
-        self, bucket_name: str, object_name: str, source: CopySource
-    ) -> None:
-        self.objects[object_name] = self.objects[source.object_name]
 
     def index(self, key: str) -> list[dict[str, Any]]:
         listed: list[dict[str, Any]] = json.loads(self.objects[key])

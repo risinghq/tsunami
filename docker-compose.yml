@@ -87,6 +87,9 @@ services:
       TSDHN_ALLOWED_ORIGINS: ${TSDHN_ALLOWED_ORIGINS:-}
       COMPUTE_PRODUCER_ROLE: ${COMPUTE_PRODUCER_ROLE:-tsdhn_producer}
       COMPUTE_PRODUCER_PASSWORD: ${COMPUTE_PRODUCER_PASSWORD:?set COMPUTE_PRODUCER_PASSWORD in .env}
+      # Remote workers reach the queue through the API, as the worker role.
+      COMPUTE_WORKER_ROLE: ${COMPUTE_WORKER_ROLE:-tsdhn_worker}
+      COMPUTE_WORKER_PASSWORD: ${COMPUTE_WORKER_PASSWORD:?set COMPUTE_WORKER_PASSWORD in .env}
     ports:
       - "8000:8000"
 

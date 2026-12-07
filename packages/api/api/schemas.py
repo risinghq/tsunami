@@ -1,7 +1,7 @@
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from tsdhn.domain import (
     CalculationResponse,
@@ -18,21 +18,32 @@ __all__ = [
     "AdminWorker",
     "AdminWorkerJob",
     "CalculationPreview",
+    "ClaimRequest",
+    "ClaimedJob",
+    "CompletionReport",
     "EnrollmentIssued",
     "EnrollmentRequest",
+    "FailureRecorded",
+    "FailureReport",
     "ForecastList",
     "ForecastSummary",
     "HealthStatus",
+    "HeartbeatResponse",
     "JobCreated",
     "JobRequest",
     "JobStatusResponse",
+    "LeaseHeld",
     "OpenEnrollment",
     "OutputList",
+    "ProgressReport",
     "QuakeList",
     "QuakeSummary",
     "RemoteWorker",
     "RemoteWorkerList",
     "StoredOutput",
+    "UploadRequest",
+    "UploadTarget",
+    "UploadTargets",
     "VersionInfo",
     "WorkerCredential",
     "WorkerEnrollRequest",
@@ -290,3 +301,89 @@ class WorkerCredential(WorkerIdentity):
     """The worker's token. The API keeps only its digest, so it is shown once."""
 
     token: str
+
+
+# A remote worker's error type reaches compute.jobs.error, which users read, so
+# it must look like an exception class name and nothing else.
+ErrorType = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_.]{0,99}$")]
+OutputName = Annotated[str, StringConstraints(max_length=64)]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
+
+class ClaimRequest(BaseModel):
+    """Where the worker runs. The admin page shows both."""
+
+    host: ShortText | None = None
+    image_digest: ShortText | None = None
+
+
+class ClaimedJob(BaseModel):
+    """A leased simulation. Every later call names `job_id` and `lease_token`."""
+
+    job_id: UUID
+    lease_token: UUID
+    attempt: int
+    lease_seconds: float
+    compute_job_id: UUID
+    simulation_id: UUID
+    model: Model
+    input: EarthquakeInput
+
+
+class LeaseHeld(BaseModel):
+    lease_token: UUID
+
+
+class HeartbeatResponse(BaseModel):
+    """Whether an operator asked to stop the job. The worker stops when true."""
+
+    cancel_requested: bool
+    lease_seconds: float
+
+
+class ProgressReport(LeaseHeld):
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    step: Annotated[str, StringConstraints(max_length=64)] | None = None
+    step_index: Annotated[int, Field(ge=1, le=100)] | None = None
+    total_steps: Annotated[int, Field(ge=1, le=100)] | None = None
+    calculation: CalculationResponse | None = None
+    travel_times: TsunamiTravelResponse | None = None
+
+
+class UploadRequest(LeaseHeld):
+    outputs: Annotated[list[OutputName], Field(min_length=1, max_length=32)]
+
+
+class UploadTarget(BaseModel):
+    """A presigned PUT for one output. The PUT must send `content_type`."""
+
+    name: str
+    url: str
+    content_type: str
+    expires_at: str
+
+
+class UploadTargets(BaseModel):
+    uploads: list[UploadTarget]
+
+
+class CompletionReport(LeaseHeld):
+    """The finished run. Every named output must be uploaded already."""
+
+    calculation: CalculationResponse
+    travel_times: TsunamiTravelResponse
+    outputs: Annotated[list[OutputName], Field(min_length=1, max_length=32)]
+
+
+class FailureReport(LeaseHeld):
+    """A failed run. `message` stays in the queue's history, not on the job."""
+
+    error_type: ErrorType
+    message: Annotated[str, StringConstraints(max_length=2000)] = ""
+    transient: bool = False
+
+
+class FailureRecorded(BaseModel):
+    will_retry: bool
