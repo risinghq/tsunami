@@ -61,8 +61,9 @@ class QueueRole:
     #: The environment variable the password comes from, for error messages.
     env_var: str
     capabilities: tuple[Capability, ...]
-    #: Privileges on `compute.jobs`. Empty means the role never reaches it.
-    compute_privileges: str = ""
+    #: Privileges on tables of the `compute` schema. Empty means the role
+    #: never reaches the schema.
+    compute_privileges: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     #: Queue-table privileges no capability's grant set covers.
     extra_queue_privileges: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
@@ -77,8 +78,13 @@ def queue_roles() -> tuple[QueueRole, ...]:
             # The API only enqueues and reads back. INSPECT would add access to
             # schedules and queue pauses, which the API never uses.
             capabilities=(Capability.PRODUCE,),
-            # `create_or_get_job` inserts and reads. No route updates a row.
-            compute_privileges="SELECT, INSERT",
+            compute_privileges=(
+                # `create_or_get_job` inserts and reads. No route updates a job.
+                ("jobs", "SELECT, INSERT"),
+                # The worker routes enroll, authenticate and revoke workers.
+                ("worker_enrollments", "SELECT, INSERT, UPDATE"),
+                ("workers", "SELECT, INSERT, UPDATE"),
+            ),
             # The admin overview lists the workers from their heartbeats.
             extra_queue_privileges=(("runtime_heartbeats", "SELECT"),),
         ),
@@ -88,7 +94,7 @@ def queue_roles() -> tuple[QueueRole, ...]:
             env_var="COMPUTE_WORKER_PASSWORD",
             capabilities=(Capability.CONSUME,),
             # The worker only advances rows the API created.
-            compute_privileges="SELECT, UPDATE",
+            compute_privileges=(("jobs", "SELECT, UPDATE"),),
         ),
         QueueRole(
             name=COMPUTE_PURGER_ROLE,
@@ -97,7 +103,7 @@ def queue_roles() -> tuple[QueueRole, ...]:
             # `Admin.purge` reads the terminal rows it removes.
             capabilities=(Capability.INSPECT,),
             # Retention is queue-only. compute.jobs keeps its own history.
-            compute_privileges="",
+            compute_privileges=(),
             # No capability carries DELETE, because a consumer that can delete
             # a job can erase its own attempt history. Only the purger gets it.
             extra_queue_privileges=(("jobs", "DELETE"),),
@@ -122,21 +128,28 @@ async def _ddl(connection: asyncpg.Connection, template: str, *args: str) -> Non
 async def _grant_compute_access(
     connection: asyncpg.Connection, role: QueueRole
 ) -> None:
-    """Give one role its `compute.jobs` privileges, and only those.
+    """Give one role its `compute` table privileges, and only those.
 
     The revoke comes first so a rerun repairs a role widened by hand, as
     `migrate.provision_web_role` does for the web role.
     """
-    await _ddl(connection, "REVOKE ALL PRIVILEGES ON compute.jobs FROM %I", role.name)
+    await _revoke_compute_tables(connection, role.name)
     await _ddl(connection, "REVOKE CREATE ON SCHEMA compute FROM %I", role.name)
     if not role.compute_privileges:
         await _ddl(connection, "REVOKE USAGE ON SCHEMA compute FROM %I", role.name)
         return
     await _ddl(connection, "GRANT USAGE ON SCHEMA compute TO %I", role.name)
+    for table, privileges in role.compute_privileges:
+        await _ddl(
+            connection, f"GRANT {privileges} ON compute.%I TO %I", table, role.name
+        )
+
+
+async def _revoke_compute_tables(connection: asyncpg.Connection, role: str) -> None:
     await _ddl(
         connection,
-        f"GRANT {role.compute_privileges} ON compute.jobs TO %I",
-        role.name,
+        "REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA compute FROM %I",
+        role,
     )
 
 
@@ -490,7 +503,7 @@ async def _retire_role(
             "jobs",
         )
     await _reset_role_security(connection, role)
-    await _ddl(connection, "REVOKE ALL PRIVILEGES ON compute.jobs FROM %I", role)
+    await _revoke_compute_tables(connection, role)
     await _ddl(connection, "REVOKE ALL PRIVILEGES ON SCHEMA compute FROM %I", role)
     await revoke_role(connection, role=role, schema=COMPUTE_QUEUE_SCHEMA, drop=True)
 

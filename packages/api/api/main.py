@@ -21,6 +21,7 @@ from api.core.settings import (
 )
 from api.core.tasks import register_tasks
 from api.routes import get_calculator, ops_router, router
+from api.worker_routes import admin_router, worker_router
 
 # `basicConfig` logs to stderr, which container runtimes collect.
 logging.basicConfig(
@@ -66,6 +67,8 @@ def create_app() -> FastAPI:
 
     app.include_router(ops_router)
     app.include_router(router)
+    app.include_router(admin_router)
+    app.include_router(worker_router)
     return app
 
 

@@ -271,6 +271,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Enrollment
+         * @description Issue a one-time code that lets one worker of `institution` join.
+         */
+        post: operations["create_enrollment_api_v1_admin_enrollments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/remote-workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Remote Workers
+         * @description Every enrolled worker, and the codes still waiting to be used.
+         */
+        get: operations["list_remote_workers_api_v1_admin_remote_workers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/remote-workers/{worker_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Remote Worker
+         * @description End a worker's token. Its next call is refused.
+         */
+        post: operations["revoke_remote_worker_api_v1_admin_remote_workers__worker_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enroll
+         * @description Trade a one-time enrollment code for this worker's own token.
+         */
+        post: operations["enroll_api_v1_worker_enroll_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description Who the token belongs to. A worker calls this to check its token.
+         */
+        get: operations["me_api_v1_worker_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -407,6 +507,23 @@ export interface components {
              */
             origin: string;
             mechanism?: components["schemas"]["Mechanism"] | null;
+        };
+        /**
+         * EnrollmentIssued
+         * @description A one-time code. The API keeps only its digest, so it is shown once.
+         */
+        EnrollmentIssued: {
+            /** Code */
+            code: string;
+            /** Institution */
+            institution: string;
+            /** Expires At */
+            expires_at: string;
+        };
+        /** EnrollmentRequest */
+        EnrollmentRequest: {
+            /** Institution */
+            institution: string;
         };
         /**
          * ForecastList
@@ -546,6 +663,20 @@ export interface components {
         };
         /** @enum {string} */
         Model: "legacy" | "forecast";
+        /**
+         * OpenEnrollment
+         * @description A code that is not used yet and has not expired.
+         */
+        OpenEnrollment: {
+            /** Id */
+            id: string;
+            /** Institution */
+            institution: string;
+            /** Created At */
+            created_at: string;
+            /** Expires At */
+            expires_at: string;
+        };
         /** OutputList */
         OutputList: {
             /** Simulation Id */
@@ -609,6 +740,35 @@ export interface components {
             /** Mapped At */
             mapped_at: string;
         };
+        /**
+         * RemoteWorker
+         * @description A worker that joined with an enrollment code. `revoked_at` ends its token.
+         */
+        RemoteWorker: {
+            /** Worker Id */
+            worker_id: string;
+            /** Name */
+            name: string;
+            /** Institution */
+            institution: string;
+            /** Created At */
+            created_at: string;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+            /** Last Host */
+            last_host?: string | null;
+            /** Last Image Digest */
+            last_image_digest?: string | null;
+        };
+        /** RemoteWorkerList */
+        RemoteWorkerList: {
+            /** Workers */
+            workers: components["schemas"]["RemoteWorker"][];
+            /** Open Enrollments */
+            open_enrollments: components["schemas"]["OpenEnrollment"][];
+        };
         /** StoredOutput */
         StoredOutput: {
             /** Name */
@@ -651,6 +811,36 @@ export interface components {
             name: string;
             /** Version */
             version: string;
+        };
+        /**
+         * WorkerCredential
+         * @description The worker's token. The API keeps only its digest, so it is shown once.
+         */
+        WorkerCredential: {
+            /** Worker Id */
+            worker_id: string;
+            /** Name */
+            name: string;
+            /** Institution */
+            institution: string;
+            /** Token */
+            token: string;
+        };
+        /** WorkerEnrollRequest */
+        WorkerEnrollRequest: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** WorkerIdentity */
+        WorkerIdentity: {
+            /** Worker Id */
+            worker_id: string;
+            /** Name */
+            name: string;
+            /** Institution */
+            institution: string;
         };
     };
     responses: never;
@@ -1135,6 +1325,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_enrollment_api_v1_admin_enrollments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentIssued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_remote_workers_api_v1_admin_remote_workers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteWorkerList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_remote_worker_api_v1_admin_remote_workers__worker_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                worker_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enroll_api_v1_worker_enroll_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkerEnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerCredential"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_v1_worker_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerIdentity"];
                 };
             };
             /** @description Validation Error */

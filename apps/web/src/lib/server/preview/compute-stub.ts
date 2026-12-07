@@ -14,6 +14,7 @@ import { calculationFor, filesFor, STEPS, storedOutputs, travelTimesFor } from "
 import { jobInput } from "./job-input.js";
 import { createForecastPreview } from "./forecast-events.js";
 import { type PreviewQuake, previewQuakes } from "./quake-files.js";
+import { createRemoteWorkersPreview } from "./remote-workers.js";
 
 export const COMPUTE_STUB_PREFIX = "/_preview/compute";
 export const FILES_PREFIX = "/_preview/files/";
@@ -260,6 +261,27 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
   let quakes: PreviewQuake[] | undefined;
   const quakesNow = () => (quakes ??= previewQuakes());
   const forecasts = createForecastPreview();
+  const remoteWorkers = createRemoteWorkersPreview();
+
+  /** The admin's remote worker routes, or undefined for any other path. */
+  function remoteRoute(path: string, request: Request): Promise<Response> | undefined {
+    if (request.method === "GET" && path === "/api/v1/admin/remote-workers") {
+      return Promise.resolve(json(remoteWorkers.list()));
+    }
+    if (request.method === "POST" && path === "/api/v1/admin/enrollments") {
+      return request.json().then((body: { institution: string }) =>
+        json(remoteWorkers.enroll(body.institution), 201),
+      );
+    }
+    const revoke = /^\/api\/v1\/admin\/remote-workers\/([^/]+)\/revoke$/u.exec(path);
+    if (revoke !== null && request.method === "POST") {
+      const found = remoteWorkers.revoke(revoke[1]);
+      return Promise.resolve(
+        found ? new Response(null, { status: 204 }) : json({ detail: "Worker not found" }, 404),
+      );
+    }
+    return undefined;
+  }
 
   function handle(request: Request): Promise<Response> {
     if (request.headers.get("authorization") !== `Bearer ${token}`) {
@@ -276,6 +298,8 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     if (request.method === "GET" && path === "/api/v1/admin/overview") {
       return previewOverview(db).then((overview) => json(overview));
     }
+    const remote = remoteRoute(path, request);
+    if (remote !== undefined) return remote;
     if (request.method === "GET" && path === "/api/v1/quakes") {
       return Promise.resolve(json({ quakes: quakesNow().map((quake) => quake.summary) }));
     }

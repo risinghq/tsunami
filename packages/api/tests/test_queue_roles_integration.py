@@ -242,6 +242,38 @@ async def test_the_producer_reaches_compute_jobs_for_reads_and_inserts_only(
 
 
 @pytest.mark.asyncio
+async def test_only_the_producer_reaches_remote_worker_tables(
+    queue: Queue, roles: Roles
+) -> None:
+    producer = await roles.connect(roles.producer)
+    try:
+        # The column each admin or enroll path updates.
+        for table, column in (
+            ("worker_enrollments", "used_at"),
+            ("workers", "revoked_at"),
+        ):
+            await producer.fetchval(f"SELECT count(*) FROM compute.{table}")  # noqa: S608
+            await producer.execute(
+                f"UPDATE compute.{table} SET {column} = {column}"  # noqa: S608
+            )
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await producer.execute(f"DELETE FROM compute.{table}")  # noqa: S608
+    finally:
+        await producer.close()
+
+    for role in (roles.worker, roles.purger):
+        connection = await roles.connect(role)
+        try:
+            for table in ("worker_enrollments", "workers"):
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    await connection.fetchval(
+                        f"SELECT count(*) FROM compute.{table}"  # noqa: S608
+                    )
+        finally:
+            await connection.close()
+
+
+@pytest.mark.asyncio
 async def test_the_worker_can_transition_a_job_but_never_delete_one(
     queue: Queue, roles: Roles
 ) -> None:
