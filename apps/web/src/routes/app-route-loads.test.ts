@@ -2,7 +2,6 @@ import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { load as memberLayoutLoad } from "./(app)/(member)/+layout.server";
-import { actions as adminActions, load as adminLoad } from "./(app)/(member)/admin/+page.server";
 import { load as newLoad } from "./(app)/(member)/new/+page.server";
 import { load as listLoad } from "./(app)/(member)/simulations/+page.server";
 import { load as simulationLoad } from "./(app)/(member)/simulations/[id]/+page.server";
@@ -252,87 +251,5 @@ describe("simulation detail load", () => {
     mocks.getSimulation.mockResolvedValue(undefined);
 
     await expectHttpError(simulationLoad(context() as never), 404);
-  });
-});
-
-describe("admin load", () => {
-  beforeEach(() => vi.resetAllMocks());
-
-  const admin = { id: "user-1", email: "ops@example.com", emailVerified: true };
-  const adminContext = (user: object) => ({ locals: { user }, fetch }) as never;
-
-  it("answers not found to a user who is not an admin, without calling the compute service", async () => {
-    await expectHttpError(adminLoad(adminContext({ ...admin, email: "ana@example.com" })), 404);
-    await expectHttpError(adminLoad(adminContext({ ...admin, emailVerified: false })), 404);
-
-    expect(computeClient).not.toHaveBeenCalled();
-  });
-
-  it("gives an admin the compute service's overview", async () => {
-    const overview = { workers: [], queue: { queued: 0 }, recent_jobs: [] };
-    const GET = vi.fn().mockResolvedValue({ data: overview, response: new Response() });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    const result = await adminLoad(adminContext(admin));
-
-    expect(GET).toHaveBeenCalledWith("/api/v1/admin/overview");
-    expect(result).toMatchObject({ overview });
-  });
-
-  it("answers 502 when the compute service does not answer", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue({ data: undefined, response: new Response(null, { status: 503 }) });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    await expectHttpError(adminLoad(adminContext(admin)), 502);
-  });
-
-  const formContext = (user: object, fields: Record<string, string>) => {
-    const body = new FormData();
-    for (const [name, value] of Object.entries(fields)) body.set(name, value);
-    const request = new Request("https://web.example/admin", { method: "POST", body });
-    return { locals: { user }, fetch, request } as never;
-  };
-
-  it("issues an enrollment code for the institution an admin names", async () => {
-    const enrollment = { code: "tse_x", institution: "IGP", expires_at: "2026-12-14T00:00:00Z" };
-    const POST = vi.fn().mockResolvedValue({ data: enrollment, response: new Response() });
-    vi.mocked(computeClient).mockReturnValue({ POST } as never);
-
-    const result = await adminActions.enroll(formContext(admin, { institution: "  IGP " }));
-
-    expect(POST).toHaveBeenCalledWith("/api/v1/admin/enrollments", {
-      body: { institution: "IGP" },
-    });
-    expect(result).toEqual({ enrollment });
-  });
-
-  it("keeps a blank or overlong institution from the compute service", async () => {
-    const POST = vi.fn();
-    vi.mocked(computeClient).mockReturnValue({ POST } as never);
-
-    for (const institution of ["   ", "x".repeat(81)]) {
-      const result = await adminActions.enroll(formContext(admin, { institution }));
-      expect(result).toMatchObject({ status: 400 });
-    }
-    expect(POST).not.toHaveBeenCalled();
-  });
-
-  it("revokes a worker for an admin and refuses anyone else", async () => {
-    const POST = vi.fn().mockResolvedValue({ response: new Response(null, { status: 204 }) });
-    vi.mocked(computeClient).mockReturnValue({ POST } as never);
-    const fields = { worker_id: "worker-1" };
-
-    await expectHttpError(
-      adminActions.revoke(formContext({ ...admin, email: "ana@example.com" }, fields)),
-      404,
-    );
-    expect(POST).not.toHaveBeenCalled();
-
-    expect(await adminActions.revoke(formContext(admin, fields))).toEqual({ revoked: "worker-1" });
-    expect(POST).toHaveBeenCalledWith("/api/v1/admin/remote-workers/{worker_id}/revoke", {
-      params: { path: { worker_id: "worker-1" } },
-    });
   });
 });

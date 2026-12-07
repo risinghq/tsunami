@@ -60,16 +60,18 @@ describe("worker pass-through", () => {
     expect(init.body).toBeUndefined();
   });
 
-  it("refuses a path that could leave the worker routes", async () => {
-    for (const path of ["../admin/overview", "me/..", "Me", "a//b"]) {
+  it.each(["../admin/overview", "me/..", "Me", "a//b"])(
+    "refuses %j, which could leave the worker routes",
+    async (path) => {
       const { run, upstream } = call(GET, path);
-      try {
-        await run;
-        throw new Error("expected a 404");
-      } catch (caught) {
-        expect(isHttpError(caught) && caught.status).toBe(404);
-      }
+
+      const caught: unknown = await run.then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+      expect(isHttpError(caught) && caught.status).toBe(404);
       expect(upstream).not.toHaveBeenCalled();
-    }
-  });
+    },
+  );
 });

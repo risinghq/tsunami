@@ -278,8 +278,6 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     if (request.method === "GET" && path === "/api/v1/admin/overview") {
       return previewOverview(db).then((overview) => json(overview));
     }
-    const remote = remoteWorkers.route(path, request);
-    if (remote !== undefined) return remote;
     if (request.method === "GET" && path === "/api/v1/quakes") {
       return Promise.resolve(json({ quakes: quakesNow().map((quake) => quake.summary) }));
     }
@@ -290,7 +288,9 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     }
     const forecast = request.method === "GET" ? forecasts.api(path) : undefined;
     if (forecast !== undefined) return Promise.resolve(forecast);
-    return Promise.resolve(json({ detail: "Not found" }, 404));
+    return (
+      remoteWorkers.route(path, request) ?? Promise.resolve(json({ detail: "Not found" }, 404))
+    );
   }
 
   return {
