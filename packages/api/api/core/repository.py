@@ -9,7 +9,7 @@ Casting on both sides behaves the same either way.
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, cast
 
 import anyio
@@ -30,6 +30,7 @@ from tsdhn.engine import SimulationResult
 
 __all__ = [
     "StoredOutput",
+    "admin_overview",
     "complete_job",
     "create_or_get_job",
     "fetch_by_id",
@@ -410,6 +411,156 @@ async def oldest_queued_age_seconds(*, queue_schema: str, queue_name: str) -> fl
             queue_name,
         )
     return round(float(age), 1) if age is not None else 0.0
+
+
+# rqueue's readiness check treats a worker silent for a minute as gone.
+WORKER_ONLINE_SECONDS = 60.0
+# A heartbeat row outlives its worker. Older rows are a host long retired.
+WORKER_LIST_WINDOW = timedelta(days=1)
+RECENT_JOBS = 50
+
+
+def _admin_workers_sql(queue_schema: str) -> str:
+    """Each worker seen recently, with the compute jobs it holds now.
+
+    `queue_schema` is interpolated for the reason `_reconcile_sql` gives. The
+    cast sits behind the regex in a MATERIALIZED CTE for the same reason.
+    """
+    return f"""
+        WITH leased AS MATERIALIZED (
+            SELECT worker_id, (payload->>'compute_job_id')::uuid AS compute_job_id
+            FROM {queue_schema}.jobs
+            WHERE queue = $1
+              AND state = 'leased'
+              AND payload->>'compute_job_id' ~* $2
+        )
+        SELECT h.instance AS worker_id,
+               h.updated_at AS last_seen_at,
+               h.updated_at > now() - make_interval(secs => $3) AS online,
+               c.simulation_id, c.model, c.step, c.started_at
+        FROM {queue_schema}.runtime_heartbeats AS h
+        LEFT JOIN leased AS l ON l.worker_id = h.instance
+        LEFT JOIN compute.jobs AS c ON c.id = l.compute_job_id
+        WHERE h.kind = 'worker'
+          AND h.queue = $1
+          AND h.updated_at > now() - $4::interval
+        ORDER BY h.instance, c.started_at
+    """  # noqa: S608
+
+
+def _admin_recent_jobs_sql(queue_schema: str) -> str:
+    """The newest compute jobs, each with the worker of its last attempt.
+
+    The worker is NULL for a job never claimed, and for one whose queue row
+    retention has purged.
+    """
+    return f"""
+        WITH recent AS MATERIALIZED (
+            SELECT id, simulation_id, status, model, step, error,
+                   created_at, started_at, finished_at
+            FROM compute.jobs
+            ORDER BY created_at DESC
+            LIMIT $3
+        ),
+        queued AS MATERIALIZED (
+            SELECT id, (payload->>'compute_job_id')::uuid AS compute_job_id
+            FROM {queue_schema}.jobs
+            WHERE queue = $1
+              AND payload->>'compute_job_id' ~* $2
+        )
+        SELECT r.*, last_attempt.worker_id
+        FROM recent AS r
+        LEFT JOIN LATERAL (
+            SELECT a.worker_id
+            FROM queued AS q
+            JOIN {queue_schema}.job_attempts AS a ON a.job_id = q.id
+            WHERE q.compute_job_id = r.id
+            ORDER BY a.started_at DESC
+            LIMIT 1
+        ) AS last_attempt ON true
+        ORDER BY r.created_at DESC
+    """  # noqa: S608
+
+
+_ADMIN_COUNTS_SQL = """
+    SELECT
+        count(*) FILTER (WHERE status = $1) AS queued,
+        count(*) FILTER (WHERE status = $2) AS running,
+        count(*) FILTER (WHERE status = $3 AND finished_at > now() - $5::interval)
+            AS completed_last_day,
+        count(*) FILTER (WHERE status = $4 AND finished_at > now() - $5::interval)
+            AS failed_last_day
+    FROM compute.jobs
+"""
+
+
+def _workers_from_rows(rows: list[asyncpg.Record]) -> list[dict[str, Any]]:
+    """Fold one row per (worker, held job) into one entry per worker."""
+    workers: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        worker = workers.setdefault(
+            row["worker_id"],
+            {
+                "worker_id": row["worker_id"],
+                "last_seen_at": iso(row["last_seen_at"]),
+                "online": row["online"],
+                "jobs": [],
+            },
+        )
+        if row["simulation_id"] is not None:
+            worker["jobs"].append(
+                {
+                    "simulation_id": str(row["simulation_id"]),
+                    "model": row["model"],
+                    "step": row["step"],
+                    "started_at": iso(row["started_at"]),
+                }
+            )
+    return list(workers.values())
+
+
+async def admin_overview(*, queue_schema: str, queue_name: str) -> dict[str, Any]:
+    """Read the workers, the queue and the newest jobs for the admin page."""
+    async with acquire() as conn, transient_connection_errors(conn):
+        worker_rows = await conn.fetch(
+            _admin_workers_sql(queue_schema),
+            queue_name,
+            JOB_ID_RE,
+            WORKER_ONLINE_SECONDS,
+            WORKER_LIST_WINDOW,
+        )
+        counts = await conn.fetchrow(
+            _ADMIN_COUNTS_SQL,
+            JobStatus.QUEUED.value,
+            JobStatus.RUNNING.value,
+            JobStatus.COMPLETED.value,
+            JobStatus.FAILED.value,
+            timedelta(days=1),
+        )
+        job_rows = await conn.fetch(
+            _admin_recent_jobs_sql(queue_schema), queue_name, JOB_ID_RE, RECENT_JOBS
+        )
+    age = await oldest_queued_age_seconds(
+        queue_schema=queue_schema, queue_name=queue_name
+    )
+    return {
+        "workers": _workers_from_rows(list(worker_rows)),
+        "queue": {**dict(counts or {}), "oldest_queued_age_seconds": age},
+        "recent_jobs": [
+            {
+                "simulation_id": str(row["simulation_id"]),
+                "status": row["status"],
+                "model": row["model"],
+                "step": row["step"],
+                "error": row["error"],
+                "worker_id": row["worker_id"],
+                "created_at": iso(row["created_at"]),
+                "started_at": iso(row["started_at"]),
+                "finished_at": iso(row["finished_at"]),
+            }
+            for row in job_rows
+        ],
+    }
 
 
 async def is_database_connected() -> bool:

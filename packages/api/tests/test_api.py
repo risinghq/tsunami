@@ -433,6 +433,43 @@ QUAKE = {
 }
 
 
+def test_the_admin_overview_requires_a_token(client: TestClient) -> None:
+    assert client.get("/api/v1/admin/overview").status_code == 401
+
+
+def test_the_admin_overview_reads_this_deployments_queue(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: dict[str, str] = {}
+
+    async def admin_overview(*, queue_schema: str, queue_name: str) -> Any:
+        asked.update(schema=queue_schema, name=queue_name)
+        return {
+            "workers": [],
+            "queue": {
+                "queued": 2,
+                "running": 0,
+                "completed_last_day": 0,
+                "failed_last_day": 0,
+                "oldest_queued_age_seconds": 12.0,
+            },
+            "recent_jobs": [],
+        }
+
+    monkeypatch.setattr(repository, "admin_overview", admin_overview)
+    monkeypatch.setattr(
+        routes_module,
+        "get_queue",
+        lambda: SimpleNamespace(schema="task_queue", name="tsdhn"),
+    )
+
+    response = client.get("/api/v1/admin/overview", headers=_auth())
+
+    assert response.status_code == 200
+    assert response.json()["queue"]["queued"] == 2
+    assert asked == {"schema": "task_queue", "name": "tsdhn"}
+
+
 def test_quakes_require_a_token(client: TestClient) -> None:
     assert client.get("/api/v1/quakes").status_code == 401
 

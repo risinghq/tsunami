@@ -25,9 +25,14 @@ depends = ["lint:py", "lint:web"]
 description = "Check Python with ruff"
 run = ["uv run ruff check --no-fix .", "uv run ruff format --check ."]
 
+# Type-aware lint reads the route types that svelte-kit sync generates.
 [tasks."lint:web"]
 description = "Check the web code, Markdown, YAML and JSON with oxlint and oxfmt"
-run = ["bunx oxlint --type-aware --deny-warnings", "bunx oxfmt --check ."]
+run = [
+  "bun run --cwd apps/web svelte-kit sync",
+  "bunx oxlint --type-aware --deny-warnings",
+  "bunx oxfmt --check .",
+]
 
 [tasks.fix]
 description = "Apply safe lint fixes and format the repository"
@@ -39,7 +44,11 @@ run = ["uv run ruff check --fix .", "uv run ruff format ."]
 
 [tasks."fix:web"]
 description = "Fix and format the web code, Markdown, YAML and JSON"
-run = ["bunx oxlint --type-aware --fix", "bunx oxfmt ."]
+run = [
+  "bun run --cwd apps/web svelte-kit sync",
+  "bunx oxlint --type-aware --fix",
+  "bunx oxfmt .",
+]
 
 [tasks."typecheck:py"]
 description = "Type-check Python with mypy"

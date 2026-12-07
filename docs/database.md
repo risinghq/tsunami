@@ -53,10 +53,11 @@ security scopes each to the deployment's queue.
 Only a worker with `TSDHN_RETENTION_ENABLED` on connects as the purger. Worker
 hosts turn it off and hold no purger password.
 
-The producer cannot claim a job. The worker cannot insert or delete a queue job.
-The purger cannot reach `compute.jobs`. Deleting a queue job cascades to its
-attempt history, so retention has its own credential instead of using the
-consumer role.
+The producer also reads `runtime_heartbeats`, for the admin overview's worker
+list. It cannot write one, and it cannot claim a job. The worker cannot insert
+or delete a queue job. The purger cannot reach `compute.jobs`. Deleting a queue
+job cascades to its attempt history, so retention has its own credential instead
+of using the consumer role.
 
 `tsdhn-queue-grants` explicitly revokes `INSERT` on `task_queue.jobs` after
 rqueue's `CONSUME` capability grants it. Row-level security scopes `jobs` and
