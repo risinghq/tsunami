@@ -104,7 +104,7 @@
   {/if}
 
   <p class="readout t-body-sm muted" aria-live="polite">
-    {readout ?? "Pase el puntero sobre el mar para leer el valor."}
+    {readout ?? "Toque el mar o pase el puntero sobre él para leer el valor."}
   </p>
 </div>
 

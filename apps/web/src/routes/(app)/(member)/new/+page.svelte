@@ -164,7 +164,20 @@
       </div>
     </div>
 
-    <SectionLabel index={2} total={3} title="Estimado" id="estimate-title" />
+    <SectionLabel index={2} total={3} title="Modelo" id="model-title" />
+    <div role="radiogroup" aria-labelledby="model-title" class="block models">
+      {#each MODEL_CHOICES as choice (choice.value)}
+        <label class="choice">
+          <input type="radio" name="model" value={choice.value} bind:group={$form.model} />
+          <span class="choice-text">
+            <strong class="t-body-md">{choice.title}</strong>
+            <span class="t-body-sm muted">{choice.text}</span>
+          </span>
+        </label>
+      {/each}
+    </div>
+
+    <SectionLabel index={3} total={3} title="Estimado" id="estimate-title" />
     <section aria-labelledby="estimate-title" aria-live="polite" class="block estimate">
       {#if estimate.state === "loading"}
         <p class="t-body-sm calculating"><DotSpinner /> Calculando…</p>
@@ -208,19 +221,6 @@
       {/if}
     </section>
 
-    <SectionLabel index={3} total={3} title="Modelo" id="model-title" />
-    <div role="radiogroup" aria-labelledby="model-title" class="block models">
-      {#each MODEL_CHOICES as choice (choice.value)}
-        <label class="choice">
-          <input type="radio" name="model" value={choice.value} bind:group={$form.model} />
-          <span class="choice-text">
-            <strong class="t-body-md">{choice.title}</strong>
-            <span class="t-body-sm muted">{choice.text}</span>
-          </span>
-        </label>
-      {/each}
-    </div>
-
     <p class="t-body-sm muted note">
       {$form.model === "forecast" ? "Tarda unos minutos." : "Tarda cerca de una hora."}
       Puede cerrar la página; el progreso queda en Simulaciones.
@@ -259,10 +259,11 @@
     order: 1;
   }
 
+  /* On a phone the map is the quickest way to set the epicentre, so it leads the form. */
   .mapcol {
-    order: 2;
+    order: 0;
     padding: 16px;
-    border-top: 1px solid var(--border-faint);
+    border-bottom: 1px solid var(--border-faint);
   }
 
   .caption {
@@ -456,7 +457,6 @@
 
     .mapcol {
       padding: 24px 32px;
-      border-top: 0;
     }
   }
 

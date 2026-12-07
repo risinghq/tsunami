@@ -94,7 +94,7 @@
   </div>
 
   <p class="readout t-body-sm muted" aria-live="polite">
-    {readout ?? "Pase el puntero sobre el mapa para leer el valor. Los puntos son las estaciones."}
+    {readout ?? "Toque el mapa o pase el puntero sobre él para leer el valor. Los puntos son las estaciones."}
   </p>
 </div>
 

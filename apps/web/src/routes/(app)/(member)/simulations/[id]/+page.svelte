@@ -18,7 +18,15 @@
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
-  import { formatCoordinates, formatDate, formatInstant, formatMagnitude, formatWhen } from "#lib/format.js";
+  import type { StationRecord } from "#lib/station-records.js";
+  import {
+    formatCoordinates,
+    formatDate,
+    formatHeight,
+    formatInstant,
+    formatMagnitude,
+    formatWhen,
+  } from "#lib/format.js";
   import { followJob } from "#lib/job-stream.js";
   import { canResubmit, isFinished, progressOf } from "#lib/simulation-status.js";
 
@@ -145,15 +153,34 @@
 
   const eventLabel = $derived(`Sismo del ${formatInstant(new Date(params.origin))} UTC`);
 
+  // A forecast's station records and the travel-time table both give arrivals, from different
+  // methods. Show one source: the forecast when it ran, the travel times otherwise.
+  const expectsForecast = $derived(forecastBase !== null);
+  const firstStation = $derived(
+    forecast?.stations.stations
+      .filter((s) => s.arrival !== null)
+      .reduce<StationRecord | null>((a, b) => (a === null || (b.arrival ?? 0) < (a.arrival ?? 0) ? b : a), null) ??
+      null,
+  );
+  const peakStation = $derived(
+    forecast?.stations.stations.reduce<StationRecord | null>((a, b) => (a === null || b.peak > a.peak ? b : a), null) ??
+      null,
+  );
+
   const inProgress = $derived(!canResubmit(live.status) && live.status !== "failed" && !finished);
   const showResults = $derived(!canResubmit(live.status) && live.status === "completed");
-  const hasArrivals = $derived(arrivals.length > 0 && !!live.travelTimes);
-  // Include only rendered sections in the total.
-  const sectionCount = $derived(
-    (inProgress || showResults ? 1 : 0) + (forecast ? 1 : 0) + (hasArrivals ? 1 : 0),
+  const hasArrivals = $derived(!expectsForecast && arrivals.length > 0 && !!live.travelTimes);
+  // Number only the rendered sections.
+  const sections = $derived(
+    [
+      inProgress ? "progress" : null,
+      showResults ? "summary" : null,
+      forecast ? "stations" : null,
+      hasArrivals ? "arrivals" : null,
+      showResults ? "files" : null,
+    ].filter((name) => name !== null),
   );
-  const stationsIndex = $derived((inProgress || showResults ? 1 : 0) + 1);
-  const arrivalsIndex = $derived(sectionCount);
+  const indexOf = (name: string) => sections.indexOf(name) + 1;
 </script>
 
 <svelte:head>
@@ -209,7 +236,7 @@
         <div><Button href="/new?from={data.sim.id}">Intentar de nuevo</Button></div>
       </div>
     {:else if !finished}
-      <SectionLabel index={1} total={sectionCount} title="Avance" id="progress-title" />
+      <SectionLabel index={indexOf("progress")} total={sections.length} title="Avance" id="progress-title" />
       <section aria-labelledby="progress-title" class="block">
         <div class="progress-head">
           <p class="t-h5"><ScrambleText text={progress.label} /></p>
@@ -242,7 +269,51 @@
         </p>
       </section>
     {:else if live.status === "completed"}
-      <SectionLabel index={1} total={sectionCount} title="Resultados" id="files-title" />
+      <SectionLabel index={indexOf("summary")} total={sections.length} title="Resumen" id="summary-title" />
+      <section aria-labelledby="summary-title" class="block summary">
+        {#if expectsForecast}
+          {#if firstStation}
+            <p class="t-h3 first">{firstStation.name} en {formatDuration((firstStation.arrival ?? 0) / 60)}</p>
+          {:else if forecast}
+            <p class="t-h3 first">La ola no llega a ninguna estación</p>
+          {/if}
+          {#if peakStation}
+            <p class="t-body-lg">Altura máxima de {formatHeight(peakStation.peak)} en {peakStation.name}.</p>
+          {/if}
+        {:else if arrivals.length > 0}
+          <p class="t-h3 first">{arrivals[0].port} en {formatDuration(arrivals[0].minutes)}</p>
+          <p class="t-body-lg">Primera ola a las {arrivals[0].clock} UTC.</p>
+        {/if}
+        {#if live.calculation}
+          <p class="t-body-lg warning">{live.calculation.tsunami_warning}</p>
+        {/if}
+        {#if forecastError}
+          <Alert tone="error">No se pudieron leer los mapas: {forecastError}</Alert>
+        {/if}
+      </section>
+    {/if}
+
+    {#if forecast}
+      <SectionLabel index={indexOf("stations")} total={sections.length} title="Estaciones" id="stations-title" />
+      <section aria-labelledby="stations-title" class="block">
+        <StationRecords records={forecast.stations} tides={forecast.tides} />
+      </section>
+    {/if}
+
+    {#if hasArrivals && live.travelTimes}
+      <SectionLabel
+        index={indexOf("arrivals")}
+        total={sections.length}
+        title="Llegada de la primera ola"
+        id="arrivals-title"
+      />
+      <section aria-labelledby="arrivals-title" class="block">
+        <ArrivalTable travelTimes={live.travelTimes} origin={params.origin} />
+      </section>
+    {/if}
+
+    {#if showResults}
+      <SectionLabel index={indexOf("files")} total={sections.length} title="Archivos" id="files-title" />
       <section aria-labelledby="files-title">
         {#if data.sim.outputsExpiredAt}
           <p class="t-body-md muted block">
@@ -281,31 +352,6 @@
             </div>
           {/if}
         {/if}
-        {#if forecastError}
-          <div class="block"><Alert tone="error">No se pudieron leer los mapas: {forecastError}</Alert></div>
-        {/if}
-      </section>
-    {/if}
-
-    {#if forecast}
-      <SectionLabel index={stationsIndex} total={sectionCount} title="Estaciones" id="stations-title" />
-      <section aria-labelledby="stations-title" class="block">
-        <StationRecords records={forecast.stations} tides={forecast.tides} />
-      </section>
-    {/if}
-
-    {#if hasArrivals && live.travelTimes}
-      <SectionLabel
-        index={arrivalsIndex}
-        total={sectionCount}
-        title="Llegada de la primera ola"
-        id="arrivals-title"
-      />
-      <section aria-labelledby="arrivals-title" class="block">
-        <p class="t-h3 first">
-          {arrivals[0].port} en {formatDuration(arrivals[0].minutes)}
-        </p>
-        <ArrivalTable travelTimes={live.travelTimes} origin={params.origin} />
       </section>
     {/if}
 
@@ -481,8 +527,17 @@
   }
 
   .first {
-    margin-bottom: 16px;
     font-weight: 450;
+  }
+
+  .summary {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .warning {
+    color: var(--ink-alpha-64);
   }
 
   .source {

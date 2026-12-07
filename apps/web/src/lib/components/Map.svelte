@@ -171,10 +171,13 @@
       ready = true;
     });
 
-    map.on("mousemove", (e) => {
-      const point = e.lngLat.wrap();
-      onpointer?.({ lon: point.lng, lat: point.lat });
-    });
+    // A touch screen has no hover, so a tap also reads the point.
+    for (const event of ["mousemove", "click"] as const) {
+      map.on(event, (e) => {
+        const point = e.lngLat.wrap();
+        onpointer?.({ lon: point.lng, lat: point.lat });
+      });
+    }
     map.on("mouseout", () => onpointer?.(null));
 
     return () => map?.remove();
