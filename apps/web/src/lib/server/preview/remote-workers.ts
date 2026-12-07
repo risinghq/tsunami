@@ -1,4 +1,5 @@
 import type { components } from "@tsdhn/api-client";
+import { z } from "zod";
 
 type Schemas = components["schemas"];
 
@@ -59,9 +60,8 @@ export function createRemoteWorkersPreview(now = () => new Date()) {
     if (request.method === "POST" && path === "/api/v1/admin/enrollments") {
       return request
         .json()
-        .then((body: { institution: string }) =>
-          Response.json(enroll(state, body.institution), { status: 201 }),
-        );
+        .then((body) => z.object({ institution: z.string() }).parse(body))
+        .then(({ institution }) => Response.json(enroll(state, institution), { status: 201 }));
     }
     const revoked = REVOKE.exec(path);
     if (revoked !== null && request.method === "POST") {
