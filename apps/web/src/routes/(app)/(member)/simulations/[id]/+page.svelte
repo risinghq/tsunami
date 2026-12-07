@@ -7,6 +7,7 @@
   import ForecastMap from "#lib/components/ForecastMap.svelte";
   import Map from "#lib/components/Map.svelte";
   import PageHeader from "#lib/components/PageHeader.svelte";
+  import ScrambleText from "#lib/components/ScrambleText.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import StationRecords from "#lib/components/StationRecords.svelte";
@@ -211,7 +212,7 @@
       <SectionLabel index={1} total={sectionCount} title="Avance" id="progress-title" />
       <section aria-labelledby="progress-title" class="block">
         <div class="progress-head">
-          <p class="t-h5">{progress.label}</p>
+          <p class="t-h5"><ScrambleText text={progress.label} /></p>
           {#if progress.position}<span class="num t-body-sm muted">Paso {progress.position}</span>{/if}
         </div>
         <div

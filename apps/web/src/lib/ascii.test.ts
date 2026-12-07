@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { grain, renderAscii, waveShape } from "./ascii";
+import { grain, renderAscii, waveAt, waveShape } from "./ascii";
 
 describe("ascii field", () => {
   it("prints the same text on every call", () => {
@@ -39,6 +39,15 @@ describe("ascii field", () => {
 
     expect(ink(lines[0])).toBe(0);
     expect(ink(lines[23])).toBeGreaterThan(ink(lines[12]));
+  });
+
+  it("grows the wave as it travels toward the coast", () => {
+    const ink = (travel: number) =>
+      renderAscii(waveAt(travel), 80, 24).replaceAll(/\s/g, "").length;
+
+    expect(ink(0)).toBeLessThan(ink(0.5));
+    expect(ink(0.5)).toBeLessThan(ink(1));
+    expect(renderAscii(waveAt(1), 80, 24)).toBe(renderAscii(waveShape, 80, 24));
   });
 
   it("raises the crest above the surrounding water", () => {

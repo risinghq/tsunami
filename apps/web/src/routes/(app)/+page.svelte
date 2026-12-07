@@ -1,10 +1,15 @@
 <script lang="ts">
-  import { waveShape } from "#lib/ascii.js";
+  import { waveAt } from "#lib/ascii.js";
   import AsciiField from "#lib/components/AsciiField.svelte";
   import CornerConnector from "#lib/components/CornerConnector.svelte";
+  import HeroRun from "#lib/components/HeroRun.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
+  import { heroRunGateScript } from "#lib/hero-run.js";
+
+  /** The wave behind the hero follows the replay in the card. */
+  let travel = $state(1);
 
   const steps = [
     {
@@ -56,11 +61,13 @@
     name="description"
     content="Simule un tsunami a partir de un sismo y obtenga la hora de llegada de la ola a los puertos del Perú."
   />
+  <!-- eslint-disable-next-line svelte/no-at-html-tags -- a constant from hero-run.ts, no user input -->
+  {@html `<script>${heroRunGateScript}</script>`}
 </svelte:head>
 
 <section class="hero" aria-labelledby="hero-title">
   <div class="art" role="img" aria-label="Una ola que crece hacia la costa">
-    <AsciiField shape={waveShape} columns={150} rows={30} />
+    <AsciiField shape={waveAt(travel)} columns={150} rows={30} />
   </div>
   <div class="gutter hero-text">
     <p class="t-mono-xs kicker">Pacífico · Mw 6.5–9.5</p>
@@ -76,6 +83,9 @@
       <Button href="/quakes" variant="secondary">Ver sismos recientes</Button>
     </div>
     <p class="t-body-sm signin">¿Ya tiene cuenta? <a href="/login">Inicie sesión</a></p>
+  </div>
+  <div class="gutter hero-run">
+    <HeroRun bind:travel />
   </div>
   <div class="rule" aria-hidden="true"></div>
   <CornerConnector class="corner start" />
@@ -154,6 +164,16 @@
     position: relative;
     max-width: 760px;
     padding-block: 64px 72px;
+  }
+
+  .hero-run {
+    position: relative;
+    padding-bottom: 48px;
+  }
+
+  /* The head script marks a page whose replay will play; hide the finished wave until it starts. */
+  :global(html[data-hero-run="pending"]) .art {
+    opacity: 0;
   }
 
   .kicker {
@@ -315,8 +335,21 @@
   }
 
   @media (min-width: 996px) {
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 460px;
+      align-items: center;
+      column-gap: 48px;
+    }
+
     .hero-text {
       padding-block: 120px 128px;
+    }
+
+    /* The grid gap already separates the card from the text; only the outer edge keeps the gutter. */
+    .hero-run {
+      padding-bottom: 0;
+      padding-left: 0;
     }
 
     .art {
