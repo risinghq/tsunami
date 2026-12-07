@@ -556,12 +556,12 @@ to whoever runs the worker host, with the enrollment code.
    `/etc/tsdhn/compose.worker.yml`.
 3. In `/etc/tsdhn/worker.env`, paste the code and set the size of the host:
 
-   | Variable                   | Value                                                |
-   | -------------------------- | ---------------------------------------------------- |
-   | `TSDHN_ENROLLMENT_CODE`    | The code from `/admin`                               |
-   | `TSDHN_WORKER_CONCURRENCY` | Simulations this host runs at once, `1` default      |
-   | `TSDHN_NUMBA_THREADS`      | CPUs divided by the concurrency, rounded down        |
-   | `TSDHN_WORKER_NAME`        | Name on `/admin`, the host name by default           |
+   | Variable                   | Value                                           |
+   | -------------------------- | ----------------------------------------------- |
+   | `TSDHN_ENROLLMENT_CODE`    | The code from `/admin`                          |
+   | `TSDHN_WORKER_CONCURRENCY` | Simulations this host runs at once, `1` default |
+   | `TSDHN_NUMBA_THREADS`      | CPUs divided by the concurrency, rounded down   |
+   | `TSDHN_WORKER_NAME`        | Name on `/admin`, the host name by default      |
 
    A host with 16 CPUs that runs 2 simulations sets `TSDHN_NUMBA_THREADS=8`.
    Each simulation peaks near 0.8 GiB of memory
@@ -578,11 +578,11 @@ to whoever runs the worker host, with the enrollment code.
    ```
 
    On the first start the worker trades the code for its own token, keeps the
-   token in the `credential` volume and logs `enrolled as worker NAME for
-   INSTITUTION`. Later starts reuse the token and ignore the code, so clear
-   `TSDHN_ENROLLMENT_CODE` once the host has enrolled. A worker whose code is
-   unknown, used or expired logs that the API refused it and exits: ask for a
-   new code.
+   token in the `credential` volume and logs
+   `enrolled as worker NAME for INSTITUTION`. Later starts reuse the token and
+   ignore the code, so clear `TSDHN_ENROLLMENT_CODE` once the host has enrolled.
+   A worker whose code is unknown, used or expired logs that the API refused it
+   and exits: ask for a new code.
 
    `ps` shows `healthy` once the worker has touched its heartbeat file in the
    last 60 seconds. The worker touches it after every claim, which waits at most
@@ -620,9 +620,9 @@ and a job fails after three.
 
 To end a host you do not control, select **Revocar** next to it on `/admin`. Its
 next call is refused: the worker logs that its token was revoked and exits, and
-Docker restarts it into the same refusal until the host runs `tsdhn-worker down`.
-A job it held goes to another worker when the lease ends. To bring the host back, issue a new code: a revoked token
-never works again.
+Docker restarts it into the same refusal until the host runs
+`tsdhn-worker down`. A job it held goes to another worker when the lease ends.
+To bring the host back, issue a new code: a revoked token never works again.
 
 ### Backup and restore
 

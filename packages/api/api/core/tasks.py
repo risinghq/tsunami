@@ -13,7 +13,7 @@ import os
 import shutil
 import threading
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -254,7 +254,7 @@ def _not_owner(attempt: int, compute_job_id: uuid.UUID) -> str:
     return f"attempt {attempt} of compute job {compute_job_id} no longer owns this job"
 
 
-ProgressWriter = Callable[[str, dict[str, Any]], Awaitable[bool]]
+ProgressWriter = Callable[[str, dict[str, Any]], Coroutine[Any, Any, bool]]
 """Records one progress step for the attempt, returning False once it lost the job."""
 
 
@@ -318,7 +318,7 @@ class _Kernel:
         """
         if self._abandoned.is_set():
             raise AbandonedAttempt(self._refusal)
-        written = asyncio.run_coroutine_threadsafe(
+        written: bool = asyncio.run_coroutine_threadsafe(
             self._write_progress(message, details), self._loop
         ).result()
         if not written:

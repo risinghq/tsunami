@@ -206,7 +206,7 @@ async def test_a_served_worker_enrolls_runs_a_job_and_uploads_its_outputs(
     finished = await _job(simulation_id)
     assert finished["step"] == "tsunami"
     for spec in REQUIRED:
-        key = f"simulations/{simulation_id}/{spec.filename}"
+        key = f"simulations/{simulation_id}/outputs/{spec.filename}"
         assert bucket.objects[key] == f'{{"output": "{spec.name}"}}'.encode()
         assert object_store.content_types[key] == spec.content_type
     assert heartbeat.exists()
@@ -260,13 +260,16 @@ async def test_a_worker_that_lost_its_lease_stands_down_silently(
     claimed = await _claimed(api)
     stale = claimed.model_copy(update={"lease_token": uuid.uuid4()})
     state = await _queue_state(str(claimed.job_id))
+    checkpoint = tmp_path / "jobs" / str(simulation_id) / "checkpoint"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text("step 2", encoding="utf-8")
 
     await run_job(api, stale, jobs_dir=tmp_path / "jobs", heartbeat_file=None)
 
     assert await _queue_state(str(claimed.job_id)) == state
     assert (await _job(simulation_id))["status"] == "running"
     assert not bucket.objects
-    assert (tmp_path / "jobs" / str(simulation_id)).is_dir()
+    assert checkpoint.read_text(encoding="utf-8") == "step 2"
 
 
 @pytest.mark.asyncio
