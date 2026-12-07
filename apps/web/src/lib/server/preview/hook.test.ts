@@ -8,8 +8,8 @@ import { DEMO_USER } from "./canned.js";
 import { createPreviewHandle } from "./hook.js";
 
 function fakeAuth(session: unknown) {
-  const getSession = vi.fn(async () => session);
-  const signInEmail = vi.fn(async () => ({}));
+  const getSession = vi.fn(() => Promise.resolve(session));
+  const signInEmail = vi.fn(() => Promise.resolve({}));
   const auth = { api: { getSession, signInEmail } } as unknown as typeof Auth;
   return { auth, getSession, signInEmail };
 }
@@ -17,7 +17,8 @@ function fakeAuth(session: unknown) {
 async function visit(path: string, auth: typeof Auth) {
   const handle = createPreviewHandle({
     auth,
-    db: {} as SimulationDatabase,
+    // These paths never reach the compute stub, so it needs no database.
+    db: null as unknown as SimulationDatabase,
     computeApiToken: "token",
   });
   const event = {
@@ -25,7 +26,7 @@ async function visit(path: string, auth: typeof Auth) {
     request: new Request(`http://preview.test${path}`),
     cookies: { getAll: () => [{ name: "session", value: "a b" }] },
   } as unknown as RequestEvent;
-  const resolve = vi.fn(async () => new Response("page"));
+  const resolve = vi.fn(() => Promise.resolve(new Response("page")));
   await handle({ event, resolve });
   return { event, resolve };
 }
