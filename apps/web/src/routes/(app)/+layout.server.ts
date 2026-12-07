@@ -1,10 +1,6 @@
-import { redirect } from "@sveltejs/kit";
-
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = ({ locals, url }) => {
-  if (!locals.user) {
-    redirect(303, `/login?redirectTo=${encodeURIComponent(url.pathname + url.search)}`);
-  }
-  return { user: { name: locals.user.name, email: locals.user.email } };
-};
+// The quake pages are public; the (member) group below holds the pages that need a user.
+export const load: LayoutServerLoad = ({ locals }) => ({
+  user: locals.user ? { name: locals.user.name, email: locals.user.email } : null,
+});

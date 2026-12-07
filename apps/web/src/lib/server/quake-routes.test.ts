@@ -11,7 +11,8 @@ import { load as loadQuake } from "../../routes/(app)/quakes/[number]/+page.serv
 import { GET as getFile } from "../../routes/(app)/quakes/[number]/files/[name]/+server";
 import { load as loadList } from "../../routes/(app)/quakes/+page.server";
 
-const USER = { id: "user-1" };
+// The quake pages are public, so every call here comes from a signed-out reader.
+const READER = null;
 
 async function expectHttpError(action: unknown, status: number) {
   try {
@@ -33,15 +34,10 @@ beforeEach(() => {
 });
 
 describe("quake list", () => {
-  it("requires a user", async () => {
-    await expectHttpError(loadList({ locals: { user: null }, fetch } as never), 401);
-    expect(mocks.GET).not.toHaveBeenCalled();
-  });
-
   it("returns the compute API's quakes", async () => {
     mocks.GET.mockResolvedValue(answer(200, { quakes: [{ number: 7 }] }));
 
-    const page = await loadList({ locals: { user: USER }, fetch } as never);
+    const page = await loadList({ locals: { user: READER }, fetch } as never);
 
     expect(page).toEqual({ quakes: [{ number: 7 }] });
   });
@@ -49,14 +45,14 @@ describe("quake list", () => {
   it("reports storage down as unavailable", async () => {
     mocks.GET.mockResolvedValue(answer(503));
 
-    await expectHttpError(loadList({ locals: { user: USER }, fetch } as never), 503);
+    await expectHttpError(loadList({ locals: { user: READER }, fetch } as never), 503);
   });
 });
 
 describe("quake page", () => {
   it("does not ask compute for a number that is not one", async () => {
     await expectHttpError(
-      loadQuake({ locals: { user: USER }, fetch, params: { number: "7x" } } as never),
+      loadQuake({ locals: { user: READER }, fetch, params: { number: "7x" } } as never),
       404,
     );
     expect(mocks.GET).not.toHaveBeenCalled();
@@ -66,7 +62,7 @@ describe("quake page", () => {
     mocks.GET.mockResolvedValue(answer(404));
 
     await expectHttpError(
-      loadQuake({ locals: { user: USER }, fetch, params: { number: "7" } } as never),
+      loadQuake({ locals: { user: READER }, fetch, params: { number: "7" } } as never),
       404,
     );
     expect(mocks.GET).toHaveBeenCalledWith("/api/v1/quakes/{number}", {
@@ -78,7 +74,7 @@ describe("quake page", () => {
     mocks.GET.mockResolvedValue(answer(500));
 
     await expectHttpError(
-      loadQuake({ locals: { user: USER }, fetch, params: { number: "7" } } as never),
+      loadQuake({ locals: { user: READER }, fetch, params: { number: "7" } } as never),
       502,
     );
   });
@@ -86,7 +82,7 @@ describe("quake page", () => {
 
 describe("quake file", () => {
   function context(fetch: unknown, name = "pga.geojson") {
-    return { locals: { user: USER }, fetch, params: { number: "7", name } };
+    return { locals: { user: READER }, fetch, params: { number: "7", name } };
   }
 
   it("streams the stored file", async () => {
@@ -119,16 +115,5 @@ describe("quake file", () => {
     expect(fetch.mock.calls[0][0]).toBe(
       "https://compute.example/api/v1/quakes/7/files/..%2Findex.json",
     );
-  });
-
-  it("requires a user", async () => {
-    const fetch = vi.fn();
-
-    const signedOut = { ...context(fetch), locals: { user: null } } as never;
-    await expectHttpError(
-      Promise.resolve().then(() => getFile(signedOut)),
-      401,
-    );
-    expect(fetch).not.toHaveBeenCalled();
   });
 });

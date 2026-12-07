@@ -1,12 +1,9 @@
-import { error } from "@sveltejs/kit";
-
 import { quakeNumber } from "#lib/server/quakes.js";
 import { relayStoredFile } from "#lib/server/stored-file.js";
 
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = ({ locals, fetch, params }) => {
-  if (!locals.user) error(401);
+export const GET: RequestHandler = ({ fetch, params }) => {
   const number = quakeNumber(params.number);
   return relayStoredFile(
     fetch,

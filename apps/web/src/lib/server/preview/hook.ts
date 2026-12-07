@@ -13,6 +13,8 @@ import { DEMO_USER } from "./canned.js";
 
 /** These pages remain signed out. All other pages sign in the demo user first. */
 const SIGNED_OUT_PAGES = new Set(["/login", "/signup"]);
+/** Public pages keep whatever session the visitor has, so a reviewer sees them as a reader does. */
+const PUBLIC_PREFIX = "/quakes";
 
 interface Options {
   auth: typeof Auth;
@@ -30,7 +32,13 @@ export function createPreviewHandle({ auth, db, computeApiToken }: Options): Han
     if (pathname.startsWith(FILES_PREFIX)) return stub.file(pathname);
     if (pathname.startsWith(QUAKE_FILES_PREFIX)) return stub.quakeFile(pathname);
 
-    if (SIGNED_OUT_PAGES.has(pathname) || pathname.startsWith("/api/auth")) return resolve(event);
+    if (
+      SIGNED_OUT_PAGES.has(pathname) ||
+      pathname.startsWith(PUBLIC_PREFIX) ||
+      pathname.startsWith("/api/auth")
+    ) {
+      return resolve(event);
+    }
     if (await auth.api.getSession({ headers: event.request.headers })) return resolve(event);
 
     await auth.api.signInEmail({
