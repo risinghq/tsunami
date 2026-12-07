@@ -2,13 +2,18 @@ import { fail, redirect } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 
 import { safeRedirectPath } from "#lib/redirect.js";
-import { auth } from "#lib/server/auth.js";
+import { auth, socialProviders } from "#lib/server/auth.js";
 import { formText } from "#lib/server/form-text.js";
+import { signInErrorMessage } from "#lib/sign-in-error.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = ({ locals, url }) => {
   if (locals.user) redirect(303, safeRedirectPath(url.searchParams.get("redirectTo")));
+  return {
+    providers: socialProviders,
+    providerError: signInErrorMessage(url.searchParams.get("error")),
+  };
 };
 
 export const actions: Actions = {

@@ -1,12 +1,15 @@
 import { isRedirect } from "@sveltejs/kit";
 import { describe, expect, it, vi } from "vitest";
 
+import { signInErrorMessage } from "#lib/sign-in-error.js";
+
 import { actions as loginActions, load as loginLoad } from "./login/+page.server";
 import { actions as signupActions, load as signupLoad } from "./signup/+page.server";
 
 // The real auth module reads private environment variables and a database.
 vi.mock("#lib/server/auth.js", () => ({
   auth: { api: { signInEmail: vi.fn(), signUpEmail: vi.fn() } },
+  socialProviders: ["google", "github"],
 }));
 
 function landing(run: () => unknown): Promise<string> {
@@ -54,5 +57,17 @@ describe("where sign-in and sign-up send a user afterwards", () => {
     expect(await landing(() => signupLoad(context as never))).toBe("/");
     expect(await landing(() => loginActions.default(submit(hostile) as never))).toBe("/");
     expect(await landing(() => signupActions.default(submit(hostile) as never))).toBe("/");
+  });
+});
+
+describe("what a signed-out visitor sees on the sign-in pages", () => {
+  const signedOut = (path: string) => ({ locals: {}, url: new URL(`https://web.example${path}`) });
+
+  it("offers the configured providers and explains a failed provider sign-in", () => {
+    expect(loginLoad(signedOut("/login?error=account_not_linked") as never)).toEqual({
+      providers: ["google", "github"],
+      providerError: signInErrorMessage("account_not_linked"),
+    });
+    expect(signupLoad(signedOut("/signup") as never)).toEqual({ providers: ["google", "github"] });
   });
 });

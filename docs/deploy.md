@@ -249,6 +249,16 @@ Edit these values in the production section and above it:
 | `BACKUP_S3_ACCESS_KEY`    | Access key of the bucket, not of the storage service               |
 | `BACKUP_S3_SECRET_KEY`    | Secret key of the bucket                                           |
 | `BACKUP_INTERVAL_SECONDS` | Seconds between backups, `86400` by default                        |
+| `GOOGLE_CLIENT_ID`        | Optional. Google OAuth web client for sign-in                      |
+| `GOOGLE_CLIENT_SECRET`    | Secret of that client                                              |
+| `GITHUB_CLIENT_ID`        | Optional. GitHub OAuth App for sign-in                             |
+| `GITHUB_CLIENT_SECRET`    | Secret of that app                                                 |
+
+A sign-in provider appears only when both of its values are set. Register
+`https://tsunami.rising.sh/api/auth/callback/google` and `.../callback/github`
+as the callback URLs. An account made with a password does not link to a Google
+or GitHub sign-in with the same email, because the password account's email is
+not verified; that user keeps signing in with the password.
 
 `env-init` generates `BACKUP_PASSWORD`, which encrypts every backup.
 [Backup and restore](#backup-and-restore) says how to keep it. The worker reads

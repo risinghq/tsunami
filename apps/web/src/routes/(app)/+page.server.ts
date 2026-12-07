@@ -2,7 +2,7 @@ import { redirect } from "@sveltejs/kit";
 
 import type { PageServerLoad } from "./$types";
 
-// The quake reports are the public face of the site; simulations need an account.
+// A signed-in user comes back to work, so the landing page is only for visitors.
 export const load: PageServerLoad = ({ locals }) => {
-  redirect(303, locals.user ? "/simulations" : "/quakes");
+  if (locals.user) redirect(303, "/simulations");
 };

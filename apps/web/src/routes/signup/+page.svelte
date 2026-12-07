@@ -6,14 +6,17 @@
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
+  import SocialSignIn from "#lib/components/SocialSignIn.svelte";
 
-  let { form } = $props();
+  let { data, form } = $props();
   let loading = $state(false);
 </script>
 
 <svelte:head><title>Crear cuenta · TSDHN</title></svelte:head>
 
 <AuthShell title="Crear cuenta">
+  <SocialSignIn providers={data.providers} />
+
   <form
     method="POST"
     class="form"

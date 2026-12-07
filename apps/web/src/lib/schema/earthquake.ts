@@ -1,4 +1,4 @@
-import type { components } from "@tsdhn/api-client";
+import type { components, Quake } from "@tsdhn/api-client";
 import { z } from "zod";
 
 /**
@@ -79,4 +79,20 @@ export function earthquakeFromInput(input: EarthquakeInput): EarthquakeForm {
     longitude: input.lon0,
     datetime: new Date(input.origin).toISOString().slice(0, 16),
   };
+}
+
+/** The form for an IGP quake report, whose depth is in metres. */
+export function earthquakeFromQuake(quake: Quake): EarthquakeForm {
+  return {
+    magnitude: quake.magnitude,
+    depth: Math.round(quake.depth / 1000),
+    latitude: quake.lat,
+    longitude: quake.lon,
+    datetime: new Date(quake.origin).toISOString().slice(0, 16),
+  };
+}
+
+/** Whether the model accepts this source: strong enough and inside its Pacific grid. */
+export function canSimulate(values: EarthquakeForm): boolean {
+  return earthquakeSchema.safeParse(values).success;
 }

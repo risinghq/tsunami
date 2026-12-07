@@ -4,16 +4,19 @@ import { zod4 } from "sveltekit-superforms/adapters";
 
 import {
   defaultEarthquake,
+  type EarthquakeForm,
   earthquakeFromInput,
+  earthquakeFromQuake,
   toEarthquakeInput,
 } from "#lib/schema/earthquake.js";
 import { type SimulationForm, simulationSchema } from "#lib/schema/simulation.js";
 import { computeClient } from "#lib/server/compute-api.js";
+import { getQuake, quakeNumber } from "#lib/server/quakes.js";
 import { submitSimulation } from "#lib/server/submit-simulation.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, fetch }) => {
   const from = url.searchParams.get("from");
   const past =
     from !== null && locals.user
@@ -21,10 +24,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       : undefined;
   const values: SimulationForm = past
     ? { ...earthquakeFromInput(past.params), model: past.model }
-    : { ...defaultEarthquake(), model: "forecast" };
+    : { ...(await startingEarthquake(fetch, url.searchParams.get("quake"))), model: "forecast" };
 
   return { form: await superValidate(values, zod4(simulationSchema)) };
 };
+
+/** An IGP report named by `?quake=` fills the form; otherwise the default source does. */
+async function startingEarthquake(
+  fetch: typeof globalThis.fetch,
+  quake: string | null,
+): Promise<EarthquakeForm> {
+  if (quake === null) return defaultEarthquake();
+  return earthquakeFromQuake(await getQuake(fetch, quakeNumber(quake)));
+}
 
 export const actions: Actions = {
   default: async ({ request, locals, fetch }) => {

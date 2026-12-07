@@ -11,8 +11,9 @@ import {
 } from "./compute-stub.js";
 import { DEMO_USER } from "./canned.js";
 
-/** These pages remain signed out. All other pages sign in the demo user first. */
-const SIGNED_OUT_PAGES = new Set(["/login", "/signup"]);
+/** These pages remain signed out. All other pages sign in the demo user first. The landing page is
+ * here because a signed-in user is redirected past it. */
+const SIGNED_OUT_PAGES = new Set(["/", "/login", "/signup"]);
 /** Public pages keep whatever session the visitor has, so a reviewer sees them as a reader does. */
 const PUBLIC_PREFIX = "/quakes";
 

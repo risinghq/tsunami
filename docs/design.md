@@ -233,9 +233,42 @@ components show a still frame instead:
 The alert, status and field patterns follow the same hairline, radius and marker
 language as the rest of the system.
 
+## Users
+
+Each screen serves one of three readers. Copy speaks to them as "usted", in
+plain Spanish, with the number before the adjective. A visitor without an
+account reads the same technical pages as the others; there is no simplified
+public version.
+
+| Reader        | Account | Comes to                                      | Path                                                                           |
+| ------------- | ------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Duty operator | Yes     | Learn which ports a quake reaches, and when   | IGP quake → "Simular tsunami" → result, or `/new` for a quake not yet reported |
+| Researcher    | Yes     | Run scenarios, compare models, take the files | `/new` → result → repeat with changed values                                   |
+| Visitor       | No      | See what the IGP recorded and its shaking map | Landing → `/quakes` → one quake                                                |
+
+The stories the screens must keep working:
+
+- An operator reads an IGP report and starts a simulation from it with the
+  source values filled in. A quake outside the model's range shows no simulate
+  action.
+- A visitor signs up or signs in with Google, GitHub or a password, and lands on
+  their simulations. An OAuth sign-in whose email already has a password account
+  fails with a message that says to use the password.
+- A signed-in user who opens `/` goes straight to their simulations.
+- A reader without an account sees every quake page and never hits a sign-in
+  wall there.
+
 ## Screens
 
-- **Sign-in and sign-up.** `AuthShell` card on the rails.
+- **Landing.** Hero with the kicker, the promise, two actions (sign up, recent
+  quakes) and the ASCII wave, which sits under the text from 996px and below it
+  on narrower screens. Then three numbered sections: how it works, who it is for
+  (one cell per reader above), and the model's range. A closing band repeats the
+  sign-up action. No motion starts on scroll.
+- **Sign-in and sign-up.** `AuthShell` card on the rails. Google and GitHub
+  buttons show above the form when their credentials are set.
+- **Quake.** The IGP report and shaking map, open to everyone. "Simular tsunami"
+  opens `/new` with the report's values when the quake is in range.
 - **Simulations.** `PageHeader`, then one row per simulation: magnitude and
   coordinates, the state or progress line, `Status`, the age, and an arrow. Rows
   are links with a hover fill. A shortcut hint for the `N` key shows from 768px.

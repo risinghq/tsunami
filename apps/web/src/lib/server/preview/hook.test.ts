@@ -41,6 +41,14 @@ describe("preview handle", () => {
     expect(signInEmail).not.toHaveBeenCalled();
   });
 
+  it("serves the landing page signed out, as a visitor sees it", async () => {
+    const { auth, signInEmail } = fakeAuth(null);
+    const { resolve } = await visit("/", auth);
+
+    expect(signInEmail).not.toHaveBeenCalled();
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
   it("signs in the demo user before a member page", async () => {
     const { auth, signInEmail } = fakeAuth(null);
     const { event, resolve } = await visit("/simulations", auth);
