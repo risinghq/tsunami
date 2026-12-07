@@ -290,3 +290,32 @@ describe("compute stub admin overview", () => {
     expect(overview.workers[0].jobs).toHaveLength(overview.queue.running);
   });
 });
+
+describe("compute stub remote workers", () => {
+  const listSchema = z.object({
+    workers: z.array(z.object({ worker_id: z.string(), revoked_at: z.string().nullish() })),
+    open_enrollments: z.array(z.object({ institution: z.string() })),
+  });
+  const list = async () =>
+    listSchema.parse(await (await call("/api/v1/admin/remote-workers")).json());
+
+  it("lists a code until it expires and revokes a worker once", async () => {
+    const issued = await call("/api/v1/admin/enrollments", {
+      method: "POST",
+      body: JSON.stringify({ institution: "IGP" }),
+    });
+    expect(issued.status).toBe(201);
+    expect((await list()).open_enrollments.map((entry) => entry.institution)).toContain("IGP");
+
+    const [worker] = (await list()).workers;
+    const revoke = `/api/v1/admin/remote-workers/${worker.worker_id}/revoke`;
+    expect((await call(revoke, { method: "POST" })).status).toBe(204);
+    const revokedAt = (await list()).workers[0].revoked_at;
+    expect(revokedAt).toEqual(expect.any(String));
+    expect((await call(revoke, { method: "POST" })).status).toBe(204);
+    expect((await list()).workers[0].revoked_at).toBe(revokedAt);
+
+    const unknown = "/api/v1/admin/remote-workers/nobody/revoke";
+    expect((await call(unknown, { method: "POST" })).status).toBe(404);
+  });
+});

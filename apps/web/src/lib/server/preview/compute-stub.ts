@@ -263,26 +263,6 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
   const forecasts = createForecastPreview();
   const remoteWorkers = createRemoteWorkersPreview();
 
-  /** The admin's remote worker routes, or undefined for any other path. */
-  function remoteRoute(path: string, request: Request): Promise<Response> | undefined {
-    if (request.method === "GET" && path === "/api/v1/admin/remote-workers") {
-      return Promise.resolve(json(remoteWorkers.list()));
-    }
-    if (request.method === "POST" && path === "/api/v1/admin/enrollments") {
-      return request.json().then((body: { institution: string }) =>
-        json(remoteWorkers.enroll(body.institution), 201),
-      );
-    }
-    const revoke = /^\/api\/v1\/admin\/remote-workers\/([^/]+)\/revoke$/u.exec(path);
-    if (revoke !== null && request.method === "POST") {
-      const found = remoteWorkers.revoke(revoke[1]);
-      return Promise.resolve(
-        found ? new Response(null, { status: 204 }) : json({ detail: "Worker not found" }, 404),
-      );
-    }
-    return undefined;
-  }
-
   function handle(request: Request): Promise<Response> {
     if (request.headers.get("authorization") !== `Bearer ${token}`) {
       return Promise.resolve(json({ detail: "Invalid or missing token" }, 401));
@@ -298,7 +278,7 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
     if (request.method === "GET" && path === "/api/v1/admin/overview") {
       return previewOverview(db).then((overview) => json(overview));
     }
-    const remote = remoteRoute(path, request);
+    const remote = remoteWorkers.route(path, request);
     if (remote !== undefined) return remote;
     if (request.method === "GET" && path === "/api/v1/quakes") {
       return Promise.resolve(json({ quakes: quakesNow().map((quake) => quake.summary) }));

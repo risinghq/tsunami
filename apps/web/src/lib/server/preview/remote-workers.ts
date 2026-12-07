@@ -52,5 +52,29 @@ export function createRemoteWorkersPreview(now = () => new Date()) {
     return true;
   }
 
-  return { list, enroll, revoke };
+  /** The admin's remote worker routes, or undefined for any other path. */
+  function route(path: string, request: Request): Promise<Response> | undefined {
+    if (request.method === "GET" && path === "/api/v1/admin/remote-workers") {
+      return Promise.resolve(Response.json(list()));
+    }
+    if (request.method === "POST" && path === "/api/v1/admin/enrollments") {
+      return request
+        .json()
+        .then((body: { institution: string }) =>
+          Response.json(enroll(body.institution), { status: 201 }),
+        );
+    }
+    const revoked = /^\/api\/v1\/admin\/remote-workers\/([^/]+)\/revoke$/u.exec(path);
+    if (revoked !== null && request.method === "POST") {
+      const found = revoke(revoked[1]);
+      return Promise.resolve(
+        found
+          ? new Response(null, { status: 204 })
+          : Response.json({ detail: "No such worker" }, { status: 404 }),
+      );
+    }
+    return undefined;
+  }
+
+  return { route };
 }

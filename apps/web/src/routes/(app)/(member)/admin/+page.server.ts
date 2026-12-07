@@ -42,7 +42,8 @@ export const actions: Actions = {
     const { data } = await computeClient(fetch).POST("/api/v1/admin/enrollments", {
       body: { institution },
     });
-    if (data === undefined) return fail(502, { institution, enrollError: "No se pudo crear el código." });
+    if (data === undefined)
+      return fail(502, { institution, enrollError: "No se pudo crear el código." });
     return { enrollment: data };
   },
 
@@ -50,10 +51,14 @@ export const actions: Actions = {
     requireAdmin(locals.user);
 
     const workerId = formText(await request.formData(), "worker_id");
-    const { response } = await computeClient(fetch).POST("/api/v1/admin/remote-workers/{worker_id}/revoke", {
-      params: { path: { worker_id: workerId } },
-    });
-    if (!response.ok) return fail(response.status === 404 ? 404 : 502, { revokeError: "No se pudo revocar." });
+    const { response } = await computeClient(fetch).POST(
+      "/api/v1/admin/remote-workers/{worker_id}/revoke",
+      {
+        params: { path: { worker_id: workerId } },
+      },
+    );
+    if (!response.ok)
+      return fail(response.status === 404 ? 404 : 502, { revokeError: "No se pudo revocar." });
     return { revoked: workerId };
   },
 };

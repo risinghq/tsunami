@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-import httpx
+import httpx2
 import pytest
 import pytest_asyncio
 from rqueue import Queue
@@ -21,15 +21,15 @@ ADMIN = {"Authorization": f"Bearer {TOKEN}"}
 @pytest_asyncio.fixture
 async def client(
     queue: Queue, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[httpx.AsyncClient]:
+) -> AsyncIterator[httpx2.AsyncClient]:
     """The API on the test database. The `queue` fixture already opened the pool."""
     monkeypatch.setenv("COMPUTE_API_TOKEN", TOKEN)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://api") as http:
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://api") as http:
         yield http
 
 
-async def _issue_code(client: httpx.AsyncClient, institution: str = "UNMSM") -> str:
+async def _issue_code(client: httpx2.AsyncClient, institution: str = "UNMSM") -> str:
     response = await client.post(
         "/api/v1/admin/enrollments", json={"institution": institution}, headers=ADMIN
     )
@@ -37,7 +37,7 @@ async def _issue_code(client: httpx.AsyncClient, institution: str = "UNMSM") -> 
     return str(response.json()["code"])
 
 
-async def _enroll(client: httpx.AsyncClient, code: str) -> httpx.Response:
+async def _enroll(client: httpx2.AsyncClient, code: str) -> httpx2.Response:
     return await client.post(
         "/api/v1/worker/enroll", json={"code": code, "name": "gpu-01"}
     )
@@ -49,7 +49,7 @@ def _bearer(token: str) -> dict[str, str]:
 
 @pytest.mark.asyncio
 async def test_a_code_enrolls_one_worker_whose_token_names_it(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ) -> None:
     code = await _issue_code(client)
 
@@ -68,7 +68,7 @@ async def test_a_code_enrolls_one_worker_whose_token_names_it(
 
 
 @pytest.mark.asyncio
-async def test_a_spent_code_is_refused(client: httpx.AsyncClient) -> None:
+async def test_a_spent_code_is_refused(client: httpx2.AsyncClient) -> None:
     code = await _issue_code(client)
     assert (await _enroll(client, code)).status_code == 201
 
@@ -80,7 +80,7 @@ async def test_a_spent_code_is_refused(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_expired_code_is_refused(client: httpx.AsyncClient) -> None:
+async def test_an_expired_code_is_refused(client: httpx2.AsyncClient) -> None:
     code = await _issue_code(client)
     async with db.acquire() as conn:
         await conn.execute(
@@ -93,7 +93,7 @@ async def test_an_expired_code_is_refused(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_unknown_code_is_refused(client: httpx.AsyncClient) -> None:
+async def test_an_unknown_code_is_refused(client: httpx2.AsyncClient) -> None:
     await _issue_code(client)
 
     assert (await _enroll(client, "tse_not-a-real-code")).status_code == 403
@@ -101,7 +101,7 @@ async def test_an_unknown_code_is_refused(client: httpx.AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_the_admin_list_shows_open_codes_until_they_are_used(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ) -> None:
     code = await _issue_code(client, "IGP")
     listed = (await client.get("/api/v1/admin/remote-workers", headers=ADMIN)).json()
@@ -117,7 +117,7 @@ async def test_the_admin_list_shows_open_codes_until_they_are_used(
 
 @pytest.mark.asyncio
 async def test_a_revoked_token_is_refused_and_revoking_again_keeps_the_first_time(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ) -> None:
     credential = (await _enroll(client, await _issue_code(client))).json()
     revoke = f"/api/v1/admin/remote-workers/{credential['worker_id']}/revoke"
@@ -135,7 +135,7 @@ async def test_a_revoked_token_is_refused_and_revoking_again_keeps_the_first_tim
 
 @pytest.mark.asyncio
 async def test_revoking_an_unknown_worker_is_not_found(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ) -> None:
     response = await client.post(
         "/api/v1/admin/remote-workers/00000000-0000-0000-0000-000000000000/revoke",
@@ -146,7 +146,7 @@ async def test_revoking_an_unknown_worker_is_not_found(
 
 @pytest.mark.asyncio
 async def test_the_admin_routes_refuse_a_worker_token(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ) -> None:
     credential = (await _enroll(client, await _issue_code(client))).json()
 
@@ -159,7 +159,7 @@ async def test_the_admin_routes_refuse_a_worker_token(
 
 @pytest.mark.asyncio
 async def test_the_compute_token_is_not_a_worker_token(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
 ) -> None:
     assert (await client.get("/api/v1/worker/me", headers=ADMIN)).status_code == 401
     assert await workers.authenticate(TOKEN) is None

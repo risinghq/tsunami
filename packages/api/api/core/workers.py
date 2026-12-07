@@ -66,6 +66,8 @@ async def create_enrollment(institution: str) -> tuple[str, Enrollment]:
             _digest(code),
             ENROLLMENT_LIFETIME,
         )
+    if row is None:
+        raise RuntimeError("The enrollment code was not stored")
     return code, dict(row)
 
 
