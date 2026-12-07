@@ -23,7 +23,7 @@ from api import remote_job_routes
 from api.core import broker, db, repository
 from api.core.settings import COMPUTE_QUEUE_SCHEMA
 from api.core.storage import OutputStore
-from api.core.tasks import enqueue_simulation
+from api.core.tasks import RUN_SIMULATION, enqueue_simulation
 from api.main import app
 from tsdhn.domain import EarthquakeInput
 from tsdhn.engine import OUTPUT_SPECS
@@ -209,10 +209,113 @@ async def test_a_remote_worker_runs_a_job_to_completion(
 
 
 @pytest.mark.asyncio
-async def test_an_empty_queue_answers_no_content(client: httpx2.AsyncClient) -> None:
+async def test_an_empty_queue_answers_no_content_after_the_wait(
+    client: httpx2.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(remote_job_routes, "CLAIM_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(remote_job_routes, "_CLAIM_POLL_SECONDS", 0.01)
     token = await _worker_token(client)
 
     assert (await _claim(client, token)).status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_a_claim_fails_a_job_that_names_no_compute_job(
+    client: httpx2.AsyncClient, queue: Queue
+) -> None:
+    token = await _worker_token(client)
+    async with db.acquire() as conn:
+        broken = await queue.enqueue(conn, task=RUN_SIMULATION, payload={"x": 1})
+        unknown = await queue.enqueue(
+            conn, task=RUN_SIMULATION, payload={"compute_job_id": str(uuid.uuid4())}
+        )
+
+    assert (await _claim(client, token)).status_code == 204
+    assert (await _claim(client, token)).status_code == 204
+    assert await _queue_state(str(broken.id)) == "failed"
+    assert await _queue_state(str(unknown.id)) == "failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("row_change", "queue_state"),
+    [
+        ("status = 'completed'", "succeeded"),
+        ("owner_attempt = 5", "cancelled"),
+    ],
+)
+async def test_a_claim_stands_down_from_a_job_it_may_not_run(
+    client: httpx2.AsyncClient, row_change: str, queue_state: str
+) -> None:
+    """A redelivered completed job succeeds again; one a newer attempt owns is cancelled."""
+    token = await _worker_token(client)
+    simulation_id = await _submit()
+    async with db.acquire() as conn:
+        await conn.execute(
+            f"UPDATE compute.jobs SET {row_change} WHERE simulation_id = $1",  # noqa: S608
+            simulation_id,
+        )
+        job_id = await conn.fetchval(
+            f"SELECT id FROM {COMPUTE_QUEUE_SCHEMA}.jobs"  # noqa: S608
+        )
+
+    assert (await _claim(client, token)).status_code == 204
+    assert await _queue_state(str(job_id)) == queue_state
+
+
+@pytest.mark.asyncio
+async def test_progress_publishes_the_results_a_worker_reports(
+    client: httpx2.AsyncClient,
+) -> None:
+    token = await _worker_token(client)
+    simulation_id = await _submit()
+    claimed = (await _claim(client, token)).json()
+
+    progressed = await _call(
+        client,
+        token,
+        claimed,
+        "progress",
+        message="Computed travel times",
+        calculation=CALCULATION,
+        travel_times=TRAVEL_TIMES,
+    )
+
+    assert progressed.status_code == 204
+    job = await _job(simulation_id)
+    assert json.loads(job["calculation"])["dip"] == 7.0
+    assert json.loads(job["travel_times"])["distances"] == {"PORT": 100.0}
+
+
+@pytest.mark.asyncio
+async def test_an_attempt_that_lost_its_job_row_is_refused_and_cancelled(
+    client: httpx2.AsyncClient, bucket: Bucket
+) -> None:
+    token = await _worker_token(client)
+    simulation_id = await _submit()
+    claimed = (await _claim(client, token)).json()
+    async with db.acquire() as conn:
+        await conn.execute(
+            "UPDATE compute.jobs SET owner_attempt = 5 WHERE simulation_id = $1",
+            simulation_id,
+        )
+
+    progressed = await _call(client, token, claimed, "progress", message="Computing")
+    assert progressed.status_code == 409
+
+    await _upload(client, token, claimed, bucket, REQUIRED)
+    completed = await _call(
+        client,
+        token,
+        claimed,
+        "complete",
+        calculation=CALCULATION,
+        travel_times=TRAVEL_TIMES,
+        outputs=REQUIRED,
+    )
+    assert completed.status_code == 409
+    assert await _queue_state(claimed["job_id"]) == "cancelled"
+    assert (await _job(simulation_id))["status"] == "running"
 
 
 @pytest.mark.asyncio
