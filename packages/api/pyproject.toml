@@ -38,4 +38,4 @@ module-name = "api"
 module-root = ""
 
 [tool.uv.sources]
-rqueue = { git = "https://github.com/totallynotdavid/pgtasks.git", rev = "91d95b9c425e745b624b7c78cd2e77b24a1935c6" }
+rqueue = { git = "https://github.com/totallynotdavid/pgtasks.git", rev = "af33e830e021fbf27222fa449eb508685767fa2e" }
