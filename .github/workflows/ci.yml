@@ -47,7 +47,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: bun
       - run: bun install --frozen-lockfile
@@ -67,7 +67,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: mise run install
       - run: mise run check
 
@@ -115,7 +115,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: mise run install
 
       - name: Run disposable database integration tests
@@ -154,7 +154,7 @@ jobs:
       - name: Fetch master for the diff base
         run: git fetch origin master:refs/remotes/origin/master
 
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: mise run install
 
       - name: Download coverage data
