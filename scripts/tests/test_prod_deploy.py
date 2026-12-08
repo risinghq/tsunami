@@ -14,7 +14,7 @@ def host(tmp_path: Path) -> dict[str, str]:
     """A /srv/tsdhn layout whose docker prints its arguments."""
     repo_deploy = tmp_path / "srv" / "repo" / "deploy"
     repo_deploy.mkdir(parents=True)
-    for name in ("prod", "private", "external-storage"):
+    for name in ("prod", "alpha", "zeta"):
         (repo_deploy / f"compose.{name}.yml").write_text("services: {}\n")
     (tmp_path / "srv" / "images.env").write_text("API_IMAGE=x\n")
     (tmp_path / "prod.env").write_text("ORIGIN=https://example.org\n")
@@ -61,15 +61,15 @@ def test_prod_compose_reads_the_settings_then_the_release(
 
 def test_prod_compose_adds_the_overlays_in_their_order(host: dict[str, str]) -> None:
     with Path(host["TSDHN_ENV_FILE"]).open("a") as env_file:
-        env_file.write('TSDHN_COMPOSE_OVERLAYS="private external-storage"\n')
+        env_file.write('TSDHN_COMPOSE_OVERLAYS="zeta alpha"\n')
 
     result = compose(host, "up", "-d")
 
     assert result.returncode == 0, result.stderr
     assert compose_files(result.stdout) == [
         "compose.prod.yml",
-        "compose.private.yml",
-        "compose.external-storage.yml",
+        "compose.zeta.yml",
+        "compose.alpha.yml",
     ]
 
 

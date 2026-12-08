@@ -155,7 +155,6 @@ simulations on more machines.
 | `backend` | PostgreSQL, storage, API, worker, quakes, one-shot jobs and web | Internal: no route to the internet                              |
 | `edge`    | web and `cloudflared`                                           | Outbound to Cloudflare                                          |
 | `offsite` | API, worker, quakes, `backup` and `restore`                     | Outbound to object storage, ACELDAT, USGS and the backup bucket |
-| `private` | PostgreSQL, with `compose.private.yml` only                     | Carries a database port for hosts on a private network          |
 
 Members of `backend` reach each other and nothing else. Only web also joins
 `edge`, so `cloudflared` reaches web and no other service. The API and the
@@ -165,11 +164,10 @@ services join `backend` to read PostgreSQL and storage and `offsite` to reach
 the bucket.
 
 Only web publishes a port, on `127.0.0.1:${TSDHN_WEB_PORT}` for checks from the
-host. Storage and the API publish nothing, and the RustFS console is off.
-PostgreSQL publishes a port on `TSDHN_PRIVATE_ADDR` only with
-`compose.private.yml`. Worker hosts do not need it: they reach the API through
-web. Web proxies the progress stream, the output downloads and the worker
-routes, so the API and storage need no public address.
+host. PostgreSQL, storage and the API publish nothing, and the RustFS console is
+off. Worker hosts reach the API through web. Web proxies the progress stream,
+the output downloads and the worker routes, so the API and storage need no
+public address.
 
 ### Images
 
@@ -251,7 +249,7 @@ Edit these values in the production section and above it:
 | `ORIGIN`                  | `https://tsunami.rising.sh`                                        |
 | `TUNNEL_TOKEN`            | Token of the Cloudflare tunnel                                     |
 | `TSDHN_WEB_PORT`          | Loopback port for host checks, `3000` by default                   |
-| `TSDHN_COMPOSE_OVERLAYS`  | Overlays in `deploy/`, in order: `private`, `external-storage`     |
+| `TSDHN_COMPOSE_OVERLAYS`  | Overlays in `deploy/`: `external-storage`                          |
 | `BACKUP_REPOSITORY`       | restic repository on the bucket, `s3:https://HOST/BUCKET[/PREFIX]` |
 | `BACKUP_S3_ACCESS_KEY`    | Access key of the bucket, not of the storage service               |
 | `BACKUP_S3_SECRET_KEY`    | Secret key of the bucket                                           |

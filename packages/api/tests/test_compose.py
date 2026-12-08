@@ -69,18 +69,10 @@ def _services(
 def test_an_external_store_removes_the_bundled_storage_and_every_wait_for_it(
     tmp_path: Path,
 ) -> None:
-    env = {
-        **MAIN_ENV,
-        "TSDHN_S3_ENDPOINT": "acct.r2.cloudflarestorage.com",
-        "TSDHN_PRIVATE_ADDR": "100.64.0.1",
-    }
+    env = {**MAIN_ENV, "TSDHN_S3_ENDPOINT": "acct.r2.cloudflarestorage.com"}
 
     services = _services(
-        tmp_path,
-        env,
-        "compose.prod.yml",
-        "compose.private.yml",
-        "compose.external-storage.yml",
+        tmp_path, env, "compose.prod.yml", "compose.external-storage.yml"
     )
 
     assert "storage" not in services
@@ -88,16 +80,22 @@ def test_an_external_store_removes_the_bundled_storage_and_every_wait_for_it(
         assert "storage" not in service.get("depends_on", {})
 
 
-def test_postgres_publishes_a_port_only_with_the_private_file(tmp_path: Path) -> None:
-    env = {**MAIN_ENV, "TSDHN_PRIVATE_ADDR": "100.64.0.1"}
+@pytest.mark.parametrize(
+    "overlays", [(), ("compose.external-storage.yml",)], ids=["bundled", "external"]
+)
+def test_only_web_publishes_a_port_and_only_on_loopback(
+    tmp_path: Path, overlays: tuple[str, ...]
+) -> None:
+    env = {**MAIN_ENV, "TSDHN_S3_ENDPOINT": "acct.r2.cloudflarestorage.com"}
 
-    plain = _services(tmp_path, env, "compose.prod.yml")
-    private = _services(tmp_path, env, "compose.prod.yml", "compose.private.yml")
+    services = _services(tmp_path, env, "compose.prod.yml", *overlays)
 
-    assert "ports" not in plain["postgres"]
-    assert [(p["host_ip"], p["published"]) for p in private["postgres"]["ports"]] == [
-        ("100.64.0.1", "5432")
-    ]
+    published = {
+        name: [p["host_ip"] for p in service["ports"]]
+        for name, service in services.items()
+        if service.get("ports")
+    }
+    assert published == {"web": ["127.0.0.1"]}
 
 
 def test_the_worker_host_runs_remote_with_no_database_or_bucket_credential(

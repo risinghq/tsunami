@@ -524,8 +524,7 @@ async def ensure_output_bucket() -> None:
         await asyncio.to_thread(output_store.ensure_bucket)
     except TransientInfraError as error:
         logger.warning(
-            "%s. Uploads will try again. On a worker host, check that the "
-            "private network lets this host open that port.",
+            "%s. Uploads will try again.",
             error,
         )
 

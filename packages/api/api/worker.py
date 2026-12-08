@@ -113,9 +113,8 @@ async def open_worker_pool() -> asyncpg.Pool:
         reason = str(error) or f"no answer within {db.CONNECT_TIMEOUT} s"
         raise DatabaseUnreachable(
             f"cannot reach the database at {db.server_address(dsn)} ({reason}). "
-            "On a worker host, check that the main host publishes Postgres on "
-            "TSDHN_PRIVATE_ADDR and that the private network lets this host "
-            "open that port."
+            "A worker on another host runs with TSDHN_WORKER_MODE=remote and "
+            "needs no database."
         ) from None
 
 

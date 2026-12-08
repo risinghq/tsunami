@@ -1,8 +1,7 @@
 # Production stack. Settings and secrets come from an env file kept outside the
 # repository, and the image references from images.env, which deploy.sh writes;
 # see docs/deploy.md. deploy/prod-compose names both. Compose refuses to start
-# when a required value is missing. compose.private.yml adds the PostgreSQL port
-# for worker hosts, and compose.worker.yml is their stack.
+# when a required value is missing. compose.worker.yml is a worker host's stack.
 name: tsdhn-prod
 
 x-logging: &logging
@@ -343,13 +342,11 @@ networks:
   offsite:
 
 configs:
-  # The backend network uses `samenet` for in-stack clients. The private rule
-  # admits only the worker role from the configured worker network.
+  # Only in-stack clients on the backend network (`samenet`) reach PostgreSQL.
   pg_hba:
     content: |
       local all all trust
       host all all samenet scram-sha-256
-      host tsdhn ${COMPUTE_WORKER_ROLE:-tsdhn_worker} ${TSDHN_PRIVATE_CIDR:-100.64.0.0/10} scram-sha-256
       host all all all reject
 
 volumes:
