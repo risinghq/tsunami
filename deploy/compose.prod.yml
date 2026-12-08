@@ -10,6 +10,14 @@ x-logging: &logging
     max-size: 10m
     max-file: "3"
 
+# PostgreSQL's client rules: only in-stack clients on the backend network
+# (`samenet`). Compose recreates a service when its definition changes, not when
+# a config's content does, so postgres also carries the rules as a label.
+x-pg-hba: &pg_hba |
+  local all all trust
+  host all all samenet scram-sha-256
+  host all all all reject
+
 # Backup and restore use the same image, networks, and environment.
 x-backup: &backup
   image: ${BACKUP_IMAGE:?set BACKUP_IMAGE in images.env}
@@ -48,6 +56,8 @@ services:
       POSTGRES_USER: tsdhn
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
     command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    labels:
+      tsdhn.pg_hba: *pg_hba
     configs:
       - source: pg_hba
         target: /etc/postgresql/pg_hba.conf
@@ -342,12 +352,8 @@ networks:
   offsite:
 
 configs:
-  # Only in-stack clients on the backend network (`samenet`) reach PostgreSQL.
   pg_hba:
-    content: |
-      local all all trust
-      host all all samenet scram-sha-256
-      host all all all reject
+    content: *pg_hba
 
 volumes:
   postgres-data:

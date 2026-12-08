@@ -42,7 +42,10 @@ WORKER_ENV = {
 
 
 def _config(
-    tmp_path: Path, env: dict[str, str], *files: str
+    tmp_path: Path,
+    env: dict[str, str],
+    *files: str,
+    query: tuple[str, ...] = ("--format", "json"),
 ) -> subprocess.CompletedProcess[str]:
     env_file = tmp_path / "test.env"
     env_file.write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
@@ -50,7 +53,7 @@ def _config(
     for name in files:
         command += ["-f", str(DEPLOY / name)]
     return subprocess.run(  # noqa: S603
-        [*command, "config", "--format", "json"],
+        [*command, "config", *query],
         capture_output=True,
         text=True,
         check=False,
@@ -96,6 +99,31 @@ def test_only_web_publishes_a_port_and_only_on_loopback(
         if service.get("ports")
     }
     assert published == {"web": ["127.0.0.1"]}
+
+
+def test_a_change_to_the_client_rules_recreates_postgres(tmp_path: Path) -> None:
+    # Compose recreates a container when the service hash changes; a running
+    # postgres keeps the pg_hba file it was created with.
+    def rendered(compose: Path) -> tuple[str, str]:
+        rules = json.loads(_config(tmp_path, MAIN_ENV, str(compose)).stdout)
+        digest = _config(tmp_path, MAIN_ENV, str(compose), query=("--hash", "postgres"))
+        assert digest.returncode == 0, digest.stderr
+        return rules["configs"]["pg_hba"]["content"], digest.stdout
+
+    original = DEPLOY / "compose.prod.yml"
+    changed = tmp_path / "compose.prod.yml"
+    changed.write_text(
+        original.read_text(encoding="utf-8").replace(
+            "samenet scram-sha-256", "samenet md5", 1
+        ),
+        encoding="utf-8",
+    )
+
+    rules, digest = rendered(original)
+    changed_rules, changed_digest = rendered(changed)
+
+    assert changed_rules != rules, "the edit must reach the rules postgres reads"
+    assert changed_digest != digest
 
 
 def test_the_worker_host_runs_remote_with_no_database_or_bucket_credential(
