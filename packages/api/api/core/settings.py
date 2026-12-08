@@ -93,7 +93,8 @@ WORKER_HEARTBEAT_FILE: Path | None = (
 )
 
 
-# `direct` consumes the queue over the private network with the worker role.
+# `direct` consumes the queue from PostgreSQL with the worker role, on the main
+# host's backend network.
 # `remote` runs jobs through the API's worker routes and holds no database or
 # storage credentials; it uploads to presigned URLs, so the store must be
 # reachable from the worker's network.
