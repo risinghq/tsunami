@@ -79,7 +79,7 @@ APP_DB_ROLE="$app_role" \
 APP_DB_PASSWORD="$app_password" \
 uv run tsdhn-compute-migrate
 
-uv run rqueue --database-url "$admin_url" --schema "$queue_schema" migrate
+uv run pgjob --database-url "$admin_url" --schema "$queue_schema" migrate
 
 COMPUTE_DATABASE_URL="$admin_url" \
 COMPUTE_QUEUE="$queue_name" \

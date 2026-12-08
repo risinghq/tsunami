@@ -114,7 +114,7 @@ services:
       [
         "sh",
         "-c",
-        'tsdhn-compute-migrate && rqueue --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && tsdhn-queue-grants',
+        'tsdhn-compute-migrate && pgjob --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && tsdhn-queue-grants',
       ]
     restart: "no"
     networks: [backend]

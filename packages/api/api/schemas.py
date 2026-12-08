@@ -203,7 +203,7 @@ class AdminWorker(BaseModel):
     """A worker that sent a heartbeat in the last day.
 
     `online` is false once the worker has been silent for a minute, the
-    staleness rqueue's readiness check uses.
+    staleness pgjob's readiness check uses.
     """
 
     worker_id: str

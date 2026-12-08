@@ -8,9 +8,9 @@ from pathlib import Path
 import asyncpg
 import psycopg
 import pytest
+from pgjob import migrations
 from psycopg import sql
 from psycopg.types.json import Jsonb
-from rqueue import migrations
 
 from api import migrate, web_grants
 from api.core.settings import COMPUTE_QUEUE_SCHEMA
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.integration
 
 
 def _apply_queue_schema(database_url: str) -> None:
-    """Apply rqueue's own migrations the way a deployment's CLI does."""
+    """Apply pgjob's own migrations the way a deployment's CLI does."""
 
     async def apply() -> None:
         connection = await asyncpg.connect(database_url)

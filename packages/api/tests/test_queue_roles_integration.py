@@ -14,8 +14,8 @@ from typing import Any
 
 import asyncpg
 import pytest
+from pgjob import Admin, Queue, RetryPolicy, TaskContext, Worker
 from queue_roles import Roles
-from rqueue import Admin, Queue, RetryPolicy, TaskContext, Worker
 
 from api import queue_grants
 from api import worker as worker_module
@@ -564,7 +564,7 @@ async def test_a_role_is_scoped_to_this_deployments_queue(
 async def test_the_provisioned_roles_run_the_real_enqueue_and_claim_paths(
     queue: Queue, roles: Roles
 ) -> None:
-    """A grant table that passes SQL probes but not rqueue's own SQL is no use.
+    """A grant table that passes SQL probes but not pgjob's own SQL is no use.
 
     So this drives the code the two processes actually run: `Queue.enqueue`
     with the dedupe conflict path the producer needs `UPDATE (updated_at)`

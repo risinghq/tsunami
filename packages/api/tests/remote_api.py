@@ -1,4 +1,4 @@
-"""The API as remote worker tests see it: its public routes and rqueue's Admin.
+"""The API as remote worker tests see it: its public routes and pgjob's Admin.
 
 Tests submit simulations and read their outcome the way clients and operators
 do, so they hold whatever the routes and the queue store underneath.
@@ -9,8 +9,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx2
-from rqueue import JobState
-from rqueue.admin import Admin
+from pgjob import JobState
+from pgjob.admin import Admin
 
 from api.remote_job_routes import Timing
 from tsdhn.domain import EarthquakeInput

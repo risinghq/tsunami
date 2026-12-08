@@ -2,7 +2,7 @@
 
 Both processes open one pool with `open_pool` and borrow a connection per
 statement or transaction. Nothing holds a connection across a simulation. The
-one long-lived borrow is the LISTEN connection `rqueue.Worker` holds, which is
+one long-lived borrow is the LISTEN connection `pgjob.Worker` holds, which is
 why `settings.worker_pool_size()` sizes the worker's pool as it does.
 """
 

@@ -1,7 +1,7 @@
 """Routes a remote worker runs simulations through.
 
 The API leases a job to the worker as the queue's consumer and fences every
-later call twice: on the lease token, which rqueue checks, and on the attempt
+later call twice: on the lease token, which pgjob checks, and on the attempt
 in `compute.jobs.owner_attempt`, which the repository checks. A worker whose
 lease lapsed, or whose job another worker took over, gets 409 and stops.
 
@@ -20,7 +20,7 @@ from typing import Annotated
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
-from rqueue import JobState, Lease
+from pgjob import JobState, Lease
 
 from api.core import repository, workers
 from api.core.broker import Broker, get_broker

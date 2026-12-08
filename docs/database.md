@@ -27,7 +27,7 @@ only and is excluded from web migrations.
 ## Compute tables
 
 The compute service creates and writes `compute.jobs` and the `task_queue`
-schema that rqueue owns. `compute.jobs.simulation_id` links a compute job to the
+schema that pgjob owns. `compute.jobs.simulation_id` links a compute job to the
 web simulation. It is unique, so a repeated submission returns the same job.
 
 `tsdhn-compute-migrate` applies the numbered files in
@@ -60,8 +60,8 @@ job cascades to its attempt history, so retention has its own credential instead
 of using the consumer role.
 
 `tsdhn-queue-grants` explicitly revokes `INSERT` on `task_queue.jobs` after
-rqueue's `CONSUME` capability grants it. Row-level security scopes `jobs` and
-`job_attempts` to the deployment's queue. rqueue has no per-queue row-level
+pgjob's `CONSUME` capability grants it. Row-level security scopes `jobs` and
+`job_attempts` to the deployment's queue. pgjob has no per-queue row-level
 security on `concurrency_slots` or `runtime_heartbeats`, so this arrangement is
 acceptable only for a single-queue deployment.
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rqueue import Queue
+from pgjob import Queue
 
 from api.core import db, repository
 from api.core.errors import TransientInfraError

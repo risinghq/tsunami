@@ -128,7 +128,7 @@ def test_get_pool_says_which_call_was_missed(monkeypatch: pytest.MonkeyPatch) ->
 def test_the_worker_pool_leaves_room_for_the_listener_connection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # rqueue.Worker._listener() holds one connection for the whole run. A pool
+    # pgjob.Worker._listener() holds one connection for the whole run. A pool
     # sized to concurrency alone would starve it and silently drop back to
     # polling, so the floor has to exceed the worker's own concurrency.
     monkeypatch.setattr(settings, "WORKER_CONCURRENCY", 4)

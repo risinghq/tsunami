@@ -1,7 +1,7 @@
 [project]
 name = "tsdhn-api"
 version = "0.0.1"
-description = "TSDHN FastAPI service and rqueue simulation worker"
+description = "TSDHN FastAPI service and pgjob simulation worker"
 requires-python = ">=3.14"
 readme = "readme.md"
 license = { text = "MIT" }
@@ -17,7 +17,7 @@ dependencies = [
     "psycopg[binary]>=3.3.8",
     "minio>=7.2.20",
     "asyncpg>=0.32.0",
-    "rqueue",
+    "pgjob==0.1.0",
     "httpx2>=2.18.1",
 ]
 
@@ -36,6 +36,3 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = "api"
 module-root = ""
-
-[tool.uv.sources]
-rqueue = { git = "https://github.com/totallynotdavid/pgtasks.git", rev = "af33e830e021fbf27222fa449eb508685767fa2e" }

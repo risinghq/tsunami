@@ -1,4 +1,4 @@
-"""A real rqueue.Worker running the simulation task against PostgreSQL."""
+"""A real pgjob.Worker running the simulation task against PostgreSQL."""
 
 import asyncio
 import threading
@@ -9,7 +9,7 @@ from typing import Any
 
 import asyncpg
 import pytest
-from rqueue import Admin, Queue, Worker
+from pgjob import Admin, Queue, Worker
 
 from api.core import db, repository, tasks
 from api.core.errors import TransientInfraError
@@ -132,10 +132,10 @@ async def test_a_queued_simulation_runs_to_completion_on_a_bounded_thread(
     assert row["attempt"] == 1
     assert row["error_type"] is None
 
-    # rqueue installs its own bounded default executor, so a bare
+    # pgjob installs its own bounded default executor, so a bare
     # asyncio.to_thread lands there rather than on the interpreter's default.
     assert kernel_threads
-    assert kernel_threads[0].startswith("rqueue-test-worker")
+    assert kernel_threads[0].startswith("pgjob-test-worker")
     assert kernel_threads[0] != threading.current_thread().name
 
     assert not (tmp_path / "jobs" / simulation_id).exists()
@@ -433,7 +433,7 @@ async def test_a_redelivered_completed_job_is_not_run_again(
     finished = await repository.get_job_status(simulation_id)
     assert finished["status"] == "completed"
 
-    # rqueue delivers at least once. Put the queue row back the way a worker
+    # pgjob delivers at least once. Put the queue row back the way a worker
     # that died between complete_job and finalization leaves it.
     work_dir.mkdir(parents=True, exist_ok=True)
     async with db.acquire() as conn, conn.transaction():
@@ -893,7 +893,7 @@ async def test_an_operator_retry_of_a_failed_job_can_still_start(
 async def test_a_stand_down_is_not_counted_as_a_failed_job(
     queue: Queue, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A refused write must not look like a broken simulation to rqueue."""
+    """A refused write must not look like a broken simulation to pgjob."""
     simulation_id = str(uuid.uuid4())
     monkeypatch.setattr(tasks, "JOBS_DIR", tmp_path / "jobs")
     compute_job_id = await _submit(simulation_id)

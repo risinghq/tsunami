@@ -13,11 +13,11 @@ import psycopg
 import pytest
 import pytest_asyncio
 from memory_bucket import Bucket
+from pgjob import Queue, migrations
+from pgjob.admin import Admin
+from pgjob.roles import revoke_role
 from queue_roles import ROLE_PASSWORD, Roles
 from remote_api import IMMEDIATE, TOKEN
-from rqueue import Queue, migrations
-from rqueue.admin import Admin
-from rqueue.roles import revoke_role
 
 from api import migrate, queue_grants, remote_job_routes, routes
 from api.core import broker, db
@@ -62,7 +62,7 @@ async def queue(
     """Point the process-wide pool and queue at a disposable database.
 
     Both schemas are applied the way a deployment applies them: the compute
-    schema by `isolated_database`, the queue schema by rqueue's own migration
+    schema by `isolated_database`, the queue schema by pgjob's own migration
     runner. Neither is ever created implicitly at import or worker startup.
     """
     monkeypatch.setattr(db, "COMPUTE_DATABASE_URL", isolated_database)

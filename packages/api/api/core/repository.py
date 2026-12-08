@@ -318,7 +318,7 @@ def _reconcile_sql(queue_schema: str) -> str:
     """Build the reconciliation statement for one queue schema.
 
     `queue_schema` is interpolated because PostgreSQL has no bind parameter for
-    an identifier. Its only source is `rqueue.Queue.schema`, which rqueue
+    an identifier. Its only source is `pgjob.Queue.schema`, which pgjob
     validated when the queue was built.
     """
     # PostgreSQL may evaluate WHERE qualifiers in any order, and one malformed
@@ -364,7 +364,7 @@ async def reconcile_terminal_jobs(
     """Fail compute jobs the queue gave up on, and return their ids.
 
     A run normally writes its own outcome with `record_failure` or
-    `complete_job`. Some paths end a job without that write: rqueue failing a
+    `complete_job`. Some paths end a job without that write: pgjob failing a
     job whose lease expired on its last attempt without calling the handler, a
     failure inside `complete_job` after the kernel finished, and an outage that
     also defeats `record_failure`. In each the queue row is terminal while
@@ -417,7 +417,7 @@ async def oldest_queued_age_seconds(*, queue_schema: str, queue_name: str) -> fl
     return round(float(age), 1) if age is not None else 0.0
 
 
-# rqueue's readiness check treats a worker silent for a minute as gone.
+# pgjob's readiness check treats a worker silent for a minute as gone.
 WORKER_ONLINE_SECONDS = 60.0
 # A heartbeat row outlives its worker. Older rows are a host long retired.
 WORKER_LIST_WINDOW = timedelta(days=1)
@@ -598,7 +598,7 @@ async def mark_started(
     than the row's owner, because two paths lead there and need opposite
     answers:
 
-    - An operator restarts a failed job with `rqueue.Admin.retry_job`, which
+    - An operator restarts a failed job with `pgjob.Admin.retry_job`, which
       requeues the same row. The retry must be able to reclaim the failed
       compute row, or the whole simulation would run with every write rejected.
     - `reconcile_terminal_jobs` fails a row for a queue that gave up and stamps
@@ -606,7 +606,7 @@ async def mark_started(
       wake up and reach here. Reopening the row would leave compute.jobs
       `running` under a queue row that says `failed`.
 
-    Strict inequality separates them because rqueue's attempt counter only
+    Strict inequality separates them because pgjob's attempt counter only
     increases. `storage.lease_jobs` increments it on every claim, and
     `Admin.retry_job` raises `max_attempts` instead of resetting it.
 

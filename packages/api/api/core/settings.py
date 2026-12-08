@@ -61,7 +61,7 @@ COMPUTE_RUNTIME_DATABASE_URL = os.environ.get("COMPUTE_RUNTIME_DATABASE_URL", ""
 
 COMPUTE_QUEUE = os.environ.get("COMPUTE_QUEUE", "simulations")
 
-# rqueue owns its own schema and never shares one with application tables, so
+# pgjob owns its own schema and never shares one with application tables, so
 # this must not be `compute`: that schema is compute.jobs' own.
 COMPUTE_QUEUE_SCHEMA = os.environ.get("COMPUTE_QUEUE_SCHEMA", "task_queue")
 
@@ -78,7 +78,7 @@ DB_POOL_MAX_SIZE = int(os.environ.get("TSDHN_DB_POOL_MAX_SIZE", "10"))
 # time unless a deployment says otherwise.
 WORKER_CONCURRENCY = int(os.environ.get("TSDHN_WORKER_CONCURRENCY", "1"))
 
-# A lease this long tolerates a slow database round trip. rqueue heartbeats at
+# A lease this long tolerates a slow database round trip. pgjob heartbeats at
 # a third of it while the simulation runs off the event loop.
 WORKER_LEASE_SECONDS = float(os.environ.get("TSDHN_WORKER_LEASE_SECONDS", "60"))
 
@@ -121,11 +121,11 @@ def api_pool_size() -> tuple[int, int]:
 def worker_pool_size() -> tuple[int, int]:
     """Return the worker process's pool bounds.
 
-    The maximum must cover what `rqueue.Worker` borrows. It holds one
+    The maximum must cover what `pgjob.Worker` borrows. It holds one
     connection for the whole run to LISTEN on its wake channel, and it borrows
     one per poll to recover expired leases and claim, one per heartbeat, and
     one per progress write. If the pool cannot spare a connection for the
-    listener, rqueue logs a warning and falls back to polling only, which adds
+    listener, pgjob logs a warning and falls back to polling only, which adds
     latency and is easy to misdiagnose.
     """
     max_size = max(DB_POOL_MAX_SIZE, 2 * WORKER_CONCURRENCY + 4)

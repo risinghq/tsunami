@@ -1,13 +1,13 @@
-"""The rqueue handle for the simulation queue.
+"""The pgjob handle for the simulation queue.
 
-`repository.py` does not import rqueue. It reaches the queue through the
+`repository.py` does not import pgjob. It reaches the queue through the
 `defer` callback that `create_or_get_job` takes and receives the queue's schema
 and name as plain arguments, so job logic stays independent of the queue
 implementation.
 """
 
 import asyncpg
-from rqueue import Queue
+from pgjob import Queue
 
 from api.core.settings import COMPUTE_QUEUE, COMPUTE_QUEUE_SCHEMA
 

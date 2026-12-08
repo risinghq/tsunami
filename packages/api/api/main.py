@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from rqueue import LeaseLost
+from pgjob import LeaseLost
 
 from api import __version__
 from api.core import db

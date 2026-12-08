@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
-from rqueue import Queue
+from pgjob import Queue
 
 from api.core import db, repository
 from api.core.settings import COMPUTE_QUEUE_SCHEMA

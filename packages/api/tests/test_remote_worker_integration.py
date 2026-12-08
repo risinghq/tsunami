@@ -3,7 +3,7 @@
 The worker reaches the API in process and the object store through the
 in-memory bucket. Only the kernel is replaced. Each test reads the outcome the
 way its readers do: clients through the job routes and their downloads,
-operators through rqueue's `Admin`, and the host through the worker's files.
+operators through pgjob's `Admin`, and the host through the worker's files.
 """
 
 from __future__ import annotations
@@ -21,6 +21,8 @@ import pytest
 import pytest_asyncio
 from conftest import UseTiming
 from memory_bucket import Bucket
+from pgjob import JobState
+from pgjob.admin import Admin
 from remote_api import (
     ADMIN,
     API,
@@ -33,8 +35,6 @@ from remote_api import (
     status,
     submit,
 )
-from rqueue import JobState
-from rqueue.admin import Admin
 
 from api import remote_worker
 from api.core import tasks

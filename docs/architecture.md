@@ -20,7 +20,7 @@ SvelteKit web app
   |
   v
 FastAPI compute service
-  |-- compute.jobs and the rqueue task_queue schema
+  |-- compute.jobs and the pgjob task_queue schema
   |-- worker -> tsdhn engine -> object storage
   |-- quakes -> IGP's ACELDAT -> shaking maps -> object storage
 ```
@@ -77,7 +77,7 @@ output storage keys.
 The compute service owns:
 
 - the API used by the web server;
-- `compute.jobs` and the `task_queue` schema that rqueue owns;
+- `compute.jobs` and the `task_queue` schema that pgjob owns;
 - the internal compute job ID;
 - job progress, retry state and worker heartbeats;
 - simulation work directories and checkpoints;
@@ -226,7 +226,7 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | API token check                        | `packages/api/api/security.py`          |
 | Job reads and updates                  | `packages/api/api/core/repository.py`   |
 | Queue tasks, workspace lock, retention | `packages/api/api/core/tasks.py`        |
-| Shared rqueue instance                 | `packages/api/api/core/queue.py`        |
+| Shared pgjob instance                  | `packages/api/api/core/queue.py`        |
 | Terminal statuses, retention, job ID   | `packages/api/api/core/lifecycle.py`    |
 | Start-time check for model data        | `packages/api/api/core/model_assets.py` |
 | Worker process                         | `packages/api/api/worker.py`            |

@@ -36,7 +36,7 @@ from docker_lab import (
     require_docker,
 )
 from fastapi import FastAPI
-from rqueue import migrations
+from pgjob import migrations
 
 from api import migrate, queue_grants
 from api import routes as routes_module

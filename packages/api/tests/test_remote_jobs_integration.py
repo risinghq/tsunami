@@ -2,7 +2,7 @@
 
 Each test drives the worker routes the way a worker does, and reads outcomes
 the way their readers do: clients through the job status routes, operators
-through rqueue's `Admin`. The broker connects as a provisioned worker role, so
+through pgjob's `Admin`. The broker connects as a provisioned worker role, so
 the tests also prove the role's grants cover every route.
 """
 
@@ -15,6 +15,8 @@ from typing import Any
 import httpx2
 import pytest
 from conftest import UseTiming
+from pgjob import JobState, Queue
+from pgjob.admin import Admin
 from remote_api import (
     ADMIN,
     API,
@@ -31,8 +33,6 @@ from remote_api import (
     status,
     submit,
 )
-from rqueue import JobState, Queue
-from rqueue.admin import Admin
 
 from api.core import broker, db
 from api.core.tasks import RUN_SIMULATION

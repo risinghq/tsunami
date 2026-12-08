@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 FROM base AS build
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git \
+ && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=uv /uv /usr/local/bin/
