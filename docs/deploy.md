@@ -164,9 +164,10 @@ services join `backend` to read PostgreSQL and storage and `offsite` to reach
 the bucket.
 
 Only web publishes a port, on `127.0.0.1:${TSDHN_WEB_PORT}` for checks from the
-host. PostgreSQL, storage and the API publish nothing, and the RustFS console
-is off. Worker hosts reach the API through web. Web proxies the progress stream, the output downloads and the worker
-routes, so the API and storage need no public address.
+host. PostgreSQL, storage and the API publish nothing, and the RustFS console is
+off. Worker hosts reach the API through web. Web proxies the progress stream,
+the output downloads and the worker routes, so the API and storage need no
+public address.
 
 ### Images
 
