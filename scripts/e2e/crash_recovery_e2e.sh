@@ -123,7 +123,7 @@ scenario_crash_and_requeue() {
     # worker down until it is started again.
     docker compose up -d --no-deps worker
 
-    echo "Waiting up to 240s for rqueue to recover the expired lease and requeue it"
+    echo "Waiting up to 240s for pgjob to recover the expired lease and requeue it"
     local deadline requeued=0
     deadline=$((SECONDS + 240))
     while [ "$SECONDS" -lt "$deadline" ]; do

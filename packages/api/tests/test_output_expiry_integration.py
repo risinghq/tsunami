@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from docker_lab import BUCKET, S3_KEY, S3_SECRET, Lab, Service, require_docker
-from rqueue import Queue
+from pgjob import Queue
 
 from api.core import db, repository, tasks
 from api.core import storage as storage_module

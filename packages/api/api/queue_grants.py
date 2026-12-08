@@ -6,10 +6,10 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import asyncpg
-from rqueue.errors import ValidationError
-from rqueue.limits import MAX_QUEUE_NAME_LENGTH, validate_name
-from rqueue.models import TERMINAL_STATES
-from rqueue.roles import Capability, provision_role, revoke_role
+from pgjob.errors import ValidationError
+from pgjob.limits import MAX_QUEUE_NAME_LENGTH, validate_name
+from pgjob.models import TERMINAL_STATES
+from pgjob.roles import Capability, provision_role, revoke_role
 
 from api.core.lifecycle import JOB_ID_RE, JOB_RETENTION, TERMINAL_STATUSES
 from api.core.settings import (
@@ -39,7 +39,7 @@ _DEFAULT_PRIVILEGE_OBJECT_TYPES = {
     "T": "TYPES",
 }
 
-# rqueue's role provisioner at the pinned revision only resets ACLs. These role
+# pgjob's role provisioner at the pinned revision only resets ACLs. These role
 # attributes and memberships grant authority beyond an ACL, so they are
 # repaired separately before a runtime password is handed to a process.
 _ROLE_ATTRIBUTES = (
@@ -116,7 +116,7 @@ async def _ddl(connection: asyncpg.Connection, template: str, *args: str) -> Non
 
     Role, schema, and table names have no bind-parameter form, so
     `format(..., %I)` is evaluated server-side and only its quoted result is
-    executed. `rqueue.roles` does the same.
+    executed. `pgjob.roles` does the same.
     """
     placeholders = ", ".join(f"${index + 2}::text" for index in range(len(args)))
     statement = await connection.fetchval(
@@ -209,7 +209,7 @@ async def _reset_default_privileges(connection: asyncpg.Connection, role: str) -
 async def _reset_role_security(connection: asyncpg.Connection, role: str) -> None:
     """Remove PostgreSQL authority that table ACLs cannot narrow.
 
-    The pinned rqueue provisioner repairs grants but leaves role attributes and
+    The pinned pgjob provisioner repairs grants but leaves role attributes and
     memberships untouched. A SUPERUSER, BYPASSRLS, or CREATEROLE attribute, an
     inherited membership, or a default ACL would make the capability table
     misleading.
@@ -390,7 +390,7 @@ async def _validate_existing_role_names(
 ) -> None:
     """Refuse to narrow an unmanaged role that is already security-sensitive.
 
-    A role with a row in rqueue's grant table was provisioned by this module
+    A role with a row in pgjob's grant table was provisioned by this module
     earlier, so repairing its drift is intended. Any other existing role must
     not reach `provision_role`, or a mistyped environment variable would strip
     an unrelated role's attributes and memberships. Even an ordinary existing
@@ -561,7 +561,7 @@ async def provision_queue_roles(connection: asyncpg.Connection) -> None:
         )
         await _reset_role_security(connection, role.name)
         if role.name == COMPUTE_WORKER_ROLE:
-            # The pinned rqueue revision includes INSERT in CONSUME, but the
+            # The pinned pgjob revision includes INSERT in CONSUME, but the
             # worker only claims and transitions jobs the producer created.
             await _ddl(
                 connection,

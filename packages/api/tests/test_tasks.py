@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from rqueue import CancelJob, PermanentFailure, TaskContext
-from rqueue.testing import RecordingQueue
+from pgjob import CancelJob, PermanentFailure, TaskContext
+from pgjob.testing import RecordingQueue
 
 from api.core import queue as queue_module
 from api.core import storage, tasks
@@ -33,7 +33,7 @@ class _Connection:
 def _context(attempt: int, max_attempts: int = MAX_ATTEMPTS) -> TaskContext:
     """A handler context, with the job's budget separable from the policy's.
 
-    `max_attempts` is the *job's* persisted budget, which rqueue carries on the
+    `max_attempts` is the *job's* persisted budget, which pgjob carries on the
     row and `Admin.retry_job` raises. It starts equal to the registered
     policy's and stops being equal the moment an operator restarts a job.
     """
@@ -228,7 +228,7 @@ async def test_the_simulation_runs_off_the_event_loop(
 
     await tasks.run_simulation_task(job_id, _context(attempt=1))
 
-    # A blocking kernel on the loop thread would stall rqueue's heartbeat and
+    # A blocking kernel on the loop thread would stall pgjob's heartbeat and
     # cost the worker its lease mid-run.
     assert threads
     assert threads[0] != threading.get_ident()
@@ -302,7 +302,7 @@ async def test_a_failure_reports_the_job_budget_not_the_registered_one(
     """The retry decision has to come from the job, not from the module.
 
     `RetryPolicy.max_attempts` is the budget from task registration. The job's
-    queue row carries its own, which `rqueue.Admin.retry_job` raises on an
+    queue row carries its own, which `pgjob.Admin.retry_job` raises on an
     operator retry. Only the job's budget is real.
 
     The operator widened the budget to 5 and attempt 3 fails with a retryable
@@ -376,7 +376,7 @@ async def test_a_failed_failure_write_does_not_replace_the_original_error(
 
     monkeypatch.setattr(tasks_module, "run_simulation", fail)
 
-    # The pipeline error is what rqueue must see, so it applies retry_on to
+    # The pipeline error is what pgjob must see, so it applies retry_on to
     # the real cause rather than to a second outage reporting it.
     with pytest.raises(RuntimeError, match="bad epicenter"):
         await tasks.run_simulation_task(job_id, _context(attempt=1))
@@ -590,7 +590,7 @@ async def test_an_abandoned_attempt_stops_writing_from_its_kernel_thread(
     task = asyncio.create_task(tasks.run_simulation_task(job_id, _context(attempt=1)))
     await asyncio.to_thread(entered.wait, 5)
 
-    # rqueue cancels the handler coroutine when the heartbeat finds the lease
+    # pgjob cancels the handler coroutine when the heartbeat finds the lease
     # gone. Python cannot kill the thread underneath it, and that thread still
     # holds a live reference to this loop.
     task.cancel()

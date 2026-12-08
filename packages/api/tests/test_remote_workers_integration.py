@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 import httpx2
 import pytest
 import pytest_asyncio
-from rqueue import Queue
+from pgjob import Queue
 
 from api.core import db, workers
 from api.main import app

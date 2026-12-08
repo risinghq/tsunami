@@ -12,7 +12,7 @@ from typing import Any
 
 import asyncpg
 import numba
-from rqueue import Admin, Worker
+from pgjob import Admin, Worker
 
 from api import remote_worker
 from api.core import db
@@ -62,7 +62,7 @@ def worker_id() -> str:
     """Name this worker so its heartbeats and leases are attributable."""
     if WORKER_ID:
         return WORKER_ID
-    # rqueue restricts a worker id to letters, digits, '_', '.', ':' and '-'.
+    # pgjob restricts a worker id to letters, digits, '_', '.', ':' and '-'.
     host = "".join(
         c if c.isalnum() or c in "_.-" else "-" for c in socket.gethostname()
     )
@@ -121,7 +121,7 @@ async def open_worker_pool() -> asyncpg.Pool:
 def build_worker(pool: asyncpg.Pool) -> Worker:
     """Serve the simulation queue on `pool` with this host's settings.
 
-    rqueue's shutdown does not wait for the kernel thread, which runs for the
+    pgjob's shutdown does not wait for the kernel thread, which runs for the
     length of a simulation; `main()` ends the process instead.
     """
     return Worker(
@@ -139,7 +139,7 @@ async def run() -> None:
 
         loop = asyncio.get_running_loop()
         for received in (signal.SIGTERM, signal.SIGINT):
-            # A simulation outlasts rqueue's shutdown timeout, so it is
+            # A simulation outlasts pgjob's shutdown timeout, so it is
             # cancelled and the next worker resumes from the checkpoints.
             loop.add_signal_handler(received, worker.stop)
 

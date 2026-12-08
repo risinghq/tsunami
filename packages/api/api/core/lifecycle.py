@@ -10,7 +10,7 @@ __all__ = ["JOB_ID_RE", "JOB_RETENTION", "TERMINAL_STATUSES"]
 # purged.
 JOB_RETENTION = timedelta(days=7)
 
-# `compute.jobs` uses application statuses, not rqueue's states. A job that
+# `compute.jobs` uses application statuses, not pgjob's states. A job that
 # reached one of these is never overwritten, and its queue row may be purged.
 TERMINAL_STATUSES = (JobStatus.COMPLETED.value, JobStatus.FAILED.value)
 

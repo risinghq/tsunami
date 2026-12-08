@@ -1,4 +1,4 @@
-"""How the worker process configures and shuts down its rqueue Worker."""
+"""How the worker process configures and shuts down its pgjob Worker."""
 
 import asyncio
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rqueue import Worker
+from pgjob import Worker
 
 from api import worker as worker_module
 from api.core import db
@@ -48,8 +48,8 @@ def _stub_runtime(monkeypatch: pytest.MonkeyPatch, worker: type) -> None:
     monkeypatch.setattr(db, "runtime_dsn", lambda *_args: "postgresql://test")
 
 
-def test_the_worker_builds_a_real_rqueue_worker_from_its_settings() -> None:
-    """rqueue ships no types, so only a real construction catches a removed option."""
+def test_the_worker_builds_a_real_pgjob_worker_from_its_settings() -> None:
+    """pgjob ships no types, so only a real construction catches a removed option."""
     built = worker_module.build_worker(_Pool())  # type: ignore[arg-type]
 
     assert isinstance(built, Worker)

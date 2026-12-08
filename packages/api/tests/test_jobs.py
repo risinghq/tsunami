@@ -3,7 +3,7 @@
 import uuid
 
 import pytest
-from rqueue import PermanentFailure
+from pgjob import PermanentFailure
 
 from api.core.errors import TransientInfraError
 from api.core.tasks import MAX_ATTEMPTS, TRANSIENT_RETRY, decode_payload
@@ -46,7 +46,7 @@ def test_decode_payload_reads_the_compute_job_id() -> None:
 def test_decode_payload_rejects_anything_it_cannot_name_a_job_from(
     payload: object,
 ) -> None:
-    # A decode failure is durable in rqueue and costs no retry budget, so it
+    # A decode failure is durable in pgjob and costs no retry budget, so it
     # has to raise rather than return a placeholder.
     with pytest.raises((ValueError, KeyError, TypeError)):
         decode_payload(payload)

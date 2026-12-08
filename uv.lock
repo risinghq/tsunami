@@ -958,6 +958,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pgjob"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "asyncpg" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/37/bd/592474a954e833d0ba9536bd3ba5fde3ac5fcf5f3bbf2df47f6448f5a811/pgjob-0.1.0.tar.gz", hash = "sha256:8ac865edd42790088ab301944091b590ae7ef42a577cea2381927f34875fbbd0", size = 83768, upload-time = "2026-12-08T17:18:33.009Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d3/82/c290c9d58a8e9e6725b21e5f586ecaf8acf03b9884d6360a810a2115feff/pgjob-0.1.0-py3-none-any.whl", hash = "sha256:221210064eefa5b0cf368100be2cc1f742ed442b4e9a712fb840da496e326a39", size = 102932, upload-time = "2026-12-08T17:18:31.789Z" },
+]
+
+[[package]]
 name = "pluggy"
 version = "1.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1256,14 +1268,6 @@ wheels = [
 ]
 
 [[package]]
-name = "rqueue"
-version = "0.2.0"
-source = { git = "https://github.com/totallynotdavid/pgtasks.git?rev=af33e830e021fbf27222fa449eb508685767fa2e#af33e830e021fbf27222fa449eb508685767fa2e" }
-dependencies = [
-    { name = "asyncpg" },
-]
-
-[[package]]
 name = "ruff"
 version = "0.17.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1435,9 +1439,9 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx2" },
     { name = "minio" },
+    { name = "pgjob" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
-    { name = "rqueue" },
     { name = "tsdhn" },
     { name = "uvicorn" },
 ]
@@ -1449,9 +1453,9 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.165.1" },
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "minio", specifier = ">=7.2.20" },
+    { name = "pgjob", specifier = "==0.1.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.8" },
     { name = "pydantic", specifier = ">=2.14.3" },
-    { name = "rqueue", git = "https://github.com/totallynotdavid/pgtasks.git?rev=af33e830e021fbf27222fa449eb508685767fa2e" },
     { name = "tsdhn", editable = "packages/tsdhn" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]

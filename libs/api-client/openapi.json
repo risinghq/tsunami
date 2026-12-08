@@ -1639,7 +1639,7 @@
           "jobs"
         ],
         "title": "AdminWorker",
-        "description": "A worker that sent a heartbeat in the last day.\n\n`online` is false once the worker has been silent for a minute, the\nstaleness rqueue's readiness check uses."
+        "description": "A worker that sent a heartbeat in the last day.\n\n`online` is false once the worker has been silent for a minute, the\nstaleness pgjob's readiness check uses."
       },
       "AdminWorkerJob": {
         "properties": {

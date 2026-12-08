@@ -1,9 +1,9 @@
 # tsdhn-api
 
 `tsdhn-api` accepts requests from the web server, records compute jobs in
-PostgreSQL, queues work with `rqueue`, runs the shared `tsdhn` engine, and
-stores output files in S3-compatible object storage. The browser calls the web
-app, not this service.
+PostgreSQL, queues work with `pgjob`, runs the shared `tsdhn` engine, and stores
+output files in S3-compatible object storage. The browser calls the web app, not
+this service.
 
 [Architecture](../../docs/architecture.md) states the boundaries,
 [Jobs](../../docs/jobs.md) the job rules, and [Deploy](../../docs/deploy.md) the

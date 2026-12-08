@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import asyncpg
-from rqueue import (
+from pgjob import (
     Admin,
     CancelJob,
     Job,
@@ -28,7 +28,7 @@ from rqueue import (
     RetryPolicy,
     TaskContext,
 )
-from rqueue.models import TERMINAL_STATES
+from pgjob.models import TERMINAL_STATES
 
 from api.core import db, repository
 from api.core.errors import TransientInfraError
@@ -90,7 +90,7 @@ WORK_DIR_TTL = timedelta(hours=24)
 SWEEP_INTERVAL_SECONDS = 3600.0
 
 # Longer than any write by a worker that lost its lease and reports after
-# rqueue failed the row.
+# pgjob failed the row.
 RECONCILE_GRACE = timedelta(minutes=5)
 RECONCILE_INTERVAL_SECONDS = 60.0
 
@@ -166,7 +166,7 @@ def _lock_path(work_dir: Path) -> Path:
 def claim_workspace(work_dir: Path, attempt: int) -> tuple[WorkspaceClaim, bool]:
     """Take this attempt's exclusive claim on `work_dir` and return whether to resume.
 
-    Raises `TransientInfraError` while another holder has the lock, so rqueue's
+    Raises `TransientInfraError` while another holder has the lock, so pgjob's
     backoff waits for an abandoned kernel thread to unwind.
     """
     lock_path = _lock_path(work_dir)
@@ -485,7 +485,7 @@ async def _record_failure(
     exc: Exception,
     context: TaskContext,
 ) -> None:
-    """Persist a failed run using the retry decision rqueue is about to make.
+    """Persist a failed run using the retry decision pgjob is about to make.
 
     `context.will_retry` reads the job's own attempt budget, which
     `Admin.retry_job` can raise. The registered `TRANSIENT_RETRY` cannot.
@@ -560,7 +560,7 @@ async def _eligible_queue_job_ids(
     `compute.jobs`. Rows with an invalid payload, or a missing or non-terminal
     compute row, are skipped.
     """
-    # `admin.schema` is validated by rqueue, so interpolating it is safe.
+    # `admin.schema` is validated by pgjob, so interpolating it is safe.
     async with compute_pool.acquire() as connection:
         rows = await connection.fetch(
             f"""
@@ -597,7 +597,7 @@ async def _delete_queue_job_ids(
     """Delete the prechecked queue rows using the separately scoped role."""
     if not job_ids:
         return 0
-    # `admin.schema` is validated by rqueue, so interpolating it is safe.
+    # `admin.schema` is validated by pgjob, so interpolating it is safe.
     async with admin.pool.acquire() as connection:
         # The purger has DELETE on jobs, and the cascade removes queue history.
         removed: int = await connection.fetchval(
@@ -663,7 +663,7 @@ async def _run_periodically(
 ) -> None:
     """Run one maintenance pass on an interval until `stop` is set.
 
-    These are plain asyncio tasks in the worker process, not `rqueue.Scheduler`
+    These are plain asyncio tasks in the worker process, not `pgjob.Scheduler`
     jobs. Each pass is idempotent, so it needs no occurrence key. A failed pass
     is logged and the loop continues, so a database outage does not end
     maintenance for the life of the process.

@@ -21,7 +21,7 @@ async def test_queue_role_names_must_be_pairwise_distinct(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("value", ["*", "queue name", ""])
-async def test_compute_queue_must_match_rqueue_queue_name_validation(
+async def test_compute_queue_must_match_pgjob_queue_name_validation(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setattr(queue_grants, "COMPUTE_QUEUE", value)

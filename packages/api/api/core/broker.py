@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from typing import cast
 
 import asyncpg
-from rqueue import Queue
+from pgjob import Queue
 
 from api.core import db
 from api.core.errors import TransientInfraError
