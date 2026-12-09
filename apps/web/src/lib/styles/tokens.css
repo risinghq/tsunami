@@ -3,6 +3,7 @@
 
   /* The sea accent. --tide-100 marks fills, bars and rules: 3:1, never text. */
   --tide-100: #1d8fd6;
+  --tide-6: #1d8fd60f;
   --tide-12: #1d8fd61f;
   --tide-20: #1d8fd633;
   --tide-24: #1d8fd63d;
@@ -147,6 +148,7 @@
     --control-border-hover: var(--ink-alpha-64);
 
     --tide-100: #2a9fe0;
+    --tide-6: #2a9fe00f;
     --tide-12: #2a9fe01f;
     --tide-20: #2a9fe033;
     --tide-24: #2a9fe03d;

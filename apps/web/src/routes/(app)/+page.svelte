@@ -16,22 +16,26 @@
   const WORKED: Preset[] = [
     {
       label: "Pisco 2007",
-      detail: "Mw 8.0 · Perú",
+      detail: "Mw 8.0",
+      note: "Frente a Ica, Perú. 15 ago 2007, 39 km.",
       values: { magnitude: 8.0, depth: 39, latitude: -13.386, longitude: -76.603, datetime: "2007-08-15T23:40" },
     },
     {
       label: "Maule 2010",
-      detail: "Mw 8.8 · Chile",
+      detail: "Mw 8.8",
+      note: "Frente a Maule, Chile. 27 feb 2010, 23 km.",
       values: { magnitude: 8.8, depth: 23, latitude: -36.122, longitude: -72.898, datetime: "2010-02-27T06:34" },
     },
     {
       label: "Iquique 2014",
-      detail: "Mw 8.2 · Chile",
+      detail: "Mw 8.2",
+      note: "Frente a Tarapacá, Chile. 1 abr 2014, 25 km.",
       values: { magnitude: 8.2, depth: 25, latitude: -19.6097, longitude: -70.7691, datetime: "2014-04-01T23:46" },
     },
     {
       label: "Illapel 2015",
-      detail: "Mw 8.3 · Chile",
+      detail: "Mw 8.3",
+      note: "Frente a Coquimbo, Chile. 16 set 2015, 22 km.",
       values: { magnitude: 8.3, depth: 22, latitude: -31.5729, longitude: -71.6744, datetime: "2015-09-16T22:54" },
     },
   ];
@@ -42,7 +46,8 @@
           ...WORKED,
           {
             label: "Último reporte IGP",
-            detail: `M ${formatMagnitude(data.reportPreset.values.magnitude)} · n.º ${data.reportPreset.number}`,
+            detail: `M ${formatMagnitude(data.reportPreset.values.magnitude)}`,
+            note: `Reporte n.º ${data.reportPreset.number} del IGP, ${data.reportPreset.values.depth} km.`,
             values: data.reportPreset.values,
           },
         ]
@@ -91,9 +96,10 @@
 <Hero {presets} latest={data.recentQuakes?.[0]} />
 
 <section aria-labelledby="live-title">
-  <SectionLabel index={1} total={5} title="En vivo" id="live-title" />
+  <SectionLabel index={1} total={5} spaced title="En vivo" id="live-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Corre solo con <span class="accent">cada sismo</span>.</h3>
+    <h3 class="t-h2">Reportes del IGP y <span class="accent">pronósticos automáticos</span></h3>
+    <p class="t-body-lg muted">Cada sismo M7+ en el mar lanza una simulación.</p>
   </div>
   <div class="grid two">
     <div class="cell">
@@ -141,10 +147,10 @@
 </section>
 
 <section aria-labelledby="sea-title">
-  <SectionLabel index={2} total={5} title="Validación" id="sea-title" />
+  <SectionLabel index={2} total={5} spaced title="Validación" id="sea-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Probado contra <span class="accent">las boyas</span>.</h3>
-    <p class="t-body-lg muted">Cuatro sismos reales, cinco boyas DART.</p>
+    <h3 class="t-h2">Comparado con <span class="accent">cinco boyas DART</span></h3>
+    <p class="t-body-lg muted">Altura máxima medida y simulada, en cm, para cuatro sismos.</p>
   </div>
   <div class="table-wrap gutter">
     <BuoyBars rows={buoys} />
@@ -155,13 +161,13 @@
 </section>
 
 <section aria-labelledby="outputs-title">
-  <SectionLabel index={3} total={5} title="Resultados" id="outputs-title" />
+  <SectionLabel index={3} total={5} spaced title="Resultados" id="outputs-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Una simulación, <span class="accent">cuatro resultados</span>.</h3>
+    <h3 class="t-h2">Qué entrega <span class="accent">una simulación</span></h3>
   </div>
-  <ul class="cards gutter">
+  <ul class="grid four">
     {#each outputs as output, index (output.title)}
-      <li class="card">
+      <li class="cell output">
         <span class="t-mono-xs label">{String(index + 1).padStart(2, "0")}</span>
         <h4 class="t-h5">{output.title}</h4>
         <p class="t-body-md muted">{output.body}</p>
@@ -171,10 +177,10 @@
 </section>
 
 <section aria-labelledby="open-title">
-  <SectionLabel index={4} total={5} title="Código abierto" id="open-title" />
+  <SectionLabel index={4} total={5} spaced title="Código abierto" id="open-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Código <span class="accent">abierto</span>.</h3>
-    <p class="t-body-lg muted">MIT. Corre en su terminal.</p>
+    <h3 class="t-h2">Código abierto, <span class="accent">licencia MIT</span></h3>
+    <p class="t-body-lg muted">El mismo cálculo corre en la terminal.</p>
   </div>
   <div class="gutter open">
     <div class="command">
@@ -188,10 +194,10 @@
 </section>
 
 <section aria-labelledby="limits-title">
-  <SectionLabel index={5} total={5} title="Límites" id="limits-title" />
+  <SectionLabel index={5} total={5} spaced title="Límites" id="limits-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Lo que <span class="accent">no hace</span>.</h3>
-    <p class="t-body-lg muted">No es una alerta oficial. Las emite la DHN.</p>
+    <h3 class="t-h2">Rango <span class="accent">del modelo</span></h3>
+    <p class="t-body-lg muted">No es una alerta oficial. Las alertas las emite la DHN.</p>
   </div>
   <dl class="grid four">
     {#each limits as limit (limit.label)}
@@ -208,7 +214,7 @@
     <AsciiSwell columns={200} rows={22} />
   </div>
   <div class="gutter closing-text">
-    <h2 id="closing-title" class="t-h2">Pruebe con <span class="accent">un sismo</span>.</h2>
+    <h2 id="closing-title" class="t-h2">Tiempos de llegada <span class="accent">por puerto</span></h2>
     <div class="ctas">
       <Button href="#hero-title">Calcular la llegada</Button>
       <Button href="/signup" variant="tertiary">Crear cuenta</Button>
@@ -235,12 +241,22 @@
     color: var(--ink-alpha-64);
   }
 
+  /* Each section opens on a centred headline with open sea above and below it. */
   .intro {
     display: flex;
-    max-width: 760px;
     flex-direction: column;
-    gap: 8px;
-    padding-block: 40px 32px;
+    align-items: center;
+    gap: 16px;
+    padding-block: 72px 56px;
+    text-align: center;
+  }
+
+  .intro h3 {
+    max-width: 20ch;
+  }
+
+  .intro p {
+    max-width: 640px;
   }
 
   .grid {
@@ -307,7 +323,7 @@
 
   .table-wrap {
     overflow-x: auto;
-    padding-bottom: 40px;
+    padding-bottom: 64px;
   }
 
   .footnote {
@@ -322,36 +338,49 @@
     text-decoration: underline;
   }
 
-  .cards {
-    display: grid;
-    gap: 12px;
-    padding-bottom: 48px;
+  /* An output cell lights up like a tab: tint and a rule that grows along its top. */
+  .output {
+    position: relative;
+    justify-content: flex-end;
+    transition: background-color 0.25s var(--ease-panel);
   }
 
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 24px;
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
-    transition:
-      transform 0.3s var(--ease-disclosure),
-      box-shadow 0.3s;
+  /* Tall cells only where they stand side by side; stacked, height is waste. */
+  @media (min-width: 640px) {
+    .output {
+      min-height: 200px;
+    }
   }
 
-  .card:hover {
-    box-shadow: var(--float-shadow);
-    transform: translateY(-2px);
+  .output::before {
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 2px;
+    background: var(--tide-100);
+    content: "";
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.45s var(--ease-disclosure);
+  }
+
+  .output:hover {
+    background: var(--tide-6);
+  }
+
+  .output:hover::before {
+    transform: none;
+  }
+
+  .output .label {
+    margin-bottom: auto;
   }
 
   .open {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 16px;
-    padding-bottom: 48px;
+    padding-bottom: 80px;
   }
 
   .command {
@@ -434,10 +463,6 @@
     .cell {
       padding-inline: 32px;
     }
-
-    .cards {
-      grid-template-columns: repeat(2, 1fr);
-    }
   }
 
   @media (min-width: 768px) {
@@ -456,8 +481,8 @@
   }
 
   @media (min-width: 996px) {
-    .cards {
-      grid-template-columns: repeat(4, 1fr);
+    .intro {
+      padding-block: 112px 80px;
     }
   }
 </style>
