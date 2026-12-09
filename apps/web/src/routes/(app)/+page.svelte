@@ -341,9 +341,15 @@
   /* An output cell lights up like a tab: tint and a rule that grows along its top. */
   .output {
     position: relative;
-    min-height: 200px;
     justify-content: flex-end;
     transition: background-color 0.25s var(--ease-panel);
+  }
+
+  /* Tall cells only where they stand side by side; stacked, height is waste. */
+  @media (min-width: 640px) {
+    .output {
+      min-height: 200px;
+    }
   }
 
   .output::before {

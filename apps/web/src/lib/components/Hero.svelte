@@ -75,8 +75,10 @@
     z-index: -1;
     width: 100vw;
     transform: translateX(-50%);
+    /* The copy sits in a clear well, so the rings frame it and never run
+       under a letter. */
     mask-image:
-      radial-gradient(ellipse 46% 42% at 50% 50%, rgb(0 0 0 / 25%) 25%, black 75%),
+      radial-gradient(ellipse 40% 60% at 50% 52%, transparent 50%, black 95%),
       linear-gradient(to bottom, transparent, black 15%, black 70%, transparent);
     mask-composite: intersect;
   }
