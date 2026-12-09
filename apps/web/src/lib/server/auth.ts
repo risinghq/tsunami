@@ -12,6 +12,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { db } from "#lib/server/db/index.js";
+import { dropUnprovenPassword } from "#lib/server/provider-claim.js";
 import { configuredProviders } from "#lib/server/social-providers.js";
 
 const social = configuredProviders({
@@ -29,10 +30,22 @@ export const auth = betterAuth({
   secret: BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg" }),
   emailAndPassword: { enabled: true },
-  // Better Auth joins a provider account to an existing user only when both the
-  // provider and the local user have verified the email. Password sign-ups are
-  // never verified here, so such a sign-in fails with account_not_linked
-  // instead of handing the account to whoever controls the provider login.
   socialProviders: social.config,
+  // Password sign-ups are never verified here (there is no mailer), so a
+  // provider sign-in with a verified email may join the user of that email.
+  // dropUnprovenPassword then removes the password whoever registered it set,
+  // which closes the account to someone who signed up first with a stranger's
+  // address. A provider that reports the email unverified still fails with
+  // account_not_linked.
+  account: { accountLinking: { enabled: true, requireLocalEmailVerified: false } },
+  databaseHooks: {
+    account: {
+      create: {
+        before: async (account, context) => {
+          if (context) await dropUnprovenPassword(account, context.context.internalAdapter);
+        },
+      },
+    },
+  },
   plugins: [sveltekitCookies(getRequestEvent)],
 });

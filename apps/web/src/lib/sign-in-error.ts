@@ -6,7 +6,7 @@ export function signInErrorMessage(code: string | null): string | null {
   if (code === null || code === "") return null;
   switch (code) {
     case "account_not_linked":
-      return "Ya existe una cuenta con ese correo. Inicie sesión con su contraseña.";
+      return "Ya existe una cuenta con ese correo y el proveedor no lo verificó. Verifíquelo allí o inicie sesión con su contraseña.";
     case "email_not_found":
       return "La cuenta no comparte un correo. Hágalo visible en el proveedor o use correo y contraseña.";
     case "access_denied":
