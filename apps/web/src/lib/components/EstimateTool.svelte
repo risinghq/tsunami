@@ -116,21 +116,13 @@
           </div>
         {/each}
       </dl>
+      <!-- A visitor without an account signs up first and lands on this quake. -->
+      <Button href={signedIn ? next : `/signup?redirectTo=${encodeURIComponent(next)}`}>Simular este sismo</Button>
     </div>
 
-    <div class="strip">
-      <p class="t-body-sm muted">
-        Estimado por el método del DHN. Una simulación completa agrega el mapa de alturas y los mareogramas.
-      </p>
-      <div class="actions">
-        {#if signedIn}
-          <Button href={next}>Abrir en la app</Button>
-        {:else}
-          <Button href="/signup?redirectTo={encodeURIComponent(next)}">Crear cuenta para simular</Button>
-          <a class="t-label-md link" href="/login?redirectTo={encodeURIComponent(next)}">Iniciar sesión</a>
-        {/if}
-      </div>
-    </div>
+    <p class="t-body-sm muted strip">
+      Estimado por el método del DHN. Una simulación completa agrega el mapa de alturas y los mareogramas.
+    </p>
   </div>
 </div>
 
@@ -318,22 +310,8 @@
   }
 
   .strip {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
     padding: 24px 16px;
     border-top: 1px solid var(--border-faint);
-  }
-
-  .strip p {
-    max-width: 52ch;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 20px;
   }
 
   .muted {
@@ -422,15 +400,14 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .strip {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-    }
+  }
 
-    .strip p {
-      max-width: 40ch;
+  /* With room beside the column, the card hangs over the rail and the rule
+     above it, lifted off the page. */
+  @media (min-width: 1280px) {
+    .params {
+      top: -40px;
+      right: -64px;
     }
   }
 

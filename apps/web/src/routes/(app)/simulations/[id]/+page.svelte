@@ -257,7 +257,7 @@
           ></div>
         </div>
         <p class="t-body-sm muted progress-note">
-          {data.sim.model === "forecast" ? "Tarda unos minutos." : "Tarda cerca de una hora."}
+          {data.sim.model === "forecast" ? "Tarda unos minutos." : "Tarda unos 15 minutos."}
           Puede cerrar la página; el avance queda en Simulaciones.
           {#if reconnecting}<span class="warn"> Reconectando…</span>{/if}
           {#if lostStream}

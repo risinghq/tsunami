@@ -278,6 +278,81 @@
     font-weight: 500;
   }
 
+  .prose :global(code),
+  .prose :global(.formula) {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+
+  .prose :global(.formula) {
+    margin: 16px 0;
+    padding: 14px 18px;
+    overflow-x: auto;
+    border: 1px solid var(--border-faint);
+    border-radius: 10px;
+    background: var(--ink-alpha-2);
+    line-height: 1.8;
+    white-space: pre;
+  }
+
+  .prose :global(.scroll) {
+    margin: 20px 0;
+    overflow-x: auto;
+  }
+
+  .prose :global(.scroll table) {
+    margin: 0;
+    min-width: 520px;
+  }
+
+  .prose :global(.num) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A pipeline drawn as numbered boxes joined by a rule, from source to result. */
+  .prose :global(ol.flow) {
+    display: grid;
+    gap: 0;
+    margin: 24px 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: flow;
+  }
+
+  .prose :global(ol.flow > li) {
+    position: relative;
+    margin: 0;
+    padding: 14px 16px 14px 52px;
+    border: 1px solid var(--border-faint);
+    border-radius: 10px;
+    background: var(--surface);
+    counter-increment: flow;
+  }
+
+  .prose :global(ol.flow > li + li) {
+    margin-top: 20px;
+  }
+
+  .prose :global(ol.flow > li + li::after) {
+    position: absolute;
+    top: -21px;
+    left: 27px;
+    width: 1px;
+    height: 20px;
+    background: var(--tide-24);
+    content: "";
+  }
+
+  .prose :global(ol.flow > li::before) {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    color: var(--tide-ink);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    content: counter(flow, decimal-leading-zero);
+  }
+
   .prose :global(.note) {
     margin: 24px 0;
     padding: 16px 20px;

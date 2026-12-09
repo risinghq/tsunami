@@ -68,11 +68,31 @@ describe("ascii field", () => {
       }
       return best;
     };
-    const early = peak(SWELL_PERIOD * 0.3);
-    const late = peak(SWELL_PERIOD * 0.8);
+    // The tallest of the two crests at a quarter period apart.
+    const early = peak(SWELL_PERIOD * 0.05);
+    const late = peak(SWELL_PERIOD * 0.25);
 
     expect(late.x).toBeGreaterThan(early.x);
     expect(late.top).toBeLessThan(early.top);
+  });
+
+  it("throws spray above the water only while a crest breaks", () => {
+    // Water is never thinner than 0.15, so a thinner cell is spray.
+    const sprayCells = (seconds: number) => {
+      const shape = swellAt(seconds);
+      let count = 0;
+      for (let x = 0; x <= 1; x += 0.01) {
+        for (let y = 0; y <= 1; y += 0.01) {
+          const density = shape(x, y);
+          if (density > 0 && density < 0.15) count += 1;
+        }
+      }
+      return count;
+    };
+
+    expect(sprayCells(SWELL_PERIOD * 0.8)).toBeGreaterThan(0);
+    expect(sprayCells(SWELL_PERIOD * 0.25)).toBeGreaterThan(0);
+    expect(sprayCells(SWELL_PERIOD * 0.05)).toBe(0);
   });
 
   it("raises the crest above the surrounding water", () => {

@@ -30,8 +30,7 @@
     }
     shown++;
     typed = 0;
-    screen.scrollTop = screen.scrollHeight;
-    timer = setTimeout(tick, 26);
+    timer = setTimeout(tick, 18);
   }
 
   /** Plays the session: each command typed, then its output a line at a time. */
@@ -68,7 +67,7 @@
         stop();
         play();
       },
-      0.4,
+      0.2,
     );
     return () => {
       stop();
@@ -77,9 +76,22 @@
   });
 </script>
 
+{#snippet row(line: Line)}
+  {#if line.command}
+    <p class="command"><span class="prompt" aria-hidden="true">$</span> {line.text}</p>
+  {:else}
+    <p class="output">
+      {#each segments(line.text) as part, part_index (part_index)}
+        <span class:rule={part_index % 2 === 1}>{part}</span>
+      {/each}
+    </p>
+  {/if}
+{/snippet}
+
 <figure class="terminal">
   <figcaption class="bar">
-    <span class="t-mono-xs title">tsdhn · terminal</span>
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="t-mono-xs title">~/tsunami</span>
     <span class="actions">
       <button type="button" class="t-label-xs action" onclick={play}>Repetir</button>
       <button type="button" class="t-label-xs action" onclick={copy}>
@@ -87,24 +99,25 @@
       </button>
     </span>
   </figcaption>
-  <div class="screen t-mono-xs" bind:this={screen} aria-label="Una corrida del cálculo en la terminal">
-    {#each lines.slice(0, shown) as line, index (index)}
-      {#if line.command}
-        <p class="command"><span class="prompt" aria-hidden="true">$</span> {line.text}</p>
-      {:else}
-        <p class="output">
-          {#each segments(line.text) as part, part_index (part_index)}
-            <span class:rule={part_index % 2 === 1}>{part}</span>
-          {/each}
+  <div class="screen t-mono-xs" bind:this={screen}>
+    <!-- The whole run, unseen, holds the screen at its final size: nothing
+         scrolls inside and the page below never moves while it plays. -->
+    <div class="layer ghost" aria-hidden="true">
+      {#each lines as line, index (index)}
+        {@render row(line)}
+      {/each}
+    </div>
+    <div class="layer" aria-label="Una corrida del cálculo en la terminal">
+      {#each lines.slice(0, shown) as line, index (index)}
+        {@render row(line)}
+      {/each}
+      {#if shown < lines.length && lines[shown].command}
+        <p class="command">
+          <span class="prompt" aria-hidden="true">$</span>
+          {lines[shown].text.slice(0, typed)}<span class="caret" aria-hidden="true"></span>
         </p>
       {/if}
-    {/each}
-    {#if shown < lines.length && lines[shown].command}
-      <p class="command">
-        <span class="prompt" aria-hidden="true">$</span>
-        {lines[shown].text.slice(0, typed)}<span class="caret" aria-hidden="true"></span>
-      </p>
-    {/if}
+    </div>
   </div>
 </figure>
 
@@ -112,20 +125,33 @@
   .terminal {
     overflow: hidden;
     width: 100%;
-    max-width: 760px;
-    border-radius: 12px;
+    max-width: 800px;
+    border-radius: 16px;
     background: var(--surface);
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--float-shadow);
     text-align: left;
   }
 
   .bar {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     padding: 8px 8px 8px 16px;
     border-bottom: 1px solid var(--border-faint);
+    background: var(--ink-alpha-2);
+  }
+
+  .lights {
+    display: flex;
+    gap: 6px;
+  }
+
+  .lights i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ink-alpha-7);
   }
 
   .title {
@@ -134,6 +160,7 @@
 
   .actions {
     display: flex;
+    justify-self: end;
     gap: 6px;
   }
 
@@ -155,15 +182,33 @@
     transform: scale(0.96);
   }
 
-  /* A fixed screen, so the page below never moves while the run plays. */
+  /* On a phone the widest table rows still run past the edge; they pan
+     sideways under a fade instead of showing a scrollbar. */
   .screen {
-    height: 440px;
-    overflow: auto;
-    padding: 16px;
+    display: grid;
+    overflow: auto hidden;
+    padding: 20px;
     line-height: 16px;
-    scroll-behavior: smooth;
-    scrollbar-color: var(--ink-alpha-48) transparent;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to left, transparent, black 24px);
+  }
+
+  .screen::-webkit-scrollbar {
+    display: none;
+  }
+
+  .layer {
+    grid-area: 1 / 1;
+  }
+
+  .ghost {
+    visibility: hidden;
+  }
+
+  @media (min-width: 768px) {
+    .screen {
+      mask-image: none;
+    }
   }
 
   .screen p {

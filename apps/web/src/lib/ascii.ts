@@ -59,26 +59,44 @@ export function waveAt(travel: number): AsciiShape {
 export const waveShape: AsciiShape = waveAt(1);
 
 /** Seconds for one crest to cross the field; `swellAt` repeats with this period. */
-export const SWELL_PERIOD = 12;
+export const SWELL_PERIOD = 8;
+
+/** How far apart the crests run, as a fraction of a crossing. */
+const CREST_OFFSETS = [0, 0.5];
 
 /**
- * Open water at `seconds`: two ripple trains drift right while one crest
- * crosses from the left edge, rising as it nears the coast on the right and
- * collapsing there. Every term repeats each SWELL_PERIOD, so frames loop
- * without a seam.
+ * Open water at `seconds`: three ripple trains drift right while two crests
+ * cross half a period apart. Each crest rises as it nears the coast on the
+ * right, throws spray ahead of itself and collapses there. Every term repeats
+ * each SWELL_PERIOD, so frames loop without a seam.
  */
 export function swellAt(seconds: number): AsciiShape {
   const travel = (((seconds % SWELL_PERIOD) + SWELL_PERIOD) % SWELL_PERIOD) / SWELL_PERIOD;
   const phase = 2 * Math.PI * travel;
-  // Rises over the first 85% of the crossing, then breaks.
-  const surge = travel < 0.85 ? travel / 0.85 : (1 - travel) / 0.15;
-  const center = -0.1 + 1.05 * travel;
+  const crests = CREST_OFFSETS.map((offset) => {
+    const at = (travel + offset) % 1;
+    return {
+      center: -0.15 + 1.2 * at,
+      // Rises over the first 80% of the crossing, then breaks.
+      surge: at < 0.8 ? at / 0.8 : (1 - at) / 0.2,
+      // Spray swells and dies over the last 40%, so it is gone when the crest restarts.
+      spray: at > 0.6 ? Math.sin((Math.PI * (at - 0.6)) / 0.4) : 0,
+    };
+  });
   return (x, y) => {
     const ripple =
-      0.03 * Math.sin(2 * Math.PI * 5 * x - 3 * phase) +
-      0.018 * Math.sin(2 * Math.PI * 11 * x - 7 * phase + 1);
-    const crest = 0.72 - ripple - 0.42 * surge * (0.45 + 0.55 * x) * bump(x, center, 0.09);
-    if (y < crest) return 0;
-    return 0.12 + (0.88 * (y - crest)) / (1 - crest);
+      0.05 * Math.sin(2 * Math.PI * 4 * x - 4 * phase) +
+      0.03 * Math.sin(2 * Math.PI * 9 * x - 9 * phase + 1) +
+      0.015 * Math.sin(2 * Math.PI * 17 * x - 13 * phase + 2);
+    let lift = 0;
+    let spray = 0;
+    for (const crest of crests) {
+      lift += 0.55 * crest.surge * (0.4 + 0.6 * x) * bump(x, crest.center, 0.07);
+      spray = Math.max(spray, crest.spray * bump(x, crest.center + 0.05, 0.04));
+    }
+    const surface = 0.62 - ripple - lift;
+    if (y >= surface) return 0.15 + (0.85 * (y - surface)) / (1 - surface);
+    const above = surface - y;
+    return above < 0.25 ? 0.5 * spray * (1 - above / 0.25) : 0;
   };
 }

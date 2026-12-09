@@ -50,6 +50,6 @@ export const actions: Actions = {
       throw e;
     }
 
-    redirect(303, safeRedirectPath(url.searchParams.get("redirectTo")));
+    redirect(303, safeRedirectPath(url.searchParams.get("redirectTo"), "/new"));
   },
 };
