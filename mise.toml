@@ -7,6 +7,8 @@ postgres = "18.7"
 # scripts/build-parity-tools.sh compiles the Fortran parity programs into TSDHN_TOOLS_DIR;
 # the parity cases that need them skip while it is empty.
 [env]
+# uv takes the Python on PATH, which mise puts first, and never one it manages.
+UV_PYTHON_PREFERENCE = "only-system"
 TSDHN_MODEL_DIR = "{{config_root}}/model"
 TSDHN_TOOLS_DIR = "{{config_root}}/.tsdhn/tools"
 
