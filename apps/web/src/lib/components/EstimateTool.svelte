@@ -13,6 +13,7 @@
 
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
+  import ScrambleText from "#lib/components/ScrambleText.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
@@ -77,28 +78,44 @@
 
   <div class="body">
     <div class="fields">
-      <Field label="Magnitud (Mw)" hint="De 6.5 a 9.5" error={errorOf("magnitude")}>
+      <Field label="Magnitud · Mw" error={errorOf("magnitude")}>
         {#snippet children(props)}
           <input {...props} type="number" inputmode="decimal" step="0.1" bind:value={values.magnitude} class="control num" />
         {/snippet}
       </Field>
-      <Field label="Profundidad (km)" hint="Hasta 700" error={errorOf("depth")}>
+      <Field label="Profundidad · km" error={errorOf("depth")}>
         {#snippet children(props)}
           <input {...props} type="number" inputmode="decimal" step="1" bind:value={values.depth} class="control num" />
         {/snippet}
       </Field>
-      <Field label="Latitud" hint="Sur es negativo" error={errorOf("latitude")}>
+      <Field label="Latitud" error={errorOf("latitude")}>
         {#snippet children(props)}
-          <input {...props} type="number" inputmode="decimal" step="0.0001" bind:value={values.latitude} class="control num" />
+          <input
+            {...props}
+            type="number"
+            inputmode="decimal"
+            step="0.0001"
+            placeholder="-13.39"
+            bind:value={values.latitude}
+            class="control num"
+          />
         {/snippet}
       </Field>
-      <Field label="Longitud" hint="Oeste es negativo" error={errorOf("longitude")}>
+      <Field label="Longitud" error={errorOf("longitude")}>
         {#snippet children(props)}
-          <input {...props} type="number" inputmode="decimal" step="0.0001" bind:value={values.longitude} class="control num" />
+          <input
+            {...props}
+            type="number"
+            inputmode="decimal"
+            step="0.0001"
+            placeholder="-76.60"
+            bind:value={values.longitude}
+            class="control num"
+          />
         {/snippet}
       </Field>
       <div class="wide">
-        <Field label="Hora de origen (UTC)" error={errorOf("datetime")}>
+        <Field label="Origen · UTC" error={errorOf("datetime")}>
           {#snippet children(props)}
             <input {...props} type="datetime-local" bind:value={values.datetime} class="control num" />
           {/snippet}
@@ -112,17 +129,19 @@
       {/if}
 
       {#if estimate.state === "incomplete"}
-        <p class="t-body-md muted">Con los cinco datos válidos verá aquí la hora de llegada a cada puerto.</p>
+        <p class="t-body-md muted">Complete los cinco datos.</p>
       {:else if shown && firstArrival}
         <div class:stale class="answer">
-          <p class="t-body-lg">
-            Primera llegada: <strong>{firstArrival.port}</strong> en
-            <strong class="num">{formatDuration(firstArrival.minutes)}</strong>
-          </p>
+          <div>
+            <p class="t-mono-xs eyebrow">Primera ola</p>
+            <p class="t-h4 num">
+              <ScrambleText text="{firstArrival.port} · {formatDuration(firstArrival.minutes)}" />
+            </p>
+          </div>
           <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={5} />
         </div>
       {:else if shown}
-        <p class="t-body-md muted">La ola no llega a ningún puerto de la lista desde este punto.</p>
+        <p class="t-body-md muted">Desde aquí la ola no llega a ningún puerto.</p>
       {/if}
 
       {#if estimate.state === "error"}
@@ -132,34 +151,33 @@
         </Alert>
       {/if}
 
-      <p class="t-body-sm muted method">
-        Estimado del procedimiento DHN: distancia por círculo máximo y velocidad empírica de la ola.
-        La simulación propaga la ola sobre el fondo del mar.
-      </p>
+      <p class="t-body-sm muted method">Método DHN: círculo máximo y velocidad empírica.</p>
     </section>
   </div>
 
   <div class="actions">
-    <Button href="/signup?redirectTo={encodeURIComponent(next)}">Simular con mapas y mareogramas</Button>
+    <Button href="/signup?redirectTo={encodeURIComponent(next)}">Simular el mapa y los mareogramas</Button>
     <p class="t-body-sm muted">
-      Requiere una cuenta. ¿Ya tiene una? <a href="/login?redirectTo={encodeURIComponent(next)}">Inicie sesión</a>
+      Requiere cuenta. <a href="/login?redirectTo={encodeURIComponent(next)}">Iniciar sesión</a>
     </p>
   </div>
 </div>
 
 <style>
   .tool {
-    border: 1px solid var(--border-faint);
-    border-radius: 12px;
-    background: var(--background-base);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    text-align: left;
   }
 
   .presets {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
     padding: 12px;
     border-bottom: 1px solid var(--border-faint);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .chip {
@@ -171,17 +189,25 @@
     justify-content: center;
     padding: 6px 12px;
     border: 1px solid var(--border-faint);
-    border-radius: 8px;
+    border-radius: 10px;
     text-align: left;
-    transition: border-color 0.15s;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      transform 0.15s var(--ease-disclosure);
   }
 
   .chip:hover {
     border-color: var(--ink-alpha-48);
   }
 
+  .chip:active {
+    transform: scale(0.97);
+  }
+
   .chip[aria-pressed="true"] {
-    border-color: var(--heat-100);
+    border-color: var(--tide-100);
+    background: var(--tide-12);
   }
 
   .chip-detail {
@@ -206,7 +232,7 @@
   .result {
     position: relative;
     display: flex;
-    min-height: 320px;
+    min-height: 340px;
     flex-direction: column;
     gap: 12px;
     padding: 20px 16px;
@@ -225,12 +251,18 @@
   .answer {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
     transition: opacity 0.2s;
   }
 
   .answer.stale {
     opacity: 0.6;
+  }
+
+  .eyebrow {
+    margin-bottom: 4px;
+    color: var(--tide-ink);
+    text-transform: uppercase;
   }
 
   .method {
@@ -243,7 +275,7 @@
 
   .retry,
   .actions a {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
     font-weight: 450;
   }
 
@@ -262,6 +294,11 @@
   }
 
   @media (min-width: 768px) {
+    .presets {
+      flex-wrap: wrap;
+      padding: 16px 24px;
+    }
+
     .body {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     }

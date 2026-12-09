@@ -48,7 +48,7 @@
   }
 
   .code {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   h1 {

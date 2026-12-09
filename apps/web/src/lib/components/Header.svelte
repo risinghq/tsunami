@@ -199,7 +199,7 @@
   }
 
   .brand:hover {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .link:active,

@@ -26,13 +26,13 @@
     z-index: 120;
     height: 2px;
     overflow: hidden;
-    background: var(--heat-20);
+    background: var(--tide-20);
   }
 
   .progress-bar {
     width: 33%;
     height: 100%;
-    background: var(--heat-100);
+    background: var(--tide-100);
     animation: sweep 1s var(--ease-panel) infinite;
   }
 

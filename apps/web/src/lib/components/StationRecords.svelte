@@ -163,7 +163,7 @@
 
   .trace {
     fill: none;
-    stroke: var(--heat-100);
+    stroke: var(--tide-100);
     stroke-width: 1.5;
   }
 
@@ -200,7 +200,7 @@
   }
 
   .option:has(:focus-visible) {
-    outline: 2px solid var(--heat-100);
+    outline: 2px solid var(--tide-100);
     outline-offset: 1px;
   }
 
@@ -250,7 +250,7 @@
 
   tbody button:hover,
   .current button {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .num {

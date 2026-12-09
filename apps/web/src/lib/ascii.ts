@@ -57,3 +57,28 @@ export function waveAt(travel: number): AsciiShape {
 }
 
 export const waveShape: AsciiShape = waveAt(1);
+
+/** Seconds for one crest to cross the field; `swellAt` repeats with this period. */
+export const SWELL_PERIOD = 12;
+
+/**
+ * Open water at `seconds`: two ripple trains drift right while one crest
+ * crosses from the left edge, rising as it nears the coast on the right and
+ * collapsing there. Every term repeats each SWELL_PERIOD, so frames loop
+ * without a seam.
+ */
+export function swellAt(seconds: number): AsciiShape {
+  const travel = (((seconds % SWELL_PERIOD) + SWELL_PERIOD) % SWELL_PERIOD) / SWELL_PERIOD;
+  const phase = 2 * Math.PI * travel;
+  // Rises over the first 85% of the crossing, then breaks.
+  const surge = travel < 0.85 ? travel / 0.85 : (1 - travel) / 0.15;
+  const center = -0.1 + 1.05 * travel;
+  return (x, y) => {
+    const ripple =
+      0.03 * Math.sin(2 * Math.PI * 5 * x - 3 * phase) +
+      0.018 * Math.sin(2 * Math.PI * 11 * x - 7 * phase + 1);
+    const crest = 0.72 - ripple - 0.42 * surge * (0.45 + 0.55 * x) * bump(x, center, 0.09);
+    if (y < crest) return 0;
+    return 0.12 + (0.88 * (y - crest)) / (1 - crest);
+  };
+}

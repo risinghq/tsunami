@@ -1,6 +1,6 @@
 # Design system
 
-The web app uses a warm orange accent, quiet hairline rules, a centered column,
+The web app uses a sea-blue accent, quiet hairline rules, a centered column,
 mono numbered section tags and small, quick motion. Light and dark follow the
 system setting.
 
@@ -46,17 +46,18 @@ under `@media (prefers-color-scheme: dark)`. There is no manual switch.
 | `--border-faint`                           | Rails, rules, row separators                                              |
 | `--border-muted`                           | Avatar and key cap borders                                                |
 | `--control-border`, `-hover`               | Input borders, strong enough to be a 3:1 edge                             |
-| `--heat-100`                               | Accent fills and marks. Never text: it does not reach 4.5:1 on the canvas |
-| `--heat-12`, `-20`, `-24`                  | Focus halo, selection, progress track                                     |
-| `--heat-ink`                               | Accent text, links, focus ring                                            |
+| `--tide-100`                               | Accent fills and marks. Never text: it does not reach 4.5:1 on the canvas |
+| `--tide-12`, `-20`, `-24`                  | Focus halo, selection, progress track, pressed chip                       |
+| `--tide-ink`                               | Accent text, links, focus ring                                            |
 | `--button-primary-fill`, `-ink`, `-shadow` | Primary button                                                            |
 | `--ok`                                     | Success mark                                                              |
 | `--danger`, `--danger-soft`                | Error mark, text and tint                                                 |
 | `--warn`, `--warn-soft`, `--warn-line`     | Warning text, tint and edge                                               |
 | `--surface-shadow`                         | The sign-in card                                                          |
+| `--card-shadow`, `--float-shadow`          | Landing cards and the estimate tool; a lifted card and the hero badge     |
 | `--menu-shadow`                            | The account menu                                                          |
 
-Secondary text is `--ink-alpha-64`. Selection is `--heat-20` with `--heat-ink`
+Secondary text is `--ink-alpha-64`. Selection is `--tide-20` with `--tide-ink`
 text. The map keeps its light tile style in dark mode.
 
 Text pairs reach 4.5:1 and marks and control edges reach 3:1, in both themes.
@@ -69,9 +70,9 @@ background:
 | ink on surface                | 15.13 | 15.55 | 4.5   |
 | ink 64% on canvas             | 4.56  | 7.29  | 4.5   |
 | ink 64% on surface            | 4.65  | 6.99  | 4.5   |
-| `--heat-ink` on canvas        | 4.95  | 5.97  | 4.5   |
-| `--heat-ink` on surface       | 5.21  | 5.51  | 4.5   |
-| white on primary fill         | 4.55  | 4.55  | 4.5   |
+| `--tide-ink` on canvas        | 6.06  | 8.09  | 4.5   |
+| `--tide-ink` on surface       | 6.38  | 7.45  | 4.5   |
+| white on primary fill         | 5.50  | 5.50  | 4.5   |
 | `--ok` on canvas              | 4.81  | 10.58 | 3     |
 | `--danger` on canvas          | 5.44  | 7.44  | 3     |
 | `--danger` on `--danger-soft` | 4.83  | 5.98  | 4.5   |
@@ -125,8 +126,8 @@ below 996px so the row fits a 390px screen.
   (`t-h1` on the home and new-simulation pages, `t-h2` on a result), an optional
   `t-body-xl` description and optional actions. Its inner rhythm is 48px on
   mobile and 72px on desktop. It ends in a full-width rule with two connectors.
-- **Section tag.** `SectionLabel` is an `h2` band in mono: a `--heat-100`
-  marker, `[ 01 / 02 ] ·` with the index in `--heat-ink`, then the title in
+- **Section tag.** `SectionLabel` is an `h2` band in mono: a `--tide-100`
+  marker, `[ 01 / 02 ] ·` with the index in `--tide-ink`, then the title in
   uppercase. It uses 24px vertical padding on mobile and 40px on desktop.
 - **Scroll.** `html` has `scroll-padding-top: var(--header-offset)` and smooth
   scrolling, so anchors land below the header.
@@ -149,33 +150,40 @@ pads the hit area and keeps its look.
 
 Triggers fire on input (hover, press, open, navigation) or on a state change.
 The three app pages enter with a single 420ms opacity, blur and 10px lift; the
-content follows the page header by 70ms. Nothing else is driven by scroll
-position except the header's height. Animations use `opacity`, `transform` and
-`filter`, with three exceptions: the progress fill's `width` (inside a
-fixed-size track), the disclosure's `grid-template-rows` (it opens on a click,
-which the user caused) and the fixed header's `height` (out of flow).
+content follows the page header by 70ms. Scroll drives only the header's height
+and the landing's buoy bars, which grow once when first seen. Animations use
+`opacity`, `transform` and `filter`, with three exceptions: the progress fill's
+`width` (inside a fixed-size track), the disclosure's `grid-template-rows` (it
+opens on a click, which the user caused) and the fixed header's `height` (out of
+flow).
 
 Hover and press feedback is quick (a fraction of a second); opening a panel is
 slower. The owning component sets each duration. Easing curves are the
 `--ease-*` tokens.
 
-| Name               | Trigger                                          | What moves                                       | Owner                |
-| ------------------ | ------------------------------------------------ | ------------------------------------------------ | -------------------- |
-| Button press       | Pointer down                                     | The button scales down slightly                  | `ui/Button`          |
-| Button hover       | Hover                                            | Fill, shadow, sheen opacity                      | `ui/Button`          |
-| Link and row hover | Hover                                            | Colour and background                            | pages, `Header`      |
-| Row arrow          | Row hover                                        | Arrow shifts 2px                                 | `ui/ArrowIcon`, list |
-| Header compact     | Scroll past 8px (996px and up)                   | Header height                                    | `Header`             |
-| Page entrance      | Navigation to home, new or result                | Opacity, blur and a 10px lift                    | app page shell       |
-| Header item        | Hover, press                                     | Background, colour, slight scale on press        | `Header`             |
-| Menu               | Open                                             | Opacity and a short slide down                   | `Header`             |
-| Disclosure         | Click                                            | Panel height (`--ease-disclosure`), chevron turn | `ui/Disclosure`      |
-| Progress fill      | Progress update                                  | Fill width (`--ease-spring-snap`)                | simulation page      |
-| Content swap       | The first-arrival line changes                   | Opacity, blur and a short slide in               | new-simulation page  |
-| Dot spinner        | A job is queued or running, or data is loading   | 12 dots flash in turn                            | `ui/DotSpinner`      |
-| Shimmer            | The estimate is loading, or progress has no step | Gradient position                                | pages                |
-| Navigation sweep   | A route change is pending                        | A bar crosses a thin track (`--ease-panel`)      | `+layout.svelte`     |
-| Estimate stale     | Inputs change while the old estimate shows       | Estimate fades                                   | new-simulation page  |
+| Name                | Trigger                                          | What moves                                       | Owner                |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------ | -------------------- |
+| Button press        | Pointer down                                     | The button scales down slightly                  | `ui/Button`          |
+| Button hover        | Hover                                            | Fill, shadow, sheen opacity                      | `ui/Button`          |
+| Link and row hover  | Hover                                            | Colour and background                            | pages, `Header`      |
+| Row arrow           | Row hover                                        | Arrow shifts 2px                                 | `ui/ArrowIcon`, list |
+| Header compact      | Scroll past 8px (996px and up)                   | Header height                                    | `Header`             |
+| Page entrance       | Navigation to home, new or result                | Opacity, blur and a 10px lift                    | app page shell       |
+| Header item         | Hover, press                                     | Background, colour, slight scale on press        | `Header`             |
+| Menu                | Open                                             | Opacity and a short slide down                   | `Header`             |
+| Disclosure          | Click                                            | Panel height (`--ease-disclosure`), chevron turn | `ui/Disclosure`      |
+| Progress fill       | Progress update                                  | Fill width (`--ease-spring-snap`)                | simulation page      |
+| Content swap        | The first-arrival line changes                   | Opacity, blur and a short slide in               | new-simulation page  |
+| Dot spinner         | A job is queued or running, or data is loading   | 12 dots flash in turn                            | `ui/DotSpinner`      |
+| Shimmer             | The estimate is loading, or progress has no step | Gradient position                                | pages                |
+| Navigation sweep    | A route change is pending                        | A bar crosses a thin track (`--ease-panel`)      | `+layout.svelte`     |
+| Estimate stale      | Inputs change while the old estimate shows       | Estimate fades                                   | new-simulation page  |
+| Hero intro          | Landing load                                     | Badge, title, lead, tool rise in 80ms steps      | `Hero`               |
+| Swell               | The field is on screen in a shown tab            | ASCII water, 10 frames a second                  | `AsciiSwell`         |
+| Arrival bars        | A new estimate or a first render                 | Bars scale from the left (`--ease-spring-pop`)   | `ArrivalTable`       |
+| First-wave scramble | The first-wave line changes                      | The text resolves out of noise                   | `EstimateTool`       |
+| Buoy bars           | The table first reaches 30% in view, once        | Bars scale from the left (`--ease-spring-pop`)   | `BuoyBars`           |
+| Card lift           | Hover                                            | 2px lift, deeper shadow                          | landing page         |
 
 ### Reduced motion
 
@@ -186,6 +194,8 @@ components show a still frame instead:
 - `DotSpinner` holds all dots at a visible opacity.
 - The navigation bar is a full-width static bar.
 - The shimmer bars and the indeterminate progress fill stop on a plain fill.
+- `AsciiSwell` holds the frame the server rendered.
+- The buoy bars show at full length.
 
 ### No layout shift
 
@@ -207,15 +217,19 @@ components show a still frame instead:
 | Component                       | Purpose                                                                                                                                                                                                                                              |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Header`                        | Fixed bar: brand, Simulaciones, Nueva simulación (hidden on `/new`) and the account menu (bits-ui dropdown)                                                                                                                                          |
+| `Footer`                        | Every app page: brand, links to the app, the project and the data sources, and the official-alert line                                                                                                                                               |
 | `PageRails`                     | Fixed rails at the column edges                                                                                                                                                                                                                      |
 | `PageHeader`                    | Page title, description, back link, actions, rule and connectors                                                                                                                                                                                     |
 | `SectionLabel`                  | Numbered mono tag for a section                                                                                                                                                                                                                      |
 | `CornerArcs`, `CornerConnector` | Rail and rule joints                                                                                                                                                                                                                                 |
 | `AuthShell`                     | Centred card for sign-in and sign-up, with the footer link outside it                                                                                                                                                                                |
-| `AsciiField`                    | Decorative `<pre aria-hidden>` in `--heat-100`, drawn from a shape function. A cell shows a glyph with probability equal to its density, from a ramp of increasingly dense glyphs, using an integer hash so it is deterministic. Used on error pages |
+| `AsciiField`                    | Decorative `<pre aria-hidden>` in `--tide-100`, drawn from a shape function. A cell shows a glyph with probability equal to its density, from a ramp of increasingly dense glyphs, using an integer hash so it is deterministic. Used on error pages |
+| `AsciiSwell`                    | An `AsciiField` of open water that moves at 10 frames a second while on screen, looping every `SWELL_PERIOD`. Behind the landing hero and closing band                                                                                               |
+| `Hero`                          | Landing hero: latest-quake badge, title, lead, swell, and the estimate tool framed by full-width rules                                                                                                                                               |
+| `BuoyBars`                      | Measured and simulated wave height per DART buoy as paired bars, with the correlation                                                                                                                                                                |
 | `ErrorState`                    | Error code in mono, `t-h4` title, message, actions, with an `AsciiField` wave                                                                                                                                                                        |
 | `Map`                           | MapLibre map in a framed box; loading overlay with a spinner; failure message                                                                                                                                                                        |
-| `ArrivalTable`                  | Port, arrival, UTC time and distance; mono tabular figures, hairline rows                                                                                                                                                                            |
+| `ArrivalTable`                  | Port, a bar for the arrival on one scale for all ports, arrival, UTC time and distance; mono tabular figures, hairline rows                                                                                                                          |
 | `SourceDetails`                 | Source parameters in a `Disclosure`                                                                                                                                                                                                                  |
 
 `apps/web/src/lib/components/ui/`:
@@ -293,18 +307,23 @@ The stories the screens must keep working:
 
 ## Screens
 
-- **Landing.** One section per message of the Story, numbered. The hero holds
-  the promise and the estimate tool: a row of real quakes to pick (the four
-  worked events and the newest in-range IGP report), the four source fields, and
-  the ports in arrival order. The estimate is open to visitors and limited per
-  address. Under the result, "Simular con mapas y mareogramas" leads to sign-up
-  and then `/new` with the same values. Then 01 "En vivo" (the three newest IGP
-  reports and the newest forecast, or the line saying none is running), 02
-  "Contra el mar" (the DART table), 03 "Qué entrega" (four tiles), 04 "Abierto"
-  (licence, repository, CLI command with a copy button) and 05 "Límites" (the
-  range and the official-alert line). A closing band repeats the free estimate
-  and the sign-up. The ASCII wave stays behind the hero. No motion starts on
-  scroll. A failed quake or forecast feed hides its rows, never the page.
+- **Landing.** One section per message of the Story, numbered. Each section has
+  a short `t-h3` and at most one line under it. The centred hero has a badge for
+  the newest IGP report (the licence when the feed is down), the question
+  "¿Cuándo llega la ola?", one lead line, the moving swell, and the estimate
+  tool between two full-width rules. The tool holds a row of real quakes to pick
+  (the four worked events and the newest in-range IGP report), the five source
+  fields, and the ports in arrival order with bars. The estimate is open to
+  visitors and limited per address. Under the result, "Simular el mapa y los
+  mareogramas" leads to sign-up and then `/new` with the same values. Then 01
+  "En vivo" (the three newest IGP reports and the newest forecast, or the line
+  saying none is running), 02 "Validación" (`BuoyBars`), 03 "Resultados" (four
+  cards), 04 "Código abierto" (licence, repository, CLI command with a copy
+  button) and 05 "Límites" (the range and the official-alert line). A closing
+  band with the swell repeats the free estimate and the sign-up. The buoy bars
+  are the one animation that starts on scroll: they grow once, because the
+  comparison is the content. A failed quake or forecast feed hides its rows,
+  never the page.
 - **Quakes.** The reports grouped by day, newest first, 50 per page, with the
   magnitude, the place and a mark for a quake in the model's range.
 - **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
@@ -336,8 +355,8 @@ The stories the screens must keep working:
 ## Accessibility
 
 - Text meets 4.5:1 and marks and control edges 3:1 in both themes (see Colour).
-- `:focus-visible` is a 2px `--heat-ink` outline with a 2px offset on every
-  element. Inputs add a `--heat-12` halo.
+- `:focus-visible` is a 2px `--tide-ink` outline with a 2px offset on every
+  element. Inputs add a `--tide-12` halo.
 - Focus order follows the DOM. In the signed-in shell the skip link is the first
   focusable element and leads to `#contenido`.
 - Both progress bars are `role="progressbar"`: the navigation bar is labelled

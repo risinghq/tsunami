@@ -440,13 +440,13 @@
   .fill {
     height: 100%;
     border-radius: 3px;
-    background: var(--heat-100);
+    background: var(--tide-100);
     transition: width var(--duration-spring-snap) var(--ease-spring-snap);
   }
 
   .indeterminate {
     width: 100%;
-    background: linear-gradient(90deg, var(--heat-24) 40%, var(--heat-100) 50%, var(--heat-24) 60%);
+    background: linear-gradient(90deg, var(--tide-24) 40%, var(--tide-100) 50%, var(--tide-24) 60%);
     background-size: 200% 100%;
     animation: shimmer 1.6s linear infinite;
   }
@@ -461,7 +461,7 @@
 
   .retry {
     min-height: 44px;
-    color: var(--heat-ink);
+    color: var(--tide-ink);
     font-weight: 450;
   }
 
@@ -523,7 +523,7 @@
   }
 
   .other:hover {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .first {
@@ -558,7 +558,7 @@
   @media (prefers-reduced-motion: reduce) {
     .indeterminate {
       animation: none;
-      background: var(--heat-24);
+      background: var(--tide-24);
     }
   }
 

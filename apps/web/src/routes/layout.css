@@ -21,8 +21,8 @@
   --color-ink: var(--ink);
   --color-muted: var(--ink-alpha-64);
   --color-hover: var(--ink-alpha-4);
-  --color-heat: var(--heat-ink);
-  --color-mark: var(--heat-100);
+  --color-tide: var(--tide-ink);
+  --color-mark: var(--tide-100);
   --color-ok: var(--ok);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -57,7 +57,7 @@
   }
 
   .control:focus-visible {
-    box-shadow: 0 0 0 4px var(--heat-12);
+    box-shadow: 0 0 0 4px var(--tide-12);
   }
 
   .control[aria-invalid="true"] {

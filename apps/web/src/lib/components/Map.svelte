@@ -139,7 +139,7 @@
 
   onMount(() => {
     setWorkerUrl(workerUrl);
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--heat-100").trim();
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--tide-100").trim();
     const start: [number, number] = [lon ?? -70.5, lat ?? -20.5];
 
     map = new MapLibre({
