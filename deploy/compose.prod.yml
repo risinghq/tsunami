@@ -273,6 +273,9 @@ services:
       DATABASE_URL: postgresql://${APP_DB_ROLE:-tsdhn_app}:${APP_DB_PASSWORD}@postgres:5432/tsdhn
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in the env file}
       ORIGIN: ${ORIGIN:?set ORIGIN in the env file}
+      # Every request arrives through cloudflared; the visitor's address is in
+      # this header, which the estimate's rate limit keys on.
+      ADDRESS_HEADER: cf-connecting-ip
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}

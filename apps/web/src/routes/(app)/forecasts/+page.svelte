@@ -5,6 +5,7 @@
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatMagnitude, formatWhen } from "#lib/format.js";
+  import { EVENTS_DOC_URL } from "#lib/links.js";
 
   let { data } = $props();
 
@@ -16,7 +17,7 @@
   });
 </script>
 
-<svelte:head><title>Pronósticos · TSDHN</title></svelte:head>
+<svelte:head><title>Pronósticos · Tsunami</title></svelte:head>
 
 <PageHeader>
   {#snippet title()}Pronósticos{/snippet}
@@ -28,9 +29,25 @@
 
 <div class="page-content">
   {#if data.forecasts.length === 0}
-    <p class="t-body-md muted gutter empty">
-      Aún no hay pronósticos. Se crea uno cuando el USGS publica un sismo de magnitud 7 o más en el mar.
-    </p>
+    <div class="gutter empty">
+      <h2 class="t-h4">Ningún pronóstico en curso</h2>
+      <p class="t-body-md muted">
+        Uno empieza solo cuando el USGS publica un sismo de magnitud 7 o más en el mar, ocurrido en los últimos tres
+        días y dentro de la batimetría del modelo. Corre otra vez cuando el USGS publica el tensor de momento.
+      </p>
+      <ul class="next">
+        <li>
+          <a href={data.user ? "/new" : "/"} class="t-label-md">
+            Estimar la llegada de un sismo <ArrowIcon />
+          </a>
+        </li>
+        <li>
+          <a href={EVENTS_DOC_URL} rel="external" class="t-label-md">
+            Ver el modelo contra las boyas <ArrowIcon />
+          </a>
+        </li>
+      </ul>
+    </div>
   {:else}
     <ul>
       {#each data.forecasts as forecast (forecast.event)}
@@ -71,7 +88,31 @@
   }
 
   .empty {
-    padding-block: 32px;
+    display: flex;
+    max-width: 64ch;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 40px;
+  }
+
+  .next {
+    margin-top: 8px;
+  }
+
+  .next li {
+    border: 0;
+  }
+
+  .next a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 6px;
+    color: var(--heat-ink);
+  }
+
+  .next a:hover {
+    text-decoration: underline;
   }
 
   .row {

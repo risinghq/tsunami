@@ -57,7 +57,7 @@
 </script>
 
 <svelte:head>
-  <title>M {formatMagnitude(quake.magnitude)} · Sismos · TSDHN</title>
+  <title>M {formatMagnitude(quake.magnitude)} · Sismos · Tsunami</title>
 </svelte:head>
 
 <PageHeader titleClass="t-h2" back={{ href: "/quakes", label: "Sismos" }}>

@@ -14,7 +14,7 @@ const ENTRIES = 50;
 // (docs/quakes.md, "Data use"). Feed readers often hide <rights>, so each entry cites it too.
 const SOURCE =
   "Fuente: Red Acelerográfica Nacional del IGP (ACELDAT), https://www.igp.gob.pe/servicios/aceldat-peru/";
-const RIGHTS = `${SOURCE}. Valores derivados por TSDHN, no son reportes oficiales del IGP.`;
+const RIGHTS = `${SOURCE}. Valores derivados por Tsunami, no son reportes oficiales del IGP.`;
 
 function summary(quake: Quake): string {
   const parts = [
@@ -48,7 +48,7 @@ function entry(quake: Quake, origin: string): AtomEntry {
 export const GET: RequestHandler = async ({ fetch, url }) => {
   const quakes = await listQuakes(fetch);
   return atomResponse({
-    title: "Sismos · TSDHN",
+    title: "Sismos · Tsunami",
     subtitle: "Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento.",
     self: `${url.origin}/quakes/feed.xml`,
     alternate: `${url.origin}/quakes`,

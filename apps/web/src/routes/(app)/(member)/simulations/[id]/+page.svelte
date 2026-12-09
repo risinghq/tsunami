@@ -184,7 +184,7 @@
 </script>
 
 <svelte:head>
-  <title>Mw {formatMagnitude(params.Mw)} · Simulaciones · TSDHN</title>
+  <title>Mw {formatMagnitude(params.Mw)} · Simulaciones · Tsunami</title>
 </svelte:head>
 
 <PageHeader titleClass="t-h2" back={{ href: "/simulations", label: "Simulaciones" }}>

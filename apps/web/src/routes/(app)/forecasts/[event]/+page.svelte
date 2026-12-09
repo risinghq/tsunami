@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-  <title>M {formatMagnitude(event.magnitude)} · Pronósticos · TSDHN</title>
+  <title>M {formatMagnitude(event.magnitude)} · Pronósticos · Tsunami</title>
 </svelte:head>
 
 <PageHeader titleClass="t-h2" back={{ href: "/forecasts", label: "Pronósticos" }}>

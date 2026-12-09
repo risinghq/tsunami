@@ -160,3 +160,61 @@ export function regimeLabel(regime: string | null | undefined): string | null {
   if (regime === null || regime === undefined || regime === "") return null;
   return REGIMES[regime] ?? regime;
 }
+
+export const QUAKES_PER_PAGE = 50;
+
+/** IGP reports in Peru time, so the list groups and reads the clock there. */
+const PERU_TIME = "America/Lima";
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: PERU_TIME });
+const dayLabel = new Intl.DateTimeFormat("es-PE", { timeZone: PERU_TIME, dateStyle: "full" });
+const clock = new Intl.DateTimeFormat("es-PE", {
+  timeZone: PERU_TIME,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export interface QuakeDay<T> {
+  /** YYYY-MM-DD in Peru time. */
+  day: string;
+  /** "Martes, 8 de diciembre de 2026". */
+  label: string;
+  quakes: T[];
+}
+
+/** Consecutive quakes on the same Peru calendar day, in the order given. */
+export function groupByDay<T extends { origin: string }>(quakes: T[]): QuakeDay<T>[] {
+  const days: QuakeDay<T>[] = [];
+  for (const quake of quakes) {
+    const origin = new Date(quake.origin);
+    const day = dayKey.format(origin);
+    const last = days.at(-1);
+    if (last?.day === day) last.quakes.push(quake);
+    else {
+      const label = dayLabel.format(origin);
+      days.push({ day, label: label.charAt(0).toUpperCase() + label.slice(1), quakes: [quake] });
+    }
+  }
+  return days;
+}
+
+/** "14:05" in Peru time. */
+export function formatPeruClock(date: Date): string {
+  return clock.format(date);
+}
+
+export interface QuakePage<T> {
+  quakes: T[];
+  page: number;
+  pages: number;
+}
+
+/** The requested page of a list, or null when the request names no page the list has. */
+export function quakePage<T>(quakes: T[], requested: string | null): QuakePage<T> | null {
+  const pages = Math.max(1, Math.ceil(quakes.length / QUAKES_PER_PAGE));
+  if (requested !== null && !/^[1-9]\d*$/u.test(requested)) return null;
+  const page = requested === null ? 1 : Number(requested);
+  if (page > pages) return null;
+  const start = (page - 1) * QUAKES_PER_PAGE;
+  return { quakes: quakes.slice(start, start + QUAKES_PER_PAGE), page, pages };
+}

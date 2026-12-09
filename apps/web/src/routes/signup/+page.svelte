@@ -12,7 +12,7 @@
   let loading = $state(false);
 </script>
 
-<svelte:head><title>Crear cuenta · TSDHN</title></svelte:head>
+<svelte:head><title>Crear cuenta · Tsunami</title></svelte:head>
 
 <AuthShell title="Crear cuenta">
   <SocialSignIn providers={data.providers} />

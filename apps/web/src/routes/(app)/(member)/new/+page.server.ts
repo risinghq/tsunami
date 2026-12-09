@@ -6,6 +6,7 @@ import {
   defaultEarthquake,
   type EarthquakeForm,
   earthquakeFromInput,
+  earthquakeFromParams,
   earthquakeFromQuake,
   toEarthquakeInput,
 } from "#lib/schema/earthquake.js";
@@ -24,18 +25,22 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
       : undefined;
   const values: SimulationForm = past
     ? { ...earthquakeFromInput(past.params), model: past.model }
-    : { ...(await startingEarthquake(fetch, url.searchParams.get("quake"))), model: "forecast" };
+    : { ...(await startingEarthquake(fetch, url.searchParams)), model: "forecast" };
 
   return { form: await superValidate(values, zod4(simulationSchema)) };
 };
 
-/** An IGP report named by `?quake=` fills the form; otherwise the default source does. */
+/**
+ * An IGP report named by `?quake=` fills the form, then a source carried in
+ * the link (the landing page's estimate), then the default source.
+ */
 async function startingEarthquake(
   fetch: typeof globalThis.fetch,
-  quake: string | null,
+  params: URLSearchParams,
 ): Promise<EarthquakeForm> {
-  if (quake === null) return defaultEarthquake();
-  return earthquakeFromQuake(await getQuake(fetch, quakeNumber(quake)));
+  const quake = params.get("quake");
+  if (quake !== null) return earthquakeFromQuake(await getQuake(fetch, quakeNumber(quake)));
+  return earthquakeFromParams(params) ?? defaultEarthquake();
 }
 
 export const actions: Actions = {

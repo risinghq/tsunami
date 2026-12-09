@@ -5,7 +5,14 @@
   import QuakeSource from "#lib/components/QuakeSource.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
-  import { formatAcceleration, formatDepth, formatIntensity } from "#lib/quakes.js";
+  import {
+    formatAcceleration,
+    formatDepth,
+    formatIntensity,
+    formatPeruClock,
+    groupByDay,
+  } from "#lib/quakes.js";
+  import { canSimulate, earthquakeFromQuake } from "#lib/schema/earthquake.js";
 
   let { data } = $props();
 
@@ -18,14 +25,15 @@
 </script>
 
 <svelte:head>
-  <title>Sismos · TSDHN</title>
-  <link rel="alternate" type="application/atom+xml" title="Sismos · TSDHN" href="/quakes/feed.xml" />
+  <title>Sismos · Tsunami</title>
+  <link rel="alternate" type="application/atom+xml" title="Sismos · Tsunami" href="/quakes/feed.xml" />
 </svelte:head>
 
 <PageHeader>
   {#snippet title()}Sismos{/snippet}
   {#snippet description()}
-    Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento.
+    Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento, en hora de Perú. Los marcados
+    como simulables están en el rango del modelo de tsunami.
     <a href="/quakes/feed.xml" class="feed" type="application/atom+xml">Suscribirse al feed</a>
   {/snippet}
 </PageHeader>
@@ -36,16 +44,24 @@
       Aún no hay sismos con mapa. La lista se actualiza sola cuando el IGP publica uno.
     </p>
   {:else}
-    <ul>
-      {#each data.quakes as quake (quake.number)}
-        {@const origin = new Date(quake.origin)}
-        <li>
-          <a href="/quakes/{quake.number}" class="row gutter">
-            <div class="main">
-              <p class="t-label-lg num title">
-                M {formatMagnitude(quake.magnitude)}
-                <span class="muted coords">· {formatCoordinates(quake.lat, quake.lon)}</span>
-              </p>
+    {#each groupByDay(data.quakes) as group (group.day)}
+      <section aria-labelledby="day-{group.day}">
+        <h2 id="day-{group.day}" class="t-label-md gutter day">{group.label}</h2>
+        <ul>
+          {#each group.quakes as quake (quake.number)}
+            {@const origin = new Date(quake.origin)}
+            <li>
+              <a href="/quakes/{quake.number}" class="row gutter">
+                <div class="main">
+                  <p class="t-label-lg num title">
+                    M {formatMagnitude(quake.magnitude)}
+                    <span class="muted coords">· {formatCoordinates(quake.lat, quake.lon)}</span>
+                    {#if canSimulate(earthquakeFromQuake(quake))}
+                      <span class="t-label-xs in-range" title="El modelo de tsunami acepta este sismo">
+                        Simulable
+                      </span>
+                    {/if}
+                  </p>
               <p class="t-body-sm muted detail num">
                 {formatDepth(quake.depth)} de profundidad · {quake.stations}
                 {quake.stations === 1 ? "estación" : "estaciones"}
@@ -55,22 +71,39 @@
                   · PGA {formatAcceleration(quake.largest_pga)}
                 {/if}
               </p>
-            </div>
-            <div class="side">
-              {#if quake.largest_intensity !== null && quake.largest_intensity !== undefined}
-                <span class="t-label-md degree" title="Mayor intensidad registrada">
-                  {formatIntensity(quake.largest_intensity)}
-                </span>
-              {/if}
-              <time class="t-body-sm muted" datetime={quake.origin} title={origin.toLocaleString("es-PE")}>
-                {formatWhen(origin)}
-              </time>
-            </div>
-            <ArrowIcon class="arrow" />
-          </a>
-        </li>
-      {/each}
-    </ul>
+                </div>
+                <div class="side">
+                  {#if quake.largest_intensity !== null && quake.largest_intensity !== undefined}
+                    <span class="t-label-md degree" title="Mayor intensidad registrada">
+                      {formatIntensity(quake.largest_intensity)}
+                    </span>
+                  {/if}
+                  <time class="t-body-sm muted num" datetime={quake.origin} title={formatWhen(origin)}>
+                    {formatPeruClock(origin)}
+                  </time>
+                </div>
+                <ArrowIcon class="arrow" />
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
+    {#if data.pages > 1}
+      <nav class="pages gutter t-body-sm" aria-label="Páginas de sismos">
+        {#if data.page > 1}
+          <a href={data.page === 2 ? "/quakes" : `/quakes?page=${data.page - 1}`} rel="prev">← Más recientes</a>
+        {:else}
+          <span></span>
+        {/if}
+        <span class="muted num">Página {data.page} de {data.pages}</span>
+        {#if data.page < data.pages}
+          <a href="/quakes?page={data.page + 1}" rel="next">Anteriores →</a>
+        {:else}
+          <span></span>
+        {/if}
+      </nav>
+    {/if}
   {/if}
   <QuakeSource />
 </div>
@@ -82,12 +115,46 @@
     text-underline-offset: 3px;
   }
 
+  .day {
+    padding-block: 24px 8px;
+    border-bottom: 1px solid var(--border-faint);
+    color: var(--ink-alpha-64);
+  }
+
   li + li {
     border-top: 1px solid var(--border-faint);
   }
 
   li:last-child {
     border-bottom: 1px solid var(--border-faint);
+  }
+
+  .in-range {
+    margin-left: 8px;
+    padding: 2px 6px;
+    border: 1px solid var(--heat-100);
+    border-radius: 4px;
+    color: var(--heat-ink);
+    vertical-align: 2px;
+  }
+
+  .pages {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 24px;
+  }
+
+  .pages a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--heat-ink);
+  }
+
+  .pages a:hover {
+    text-decoration: underline;
   }
 
   .empty {

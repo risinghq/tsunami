@@ -35,7 +35,7 @@
   }
 </script>
 
-<svelte:head><title>Administración · TSDHN</title></svelte:head>
+<svelte:head><title>Administración · Tsunami</title></svelte:head>
 
 <PageHeader>
   {#snippet title()}Administración{/snippet}

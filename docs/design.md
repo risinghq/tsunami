@@ -233,6 +233,39 @@ components show a still frame instead:
 The alert, status and field patterns follow the same hairline, radius and marker
 language as the rest of the system.
 
+## Story
+
+The product answers one question: when does the wave reach each port. Every
+public page either answers it, shows that it was answered for a real quake, or
+shows how far the answer can be trusted. Structure follows that order, and copy
+is settled here before any screen is built.
+
+The name is "Tsunami". "TSDHN" stays the name of the Python package and the CLI;
+the web app does not borrow the acronym of the navy service whose alerts it is
+not.
+
+Messages, in the order the landing page makes them:
+
+| #   | Claim                                                                  | Proof on the page                                                        |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 1   | Any Pacific quake gives its arrival times in seconds, with no account. | The hero tool: pick a real quake or type one, read the ports.            |
+| 2   | It runs on its own for every real quake.                               | The newest IGP reports and the newest automatic forecast, live.          |
+| 3   | The simulation is checked against the sea, misses included.            | The DART comparison of `docs/events.md`, with the source and grid named. |
+| 4   | A simulation gives the files a study needs.                            | The outputs of one completed run: arrivals, height map, records, report. |
+| 5   | It is open.                                                            | The licence, the repository and one CLI command to copy.                 |
+| 6   | It has limits, and says them.                                          | The model's range and "no es una alerta oficial; las emite la DHN".      |
+
+Rules for the copy:
+
+- A number carries its method. The DART table names the source (the single fault
+  the app runs), the grid (ETOPO 2022 at 1′) and the command that reproduced it.
+  Never quote the USGS-source column, which the app does not run, and never
+  claim a timing the table does not hold: it records no lag for that source.
+- Headlines are one claim in 3 to 8 words; the description under them is one or
+  two sentences. The accent marks the last words of a headline and nothing else.
+- The free estimate is the first action. Sign-up is offered where it adds
+  something: the full simulation with maps and records.
+
 ## Users
 
 Each screen serves one of three readers. Copy speaks to them as "usted", in
@@ -244,7 +277,7 @@ public version.
 | ------------- | ------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | Duty operator | Yes     | Learn which ports a quake reaches, and when   | IGP quake → "Simular tsunami" → result, or `/new` for a quake not yet reported |
 | Researcher    | Yes     | Run scenarios, compare models, take the files | `/new` → result → repeat with changed values                                   |
-| Visitor       | No      | See what the IGP recorded and its shaking map | Landing → `/quakes` → one quake                                                |
+| Visitor       | No      | Learn when a wave would reach a port          | Landing → estimate, or `/quakes` → one quake                                   |
 
 The stories the screens must keep working:
 
@@ -260,11 +293,22 @@ The stories the screens must keep working:
 
 ## Screens
 
-- **Landing.** Hero with the kicker, the promise, two actions (sign up, recent
-  quakes) and the ASCII wave, which sits under the text from 996px and below it
-  on narrower screens. Then three numbered sections: how it works, who it is for
-  (one cell per reader above), and the model's range. A closing band repeats the
-  sign-up action. No motion starts on scroll.
+- **Landing.** One section per message of the Story, numbered. The hero holds
+  the promise and the estimate tool: a row of real quakes to pick (the four
+  worked events and the newest in-range IGP report), the four source fields, and
+  the ports in arrival order. The estimate is open to visitors and limited per
+  address. Under the result, "Simular con mapas y mareogramas" leads to sign-up
+  and then `/new` with the same values. Then 01 "En vivo" (the three newest IGP
+  reports and the newest forecast, or the line saying none is running), 02
+  "Contra el mar" (the DART table), 03 "Qué entrega" (four tiles), 04 "Abierto"
+  (licence, repository, CLI command with a copy button) and 05 "Límites" (the
+  range and the official-alert line). A closing band repeats the free estimate
+  and the sign-up. The ASCII wave stays behind the hero. No motion starts on
+  scroll. A failed quake or forecast feed hides its rows, never the page.
+- **Quakes.** The reports grouped by day, newest first, 50 per page, with the
+  magnitude, the place and a mark for a quake in the model's range.
+- **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
+  offshore, the last three days) and links the worked events and the estimate.
 - **Sign-in and sign-up.** `AuthShell` card on the rails. Google and GitHub
   buttons show above the form when their credentials are set.
 - **Quake.** The IGP report and shaking map, open to everyone. "Simular tsunami"
@@ -277,7 +321,9 @@ The stories the screens must keep working:
   "Sismo", the fields; `SectionLabel` 02 "Estimado", the estimate) and the map
   column, which is sticky from 996px. The submit bar is sticky at the bottom of
   the form column. The estimate shows a skeleton while loading, a fading stale
-  state while recalculating, and an `Alert` with a retry on failure.
+  state while recalculating, and an `Alert` with a retry on failure. The form
+  starts from `?quake=` (an IGP report), then from `?mw&depth&lat&lon&origin`
+  (the landing estimate), then from the default quake.
 - **Simulation.** `PageHeader` with a back link, the magnitude and muted
   coordinates, the event description, and `Status` plus the repeat action.
   Alerts for failure carry a "Detalle técnico" `Disclosure`. Running jobs show
