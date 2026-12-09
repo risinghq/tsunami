@@ -1,5 +1,6 @@
 <script lang="ts">
   import Map, { type Corner, type GridImage } from "./Map.svelte";
+  import MapLayers from "./MapLayers.svelte";
   import { formatDuration } from "#lib/arrivals.js";
   import type { Forecast } from "#lib/forecast.js";
   import {
@@ -66,16 +67,14 @@
 <Map {lat} {lon} {faultCorners} grid={image} {points} onpointer={(p) => (pointer = p)} interactive={false} zoom={5} class="h-72 lg:h-[28rem]" />
 
 <div class="controls">
-  <div class="layers" role="radiogroup" aria-label="Capa del mapa">
-    <label class="layer t-label-md" class:on={layer === "height"}>
-      <input type="radio" bind:group={layer} value="height" />
-      Altura máxima
-    </label>
-    <label class="layer t-label-md" class:on={layer === "arrival"}>
-      <input type="radio" bind:group={layer} value="arrival" />
-      Tiempo de arribo
-    </label>
-  </div>
+  <MapLayers
+    name="forecast-layer"
+    options={[
+      { value: "height", label: "Altura máxima" },
+      { value: "arrival", label: "Tiempo de arribo" },
+    ]}
+    bind:value={layer}
+  />
 
   <div class="legend">
     <div class="bar" style:background={rampGradient(ramp)}></div>
@@ -118,41 +117,6 @@
 
   .muted {
     color: var(--ink-alpha-64);
-  }
-
-  .layers {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 2px;
-    border-radius: 8px;
-    background: var(--ink-alpha-4);
-  }
-
-  .layer {
-    display: flex;
-    min-height: 36px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 6px;
-    color: var(--ink-alpha-64);
-    cursor: pointer;
-  }
-
-  .layer.on {
-    background: var(--surface);
-    box-shadow: var(--surface-shadow);
-    color: var(--ink);
-  }
-
-  .layer:has(:focus-visible) {
-    outline: 2px solid var(--tide-100);
-    outline-offset: 1px;
-  }
-
-  .layer input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
   }
 
   .bar {

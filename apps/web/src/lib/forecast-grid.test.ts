@@ -122,4 +122,9 @@ describe("paintGrid", () => {
     expect(pixel(pixels, 4)[3]).toBe(210);
     expect(pixel(pixels, 5)[3]).toBe(0);
   });
+
+  it("fades the weakest cells in from clear", () => {
+    const pixels = paintGrid(grid, { ramp: HEIGHT_RAMP, top: 0.8, fade: [0.2, 0.7] });
+    expect([0, 1, 3, 4, 7].map((i) => pixel(pixels, i)[3])).toEqual([0, 0, 42, 84, 210]);
+  });
 });

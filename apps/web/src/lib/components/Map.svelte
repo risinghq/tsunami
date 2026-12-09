@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Map as MapLibre, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
-  import type { GeoJSONSource, ImageSource } from "maplibre-gl";
+  import { Map as MapLibre, Marker, setWorkerUrl } from "maplibre-gl";
+  import type { ExpressionSpecification, GeoJSONSource, ImageSource } from "maplibre-gl";
   import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
   import "maplibre-gl/dist/maplibre-gl.css";
   import type { FeatureCollection } from "geojson";
@@ -64,34 +64,6 @@
     };
   }
 
-  function showGrid(next: GridImage | null) {
-    if (!map) return;
-    const source = map.getSource<ImageSource>("grid");
-    if (!next) {
-      if (source) {
-        map.removeLayer("grid");
-        map.removeSource("grid");
-      }
-      return;
-    }
-    const coordinates = next.corners;
-    if (source) {
-      source.updateImage({ image: next.image, coordinates });
-    } else {
-      map.addSource("grid", { type: "image", coordinates });
-      map.addLayer(
-        { id: "grid", type: "raster", source: "grid", paint: { "raster-fade-duration": 0 } },
-        "fault-fill",
-      );
-      map.getSource<ImageSource>("grid")?.updateImage({ image: next.image });
-    }
-    if (!fitted) {
-      fitted = true;
-      const [[west, north], , [east, south]] = next.corners;
-      map.fitBounds([west, south, east, north], { padding: 16, duration: 0 });
-    }
-  }
-
   function faultData(): FeatureCollection {
     if (!faultCorners || faultCorners.length < 3) return empty;
     const ring = faultCorners.map((c) => [c.lon, c.lat]);
@@ -103,85 +75,150 @@
     };
   }
 
+  /** The basemap's first label layer: data goes under it so place names stay readable. */
+  function firstLabel(target: MapLibre): string | undefined {
+    return target.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  }
+
+  function fitGrid(target: MapLibre, corners: GridImage["corners"]) {
+    const [[west, north], , [east, south]] = corners;
+    target.fitBounds([west, south, east, north], { padding: 16, duration: 0 });
+  }
+
+  function showGrid(target: MapLibre, next: GridImage | null) {
+    const source = target.getSource<ImageSource>("grid");
+    if (!next) {
+      if (source) {
+        target.removeLayer("grid");
+        target.removeSource("grid");
+      }
+      return;
+    }
+    if (source) {
+      source.updateImage({ image: next.image, coordinates: next.corners });
+    } else {
+      target.addSource("grid", { type: "image", coordinates: next.corners });
+      // Linear resampling blends the model's cells, which nearest-neighbour
+      // would draw as hard squares at coastal zoom.
+      const paint = { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": 0.85 } as const;
+      target.addLayer({ id: "grid", type: "raster", source: "grid", paint }, "fault-fill");
+      target.getSource<ImageSource>("grid")?.updateImage({ image: next.image });
+    }
+    if (!fitted) {
+      fitted = true;
+      fitGrid(target, next.corners);
+    }
+  }
+
+  /** Place names in Spanish where OpenStreetMap has them, the local name otherwise. */
+  function spanishLabels(target: MapLibre) {
+    const name: ExpressionSpecification = ["coalesce", ["get", "name:es"], ["get", "name"]];
+    for (const layer of target.getStyle().layers) {
+      if (layer.type === "symbol" && target.getLayoutProperty(layer.id, "text-field")) {
+        target.setLayoutProperty(layer.id, "text-field", name);
+      }
+    }
+  }
+
+  /** Adds the data layers; runs again after a theme change swaps the style. */
   function addLayers(target: MapLibre, accent: string) {
+    spanishLabels(target);
+    const below = firstLabel(target);
     target.addSource("fault", { type: "geojson", data: faultData() });
-    target.addLayer({
-      id: "fault-fill",
-      type: "fill",
-      source: "fault",
-      paint: { "fill-color": accent, "fill-opacity": 0.2 },
-    });
-    target.addLayer({
-      id: "fault-line",
-      type: "line",
-      source: "fault",
-      paint: { "line-color": accent, "line-width": 2 },
-    });
+    const fill = { "fill-color": accent, "fill-opacity": 0.16 };
+    target.addLayer({ id: "fault-fill", type: "fill", source: "fault", paint: fill }, below);
+    const line = { "line-color": accent, "line-width": 1.5, "line-dasharray": [3, 2] };
+    target.addLayer({ id: "fault-line", type: "line", source: "fault", paint: line }, below);
     target.addSource("points", { type: "geojson", data: pointData() });
     target.addLayer({
       id: "points",
       type: "circle",
       source: "points",
       paint: {
-        "circle-radius": 4,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 8, 4.5],
         "circle-color": "#ffffff",
         "circle-stroke-color": "#1a1a1a",
-        "circle-stroke-width": 1.5,
+        "circle-stroke-width": 1.25,
       },
     });
+    showGrid(target, grid);
   }
 
-  /** A muted OpenFreeMap basemap that follows the page theme, so the forecast colours carry the map. */
+  const scheme = () => matchMedia("(prefers-color-scheme: dark)");
+
+  /** A muted OpenFreeMap basemap that follows the page theme, so the data colours carry the map. */
   function basemapStyle(): string {
-    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-    return `https://tiles.openfreemap.org/styles/${dark ? "dark" : "positron"}`;
+    return `https://tiles.openfreemap.org/styles/${scheme().matches ? "dark" : "positron"}`;
+  }
+
+  function epicentre(): HTMLElement {
+    const element = document.createElement("div");
+    element.className = "epicentre";
+    element.innerHTML = '<span class="halo"></span><span class="dot"></span>';
+    element.setAttribute("role", "img");
+    element.setAttribute("aria-label", "Epicentro");
+    return element;
+  }
+
+  function wireInput(target: MapLibre, pin: Marker) {
+    function moveTo(point: { lng: number; lat: number }) {
+      lon = Number(point.lng.toFixed(2));
+      lat = Number(point.lat.toFixed(2));
+    }
+    if (interactive) {
+      target.on("click", (e) => moveTo(e.lngLat.wrap()));
+      pin.on("dragend", () => moveTo(pin.getLngLat().wrap()));
+    }
+    // A touch screen has no hover, so a tap also reads the point.
+    for (const event of ["mousemove", "click"] as const) {
+      target.on(event, (e) => {
+        const point = e.lngLat.wrap();
+        onpointer?.({ lon: point.lng, lat: point.lat });
+      });
+    }
+    target.on("mouseout", () => onpointer?.(null));
   }
 
   onMount(() => {
     setWorkerUrl(workerUrl);
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--tide-100").trim();
     const start: [number, number] = [lon ?? -70.5, lat ?? -20.5];
-
-    map = new MapLibre({
+    const target = new MapLibre({
       container,
       style: basemapStyle(),
       center: start,
       zoom,
       cooperativeGestures: true,
+      attributionControl: { compact: true },
     });
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    marker = new Marker({ color: accent, draggable: interactive }).setLngLat(start).addTo(map);
-
-    function moveTo(point: { lng: number; lat: number }) {
-      lon = Number(point.lng.toFixed(2));
-      lat = Number(point.lat.toFixed(2));
-    }
-
-    if (interactive) {
-      map.on("click", (e) => moveTo(e.lngLat.wrap()));
-      marker.on("dragend", () => moveTo(marker!.getLngLat().wrap()));
-    }
-
-    map.on("error", () => {
+    map = target;
+    marker = new Marker({ element: epicentre(), draggable: interactive }).setLngLat(start).addTo(target);
+    wireInput(target, marker);
+    target.on("error", () => {
       if (!ready) failed = true;
     });
-
-    map.on("load", () => {
-      addLayers(map!, accent);
+    target.on("style.load", () => {
+      addLayers(target, accent);
       ready = true;
     });
-
-    // A touch screen has no hover, so a tap also reads the point.
-    for (const event of ["mousemove", "click"] as const) {
-      map.on(event, (e) => {
-        const point = e.lngLat.wrap();
-        onpointer?.({ lon: point.lng, lat: point.lat });
-      });
-    }
-    map.on("mouseout", () => onpointer?.(null));
-
-    return () => map?.remove();
+    // Compact attribution opens itself on a wide map; start it folded to its "i".
+    target.once("load", () => {
+      container.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
+    });
+    const media = scheme();
+    const restyle = () => target.setStyle(basemapStyle(), { diff: false });
+    media.addEventListener("change", restyle);
+    return () => {
+      media.removeEventListener("change", restyle);
+      target.remove();
+    };
   });
+
+  function recentre() {
+    if (!map) return;
+    if (grid) fitGrid(map, grid.corners);
+    else if (lon !== null && lat !== null) map.flyTo({ center: [lon, lat], zoom, duration: 500 });
+  }
 
   $effect(() => {
     if (lon !== null && lat !== null) marker?.setLngLat([lon, lat]);
@@ -199,7 +236,7 @@
 
   $effect(() => {
     const next = grid;
-    if (ready) showGrid(next);
+    if (ready && map) showGrid(map, next);
   });
 </script>
 
@@ -208,7 +245,19 @@
   <div class="wrapper">
     <div bind:this={container} class="canvas" role="application" aria-label="Mapa del epicentro"></div>
   </div>
-  {#if !ready}
+  {#if ready}
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" aria-label="Acercar" onclick={() => map?.zoomIn({ duration: 300 })}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      </button>
+      <button type="button" aria-label="Alejar" onclick={() => map?.zoomOut({ duration: 300 })}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+      </button>
+      <button type="button" aria-label="Volver a la vista inicial" onclick={recentre}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5" /><path d="M8 1v3M8 12v3M1 8h3M12 8h3" /></svg>
+      </button>
+    </div>
+  {:else}
     <div class="overlay t-body-md">
       {#if !failed}<DotSpinner />{/if}
       <p>
@@ -249,5 +298,131 @@
     color: var(--ink-alpha-64);
     text-align: center;
     pointer-events: none;
+  }
+
+  .zoom {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--menu-shadow);
+  }
+
+  .zoom button {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    color: var(--ink-alpha-64);
+    transition:
+      background-color 120ms,
+      color 120ms;
+  }
+
+  .zoom button + button {
+    border-top: 1px solid var(--border-faint);
+  }
+
+  .zoom button:hover {
+    background: var(--ink-alpha-4);
+    color: var(--ink);
+  }
+
+  .zoom button:active {
+    background: var(--ink-alpha-7);
+  }
+
+  .zoom button:focus-visible {
+    outline: 2px solid var(--tide-100);
+    outline-offset: -2px;
+  }
+
+  .zoom svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.5;
+  }
+
+  /* MapLibre builds the marker and attribution outside Svelte's scope. */
+  .frame :global(.epicentre) {
+    display: grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    cursor: inherit;
+  }
+
+  .frame :global(.epicentre .dot) {
+    grid-area: 1 / 1;
+    width: 14px;
+    height: 14px;
+    border: 2.5px solid #ffffff;
+    border-radius: 50%;
+    background: var(--tide-100);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+
+  .frame :global(.epicentre .halo) {
+    grid-area: 1 / 1;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--tide-100);
+    animation: pulse 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  }
+
+  @keyframes pulse {
+    from {
+      opacity: 0.5;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(4);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frame :global(.epicentre .halo) {
+      animation: none;
+      opacity: 0.2;
+      transform: scale(2);
+    }
+  }
+
+  .frame :global(.maplibregl-ctrl-attrib) {
+    margin: 0 8px 8px 0;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--surface) 85%, transparent);
+    color: var(--ink-alpha-64);
+    font-size: 11px;
+  }
+
+  .frame :global(.maplibregl-ctrl-attrib a) {
+    color: inherit;
+  }
+
+  .frame :global(.maplibregl-ctrl-attrib-button) {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .frame :global(.maplibregl-ctrl-attrib.maplibregl-compact-show) {
+    padding: 4px 28px 4px 8px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .frame :global(.maplibregl-ctrl-attrib-button) {
+      filter: invert(1);
+    }
   }
 </style>
