@@ -5,7 +5,7 @@
 <style>
   .spacer {
     position: relative;
-    height: 92px;
+    height: 128px;
   }
 
   .spacer::before,
@@ -28,7 +28,7 @@
 
   @media (min-width: 996px) {
     .spacer {
-      height: 140px;
+      height: 200px;
     }
   }
 </style>

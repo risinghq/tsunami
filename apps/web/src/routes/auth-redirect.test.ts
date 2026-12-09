@@ -54,10 +54,24 @@ describe("where sign-in and sign-up send a user afterwards", () => {
   it.each(HOSTILE)("keeps %j on this site", async (hostile) => {
     const context = { locals: { user: { id: "u" } }, url: url(hostile) };
 
-    expect(await landing(() => loginLoad(context as never))).toBe("/");
-    expect(await landing(() => signupLoad(context as never))).toBe("/");
-    expect(await landing(() => loginActions.default(submit(hostile) as never))).toBe("/");
-    expect(await landing(() => signupActions.default(submit(hostile) as never))).toBe("/");
+    expect(await landing(() => loginLoad(context as never))).toBe("/simulations");
+    expect(await landing(() => signupLoad(context as never))).toBe("/simulations");
+    expect(await landing(() => loginActions.default(submit(hostile) as never))).toBe(
+      "/simulations",
+    );
+    expect(await landing(() => signupActions.default(submit(hostile) as never))).toBe("/new");
+  });
+
+  it("takes a new account to its first simulation and a returning user to their list", async () => {
+    const plain = (path: string) => ({
+      request: submit("/").request,
+      url: new URL(`https://web.example${path}`),
+    });
+
+    expect(await landing(() => signupActions.default(plain("/signup") as never))).toBe("/new");
+    expect(await landing(() => loginActions.default(plain("/login") as never))).toBe(
+      "/simulations",
+    );
   });
 });
 

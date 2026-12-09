@@ -27,8 +27,7 @@
 
 <div class="note">
   <p>
-    <strong>Tsunami no emite alertas.</strong> En el Perú las alertas de tsunami las emite la DHN. Ante un sismo fuerte
-    en la costa, siga las indicaciones de las autoridades y no espere un resultado de este sitio.
+    <strong>Tsunami no emite alertas.</strong> En el Perú las alertas de tsunami las emite la DHN.
   </p>
 </div>
 
@@ -36,5 +35,6 @@
 <ul>
   <li><a href="/docs/primeros-pasos">Primera simulación</a>, paso a paso.</li>
   <li><a href="/docs/datos-del-sismo">Datos del sismo</a>: qué significa cada campo y de dónde sacarlo.</li>
+  <li><a href="/docs/teoria">El modelo físico</a>: de la falla a la ola.</li>
   <li><a href="/docs/limites">Límites del cálculo</a>: lo que el modelo no cubre.</li>
 </ul>

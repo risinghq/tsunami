@@ -29,7 +29,7 @@
 <h2>4. Elija el modelo</h2>
 <p>
   <strong>Pronóstico</strong> está listo en unos minutos. <strong>DHN</strong> sigue el procedimiento de la DHN, tarda
-  cerca de una hora y entrega mapas en PDF y mareogramas para descargar. Vea <a href="/docs/modelos">Modelos</a>.
+  unos 15 minutos y entrega mapas en PDF y mareogramas para descargar. Vea <a href="/docs/modelos">Modelos</a>.
 </p>
 
 <h2>5. Envíe y espere</h2>

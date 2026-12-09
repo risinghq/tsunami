@@ -21,6 +21,15 @@ export const DOC_SECTIONS: readonly { title: string; pages: readonly DocPage[] }
     ],
   },
   {
+    title: "Cómo funciona",
+    pages: [
+      { href: "/docs/teoria", title: "El modelo físico" },
+      { href: "/docs/proceso", title: "Qué pasa al simular" },
+      { href: "/docs/validacion", title: "Validación" },
+      { href: "/docs/arquitectura", title: "Arquitectura" },
+    ],
+  },
+  {
     title: "Páginas públicas",
     pages: [
       { href: "/docs/sismos", title: "Sismos" },

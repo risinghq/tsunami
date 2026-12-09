@@ -7,6 +7,10 @@ describe("redirect target", () => {
     expect(safeRedirectPath("/simulations/abc?x=1")).toBe("/simulations/abc?x=1");
   });
 
+  it("sends a user with no destination into the app", () => {
+    expect(safeRedirectPath(null)).toBe("/simulations");
+  });
+
   it("falls back for anything that could leave the site", () => {
     for (const value of ["https://evil.example", "//evil.example", "/\\evil.example", "", null]) {
       expect(safeRedirectPath(value, "/simulations")).toBe("/simulations");

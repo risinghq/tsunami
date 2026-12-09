@@ -4,6 +4,7 @@
   import CliRun from "#lib/components/CliRun.svelte";
   import { type Preset } from "#lib/components/EstimateTool.svelte";
   import Hero from "#lib/components/Hero.svelte";
+  import OutputPreview, { type OutputKind } from "#lib/components/OutputPreview.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import SectionSpacer from "#lib/components/SectionSpacer.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
@@ -64,11 +65,11 @@
     { event: "Illapel 2015", buoy: "DART 32402", record: 13, model: 11, r: 0.55 },
   ];
 
-  const outputs = [
-    { title: "Hora de llegada", body: "17 puertos, en UTC." },
-    { title: "Mapa de altura", body: "La ola máxima sobre el Pacífico." },
-    { title: "Mareogramas", body: "Nivel del mar, minuto a minuto." },
-    { title: "Informe DHN", body: "Los PDF del procedimiento oficial." },
+  const outputs: { kind: OutputKind; title: string; body: string }[] = [
+    { kind: "arrivals", title: "Hora de llegada", body: "17 puertos, en UTC." },
+    { kind: "height", title: "Mapa de altura", body: "La ola máxima sobre el Pacífico." },
+    { kind: "gauge", title: "Mareogramas", body: "Nivel del mar, minuto a minuto." },
+    { kind: "report", title: "Informe DHN", body: "Los PDF del procedimiento oficial." },
   ];
 
   const limits = [
@@ -163,6 +164,7 @@
   <ul class="grid four">
     {#each outputs as output, index (output.title)}
       <li class="cell output">
+        <OutputPreview kind={output.kind} />
         <span class="t-mono-xs label">{String(index + 1).padStart(2, "0")}</span>
         <h4 class="t-h5">{output.title}</h4>
         <p class="t-body-md muted">{output.body}</p>
@@ -201,9 +203,6 @@
 
 <SectionSpacer />
 <section class="band closing" aria-labelledby="closing-title">
-  <div class="closing-swell" aria-hidden="true">
-    <AsciiSwell columns={200} rows={22} />
-  </div>
   <div class="gutter closing-text">
     <h2 id="closing-title" class="t-h2">Simule un sismo <span class="accent">en minutos</span></h2>
     <p class="t-body-lg muted">Indique magnitud, profundidad y epicentro. La cuenta es gratuita.</p>
@@ -215,6 +214,9 @@
         <Button href="/login" variant="tertiary">Iniciar sesión</Button>
       {/if}
     </div>
+  </div>
+  <div class="closing-swell" aria-hidden="true">
+    <AsciiSwell columns={200} rows={30} />
   </div>
 </section>
 
@@ -243,7 +245,7 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    padding-block: 72px 56px;
+    padding-block: 96px 72px;
     text-align: center;
   }
 
@@ -360,10 +362,6 @@
     transform: none;
   }
 
-  /* Every card starts its title on the same line, whatever its body's length. */
-  .output .label {
-    margin-bottom: 40px;
-  }
 
   .open {
     display: flex;
@@ -382,28 +380,25 @@
     overflow: hidden;
   }
 
+  /* The sea the page ends on: full strength under the call to act, faded only at the sides. */
   .closing-swell {
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    opacity: 0.4;
-    transform: translateX(-50%);
-    mask-image: linear-gradient(to right, transparent, black 30%, black 70%, transparent);
+    display: flex;
+    justify-content: center;
+    mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
   }
 
   .closing-text {
-    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 24px;
-    padding-block: 96px 128px;
+    padding-block: 96px 48px;
     text-align: center;
   }
 
   @media (min-width: 996px) {
     .closing-text {
-      padding-block: 128px 176px;
+      padding-block: 144px 64px;
     }
   }
 
@@ -437,7 +432,7 @@
 
   @media (min-width: 996px) {
     .intro {
-      padding-block: 112px 80px;
+      padding-block: 144px 96px;
     }
   }
 </style>

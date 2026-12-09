@@ -3,7 +3,7 @@
 <table>
   <thead><tr><th></th><th>Pronóstico</th><th>DHN</th></tr></thead>
   <tbody>
-    <tr><td>Tarda</td><td>Unos minutos</td><td>Cerca de una hora</td></tr>
+    <tr><td>Tarda</td><td>Unos minutos</td><td>Unos 15 minutos</td></tr>
     <tr><td>Mapa en la página</td><td>Altura máxima y tiempo de arribo</td><td>No</td></tr>
     <tr><td>Mareogramas</td><td>En la página, por puerto</td><td>Archivos SVG, por puerto</td></tr>
     <tr><td>Mapas en PDF</td><td>No</td><td>Altura máxima y tiempos de arribo</td></tr>

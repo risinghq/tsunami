@@ -3,6 +3,7 @@
 
   import PageHeader from "#lib/components/PageHeader.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
   import { isInFlight } from "#lib/simulation-status.js";
@@ -34,6 +35,19 @@
 </PageHeader>
 
 <div class="page-content">
+  {#if data.simulations.length === 0}
+    <div class="empty gutter">
+      <p class="t-h4">Todavía no tiene simulaciones.</p>
+      <p class="t-body-md muted">
+        Una simulación calcula la altura de la ola y la hora de llegada a cada puerto para un sismo
+        que usted define. Tarda unos 15 minutos; su estado se actualiza en esta lista.
+      </p>
+      <div class="empty-actions">
+        <Button href="/new">Nueva simulación</Button>
+        <Button href="/docs/primeros-pasos" variant="tertiary">Cómo empezar</Button>
+      </div>
+    </div>
+  {/if}
   <ul>
     {#each data.simulations as sim (sim.id)}
       <li>
@@ -73,6 +87,21 @@
 </div>
 
 <style>
+  .empty {
+    display: flex;
+    max-width: 560px;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 64px;
+  }
+
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
   li + li {
     border-top: 1px solid var(--border-faint);
   }
