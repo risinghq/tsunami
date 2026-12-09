@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("#lib/server/compute-api.js", () => ({
   computeRequestConfig: mocks.computeRequestConfig,
 }));
-import { GET } from "../../routes/(app)/(member)/simulations/[id]/events/+server";
+import { GET } from "../../routes/(app)/simulations/[id]/events/+server";
 
 function context(overrides: Record<string, unknown> = {}) {
   return {

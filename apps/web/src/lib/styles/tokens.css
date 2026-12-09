@@ -125,6 +125,7 @@
   --container-width: 1112px;
   --header-height: 100px;
   --header-offset: 90px;
+  --app-header-height: 56px;
 }
 
 @media (prefers-color-scheme: dark) {

@@ -1,12 +1,12 @@
 import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { load as memberLayoutLoad } from "./(app)/(member)/+layout.server";
-import { load as newLoad } from "./(app)/(member)/new/+page.server";
-import { load as listLoad } from "./(app)/(member)/simulations/+page.server";
-import { load as simulationLoad } from "./(app)/(member)/simulations/[id]/+page.server";
-import { load as appLayoutLoad } from "./(app)/+layout.server";
-import { load as rootLoad } from "./(app)/+page.server";
+import { load as memberLayoutLoad } from "./(app)/+layout.server";
+import { load as newLoad } from "./(app)/new/+page.server";
+import { load as listLoad } from "./(app)/simulations/+page.server";
+import { load as simulationLoad } from "./(app)/simulations/[id]/+page.server";
+import { load as rootLoad } from "./(site)/+page.server";
+import { load as appLayoutLoad } from "./+layout.server";
 import { computeClient } from "#lib/server/compute-api.js";
 
 const mocks = vi.hoisted(() => ({

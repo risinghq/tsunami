@@ -258,6 +258,8 @@ Edit these values in the production section and above it:
 | `GOOGLE_CLIENT_SECRET`    | Secret of that client                                              |
 | `GITHUB_CLIENT_ID`        | Optional. GitHub OAuth App for sign-in                             |
 | `GITHUB_CLIENT_SECRET`    | Secret of that app                                                 |
+| `SMTP_URL`                | Optional. SMTP server for password recovery mail, as a URL         |
+| `MAIL_FROM`               | Sender of that mail; recovery is offered only when both are set    |
 | `ADMIN_EMAILS`            | Optional. Comma-separated emails that may open `/admin`            |
 
 A sign-in provider appears only when both of its values are set. Register

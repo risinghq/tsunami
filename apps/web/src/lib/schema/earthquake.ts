@@ -15,19 +15,29 @@ function isInModelLongitude(longitude: number): boolean {
   return longitude <= MODEL_DOMAIN.longitude.westMax || longitude >= MODEL_DOMAIN.longitude.eastMin;
 }
 
-const number = (required: string) => z.number({ error: required });
+/**
+ * A missing value asks for it; text that is no number (NaN from the form) shows an example.
+ * Each message names its field, because the error summary lists it apart from the input.
+ */
+const number = (field: string, example: string) =>
+  z.number({
+    error: (issue) =>
+      issue.input === undefined || issue.input === null
+        ? `Indique ${field}`
+        : `Escriba ${field} como número, por ejemplo ${example}`,
+  });
 
 export const earthquakeSchema = z.object({
-  magnitude: number("Indique la magnitud")
+  magnitude: number("la magnitud", "7.5")
     .min(6.5, "La magnitud mínima es 6.5 Mw")
     .max(9.5, "La magnitud máxima es 9.5 Mw"),
-  depth: number("Indique la profundidad")
+  depth: number("la profundidad", "10")
     .min(0, "La profundidad no puede ser negativa")
     .max(700, "La profundidad máxima es 700 km"),
-  latitude: number("Indique la latitud")
+  latitude: number("la latitud", "-12.05")
     .min(MODEL_DOMAIN.latitude.min, "Fuera del dominio del modelo: la latitud va de -60 a 61")
     .max(MODEL_DOMAIN.latitude.max, "Fuera del dominio del modelo: la latitud va de -60 a 61"),
-  longitude: number("Indique la longitud")
+  longitude: number("la longitud", "-77.04")
     .min(-180, "La longitud debe estar entre -180 y 180")
     .max(180, "La longitud debe estar entre -180 y 180")
     .refine(isInModelLongitude, "Fuera del dominio del modelo: solo cubre el océano Pacífico"),

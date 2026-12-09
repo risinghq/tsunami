@@ -1,0 +1,37 @@
+<p class="lead">Todo modelo simplifica. Estos son los límites que conviene tener presentes al leer un resultado.</p>
+
+<h2>No es una alerta</h2>
+<p>
+  Los resultados son estimaciones para estudio y planificación. No reemplazan los boletines de la DHN ni las
+  indicaciones de las autoridades.
+</p>
+
+<h2>Una sola falla rectangular</h2>
+<p>
+  El sismo se representa con una falla plana y un deslizamiento parejo. Un sismo real rompe en parches desiguales, y la
+  ola cerca de la costa puede ser mayor o menor que la calculada.
+</p>
+
+<h2>Orientación de la falla</h2>
+<p>
+  La simulación toma la orientación de una tabla regional, no del sismo mismo. Si el sismo rompió de otra forma, los
+  tiempos cambian poco, pero las alturas pueden cambiar bastante.
+</p>
+
+<h2>Altura en mar abierto, no inundación</h2>
+<p>
+  El mapa de altura máxima da la altura del mar sobre la malla del océano, de unos 7 km por celda. No dice cuánto entra
+  el agua en tierra ni la altura en una playa concreta. La ola crece al llegar a aguas poco profundas.
+</p>
+
+<h2>Tiempos de llegada</h2>
+<p>
+  Los tiempos usan el método de la DHN, que corrige la integración con factores empíricos. Úselos como guía de minutos,
+  no de segundos.
+</p>
+
+<h2>Dominio del modelo</h2>
+<p>
+  El modelo cubre el océano Pacífico entre las latitudes -60 y 61. Fuera de ese dominio el formulario no acepta el
+  sismo.
+</p>

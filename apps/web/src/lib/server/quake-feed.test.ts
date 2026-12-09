@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ GET: vi.fn() }));
 
 vi.mock("#lib/server/compute-api.js", () => ({ computeClient: () => ({ GET: mocks.GET }) }));
-import { GET } from "../../routes/(app)/quakes/feed.xml/+server";
+import { GET } from "../../routes/(site)/quakes/feed.xml/+server";
 
 const MAPPED = {
   number: 412,

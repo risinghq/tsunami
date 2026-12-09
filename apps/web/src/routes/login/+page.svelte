@@ -1,68 +1,60 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
   import { page } from "$app/state";
 
+  import { problemList } from "#lib/auth-form.js";
+  import AuthForm from "#lib/components/AuthForm.svelte";
   import AuthShell from "#lib/components/AuthShell.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
-  import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
+  import PasswordInput from "#lib/components/ui/PasswordInput.svelte";
   import SocialSignIn from "#lib/components/SocialSignIn.svelte";
 
   let { data, form } = $props();
-  let loading = $state(false);
+
+  const problems = $derived(problemList(form?.problems));
 </script>
 
-<svelte:head><title>Iniciar sesión · Tsunami</title></svelte:head>
+<svelte:head>
+  <title>{problems.length ? "Error: " : ""}Iniciar sesión · Tsunami</title>
+</svelte:head>
 
 <AuthShell title="Iniciar sesión en Tsunami">
+  {#if data.passwordChanged && !form}
+    <div class="notice"><Alert>Su contraseña cambió. Inicie sesión con la nueva.</Alert></div>
+  {/if}
+  {#if data.providerError}
+    <div class="notice"><Alert tone="error">{data.providerError}</Alert></div>
+  {/if}
+
   <SocialSignIn providers={data.providers} />
 
-  <form
-    method="POST"
-    class="form"
-    use:enhance={() => {
-      loading = true;
-      return async ({ update }) => {
-        await update({ reset: false });
-        loading = false;
-      };
-    }}
-  >
-    {#if form?.message ?? data.providerError}
-      <Alert tone="error">{form?.message ?? data.providerError}</Alert>
-    {/if}
-
-    <Field label="Correo">
+  <AuthForm {problems} submit="Iniciar sesión" pending="Ingresando…">
+    <Field label="Correo" id="email" error={form?.problems?.email}>
       {#snippet children(props)}
         <input
           {...props}
           name="email"
           type="email"
-          required
           autocomplete="email"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
           value={form?.email ?? ""}
           class="control"
         />
       {/snippet}
     </Field>
 
-    <Field label="Contraseña">
+    <Field label="Contraseña" id="password" error={form?.problems?.password}>
       {#snippet children(props)}
-        <input
-          {...props}
-          name="password"
-          type="password"
-          required
-          autocomplete="current-password"
-          class="control"
-        />
+        <PasswordInput {...props} name="password" autocomplete="current-password" />
       {/snippet}
     </Field>
 
-    <Button type="submit" class="w-full" disabled={loading}>
-      {loading ? "Ingresando…" : "Iniciar sesión"}
-    </Button>
-  </form>
+    {#if data.recovery}
+      <a href="/forgot-password" class="t-body-sm forgot">¿Olvidó su contraseña?</a>
+    {/if}
+  </AuthForm>
 
   {#snippet footer()}
     ¿No tiene cuenta?
@@ -71,9 +63,18 @@
 </AuthShell>
 
 <style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+  .notice {
+    margin-bottom: 20px;
+  }
+
+  .forgot {
+    align-self: flex-start;
+    margin-top: -4px;
+    color: var(--tide-ink);
+    font-weight: 450;
+  }
+
+  .forgot:hover {
+    text-decoration: underline;
   }
 </style>

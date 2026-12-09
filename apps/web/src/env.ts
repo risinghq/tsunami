@@ -23,6 +23,10 @@ export const variables = defineEnvVars({
   GOOGLE_CLIENT_SECRET: { schema: z.string().optional() },
   GITHUB_CLIENT_ID: { schema: z.string().optional() },
   GITHUB_CLIENT_SECRET: { schema: z.string().optional() },
+  // Password recovery is offered only when both are set. SMTP_URL is a
+  // nodemailer URL, as smtps://user:password@smtp.example.com:465.
+  SMTP_URL: { schema: z.string().optional() },
+  MAIL_FROM: { schema: z.string().optional() },
   // Comma-separated emails that may open /admin. Preview admits its demo user.
   ADMIN_EMAILS: {
     schema: previewing ? z.string().default("demo@tsdhn.test") : z.string().optional(),

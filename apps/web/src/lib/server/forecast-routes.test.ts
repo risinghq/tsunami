@@ -7,9 +7,9 @@ vi.mock("#lib/server/compute-api.js", () => ({
   computeRequestConfig: mocks.computeRequestConfig,
   computeClient: () => ({ GET: mocks.GET }),
 }));
-import { load as loadForecast } from "../../routes/(app)/forecasts/[event]/+page.server";
-import { GET as getFile } from "../../routes/(app)/forecasts/[event]/files/[name]/+server";
-import { load as loadList } from "../../routes/(app)/forecasts/+page.server";
+import { load as loadForecast } from "../../routes/(site)/forecasts/[event]/+page.server";
+import { GET as getFile } from "../../routes/(site)/forecasts/[event]/files/[name]/+server";
+import { load as loadList } from "../../routes/(site)/forecasts/+page.server";
 
 // The forecast pages are public, so every call here comes from a signed-out reader.
 const READER = null;

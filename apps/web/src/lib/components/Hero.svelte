@@ -3,6 +3,7 @@
   import EstimateTool, { type Preset } from "#lib/components/EstimateTool.svelte";
   import WaveGrid from "#lib/components/WaveGrid.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import { formatMagnitude, formatWhen } from "#lib/format.js";
   import { REPO_URL } from "#lib/links.js";
 
@@ -12,7 +13,11 @@
     origin: string;
   }
 
-  let { presets, latest }: { presets: Preset[]; latest: Quake | undefined } = $props();
+  let {
+    presets,
+    latest,
+    signedIn,
+  }: { presets: Preset[]; latest: Quake | undefined; signedIn: boolean } = $props();
 
   let intro = $state<HTMLElement>();
 </script>
@@ -39,13 +44,21 @@
     <p class="t-body-xl lead">
       Con magnitud, profundidad y epicentro, la hora de la primera ola en 17 puertos, de La Cruz a Arica.
     </p>
+    <div class="ctas">
+      {#if signedIn}
+        <Button href="/new">Abrir la app</Button>
+      {:else}
+        <Button href="/signup">Crear cuenta</Button>
+      {/if}
+      <Button href="/docs" variant="tertiary">Cómo funciona</Button>
+    </div>
   </div>
 
   <div class="console">
     <div class="rule top" aria-hidden="true"></div>
     <CornerConnector class="corner start" />
     <CornerConnector class="corner end" />
-    <EstimateTool {presets} />
+    <EstimateTool {presets} {signedIn} />
     <div class="rule bottom" aria-hidden="true"></div>
   </div>
 </section>
@@ -161,6 +174,14 @@
     max-width: 38ch;
     color: var(--ink-alpha-64);
     text-wrap: balance;
+  }
+
+  .ctas {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
   }
 
   .rule {
