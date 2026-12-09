@@ -145,7 +145,7 @@
   }
 
   .layer:has(:focus-visible) {
-    outline: 2px solid var(--heat-100);
+    outline: 2px solid var(--tide-100);
     outline-offset: 1px;
   }
 
@@ -174,7 +174,7 @@
 
   .scale input {
     width: 100%;
-    accent-color: var(--heat-100);
+    accent-color: var(--tide-100);
   }
 
   .readout {

@@ -17,7 +17,7 @@
 
 <style>
   .alert {
-    --marker: var(--heat-100);
+    --marker: var(--tide-100);
     position: relative;
     padding: 12px 16px 12px 18px;
     border: 1px solid var(--border-faint);

@@ -108,7 +108,7 @@
     min-height: 44px;
     align-items: center;
     gap: 6px;
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .next a:hover {

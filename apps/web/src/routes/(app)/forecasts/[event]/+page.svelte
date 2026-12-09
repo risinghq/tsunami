@@ -247,7 +247,7 @@
   }
 
   .other:hover {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   @media (min-width: 640px) {

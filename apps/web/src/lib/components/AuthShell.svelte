@@ -60,7 +60,7 @@
   }
 
   .footer :global(a) {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
     font-weight: 450;
   }
 

@@ -132,9 +132,9 @@
   .in-range {
     margin-left: 8px;
     padding: 2px 6px;
-    border: 1px solid var(--heat-100);
+    border: 1px solid var(--tide-100);
     border-radius: 4px;
-    color: var(--heat-ink);
+    color: var(--tide-ink);
     vertical-align: 2px;
   }
 
@@ -150,7 +150,7 @@
     display: inline-flex;
     min-height: 44px;
     align-items: center;
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .pages a:hover {

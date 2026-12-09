@@ -30,7 +30,7 @@
   .marker {
     width: 2px;
     height: 16px;
-    background: var(--heat-100);
+    background: var(--tide-100);
   }
 
   .text {
@@ -46,7 +46,7 @@
   }
 
   .index {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .title {

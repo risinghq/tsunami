@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { waveAt } from "#lib/ascii.js";
-  import AsciiField from "#lib/components/AsciiField.svelte";
-  import CornerConnector from "#lib/components/CornerConnector.svelte";
-  import EstimateTool, { type Preset } from "#lib/components/EstimateTool.svelte";
+  import AsciiSwell from "#lib/components/AsciiSwell.svelte";
+  import BuoyBars from "#lib/components/BuoyBars.svelte";
+  import { type Preset } from "#lib/components/EstimateTool.svelte";
+  import Hero from "#lib/components/Hero.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
@@ -59,17 +59,17 @@
   ];
 
   const outputs = [
-    { title: "Hora de llegada", body: "La primera ola en cada uno de los 17 puertos, en hora UTC y en tiempo desde el sismo." },
-    { title: "Mapa de altura", body: "La altura máxima de la ola sobre el Pacífico, en un mapa que se puede recorrer." },
-    { title: "Mareogramas", body: "El nivel del mar en cada estación, minuto a minuto, junto a la marea del día." },
-    { title: "Informe DHN", body: "Con el modelo DHN, los PDF del procedimiento oficial, en cerca de una hora." },
+    { title: "Hora de llegada", body: "17 puertos, en UTC." },
+    { title: "Mapa de altura", body: "La ola máxima sobre el Pacífico." },
+    { title: "Mareogramas", body: "Nivel del mar, minuto a minuto." },
+    { title: "Informe DHN", body: "Los PDF del procedimiento oficial." },
   ];
 
   const limits = [
     { value: "6.5–9.5", label: "Magnitud Mw" },
     { value: "0–700 km", label: "Profundidad" },
-    { value: "60°S–61°N", label: "Epicentro en el Pacífico" },
-    { value: "17", label: "Puertos, de La Cruz a Arica" },
+    { value: "60°S–61°N", label: "Epicentro" },
+    { value: "17", label: "Puertos" },
   ];
 
   let copied = $state(false);
@@ -84,45 +84,24 @@
   <title>Tsunami · Hora de llegada a cada puerto</title>
   <meta
     name="description"
-    content="Elija un sismo del Pacífico y vea en segundos cuándo llega la ola a cada puerto, de La Cruz a Arica. Gratis y sin cuenta."
+    content="Elija un sismo del Pacífico y vea cuándo llega la primera ola a 17 puertos, de La Cruz a Arica. Gratis y sin cuenta."
   />
 </svelte:head>
 
-<section class="hero" aria-labelledby="hero-title">
-  <div class="art" role="img" aria-label="Una ola que crece hacia la costa">
-    <AsciiField shape={waveAt(1)} columns={150} rows={30} />
-  </div>
-  <div class="gutter hero-text">
-    <p class="t-mono-xs kicker">Pacífico · Mw 6.5–9.5 · Sin cuenta</p>
-    <h1 id="hero-title" class="t-h1">La hora de llegada a cada puerto, <span class="accent">en segundos</span>.</h1>
-    <p class="t-body-xl lead">
-      Elija un sismo real o escriba uno. Verá cuándo llega la primera ola a 17 puertos, de La Cruz a Arica.
-    </p>
-  </div>
-  <div class="gutter hero-tool">
-    <EstimateTool {presets} />
-  </div>
-  <div class="rule" aria-hidden="true"></div>
-  <CornerConnector class="corner start" />
-  <CornerConnector class="corner end" />
-</section>
+<Hero {presets} latest={data.recentQuakes?.[0]} />
 
 <section aria-labelledby="live-title">
   <SectionLabel index={1} total={5} title="En vivo" id="live-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Corre solo, <span class="accent">con cada sismo</span>.</h3>
-    <p class="t-body-lg muted">
-      Cada reporte del IGP llega con su mapa de sacudimiento. Cada sismo del USGS de magnitud 7 o más en el mar
-      lanza una simulación de pronóstico sin que nadie la pida.
-    </p>
+    <h3 class="t-h3">Corre solo con <span class="accent">cada sismo</span>.</h3>
   </div>
   <div class="grid two">
     <div class="cell">
-      <p class="t-mono-xs label">Reportes del IGP</p>
+      <p class="t-mono-xs label">Reportes IGP</p>
       {#if data.recentQuakes === null}
-        <p class="t-body-md muted">Los reportes no están disponibles por ahora.</p>
+        <p class="t-body-md muted">No disponibles por ahora.</p>
       {:else if data.recentQuakes.length === 0}
-        <p class="t-body-md muted">Aún no hay reportes con mapa.</p>
+        <p class="t-body-md muted">Aún no hay reportes.</p>
       {:else}
         <ul class="rows">
           {#each data.recentQuakes as quake (quake.number)}
@@ -136,16 +115,14 @@
           {/each}
         </ul>
       {/if}
-      <a href="/quakes" class="t-label-md more">Ver todos los sismos <ArrowIcon /></a>
+      <a href="/quakes" class="t-label-md more">Todos los sismos <ArrowIcon /></a>
     </div>
     <div class="cell">
       <p class="t-mono-xs label">Pronóstico automático</p>
       {#if data.latestForecast === null}
-        <p class="t-body-md muted">Los pronósticos no están disponibles por ahora.</p>
+        <p class="t-body-md muted">No disponible por ahora.</p>
       {:else if data.latestForecast.length === 0}
-        <p class="t-body-md muted">
-          Ninguno por ahora. Se crea uno cuando el USGS publica un sismo de magnitud 7 o más en el mar.
-        </p>
+        <p class="t-body-md muted">Ninguno en curso. Se lanza con cada sismo M7+ en el mar.</p>
       {:else}
         {@const forecast = data.latestForecast[0]}
         <ul class="rows">
@@ -158,64 +135,33 @@
           </li>
         </ul>
       {/if}
-      <a href="/forecasts" class="t-label-md more">Ver los pronósticos <ArrowIcon /></a>
+      <a href="/forecasts" class="t-label-md more">Los pronósticos <ArrowIcon /></a>
     </div>
   </div>
 </section>
 
 <section aria-labelledby="sea-title">
-  <SectionLabel index={2} total={5} title="Contra el mar" id="sea-title" />
+  <SectionLabel index={2} total={5} title="Validación" id="sea-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">Comparado con lo que <span class="accent">midieron las boyas</span>.</h3>
-    <p class="t-body-lg muted">
-      La simulación de pronóstico, corrida para cuatro sismos reales, frente a las boyas DART en mar abierto. La
-      forma de la ola coincide en buena parte; la altura puede errar hasta por un factor de tres.
-    </p>
+    <h3 class="t-h3">Probado contra <span class="accent">las boyas</span>.</h3>
+    <p class="t-body-lg muted">Cuatro sismos reales, cinco boyas DART.</p>
   </div>
   <div class="table-wrap gutter">
-    <table class="t-body-md">
-      <thead>
-        <tr class="t-label-xs head">
-          <th scope="col">Sismo y boya</th>
-          <th scope="col" class="end">Medido</th>
-          <th scope="col" class="end">Simulado</th>
-          <th scope="col" class="end">Correlación</th>
-        </tr>
-      </thead>
-      <tbody class="num">
-        {#each buoys as row (`${row.event}-${row.buoy}`)}
-          <tr>
-            <th scope="row" class="t-label-md">
-              {row.event}
-              <span class="buoy t-mono-xs muted">{row.buoy}</span>
-            </th>
-            <td class="end">{row.record} cm</td>
-            <td class="end">{row.model} cm</td>
-            <td class="end">{row.r.toFixed(2)}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-    <p class="t-body-sm muted method">
-      Altura máxima de la ola en la boya y correlación de la serie, con la falla única que corre la app y la
-      batimetría ETOPO 2022 a 1′. Se reproduce con <code class="t-mono-sm">python -m tsunami.events</code>; el
-      detalle está en <a href={EVENTS_DOC_URL}>docs/events.md</a>.
+    <BuoyBars rows={buoys} />
+    <p class="t-body-sm muted footnote">
+      Falla única, batimetría ETOPO 2022 a 1′. Detalle en <a href={EVENTS_DOC_URL}>docs/events.md</a>.
     </p>
   </div>
 </section>
 
 <section aria-labelledby="outputs-title">
-  <SectionLabel index={3} total={5} title="Qué entrega" id="outputs-title" />
+  <SectionLabel index={3} total={5} title="Resultados" id="outputs-title" />
   <div class="intro gutter">
     <h3 class="t-h3">Una simulación, <span class="accent">cuatro resultados</span>.</h3>
-    <p class="t-body-lg muted">
-      Con una cuenta, cada simulación guarda lo que pide un estudio o un turno de guardia. El pronóstico tarda
-      unos minutos.
-    </p>
   </div>
-  <ul class="grid four">
+  <ul class="cards gutter">
     {#each outputs as output, index (output.title)}
-      <li class="cell">
+      <li class="card">
         <span class="t-mono-xs label">{String(index + 1).padStart(2, "0")}</span>
         <h4 class="t-h5">{output.title}</h4>
         <p class="t-body-md muted">{output.body}</p>
@@ -225,20 +171,19 @@
 </section>
 
 <section aria-labelledby="open-title">
-  <SectionLabel index={4} total={5} title="Abierto" id="open-title" />
+  <SectionLabel index={4} total={5} title="Código abierto" id="open-title" />
   <div class="intro gutter">
-    <h3 class="t-h3">El código es <span class="accent">abierto</span>.</h3>
-    <p class="t-body-lg muted">
-      Licencia MIT. El modelo, la app y las comparaciones están en el repositorio, y el mismo estimado corre en
-      su terminal.
-    </p>
+    <h3 class="t-h3">Código <span class="accent">abierto</span>.</h3>
+    <p class="t-body-lg muted">MIT. Corre en su terminal.</p>
   </div>
   <div class="gutter open">
     <div class="command">
-      <code class="t-mono-sm">{COMMAND}</code>
-      <button type="button" class="t-label-xs copy" onclick={copyCommand}>{copied ? "Copiado" : "Copiar"}</button>
+      <code class="t-mono-sm"><span class="prompt" aria-hidden="true">$</span> {COMMAND}</code>
+      <button type="button" class="t-label-xs copy" onclick={copyCommand}>
+        {copied ? "Copiado ✓" : "Copiar"}
+      </button>
     </div>
-    <a href={REPO_URL} class="t-label-md more">risinghq/tsunami en GitHub <ArrowIcon /></a>
+    <a href={REPO_URL} class="t-label-md more">risinghq/tsunami <ArrowIcon /></a>
   </div>
 </section>
 
@@ -246,121 +191,56 @@
   <SectionLabel index={5} total={5} title="Límites" id="limits-title" />
   <div class="intro gutter">
     <h3 class="t-h3">Lo que <span class="accent">no hace</span>.</h3>
-    <p class="t-body-lg muted">
-      No es una alerta oficial: las alertas de tsunami en el Perú las emite la Dirección de Hidrografía y
-      Navegación. Fuera de estos rangos, el estimado no acepta el sismo.
-    </p>
+    <p class="t-body-lg muted">No es una alerta oficial. Las emite la DHN.</p>
   </div>
   <dl class="grid four">
     {#each limits as limit (limit.label)}
       <div class="cell">
-        <dt class="t-body-sm muted">{limit.label}</dt>
+        <dt class="t-mono-xs label">{limit.label}</dt>
         <dd class="t-h3 num">{limit.value}</dd>
       </div>
     {/each}
   </dl>
 </section>
 
-<section class="band closing gutter" aria-labelledby="closing-title">
-  <h2 id="closing-title" class="t-h3">Pruebe con un sismo. Sin cuenta.</h2>
-  <div class="ctas">
-    <Button href="#hero-title">Calcular la llegada</Button>
-    <Button href="/signup" variant="tertiary">Crear cuenta</Button>
+<section class="band closing" aria-labelledby="closing-title">
+  <div class="closing-swell" aria-hidden="true">
+    <AsciiSwell columns={200} rows={22} />
+  </div>
+  <div class="gutter closing-text">
+    <h2 id="closing-title" class="t-h2">Pruebe con <span class="accent">un sismo</span>.</h2>
+    <div class="ctas">
+      <Button href="#hero-title">Calcular la llegada</Button>
+      <Button href="/signup" variant="tertiary">Crear cuenta</Button>
+    </div>
   </div>
 </section>
 
 <style>
-  .hero {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .art {
-    position: absolute;
-    top: 0;
-    right: 0;
-    opacity: 0.35;
-    pointer-events: none;
-    user-select: none;
-    mask-image: linear-gradient(to right, transparent, black 40%);
-  }
-
-  .hero-text {
-    position: relative;
-    max-width: 820px;
-    padding-block: 56px 32px;
-  }
-
-  .hero-tool {
-    position: relative;
-    padding-bottom: 48px;
-  }
-
-  .kicker,
   .label {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
     text-transform: uppercase;
   }
 
-  h1,
+  h2,
   h3 {
     text-wrap: balance;
   }
 
-  h1 {
-    margin-top: 16px;
-  }
-
   .accent {
-    color: var(--heat-ink);
-  }
-
-  .lead {
-    max-width: 620px;
-    margin-top: 16px;
-    color: var(--ink-alpha-64);
-    text-wrap: pretty;
+    color: var(--tide-ink);
   }
 
   .muted {
     color: var(--ink-alpha-64);
   }
 
-  .rule {
-    position: absolute;
-    bottom: -1px;
-    left: calc(50% - 50vw);
-    width: 100vw;
-    height: 1px;
-    background: var(--border-faint);
-  }
-
-  .hero :global(.corner) {
-    position: absolute;
-    bottom: -11px;
-    contain: layout paint;
-  }
-
-  .hero :global(.corner.start) {
-    left: -10.5px;
-  }
-
-  .hero :global(.corner.end) {
-    right: -10.5px;
-  }
-
   .intro {
     display: flex;
     max-width: 760px;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     padding-block: 40px 32px;
-  }
-
-  .intro p {
-    text-wrap: pretty;
   }
 
   .grid {
@@ -390,10 +270,15 @@
     align-items: center;
     gap: 12px;
     border-bottom: 1px solid var(--border-faint);
+    transition: padding 0.25s var(--ease-disclosure);
+  }
+
+  .row:hover {
+    padding-left: 4px;
   }
 
   .row:hover .t-label-md {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
   .grow {
@@ -409,12 +294,15 @@
     min-height: 44px;
     align-items: center;
     gap: 6px;
-    color: var(--heat-ink);
+    color: var(--tide-ink);
   }
 
-  .more:hover,
-  .method a:hover {
-    text-decoration: underline;
+  .more :global(svg) {
+    transition: transform 0.3s var(--ease-disclosure);
+  }
+
+  .more:hover :global(svg) {
+    transform: translateX(3px);
   }
 
   .table-wrap {
@@ -422,45 +310,40 @@
     padding-bottom: 40px;
   }
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  th,
-  td {
-    padding: 12px 16px 12px 0;
-    border-bottom: 1px solid var(--border-faint);
-    text-align: left;
-    white-space: nowrap;
-  }
-
-  .head th {
-    color: var(--ink-alpha-64);
-    font-weight: inherit;
-  }
-
-  th:last-child,
-  td:last-child {
-    padding-right: 0;
-  }
-
-  .buoy {
-    display: block;
-    margin-top: 2px;
-  }
-
-  .end {
-    text-align: right;
-  }
-
-  .method {
-    max-width: 760px;
+  .footnote {
     margin-top: 16px;
   }
 
-  .method a {
-    color: var(--heat-ink);
+  .footnote a {
+    color: var(--tide-ink);
+  }
+
+  .footnote a:hover {
+    text-decoration: underline;
+  }
+
+  .cards {
+    display: grid;
+    gap: 12px;
+    padding-bottom: 48px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    transition:
+      transform 0.3s var(--ease-disclosure),
+      box-shadow 0.3s;
+  }
+
+  .card:hover {
+    box-shadow: var(--float-shadow);
+    transform: translateY(-2px);
   }
 
   .open {
@@ -477,9 +360,9 @@
     align-items: center;
     gap: 16px;
     padding: 12px 12px 12px 16px;
-    border: 1px solid var(--border-faint);
-    border-radius: 10px;
-    background: var(--ink-alpha-2);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
   }
 
   .command code {
@@ -487,16 +370,29 @@
     white-space: nowrap;
   }
 
+  .prompt {
+    color: var(--tide-ink);
+    user-select: none;
+  }
+
   .copy {
     flex: none;
+    min-width: 72px;
     min-height: 32px;
     padding: 0 10px;
     border: 1px solid var(--border-faint);
     border-radius: 8px;
+    transition:
+      border-color 0.15s,
+      transform 0.15s var(--ease-disclosure);
   }
 
   .copy:hover {
     border-color: var(--ink-alpha-48);
+  }
+
+  .copy:active {
+    transform: scale(0.96);
   }
 
   dd {
@@ -504,17 +400,34 @@
   }
 
   .closing {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .closing-swell {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    opacity: 0.4;
+    transform: translateX(-50%);
+    mask-image: linear-gradient(to right, transparent, black 30%, black 70%, transparent);
+  }
+
+  .closing-text {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding-block: 56px;
+    align-items: center;
+    gap: 24px;
+    padding-block: 80px 120px;
+    text-align: center;
   }
 
   .ctas {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 12px;
-    margin-top: 16px;
   }
 
   @media (min-width: 640px) {
@@ -522,8 +435,8 @@
       padding-inline: 32px;
     }
 
-    .hero-text {
-      padding-block: 80px 40px;
+    .cards {
+      grid-template-columns: repeat(2, 1fr);
     }
   }
 
@@ -543,12 +456,8 @@
   }
 
   @media (min-width: 996px) {
-    .hero-text {
-      padding-block: 104px 48px;
-    }
-
-    .hero-tool {
-      padding-bottom: 64px;
+    .cards {
+      grid-template-columns: repeat(4, 1fr);
     }
   }
 </style>

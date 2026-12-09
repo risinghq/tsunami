@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { grain, renderAscii, waveAt, waveShape } from "./ascii";
+import { grain, renderAscii, SWELL_PERIOD, swellAt, waveAt, waveShape } from "./ascii";
 
 describe("ascii field", () => {
   it("prints the same text on every call", () => {
@@ -48,6 +48,31 @@ describe("ascii field", () => {
     expect(ink(0)).toBeLessThan(ink(0.5));
     expect(ink(0.5)).toBeLessThan(ink(1));
     expect(renderAscii(waveAt(1), 80, 24)).toBe(renderAscii(waveShape, 80, 24));
+  });
+
+  it("loops the swell with no seam at the period", () => {
+    expect(renderAscii(swellAt(SWELL_PERIOD), 80, 24)).toBe(renderAscii(swellAt(0), 80, 24));
+    expect(renderAscii(swellAt(-1), 80, 24)).toBe(renderAscii(swellAt(SWELL_PERIOD - 1), 80, 24));
+  });
+
+  it("carries the swell crest toward the coast and raises it on the way", () => {
+    // The column where the water surface stands highest, and how high it stands.
+    const peak = (seconds: number) => {
+      const shape = swellAt(seconds);
+      let best = { x: 0, top: 1 };
+      for (let step = 0; step <= 200; step += 1) {
+        const x = step / 200;
+        let top = 0;
+        while (top < 1 && shape(x, top) === 0) top += 0.005;
+        if (top < best.top) best = { x, top };
+      }
+      return best;
+    };
+    const early = peak(SWELL_PERIOD * 0.3);
+    const late = peak(SWELL_PERIOD * 0.8);
+
+    expect(late.x).toBeGreaterThan(early.x);
+    expect(late.top).toBeLessThan(early.top);
   });
 
   it("raises the crest above the surrounding water", () => {

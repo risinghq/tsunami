@@ -21,6 +21,8 @@
   let expanded = $state(false);
   const rows = $derived(limit && !expanded ? all.slice(0, limit) : all);
   const hidden = $derived(all.length - rows.length);
+  // Bars share one scale across every port, so showing more never resizes them.
+  const latest = $derived(Math.max(1, ...all.map((row) => row.minutes)));
 </script>
 
 <table class="t-body-md">
@@ -28,6 +30,7 @@
   <thead>
     <tr class="t-label-xs head">
       <th scope="col">Puerto</th>
+      <td class="track" aria-hidden="true"></td>
       <th scope="col" class="end">Llega en</th>
       <th scope="col" class="end">Hora UTC</th>
       <th scope="col" class="end distance">Distancia</th>
@@ -37,6 +40,9 @@
     {#each rows as row, i (row.port)}
       <tr>
         <th scope="row" class="t-label-md">{row.port}</th>
+        <td class="track" aria-hidden="true">
+          <span class="fill" class:lead={i === 0} style:--share={row.minutes / latest} style:--order={i}></span>
+        </td>
         <td class="end" class:first={i === 0}>{formatDuration(row.minutes)}</td>
         <td class="end muted">
           {row.clock}{#if row.daysLater > 0}<span class="t-label-xs next">+{row.daysLater} d</span>{/if}
@@ -87,6 +93,31 @@
 
   .first {
     font-weight: 600;
+  }
+
+  .track {
+    width: 40%;
+    padding-left: 16px;
+  }
+
+  .fill {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--tide-24);
+    transform: scaleX(var(--share));
+    transform-origin: left;
+    transition: transform var(--duration-spring-pop) var(--ease-spring-pop) calc(var(--order) * 30ms);
+  }
+
+  .fill.lead {
+    background: var(--tide-100);
+  }
+
+  @starting-style {
+    .fill {
+      transform: scaleX(0);
+    }
   }
 
   .muted {

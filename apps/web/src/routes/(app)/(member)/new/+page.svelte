@@ -300,12 +300,12 @@
   }
 
   .choice:has(input:checked) {
-    border-color: var(--heat-100);
+    border-color: var(--tide-100);
   }
 
   .choice input {
     margin-top: 4px;
-    accent-color: var(--heat-100);
+    accent-color: var(--tide-100);
   }
 
   .choice-text {
@@ -395,7 +395,7 @@
   }
 
   .retry {
-    color: var(--heat-ink);
+    color: var(--tide-ink);
     font-weight: 450;
   }
 

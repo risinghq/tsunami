@@ -11,7 +11,7 @@
 <style>
   .field {
     margin: 0;
-    color: var(--heat-100);
+    color: var(--tide-100);
     font-family: var(--font-mono);
     font-size: 7.5px;
     line-height: 10px;

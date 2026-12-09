@@ -38,7 +38,7 @@
     position: absolute;
     width: 2px;
     height: 2px;
-    background: var(--heat-100);
+    background: var(--tide-100);
     animation: flash 0.78s linear infinite;
   }
 
