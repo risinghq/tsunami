@@ -1,7 +1,7 @@
 <script lang="ts">
-  import AsciiSwell from "#lib/components/AsciiSwell.svelte";
   import CornerConnector from "#lib/components/CornerConnector.svelte";
   import EstimateTool, { type Preset } from "#lib/components/EstimateTool.svelte";
+  import WaveGrid from "#lib/components/WaveGrid.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import { formatMagnitude, formatWhen } from "#lib/format.js";
   import { REPO_URL } from "#lib/links.js";
@@ -13,14 +13,16 @@
   }
 
   let { presets, latest }: { presets: Preset[]; latest: Quake | undefined } = $props();
+
+  let intro = $state<HTMLElement>();
 </script>
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="swell">
-    <AsciiSwell columns={280} rows={40} />
-  </div>
+  <div class="intro gutter" bind:this={intro}>
+    <div class="sea">
+      <WaveGrid target={intro} />
+    </div>
 
-  <div class="intro gutter">
     {#if latest}
       <a class="badge t-body-sm" href="/quakes/{latest.number}">
         <span class="dot" aria-hidden="true"></span>
@@ -31,36 +33,27 @@
     {:else}
       <a class="badge t-body-sm" href={REPO_URL}>Código abierto · MIT <ArrowIcon /></a>
     {/if}
-    <h1 id="hero-title" class="t-h1">¿Cuándo llega <span class="accent">la ola</span>?</h1>
-    <p class="t-body-xl lead">Elija un sismo. Vea la primera ola en 17 puertos, de La Cruz a Arica.</p>
+    <h1 id="hero-title" class="t-h1">
+      Tiempos de llegada de tsunami <span class="accent">para la costa del Perú</span>
+    </h1>
+    <p class="t-body-xl lead">
+      Con magnitud, profundidad y epicentro, la hora de la primera ola en 17 puertos, de La Cruz a Arica.
+    </p>
   </div>
 
   <div class="console">
     <div class="rule top" aria-hidden="true"></div>
     <CornerConnector class="corner start" />
     <CornerConnector class="corner end" />
-    <div class="gutter card-wrap">
-      <EstimateTool {presets} />
-    </div>
+    <EstimateTool {presets} />
     <div class="rule bottom" aria-hidden="true"></div>
   </div>
 </section>
 
 <style>
+  /* The body clips sideways overflow, so the rules and the sea reach the window's edges. */
   .hero {
     position: relative;
-    overflow-x: clip;
-  }
-
-  /* The sea fills the hero's upper half and fades out at every edge. */
-  .swell {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    opacity: 0.5;
-    pointer-events: none;
-    transform: translateX(-50%);
-    mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, black 30%, transparent 100%);
   }
 
   .intro {
@@ -68,34 +61,48 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 20px;
-    padding-block: 64px 48px;
+    gap: 24px;
+    padding-block: 96px;
+    isolation: isolate;
     text-align: center;
   }
 
-  .intro > * {
+  /* The lattice runs past the column to the window's edges and fades out at
+     every side, so the headline sits on open sea. */
+  .sea {
+    position: absolute;
+    inset: 0 auto 0 50%;
+    z-index: -1;
+    width: 100vw;
+    transform: translateX(-50%);
+    mask-image:
+      radial-gradient(ellipse 46% 42% at 50% 50%, rgb(0 0 0 / 25%) 25%, black 75%),
+      linear-gradient(to bottom, transparent, black 15%, black 70%, transparent);
+    mask-composite: intersect;
+  }
+
+  .intro > :not(.sea) {
     animation: rise 0.9s var(--ease-disclosure) both;
   }
 
-  .intro > :nth-child(2) {
-    animation-delay: 80ms;
+  .intro > :nth-child(3) {
+    animation-delay: 90ms;
   }
 
-  .intro > :nth-child(3) {
-    animation-delay: 160ms;
+  .intro > :nth-child(4) {
+    animation-delay: 180ms;
   }
 
   .console {
     position: relative;
-    padding-block: 32px 56px;
-    animation: rise 1s var(--ease-disclosure) 240ms both;
+    animation: rise 1s var(--ease-disclosure) 280ms both;
   }
 
   @keyframes rise {
     from {
       opacity: 0;
-      filter: blur(6px);
-      transform: translateY(12px);
+      filter: blur(8px);
+      transform: translateY(20px);
     }
   }
 
@@ -126,10 +133,21 @@
     height: 6px;
     border-radius: 50%;
     background: var(--tide-100);
+    animation: pulse 2s ease-out infinite;
+  }
+
+  @keyframes pulse {
+    from {
+      box-shadow: 0 0 0 0 var(--tide-24);
+    }
+
+    to {
+      box-shadow: 0 0 0 8px transparent;
+    }
   }
 
   h1 {
-    max-width: 14ch;
+    max-width: 18ch;
     text-wrap: balance;
   }
 
@@ -138,13 +156,9 @@
   }
 
   .lead {
-    max-width: 34ch;
+    max-width: 38ch;
     color: var(--ink-alpha-64);
     text-wrap: balance;
-  }
-
-  .card-wrap {
-    position: relative;
   }
 
   .rule {
@@ -166,6 +180,7 @@
   .console :global(.corner) {
     position: absolute;
     top: -10px;
+    z-index: 1;
     contain: layout paint;
   }
 
@@ -179,17 +194,21 @@
 
   @media (min-width: 640px) {
     .intro {
-      padding-block: 96px 56px;
-    }
-
-    .console {
-      padding-block: 40px 64px;
+      padding-block: 144px 128px;
     }
   }
 
   @media (min-width: 996px) {
     .intro {
-      padding-block: 128px 72px;
+      padding-block: 176px 160px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .intro > :not(.sea),
+    .console,
+    .dot {
+      animation: none;
     }
   }
 </style>

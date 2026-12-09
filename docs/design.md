@@ -47,6 +47,7 @@ under `@media (prefers-color-scheme: dark)`. There is no manual switch.
 | `--border-muted`                           | Avatar and key cap borders                                                |
 | `--control-border`, `-hover`               | Input borders, strong enough to be a 3:1 edge                             |
 | `--tide-100`                               | Accent fills and marks. Never text: it does not reach 4.5:1 on the canvas |
+| `--tide-6`                                 | Selected tab and hovered output cell                                      |
 | `--tide-12`, `-20`, `-24`                  | Focus halo, selection, progress track, pressed chip                       |
 | `--tide-ink`                               | Accent text, links, focus ring                                            |
 | `--button-primary-fill`, `-ink`, `-shadow` | Primary button                                                            |
@@ -54,7 +55,7 @@ under `@media (prefers-color-scheme: dark)`. There is no manual switch.
 | `--danger`, `--danger-soft`                | Error mark, text and tint                                                 |
 | `--warn`, `--warn-soft`, `--warn-line`     | Warning text, tint and edge                                               |
 | `--surface-shadow`                         | The sign-in card                                                          |
-| `--card-shadow`, `--float-shadow`          | Landing cards and the estimate tool; a lifted card and the hero badge     |
+| `--card-shadow`, `--float-shadow`          | The estimate tool; its parameters card and the hero badge                 |
 | `--menu-shadow`                            | The account menu                                                          |
 
 Secondary text is `--ink-alpha-64`. Selection is `--tide-20` with `--tide-ink`
@@ -128,7 +129,10 @@ below 996px so the row fits a 390px screen.
   mobile and 72px on desktop. It ends in a full-width rule with two connectors.
 - **Section tag.** `SectionLabel` is an `h2` band in mono: a `--tide-100`
   marker, `[ 01 / 02 ] ·` with the index in `--tide-ink`, then the title in
-  uppercase. It uses 24px vertical padding on mobile and 40px on desktop.
+  uppercase. It uses 24px vertical padding on mobile and 44px on desktop. With
+  `spaced`, an empty band of 92px (140px from 996px) between two full-width
+  rules comes first. The landing passes it so each section starts after a clear
+  gap; the app pages do not.
 - **Scroll.** `html` has `scroll-padding-top: var(--header-offset)` and smooth
   scrolling, so anchors land below the header.
 
@@ -178,23 +182,28 @@ slower. The owning component sets each duration. Easing curves are the
 | Shimmer             | The estimate is loading, or progress has no step | Gradient position                                | pages                |
 | Navigation sweep    | A route change is pending                        | A bar crosses a thin track (`--ease-panel`)      | `+layout.svelte`     |
 | Estimate stale      | Inputs change while the old estimate shows       | Estimate fades                                   | new-simulation page  |
-| Hero intro          | Landing load                                     | Badge, title, lead, tool rise in 80ms steps      | `Hero`               |
+| Hero intro          | Landing load                                     | Badge, title, lead, tool rise out of a blur      | `Hero`               |
+| Wave grid           | The hero is on screen; a press in the hero       | Rings of lit squares spread from an epicentre    | `WaveGrid`           |
 | Swell               | The field is on screen in a shown tab            | ASCII water, 10 frames a second                  | `AsciiSwell`         |
+| Event tab           | A quake is picked                                | The tab's bar grows; the tint moves              | `EstimateTool`       |
+| Port rows           | A new estimate                                   | Rows slide in from the left, 50ms apart          | `EstimateTool`       |
+| Parameters card     | First render (996px and up)                      | The card floats in from the right                | `EstimateTool`       |
 | Arrival bars        | A new estimate or a first render                 | Bars scale from the left (`--ease-spring-pop`)   | `ArrivalTable`       |
 | First-wave scramble | The first-wave line changes                      | The text resolves out of noise                   | `EstimateTool`       |
 | Buoy bars           | The table first reaches 30% in view, once        | Bars scale from the left (`--ease-spring-pop`)   | `BuoyBars`           |
-| Card lift           | Hover                                            | 2px lift, deeper shadow                          | landing page         |
+| Output cell         | Hover                                            | Tint, and a top bar grows across                 | landing page         |
 
 ### Reduced motion
 
 `base.css` has one `prefers-reduced-motion: reduce` block. It cuts every
-animation and transition to one instant frame and turns off smooth scroll. Three
+animation and transition to one instant frame and turns off smooth scroll. These
 components show a still frame instead:
 
 - `DotSpinner` holds all dots at a visible opacity.
 - The navigation bar is a full-width static bar.
 - The shimmer bars and the indeterminate progress fill stop on a plain fill.
 - `AsciiSwell` holds the frame the server rendered.
+- `WaveGrid` draws one still ring and runs no loop.
 - The buoy bars show at full length.
 
 ### No layout shift
@@ -224,8 +233,10 @@ components show a still frame instead:
 | `CornerArcs`, `CornerConnector` | Rail and rule joints                                                                                                                                                                                                                                 |
 | `AuthShell`                     | Centred card for sign-in and sign-up, with the footer link outside it                                                                                                                                                                                |
 | `AsciiField`                    | Decorative `<pre aria-hidden>` in `--tide-100`, drawn from a shape function. A cell shows a glyph with probability equal to its density, from a ramp of increasingly dense glyphs, using an integer hash so it is deterministic. Used on error pages |
-| `AsciiSwell`                    | An `AsciiField` of open water that moves at 10 frames a second while on screen, looping every `SWELL_PERIOD`. Behind the landing hero and closing band                                                                                               |
-| `Hero`                          | Landing hero: latest-quake badge, title, lead, swell, and the estimate tool framed by full-width rules                                                                                                                                               |
+| `AsciiSwell`                    | An `AsciiField` of open water that moves at 10 frames a second while on screen, looping every `SWELL_PERIOD`. Behind the landing's closing band                                                                                                      |
+| `WaveGrid`                      | Canvas lattice of 22px squares behind the hero. Rings of lit `--tide-100` squares spread from a random epicentre every 1.4s or so, and from any press in the hero; `wavefront.ts` holds the ring math. Pauses off screen                             |
+| `Hero`                          | Landing hero: latest-quake badge, title, lead and wave grid, then the estimate tool between full-width rules                                                                                                                                         |
+| `EstimateTool`                  | The landing tool: a column of quake tabs, the first-wave line, the ports in arrival order, a floating parameters card, and a strip with the method and the actions                                                                                   |
 | `BuoyBars`                      | Measured and simulated wave height per DART buoy as paired bars, with the correlation                                                                                                                                                                |
 | `ErrorState`                    | Error code in mono, `t-h4` title, message, actions, with an `AsciiField` wave                                                                                                                                                                        |
 | `Map`                           | MapLibre map in a framed box; loading overlay with a spinner; failure message                                                                                                                                                                        |
@@ -307,23 +318,28 @@ The stories the screens must keep working:
 
 ## Screens
 
-- **Landing.** One section per message of the Story, numbered. Each section has
-  a short `t-h3` and at most one line under it. The centred hero has a badge for
-  the newest IGP report (the licence when the feed is down), the question
-  "¿Cuándo llega la ola?", one lead line, the moving swell, and the estimate
-  tool between two full-width rules. The tool holds a row of real quakes to pick
-  (the four worked events and the newest in-range IGP report), the five source
-  fields, and the ports in arrival order with bars. The estimate is open to
-  visitors and limited per address. Under the result, "Simular el mapa y los
-  mareogramas" leads to sign-up and then `/new` with the same values. Then 01
-  "En vivo" (the three newest IGP reports and the newest forecast, or the line
-  saying none is running), 02 "Validación" (`BuoyBars`), 03 "Resultados" (four
-  cards), 04 "Código abierto" (licence, repository, CLI command with a copy
-  button) and 05 "Límites" (the range and the official-alert line). A closing
-  band with the swell repeats the free estimate and the sign-up. The buoy bars
-  are the one animation that starts on scroll: they grow once, because the
-  comparison is the content. A failed quake or forecast feed hides its rows,
-  never the page.
+- **Landing.** One section per message of the Story, numbered. Headings say what
+  the section holds, not a slogan. Each section opens with a spaced
+  `SectionLabel`, then a centred `t-h2` and at most one line under it, with wide
+  padding around both. The centred hero has a badge for the newest IGP report
+  (the licence when the feed is down), the title "Tiempos de llegada de tsunami
+  para la costa del Perú", one lead line and the wave grid. The estimate tool
+  sits between two full-width rules. On desktop its left column holds the quakes
+  to pick (the four worked events, the newest in-range IGP report and "Otro
+  sismo"), each with its magnitude and one line of place, date and depth. The
+  right holds the first-wave line and the ports in arrival order with bars, with
+  the five source fields in a card floating over the top right. Below 996px the
+  quakes are a scrolling strip and the card follows the ports. The estimate is
+  open to visitors and limited per address. A strip under the tool gives the
+  method and "Simular este sismo", which leads to sign-up and then `/new` with
+  the same values. Then 01 "En vivo" (the three newest IGP reports and the
+  newest forecast, or the line saying none is running), 02 "Validación"
+  (`BuoyBars`), 03 "Resultados" (four cells of one grid), 04 "Código abierto"
+  (licence, repository, CLI command with a copy button) and 05 "Límites" (the
+  range and the official-alert line). A closing band with the swell repeats the
+  free estimate and the sign-up. The buoy bars are the one animation that starts
+  on scroll: they grow once, because the comparison is the content. A failed
+  quake or forecast feed hides its rows, never the page.
 - **Quakes.** The reports grouped by day, newest first, 50 per page, with the
   magnitude, the place and a mark for a quake in the model's range.
 - **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
