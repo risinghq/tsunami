@@ -66,7 +66,9 @@
     </div>
   </div>
   <div class="band gutter legal">
-    <p class="t-body-sm muted">No es una alerta oficial. Las alertas las emite la DHN.</p>
+    <p class="t-body-sm muted">
+      Un proyecto del equipo de investigación de <a href="https://rising.sh" class="credit">rising.sh</a>.
+    </p>
     <p class="t-mono-xs muted">MIT · {new Date().getFullYear()}</p>
   </div>
 </footer>
@@ -116,6 +118,17 @@
 
   .muted {
     color: var(--ink-alpha-56);
+  }
+
+  .credit {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--ink-alpha-48);
+  }
+
+  .credit:hover {
+    color: var(--tide-ink);
   }
 
   .legal {

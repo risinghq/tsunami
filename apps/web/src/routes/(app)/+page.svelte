@@ -1,16 +1,17 @@
 <script lang="ts">
   import AsciiSwell from "#lib/components/AsciiSwell.svelte";
   import BuoyBars from "#lib/components/BuoyBars.svelte";
+  import CliRun from "#lib/components/CliRun.svelte";
   import { type Preset } from "#lib/components/EstimateTool.svelte";
   import Hero from "#lib/components/Hero.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
+  import SectionSpacer from "#lib/components/SectionSpacer.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
   import { EVENTS_DOC_URL, REPO_URL } from "#lib/links.js";
 
   let { data } = $props();
-  const COMMAND = "uv run tsdhn calc --mw 8.0 --lat -13.39 --lon -76.60";
 
   // The catalogue epicentres of the four events docs/events.md checks against the sea.
   const WORKED: Preset[] = [
@@ -77,12 +78,6 @@
     { value: "17", label: "Puertos" },
   ];
 
-  let copied = $state(false);
-  async function copyCommand() {
-    await navigator.clipboard.writeText(COMMAND);
-    copied = true;
-    setTimeout(() => (copied = false), 1500);
-  }
 </script>
 
 <svelte:head>
@@ -180,15 +175,10 @@
   <SectionLabel index={4} total={5} spaced title="Código abierto" id="open-title" />
   <div class="intro gutter">
     <h3 class="t-h2">Código abierto, <span class="accent">licencia MIT</span></h3>
-    <p class="t-body-lg muted">El mismo cálculo corre en la terminal.</p>
+    <p class="t-body-lg muted">El mismo cálculo corre en la terminal. Esta es una corrida real de Pisco 2007.</p>
   </div>
   <div class="gutter open">
-    <div class="command">
-      <code class="t-mono-sm"><span class="prompt" aria-hidden="true">$</span> {COMMAND}</code>
-      <button type="button" class="t-label-xs copy" onclick={copyCommand}>
-        {copied ? "Copiado ✓" : "Copiar"}
-      </button>
-    </div>
+    <CliRun />
     <a href={REPO_URL} class="t-label-md more">risinghq/tsunami <ArrowIcon /></a>
   </div>
 </section>
@@ -197,7 +187,7 @@
   <SectionLabel index={5} total={5} spaced title="Límites" id="limits-title" />
   <div class="intro gutter">
     <h3 class="t-h2">Rango <span class="accent">del modelo</span></h3>
-    <p class="t-body-lg muted">No es una alerta oficial. Las alertas las emite la DHN.</p>
+    <p class="t-body-lg muted">Las entradas que acepta el cálculo.</p>
   </div>
   <dl class="grid four">
     {#each limits as limit (limit.label)}
@@ -209,12 +199,13 @@
   </dl>
 </section>
 
+<SectionSpacer />
 <section class="band closing" aria-labelledby="closing-title">
   <div class="closing-swell" aria-hidden="true">
     <AsciiSwell columns={200} rows={22} />
   </div>
   <div class="gutter closing-text">
-    <h2 id="closing-title" class="t-h2">Tiempos de llegada <span class="accent">por puerto</span></h2>
+    <h2 id="closing-title" class="t-h2">Pruebe con <span class="accent">su propio sismo</span></h2>
     <div class="ctas">
       <Button href="#hero-title">Calcular la llegada</Button>
       <Button href="/signup" variant="tertiary">Crear cuenta</Button>
@@ -341,16 +332,9 @@
   /* An output cell lights up like a tab: tint and a rule that grows along its top. */
   .output {
     position: relative;
-    justify-content: flex-end;
     transition: background-color 0.25s var(--ease-panel);
   }
 
-  /* Tall cells only where they stand side by side; stacked, height is waste. */
-  @media (min-width: 640px) {
-    .output {
-      min-height: 200px;
-    }
-  }
 
   .output::before {
     position: absolute;
@@ -371,57 +355,17 @@
     transform: none;
   }
 
+  /* Every card starts its title on the same line, whatever its body's length. */
   .output .label {
-    margin-bottom: auto;
+    margin-bottom: 40px;
   }
 
   .open {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 24px;
     padding-bottom: 80px;
-  }
-
-  .command {
-    display: flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 12px 12px 16px;
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--card-shadow);
-  }
-
-  .command code {
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-
-  .prompt {
-    color: var(--tide-ink);
-    user-select: none;
-  }
-
-  .copy {
-    flex: none;
-    min-width: 72px;
-    min-height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--border-faint);
-    border-radius: 8px;
-    transition:
-      border-color 0.15s,
-      transform 0.15s var(--ease-disclosure);
-  }
-
-  .copy:hover {
-    border-color: var(--ink-alpha-48);
-  }
-
-  .copy:active {
-    transform: scale(0.96);
   }
 
   dd {
@@ -448,8 +392,14 @@
     flex-direction: column;
     align-items: center;
     gap: 24px;
-    padding-block: 80px 120px;
+    padding-block: 96px 128px;
     text-align: center;
+  }
+
+  @media (min-width: 996px) {
+    .closing-text {
+      padding-block: 128px 176px;
+    }
   }
 
   .ctas {
