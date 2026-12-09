@@ -1,5 +1,6 @@
 <script lang="ts">
   import CornerArcs from "./CornerArcs.svelte";
+  import SectionSpacer from "./SectionSpacer.svelte";
 
   let {
     index,
@@ -12,10 +13,8 @@
   const pad = (value: number) => String(value).padStart(2, "0");
 </script>
 
-<!-- The landing sets sections apart with an empty stretch, ruled across the
-     whole window. Work pages keep their sections close. -->
 {#if spaced}
-  <div class="spacer" aria-hidden="true"></div>
+  <SectionSpacer />
 {/if}
 <h2 {id} class="band label t-mono-xs">
   <CornerArcs />
@@ -29,29 +28,6 @@
 </h2>
 
 <style>
-  .spacer {
-    position: relative;
-    height: 92px;
-  }
-
-  .spacer::before,
-  .spacer::after {
-    position: absolute;
-    left: calc(50% - 50vw);
-    width: 100vw;
-    height: 1px;
-    background: var(--border-faint);
-    content: "";
-  }
-
-  .spacer::before {
-    top: -1px;
-  }
-
-  .spacer::after {
-    bottom: 0;
-  }
-
   .label {
     display: flex;
     align-items: center;
@@ -96,10 +72,6 @@
   }
 
   @media (min-width: 996px) {
-    .spacer {
-      height: 140px;
-    }
-
     .label {
       padding-block: 44px;
     }

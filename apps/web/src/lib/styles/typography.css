@@ -1,58 +1,62 @@
+/* Tracking is in em so it scales with each breakpoint's size. Inter sets wider
+   than a grotesk like Suisse, so display sizes pull in harder than a px copy of
+   another site's scale would; text sizes stay near Inter's own spacing. The
+   optical-size axis (fonts.css) also swaps in Inter Display from about 32px. */
 @layer components {
   .t-h1 {
     font-size: 60px;
     font-weight: 500;
     line-height: 64px;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.025em;
   }
 
   .t-h2 {
     font-size: 52px;
     font-weight: 500;
     line-height: 56px;
-    letter-spacing: -0.52px;
+    letter-spacing: -0.025em;
   }
 
   .t-h3 {
     font-size: 40px;
     font-weight: 500;
     line-height: 44px;
-    letter-spacing: -0.4px;
+    letter-spacing: -0.022em;
   }
 
   .t-h4 {
     font-size: 32px;
     font-weight: 500;
     line-height: 36px;
-    letter-spacing: -0.32px;
+    letter-spacing: -0.02em;
   }
 
   .t-h5 {
     font-size: 24px;
     font-weight: 500;
     line-height: 32px;
-    letter-spacing: -0.24px;
-  }
-
-  .t-body-lg {
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 24px;
-    letter-spacing: 0;
+    letter-spacing: -0.017em;
   }
 
   .t-body-xl {
     font-size: 20px;
     font-weight: 400;
     line-height: 28px;
-    letter-spacing: -0.1px;
+    letter-spacing: -0.012em;
+  }
+
+  .t-body-lg {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+    letter-spacing: -0.006em;
   }
 
   .t-body-md {
     font-size: 14px;
     font-weight: 400;
     line-height: 20px;
-    letter-spacing: 0.14px;
+    letter-spacing: -0.003em;
   }
 
   .t-body-sm {
@@ -66,14 +70,14 @@
     font-size: 16px;
     font-weight: 450;
     line-height: 24px;
-    letter-spacing: 0;
+    letter-spacing: -0.006em;
   }
 
   .t-label-md {
     font-size: 14px;
     font-weight: 450;
     line-height: 20px;
-    letter-spacing: 0;
+    letter-spacing: -0.003em;
   }
 
   .t-label-xs {
@@ -103,37 +107,31 @@
     .t-h1 {
       font-size: 44px;
       line-height: 48px;
-      letter-spacing: -0.22px;
     }
 
     .t-h2 {
       font-size: 36px;
       line-height: 40px;
-      letter-spacing: -0.36px;
     }
 
     .t-h3 {
       font-size: 32px;
       line-height: 36px;
-      letter-spacing: -0.32px;
     }
 
     .t-body-xl {
       font-size: 22px;
       line-height: 30px;
-      letter-spacing: -0.11px;
     }
 
     .t-h4 {
       font-size: 22px;
       line-height: 26px;
-      letter-spacing: -0.22px;
     }
 
     .t-body-lg {
       font-size: 18px;
       line-height: 26px;
-      letter-spacing: -0.09px;
     }
 
     .t-body-sm {
@@ -144,13 +142,11 @@
     .t-body-md {
       font-size: 16px;
       line-height: 24px;
-      letter-spacing: 0.16px;
     }
 
     .t-label-lg {
       font-size: 18px;
       line-height: 26px;
-      letter-spacing: -0.09px;
     }
 
     .t-label-md {

@@ -262,9 +262,11 @@ Edit these values in the production section and above it:
 
 A sign-in provider appears only when both of its values are set. Register
 `https://tsunami.rising.sh/api/auth/callback/google` and `.../callback/github`
-as the callback URLs. An account made with a password does not link to a Google
-or GitHub sign-in with the same email, because the password account's email is
-not verified; that user keeps signing in with the password.
+as the callback URLs. A Google or GitHub sign-in whose email the provider
+verified joins the account made with a password for that email. The password
+email was never verified, so the join removes the password and signs out its
+sessions; from then on the user signs in with the provider. A provider that
+reports the email unverified does not join.
 
 `/admin` shows the workers, the queue and the recent jobs. It opens for a
 signed-in user whose email is in `ADMIN_EMAILS` and is verified, so an admin

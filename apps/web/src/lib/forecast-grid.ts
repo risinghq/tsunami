@@ -174,6 +174,11 @@ export interface PaintOptions {
   top: number;
   /** Leave cells above `top` clear instead of giving them the top colour. */
   clearAbove?: boolean;
+  /**
+   * Values, in the grid's unit, over which cells fade in from clear to full
+   * alpha. Without it the weakest cells paint the grid's whole rectangle.
+   */
+  fade?: [from: number, to: number];
   /** 0 to 255. */
   alpha?: number;
 }
@@ -181,12 +186,13 @@ export interface PaintOptions {
 /** RGBA pixels for the grid, one per cell, north row first. Land is clear. */
 export function paintGrid(
   { header, values }: Grid,
-  { ramp, top, clearAbove = false, alpha = 210 }: PaintOptions,
+  { ramp, top, clearAbove = false, fade, alpha = 210 }: PaintOptions,
 ): Uint8ClampedArray<ArrayBuffer> {
   const pixels = new Uint8ClampedArray(values.length * 4);
   const lut = Array.from({ length: 256 }, (_, i) => colorAt(ramp, i / 255));
-  // The top in stored units, so the loop does not scale every cell.
+  // The top and fade in stored units, so the loop does not scale every cell.
   const rawTop = top / header.scale;
+  const [fadeFrom, fadeTo] = fade ? fade.map((v) => v / header.scale) : [-Infinity, -Infinity];
   for (let i = 0; i < values.length; i++) {
     const raw = values[i];
     if (raw === header.nodata || (clearAbove && raw > rawTop)) continue;
@@ -195,7 +201,8 @@ export function paintGrid(
     pixels[p] = r;
     pixels[p + 1] = g;
     pixels[p + 2] = b;
-    pixels[p + 3] = alpha;
+    pixels[p + 3] =
+      raw >= fadeTo ? alpha : alpha * Math.max(0, (raw - fadeFrom) / (fadeTo - fadeFrom));
   }
   return pixels;
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Map, { type Corner, type GridImage } from "./Map.svelte";
+  import MapLayers from "./MapLayers.svelte";
   import { gridCorners, gridMax, paintGrid, rampGradient, valueAt } from "#lib/forecast-grid.js";
   import {
     formatAcceleration,
@@ -36,7 +37,10 @@
 
   const image = $derived.by((): GridImage | null => {
     if (!data) return null;
-    const pixels = paintGrid(data.grid, { ramp, top, clearAbove: false });
+    // Shaking up to "weak" (MMI III), or a few percent of the peak, fades out,
+    // so the map shows where the quake was felt instead of the grid's box.
+    const fade: [number, number] = intensity ? [2, 3.5] : [0.03 * top, 0.15 * top];
+    const pixels = paintGrid(data.grid, { ramp, top, fade, alpha: 230 });
     return {
       image: new ImageData(pixels, data.grid.header.width, data.grid.header.height),
       corners: gridCorners(data.grid.header),
@@ -67,14 +71,11 @@
 
 <div class="controls">
   {#if layers.length > 1}
-    <div class="layers" role="radiogroup" aria-label="Capa del mapa">
-      {#each layers as option (option.grid)}
-        <label class="layer t-label-md" class:on={layer.grid === option.grid}>
-          <input type="radio" name="quake-layer" checked={layer.grid === option.grid} onchange={() => (layer = option)} />
-          {option.label}
-        </label>
-      {/each}
-    </div>
+    <MapLayers
+      name="quake-layer"
+      options={layers.map((l) => ({ value: l.grid, label: l.label }))}
+      bind:value={() => layer.grid, (grid) => (layer = layers.find((l) => l.grid === grid) ?? layer)}
+    />
   {/if}
 
   <div class="legend">
@@ -108,43 +109,6 @@
 
   .muted {
     color: var(--ink-alpha-64);
-  }
-
-  .layers {
-    display: flex;
-    flex-wrap: wrap;
-    padding: 2px;
-    border-radius: 8px;
-    background: var(--ink-alpha-4);
-  }
-
-  .layer {
-    display: flex;
-    min-height: 36px;
-    flex: 1 0 auto;
-    align-items: center;
-    justify-content: center;
-    padding-inline: 8px;
-    border-radius: 6px;
-    color: var(--ink-alpha-64);
-    cursor: pointer;
-  }
-
-  .layer.on {
-    background: var(--surface);
-    box-shadow: var(--surface-shadow);
-    color: var(--ink);
-  }
-
-  .layer:has(:focus-visible) {
-    outline: 2px solid var(--tide-100);
-    outline-offset: 1px;
-  }
-
-  .layer input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
   }
 
   .degrees {
