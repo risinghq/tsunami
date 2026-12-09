@@ -92,6 +92,41 @@ export function earthquakeFromQuake(quake: Quake): EarthquakeForm {
   };
 }
 
+/** The query keys that carry a source in a link, so the estimate on the landing page can hand it to /new. */
+const PARAM_KEYS = {
+  magnitude: "mw",
+  depth: "depth",
+  latitude: "lat",
+  longitude: "lon",
+  datetime: "origin",
+} as const;
+
+export function earthquakeParams(values: EarthquakeForm): URLSearchParams {
+  return new URLSearchParams({
+    [PARAM_KEYS.magnitude]: String(values.magnitude),
+    [PARAM_KEYS.depth]: String(values.depth),
+    [PARAM_KEYS.latitude]: String(values.latitude),
+    [PARAM_KEYS.longitude]: String(values.longitude),
+    [PARAM_KEYS.datetime]: values.datetime,
+  });
+}
+
+/** The source a link carries, or null when any value is missing or the model would refuse it. */
+export function earthquakeFromParams(params: URLSearchParams): EarthquakeForm | null {
+  const read = (key: string) => {
+    const text = params.get(key);
+    return text === null || text.trim() === "" ? undefined : Number(text);
+  };
+  const parsed = earthquakeSchema.safeParse({
+    magnitude: read(PARAM_KEYS.magnitude),
+    depth: read(PARAM_KEYS.depth),
+    latitude: read(PARAM_KEYS.latitude),
+    longitude: read(PARAM_KEYS.longitude),
+    datetime: params.get(PARAM_KEYS.datetime) ?? undefined,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
 /** Whether the model accepts this source: strong enough and inside its Pacific grid. */
 export function canSimulate(values: EarthquakeForm): boolean {
   return earthquakeSchema.safeParse(values).success;

@@ -26,7 +26,7 @@
   }
 </script>
 
-<svelte:head><title>Simulaciones · TSDHN</title></svelte:head>
+<svelte:head><title>Simulaciones · Tsunami</title></svelte:head>
 <svelte:window onkeydown={onKeydown} />
 
 <PageHeader>

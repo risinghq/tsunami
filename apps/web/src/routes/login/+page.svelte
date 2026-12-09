@@ -12,9 +12,9 @@
   let loading = $state(false);
 </script>
 
-<svelte:head><title>Iniciar sesión · TSDHN</title></svelte:head>
+<svelte:head><title>Iniciar sesión · Tsunami</title></svelte:head>
 
-<AuthShell title="Iniciar sesión en TSDHN">
+<AuthShell title="Iniciar sesión en Tsunami">
   <SocialSignIn providers={data.providers} />
 
   <form

@@ -69,7 +69,7 @@ export function atomFeed(feed: AtomFeed, now = new Date()): string {
     `  <link rel="alternate" type="text/html" href="${escape(feed.alternate)}"/>`,
     `  <updated>${newest ?? now.toISOString()}</updated>`,
     `  <rights>${escape(feed.rights)}</rights>`,
-    "  <author><name>TSDHN</name></author>",
+    "  <author><name>Tsunami</name></author>",
     ...feed.entries.map(entry),
     "</feed>",
     "",

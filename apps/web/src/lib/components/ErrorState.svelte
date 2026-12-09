@@ -19,7 +19,7 @@
   const detail = $derived(status === 404 && message && message !== "Not Found" ? message : null);
 </script>
 
-<svelte:head><title>{copy.title} · TSDHN</title></svelte:head>
+<svelte:head><title>{copy.title} · Tsunami</title></svelte:head>
 
 <section class="error-state">
   <div class="art"><AsciiField shape={waveShape} columns={72} rows={12} /></div>

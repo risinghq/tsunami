@@ -1,10 +1,14 @@
+<script lang="ts">
+  import { REPO_URL } from "#lib/links.js";
+</script>
+
 <!-- IGP's permission to republish covers derived values cited on every page with a link to ACELDAT
      (docs/quakes.md, "Data use"). -->
 <p class="source t-body-sm">
   Fuente: registros de la Red Acelerográfica Nacional del
   <a href="https://www.igp.gob.pe/servicios/aceldat-peru/" rel="external">Instituto Geofísico del Perú (IGP), ACELDAT</a>.
-  Los mapas y valores son derivados por TSDHN, no son reportes oficiales del IGP. El
-  <a href="https://github.com/risinghq/tsunami" rel="external">código del cálculo</a> es público.
+  Los mapas y valores son derivados por Tsunami, no son reportes oficiales del IGP. El
+  <a href={REPO_URL} rel="external">código del cálculo</a> es público.
 </p>
 
 <style>

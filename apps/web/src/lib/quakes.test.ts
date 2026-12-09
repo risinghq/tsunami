@@ -5,12 +5,15 @@ import {
   formatAcceleration,
   formatDepth,
   formatIntensity,
+  formatPeruClock,
+  groupByDay,
   INTENSITY_RAMP,
   INTENSITY_TOP,
   layersOf,
   loadQuakeLayer,
   parseQuakeStations,
   QUAKE_LAYERS,
+  quakePage,
   regimeLabel,
 } from "./quakes";
 
@@ -137,5 +140,45 @@ describe("formatting", () => {
   it("names the tectonic regime in Spanish", () => {
     expect(regimeLabel("interface")).toBe("Interplaca");
     expect(regimeLabel(null)).toBeNull();
+  });
+});
+
+describe("the quake list", () => {
+  it("groups by the Peru calendar day, where UTC has already turned", () => {
+    const days = groupByDay([
+      { origin: "2026-12-09T03:00:00Z" },
+      { origin: "2026-12-08T15:00:00Z" },
+      { origin: "2026-12-08T04:59:00Z" },
+    ]);
+    expect(days.map((d) => [d.day, d.quakes.length])).toEqual([
+      ["2026-12-08", 2],
+      ["2026-12-07", 1],
+    ]);
+    expect(days[0].label).toBe("Martes, 8 de diciembre de 2026");
+    expect(formatPeruClock(new Date("2026-12-09T03:00:00Z"))).toBe("22:00");
+  });
+
+  const hundredTwenty = Array.from({ length: 120 }, (_, i) => i);
+
+  it.each([
+    ["no page", null, 1, 50],
+    ["the last page", "3", 3, 20],
+  ])("serves %s", (_, requested, page, count) => {
+    const result = quakePage(hundredTwenty, requested);
+    expect(result).toMatchObject({ page, pages: 3 });
+    expect(result?.quakes).toHaveLength(count);
+  });
+
+  it.each([
+    ["past the end", "4"],
+    ["zero", "0"],
+    ["text", "dos"],
+    ["a fraction", "1.5"],
+  ])("refuses %s", (_, requested) => {
+    expect(quakePage(hundredTwenty, requested)).toBeNull();
+  });
+
+  it("serves one empty page for an empty list", () => {
+    expect(quakePage([], null)).toEqual({ quakes: [], page: 1, pages: 1 });
   });
 });

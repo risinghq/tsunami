@@ -5,7 +5,9 @@ import {
   canSimulate,
   defaultEarthquake,
   earthquakeFromInput,
+  earthquakeFromParams,
   earthquakeFromQuake,
+  earthquakeParams,
   earthquakeSchema,
   toEarthquakeInput,
 } from "./earthquake";
@@ -138,5 +140,24 @@ describe("earthquake input", () => {
       expect(canSimulate(earthquakeFromQuake(report({ magnitude: 4.8 })))).toBe(false);
       expect(canSimulate(earthquakeFromQuake(report({ lon: -40 })))).toBe(false);
     });
+  });
+});
+
+describe("a source in a link", () => {
+  it("survives the trip through the query string", () => {
+    expect(earthquakeFromParams(earthquakeParams(valid))).toEqual(valid);
+  });
+
+  it("is refused when a value is missing, blank or out of the model's range", () => {
+    const cases: Record<string, string> = {
+      missing: "mw=8&depth=12&lat=-20.5&lon=-70.5",
+      blank: "mw=&depth=12&lat=-20.5&lon=-70.5&origin=2026-08-30T23:45",
+      weak: "mw=5&depth=12&lat=-20.5&lon=-70.5&origin=2026-08-30T23:45",
+      atlantic: "mw=8&depth=12&lat=-20.5&lon=-40&origin=2026-08-30T23:45",
+      text: "mw=ocho&depth=12&lat=-20.5&lon=-70.5&origin=2026-08-30T23:45",
+    };
+    for (const [name, query] of Object.entries(cases)) {
+      expect(earthquakeFromParams(new URLSearchParams(query)), name).toBeNull();
+    }
   });
 });

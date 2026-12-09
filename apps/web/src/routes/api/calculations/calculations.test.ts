@@ -17,7 +17,7 @@ const VALID = {
   datetime: "2026-10-09T14:30",
 };
 
-function call(body: unknown, user: unknown = { id: "user-1" }) {
+function call(body: unknown, user: unknown = { id: "user-1" }, address = "192.0.2.1") {
   return POST({
     request: new Request("https://web.example/api/calculations", {
       method: "POST",
@@ -25,6 +25,7 @@ function call(body: unknown, user: unknown = { id: "user-1" }) {
     }),
     locals: { user },
     fetch: vi.fn(),
+    getClientAddress: () => address,
   } as never);
 }
 
@@ -71,9 +72,16 @@ describe("estimate endpoint", () => {
     expect(await statusOf(call("not json"))).toBe(400);
   });
 
-  it("refuses a signed-out caller", async () => {
-    expect(await statusOf(call(VALID, null))).toBe(401);
-    expect(mocks.post).not.toHaveBeenCalled();
+  it("answers a visitor up to the per-address limit, and members past it", async () => {
+    mocks.post.mockResolvedValue({ data: { calculation: {}, travel_times: {} } });
+
+    const first = await Promise.all(
+      Array.from({ length: 60 }, () => Promise.resolve(call(VALID, null, "198.51.100.7"))),
+    );
+    expect(first.every((response) => response.status === 200)).toBe(true);
+    expect(await statusOf(call(VALID, null, "198.51.100.7"))).toBe(429);
+    expect((await call(VALID, null, "198.51.100.8")).status).toBe(200);
+    expect((await call(VALID, { id: "user-1" }, "198.51.100.7")).status).toBe(200);
   });
 
   it("reports a gateway error when the compute service fails", async () => {

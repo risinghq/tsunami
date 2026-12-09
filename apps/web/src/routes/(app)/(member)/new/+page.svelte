@@ -81,7 +81,7 @@
   }
 </script>
 
-<svelte:head><title>Nueva simulación · TSDHN</title></svelte:head>
+<svelte:head><title>Nueva simulación · Tsunami</title></svelte:head>
 
 <PageHeader>
   {#snippet title()}Nueva simulación{/snippet}

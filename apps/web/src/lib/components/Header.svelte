@@ -34,9 +34,9 @@
 <!-- The header stays fixed while it compacts. The spacer preserves its layout height. -->
 <header class="header" data-compact={compact ? "" : undefined}>
   <nav class="bar" aria-label="Principal">
-    <a href="/" class="brand t-label-lg" aria-label="TSDHN, inicio">
+    <a href="/" class="brand t-label-lg" aria-label="Tsunami, inicio">
       <img src={favicon} alt="" width="24" height="24" />
-      <span class="brand-name">TSDHN</span>
+      <span class="brand-name">Tsunami</span>
     </a>
 
     <!-- A member's row also holds the CTA and the account menu, so on a phone the links move into that menu. -->

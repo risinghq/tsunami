@@ -36,9 +36,9 @@ async function expectHttpError(action: unknown, status: number) {
   }
 }
 
-function expectRedirect(run: () => unknown, location: string) {
+async function expectRedirect(run: () => unknown, location: string) {
   try {
-    run();
+    await run();
     throw new Error("expected load to redirect");
   } catch (caught) {
     expect(isRedirect(caught)).toBe(true);
@@ -76,8 +76,8 @@ const PAST = {
 };
 
 describe("app layout load", () => {
-  it("sends a signed-out visitor of a member page to sign in and back to where they were going", () => {
-    expectRedirect(
+  it("sends a signed-out visitor of a member page to sign in and back to where they were going", async () => {
+    await expectRedirect(
       () =>
         memberLayoutLoad({
           locals: { user: null },
@@ -96,9 +96,54 @@ describe("app layout load", () => {
     expect(result).toEqual({ user: null });
   });
 
-  it("shows a visitor the landing page and sends a user to their simulations", () => {
-    expect(rootLoad({ locals: { user: null } } as never)).toBeUndefined();
-    expectRedirect(() => rootLoad({ locals: { user: { id: "u" } } } as never), "/simulations");
+  it("sends a signed-in user from the landing page to their simulations", async () => {
+    await expectRedirect(
+      () => rootLoad({ locals: { user: { id: "u" } }, fetch } as never),
+      "/simulations",
+    );
+  });
+
+  it("gives a visitor the newest quakes, the newest forecast and a quake in the model's range", async () => {
+    const quake = (number: number, magnitude: number) => ({
+      number,
+      magnitude,
+      depth: 30,
+      lat: -13.4,
+      lon: -76.6,
+      origin: "2026-12-08T10:00:00Z",
+    });
+    const quakes = [quake(4, 5.1), quake(3, 7.9), quake(2, 6.0), quake(1, 8.0)];
+    const GET = vi.fn((path: string) =>
+      Promise.resolve(
+        path === "/api/v1/quakes"
+          ? { data: { quakes } }
+          : { data: { forecasts: [{ event: "b" }, { event: "a" }] } },
+      ),
+    );
+    vi.mocked(computeClient).mockReturnValue({ GET } as never);
+
+    const result = await rootLoad({ locals: { user: null }, fetch } as never);
+
+    expect(result).toMatchObject({
+      recentQuakes: quakes.slice(0, 3),
+      latestForecast: [{ event: "b" }],
+      reportPreset: { number: 3, values: { magnitude: 7.9 } },
+    });
+  });
+
+  it("hides only the rows of a feed that fails on the landing page", async () => {
+    const GET = vi.fn((path: string) =>
+      Promise.resolve(
+        path === "/api/v1/quakes"
+          ? { data: undefined, response: new Response(null, { status: 503 }) }
+          : { data: { forecasts: [] } },
+      ),
+    );
+    vi.mocked(computeClient).mockReturnValue({ GET } as never);
+
+    const result = await rootLoad({ locals: { user: null }, fetch } as never);
+
+    expect(result).toEqual({ recentQuakes: null, latestForecast: [], reportPreset: null });
   });
 
   it("gives the header only the name, the email and whether the user is an admin", () => {

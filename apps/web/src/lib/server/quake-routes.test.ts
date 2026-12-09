@@ -37,15 +37,39 @@ describe("quake list", () => {
   it("returns the compute API's quakes", async () => {
     mocks.GET.mockResolvedValue(answer(200, { quakes: [{ number: 7 }] }));
 
-    const page = await loadList({ locals: { user: READER }, fetch } as never);
+    const page = await loadList({
+      locals: { user: READER },
+      fetch,
+      url: new URL("https://web.example/quakes"),
+    } as never);
 
-    expect(page).toEqual({ quakes: [{ number: 7 }] });
+    expect(page).toEqual({ quakes: [{ number: 7 }], page: 1, pages: 1 });
+  });
+
+  it("answers a page the list does not have with not found", async () => {
+    mocks.GET.mockResolvedValue(answer(200, { quakes: [{ number: 7 }] }));
+
+    await expectHttpError(
+      loadList({
+        locals: { user: READER },
+        fetch,
+        url: new URL("https://web.example/quakes?page=2"),
+      } as never),
+      404,
+    );
   });
 
   it("reports storage down as unavailable", async () => {
     mocks.GET.mockResolvedValue(answer(503));
 
-    await expectHttpError(loadList({ locals: { user: READER }, fetch } as never), 503);
+    await expectHttpError(
+      loadList({
+        locals: { user: READER },
+        fetch,
+        url: new URL("https://web.example/quakes"),
+      } as never),
+      503,
+    );
   });
 });
 
