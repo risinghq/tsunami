@@ -1,0 +1,53 @@
+/* bits-ui menus render in a portal, outside any component's scoped styles. */
+.menu {
+  z-index: 110;
+  min-width: 224px;
+  padding: 6px;
+  border: 1px solid var(--border-faint);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--menu-shadow);
+  animation: menu-in 0.3s var(--ease-panel);
+}
+
+.menu-note {
+  overflow: hidden;
+  padding: 8px 10px;
+  color: var(--ink-alpha-64);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-item {
+  display: flex;
+  min-height: 44px;
+  cursor: default;
+  align-items: center;
+  border-radius: 8px;
+  padding: 12px 10px 12px 14px;
+  outline: none;
+  transition: background-color 0.15s;
+}
+
+.menu-item[data-highlighted] {
+  background: var(--ink-alpha-4);
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--border-faint);
+}
+
+@media (min-width: 768px) {
+  .menu-item {
+    min-height: 36px;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}

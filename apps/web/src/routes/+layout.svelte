@@ -2,14 +2,11 @@
   import "./layout.css";
   import { navigating } from "$app/state";
   import favicon from "#lib/assets/favicon.svg";
-  import PageRails from "#lib/components/PageRails.svelte";
 
   let { children } = $props();
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
-
-<PageRails />
 
 {#if navigating.to}
   <div class="progress" role="progressbar" aria-label="Cargando">

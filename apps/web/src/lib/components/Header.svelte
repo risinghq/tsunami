@@ -1,31 +1,27 @@
 <script lang="ts">
-  import { goto, invalidateAll } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { DropdownMenu } from "bits-ui";
 
   import favicon from "#lib/assets/favicon.svg";
-  import { authClient } from "#lib/auth-client.js";
   import CornerConnector from "#lib/components/CornerConnector.svelte";
   import Button from "#lib/components/ui/Button.svelte";
 
-  let { user }: { user: { name: string; email: string; admin: boolean } | null } = $props();
+  let { signedIn }: { signedIn: boolean } = $props();
+
+  const links = [
+    { label: "Sismos", href: "/quakes" },
+    { label: "Pronósticos", href: "/forecasts" },
+    { label: "Documentación", href: "/docs" },
+  ];
 
   let scrollY = $state(0);
 
   const compact = $derived(scrollY > 8);
-  const onList = $derived(page.url.pathname.startsWith("/simulations"));
-  const onQuakes = $derived(page.url.pathname.startsWith("/quakes"));
-  const onForecasts = $derived(page.url.pathname.startsWith("/forecasts"));
-  const onNew = $derived(page.url.pathname === "/new");
-  // A simulation page has its own primary action (retry, send), so the header steps back.
-  const onSimulation = $derived(/^\/simulations\/[^/]+/u.test(page.url.pathname));
-  const initial = $derived(user ? (user.name || user.email).trim().charAt(0).toUpperCase() : "");
   const signIn = $derived(`/login?redirectTo=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
-  async function signOut() {
-    await authClient.signOut();
-    await invalidateAll();
-    await goto("/login");
+  function current(href: string) {
+    return page.url.pathname.startsWith(href) ? "page" : undefined;
   }
 </script>
 
@@ -39,52 +35,39 @@
       <span class="brand-name">Tsunami</span>
     </a>
 
-    <!-- A member's row also holds the CTA and the account menu, so on a phone the links move into that menu. -->
-    <div class="links" class:member={user}>
-      {#if user}
-        <a href="/simulations" class="link t-label-md" aria-current={onList ? "page" : undefined}>
-          Simulaciones
-        </a>
-      {/if}
-      <a href="/quakes" class="link t-label-md" aria-current={onQuakes ? "page" : undefined}>Sismos</a>
-      <a href="/forecasts" class="link t-label-md" aria-current={onForecasts ? "page" : undefined}>
-        Pronósticos
-      </a>
+    <div class="links">
+      {#each links as link (link.href)}
+        <a href={link.href} class="link t-label-md" aria-current={current(link.href)}>{link.label}</a>
+      {/each}
     </div>
 
     <div class="actions">
-      {#if !user}
-        <Button href={signIn}>Iniciar sesión</Button>
+      {#if signedIn}
+        <Button href="/simulations">Abrir la app</Button>
       {:else}
-        {#if !onNew}
-          <Button href="/new" variant={onSimulation ? "secondary" : "primary"}>Nueva simulación</Button>
-        {/if}
-        <DropdownMenu.Root>
-        <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
-          {initial}
-        </DropdownMenu.Trigger>
+        <Button href={signIn} variant="tertiary" class="sign-in">Iniciar sesión</Button>
+        <Button href="/signup">Crear cuenta</Button>
+      {/if}
+
+      <!-- On a phone the links and the sign-in link fold into this menu. -->
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger class="menu-button t-label-md">Menú</DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={8} class="menu">
-            <p class="t-body-sm menu-email">{user.email}</p>
-            <div class="menu-links">
-              <DropdownMenu.Item onSelect={() => goto("/simulations")} class="menu-item t-label-md">
-                Simulaciones
+          <DropdownMenu.Content align="end" sideOffset={8} preventScroll={false} class="menu">
+            {#each links as link (link.href)}
+              <DropdownMenu.Item onSelect={() => goto(link.href)} class="menu-item t-label-md">
+                {link.label}
               </DropdownMenu.Item>
-              <DropdownMenu.Item onSelect={() => goto("/quakes")} class="menu-item t-label-md">Sismos</DropdownMenu.Item>
-              <DropdownMenu.Item onSelect={() => goto("/forecasts")} class="menu-item t-label-md">
-                Pronósticos
+            {/each}
+            {#if !signedIn}
+              <DropdownMenu.Separator class="menu-separator" />
+              <DropdownMenu.Item onSelect={() => goto(signIn)} class="menu-item t-label-md">
+                Iniciar sesión
               </DropdownMenu.Item>
-              <DropdownMenu.Separator class="menu-separator" />
-            </div>
-            {#if user.admin}
-              <DropdownMenu.Item onSelect={() => goto("/admin")} class="menu-item t-label-md">Administración</DropdownMenu.Item>
-              <DropdownMenu.Separator class="menu-separator" />
             {/if}
-            <DropdownMenu.Item onSelect={signOut} class="menu-item t-label-md">Cerrar sesión</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      {/if}
     </div>
 
     <CornerConnector class="connector start" />
@@ -115,15 +98,8 @@
     align-items: center;
     gap: 4px;
     margin-inline: auto;
-    padding-inline: 16px;
+    padding-inline: 8px;
     transition: height 0.2s var(--ease-panel);
-  }
-
-  /* Keep labels at 14px so the row fits a 390px screen. */
-  .link,
-  .actions :global(.button) {
-    font-size: 14px;
-    line-height: 20px;
   }
 
   .bar::before {
@@ -161,15 +137,21 @@
     height: var(--header-height);
   }
 
+  /* The icon alone is 24px wide. Padding and an equal negative margin widen the hit area to
+     44px without moving the icon. */
   .brand {
     display: flex;
     min-height: 44px;
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    margin-right: 8px;
+    margin-inline: -8px 4px;
     border-radius: 8px;
-    padding-inline: 4px;
+    padding-inline: 8px 4px;
+  }
+
+  .brand:hover {
+    color: var(--tide-ink);
   }
 
   .brand-name {
@@ -177,7 +159,14 @@
   }
 
   .link,
-  .actions :global(.avatar) {
+  .actions :global(.button),
+  .actions :global(.menu-button) {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .link,
+  .actions :global(.menu-button) {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
@@ -193,139 +182,67 @@
 
   .link:hover,
   .link[aria-current="page"],
-  .actions :global(.avatar:hover) {
+  .actions :global(.menu-button:hover),
+  .actions :global(.menu-button[data-state="open"]) {
     background: var(--ink-alpha-4);
     color: var(--ink);
   }
 
-  .brand:hover {
-    color: var(--tide-ink);
-  }
-
   .link:active,
-  .actions :global(.avatar:active) {
+  .actions :global(.menu-button:active) {
     background: var(--ink-alpha-7);
     scale: 0.98;
   }
 
   .links {
-    display: flex;
+    display: none;
     gap: 4px;
-  }
-
-  :global(.menu-separator) {
-    height: 1px;
-    margin: 6px 0;
-    background: var(--border-faint);
   }
 
   .actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     margin-left: auto;
   }
 
-  .actions :global(.avatar) {
-    width: 44px;
-    padding: 0;
-    border: 1px solid var(--border-muted);
-    background: var(--surface);
-    color: var(--ink);
+  .actions :global(.sign-in) {
+    display: none;
   }
 
-  :global(.menu) {
-    z-index: 110;
-    min-width: 224px;
-    padding: 6px;
-    border: 1px solid var(--border-faint);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--menu-shadow);
-    animation: menu-in 0.3s var(--ease-panel);
-  }
-
-  :global(.menu-email) {
-    overflow: hidden;
-    padding: 8px 10px;
-    color: var(--ink-alpha-64);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(.menu-item) {
-    display: flex;
-    min-height: 44px;
-    cursor: default;
-    align-items: center;
-    border-radius: 8px;
-    padding: 12px 10px 12px 14px;
-    outline: none;
-    transition: background-color 0.15s;
-  }
-
-  :global(.menu-item[data-highlighted]) {
-    background: var(--ink-alpha-4);
-  }
-
-  @keyframes menu-in {
-    from {
-      opacity: 0;
-      transform: translateY(-8px);
-    }
-  }
-
-  @media (max-width: 639px) {
+  @media (min-width: 768px) {
     .bar {
-      padding-inline: 8px;
+      padding-inline: 16px;
     }
 
-    /* The icon alone is 24px wide. Padding and an equal negative margin widen the hit area to
-       44px without moving the icon or the link beside it. */
     .brand {
-      margin-inline: -16px -4px;
-      padding-inline: 16px 4px;
+      min-height: 32px;
+      margin-inline: 0 8px;
+      padding-inline: 4px;
     }
 
-    .link {
-      padding-inline: 8px;
-    }
-
-    .actions {
-      gap: 4px;
-    }
-
-    .links.member {
-      display: none;
-    }
-  }
-
-  @media (min-width: 640px) {
     .brand-name {
       display: inline;
     }
 
-    :global(.menu-links) {
+    .links {
+      display: flex;
+    }
+
+    .link {
+      min-height: 32px;
+    }
+
+    .actions {
+      gap: 8px;
+    }
+
+    .actions :global(.sign-in) {
+      display: inline-flex;
+    }
+
+    .actions :global(.menu-button) {
       display: none;
-    }
-  }
-
-  @media (min-width: 768px) {
-    .brand {
-      min-height: 32px;
-    }
-
-    .link,
-    .actions :global(.avatar) {
-      min-height: 32px;
-    }
-
-    .actions :global(.avatar) {
-      width: 32px;
-    }
-
-    :global(.menu-item) {
-      min-height: 36px;
     }
   }
 

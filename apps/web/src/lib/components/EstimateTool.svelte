@@ -20,29 +20,21 @@
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
-  import Field from "#lib/components/ui/Field.svelte";
   import { type Estimate, isStale, requestEstimate, shownResult } from "#lib/estimate.js";
-  import { earthquakeParams, earthquakeSchema } from "#lib/schema/earthquake.js";
+  import { formatCoordinates } from "#lib/format.js";
+  import { earthquakeParams } from "#lib/schema/earthquake.js";
 
-  let { presets }: { presets: Preset[] } = $props();
+  let { presets, signedIn }: { presets: Preset[]; signedIn: boolean } = $props();
 
-  // The first preset fills the fields, so a visitor sees ports before typing anything.
-  let values = $state<EarthquakeForm>({ ...untrack(() => presets[0].values) });
+  // The landing page shows results for known quakes; entering a quake of one's own is the app's job.
+  let picked = $state(0);
   let estimate = $state<Estimate>({ state: "incomplete" });
   let retry = $state(0);
-  let magnitudeInput = $state<HTMLInputElement>();
 
-  const parsed = $derived(earthquakeSchema.safeParse(values));
-  // A string, so an edit that leaves the source equal asks for no new estimate.
-  const quakeKey = $derived(JSON.stringify(parsed.data ?? null));
-  const quake = $derived(JSON.parse(quakeKey) as EarthquakeForm | null);
+  const quake = $derived(presets[picked].values);
 
   $effect(() => {
     void retry;
-    if (!quake) {
-      estimate = { state: "incomplete" };
-      return;
-    }
     const last = untrack(() => shownResult(estimate));
     return requestEstimate(quake, last, (next) => (estimate = next));
   });
@@ -53,26 +45,21 @@
     shown ? portArrivals(shown.preview.travel_times, shown.input.origin)[0] : undefined,
   );
 
-  function errorOf(field: keyof EarthquakeForm): string | undefined {
-    return parsed.error?.issues.find((issue) => issue.path[0] === field)?.message;
-  }
+  const params = $derived([
+    { label: "Magnitud", value: `${quake.magnitude} Mw` },
+    { label: "Profundidad", value: `${quake.depth} km` },
+    { label: "Epicentro", value: formatCoordinates(quake.latitude, quake.longitude) },
+    { label: "Origen (UTC)", value: quake.datetime.replace("T", " ") },
+  ]);
 
-  // -1 when the fields hold a quake of the visitor's own.
-  const picked = $derived(presets.findIndex((preset) => JSON.stringify(preset.values) === quakeKey));
-
-  function editOwn() {
-    magnitudeInput?.focus();
-    magnitudeInput?.select();
-  }
-
-  // Sign-up comes back to /new with the same source, so the visitor types nothing twice.
-  const next = $derived(quake ? `/new?${earthquakeParams(quake)}` : "/new");
+  // The app opens on the same quake, so nobody types it twice; sign-up returns there too.
+  const next = $derived(`/new?${earthquakeParams(quake)}`);
 </script>
 
 <div class="tool">
-  <div class="tabs" role="group" aria-label="Sismos para probar">
+  <div class="tabs" role="group" aria-label="Sismos">
     {#each presets as preset, i (preset.label)}
-      <button type="button" class="tab" aria-pressed={picked === i} onclick={() => (values = { ...preset.values })}>
+      <button type="button" class="tab" aria-pressed={picked === i} onclick={() => (picked = i)}>
         <span class="tab-head">
           <span class="t-label-lg tab-label">{preset.label}</span>
           <span class="t-mono-xs num muted">{preset.detail}</span>
@@ -80,10 +67,6 @@
         <span class="t-body-sm muted">{preset.note}</span>
       </button>
     {/each}
-    <button type="button" class="tab" aria-pressed={picked === -1} onclick={editOwn}>
-      <span class="t-label-lg tab-label">Otro sismo</span>
-      <span class="t-body-sm muted">Magnitud, profundidad, epicentro y hora.</span>
-    </button>
   </div>
 
   <div class="stage">
@@ -105,9 +88,7 @@
     </div>
 
     <section class="result" aria-label="Hora de llegada por puerto" aria-live="polite">
-      {#if estimate.state === "incomplete"}
-        <p class="t-body-md muted">Complete los cinco datos.</p>
-      {:else if shown && firstArrival}
+      {#if shown && firstArrival}
         {#key shown}
           <div class:stale class="answer">
             <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={6} />
@@ -125,70 +106,29 @@
       {/if}
     </section>
 
-    <div class="params" role="group" aria-label="Parámetros del sismo">
-      <p class="t-mono-xs params-title">Parámetros</p>
-      <div class="fields">
-        <Field label="Magnitud · Mw" error={errorOf("magnitude")}>
-          {#snippet children(props)}
-            <input
-              {...props}
-              bind:this={magnitudeInput}
-              type="number"
-              inputmode="decimal"
-              step="0.1"
-              bind:value={values.magnitude}
-              class="control num"
-            />
-          {/snippet}
-        </Field>
-        <Field label="Profundidad · km" error={errorOf("depth")}>
-          {#snippet children(props)}
-            <input {...props} type="number" inputmode="decimal" step="1" bind:value={values.depth} class="control num" />
-          {/snippet}
-        </Field>
-        <Field label="Latitud" error={errorOf("latitude")}>
-          {#snippet children(props)}
-            <input
-              {...props}
-              type="number"
-              inputmode="decimal"
-              step="0.0001"
-              placeholder="-13.39"
-              bind:value={values.latitude}
-              class="control num"
-            />
-          {/snippet}
-        </Field>
-        <Field label="Longitud" error={errorOf("longitude")}>
-          {#snippet children(props)}
-            <input
-              {...props}
-              type="number"
-              inputmode="decimal"
-              step="0.0001"
-              placeholder="-76.60"
-              bind:value={values.longitude}
-              class="control num"
-            />
-          {/snippet}
-        </Field>
-        <div class="wide">
-          <Field label="Origen · UTC" error={errorOf("datetime")}>
-            {#snippet children(props)}
-              <input {...props} type="datetime-local" bind:value={values.datetime} class="control num" />
-            {/snippet}
-          </Field>
-        </div>
-      </div>
+    <div class="params">
+      <p class="t-mono-xs params-title">Datos del sismo</p>
+      <dl class="fields">
+        {#each params as param (param.label)}
+          <div class="param">
+            <dt class="t-body-sm muted">{param.label}</dt>
+            <dd class="t-label-md num">{param.value}</dd>
+          </div>
+        {/each}
+      </dl>
     </div>
 
     <div class="strip">
       <p class="t-body-sm muted">
-        Método DHN: círculo máximo y velocidad empírica. La simulación agrega el mapa de alturas y los mareogramas.
+        Estimado por el método del DHN. Una simulación completa agrega el mapa de alturas y los mareogramas.
       </p>
       <div class="actions">
-        <Button href="/signup?redirectTo={encodeURIComponent(next)}">Simular este sismo</Button>
-        <a class="t-label-md link" href="/login?redirectTo={encodeURIComponent(next)}">Iniciar sesión</a>
+        {#if signedIn}
+          <Button href={next}>Abrir en la app</Button>
+        {:else}
+          <Button href="/signup?redirectTo={encodeURIComponent(next)}">Crear cuenta para simular</Button>
+          <a class="t-label-md link" href="/login?redirectTo={encodeURIComponent(next)}">Iniciar sesión</a>
+        {/if}
       </div>
     </div>
   </div>
@@ -371,8 +311,10 @@
     gap: 12px;
   }
 
-  .wide {
-    grid-column: span 2;
+  .param {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
   .strip {
@@ -478,10 +420,6 @@
 
     .fields {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .wide {
-      grid-column: auto;
     }
 
     .strip {

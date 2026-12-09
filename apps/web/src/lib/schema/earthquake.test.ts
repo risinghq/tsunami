@@ -69,6 +69,12 @@ describe("earthquake input", () => {
     expect(errorsOf({ magnitude: null as never })).toEqual(["Indique la magnitud"]);
   });
 
+  it("shows an example when the text is not a number", () => {
+    expect(errorsOf({ depth: Number.NaN })).toEqual([
+      "Escriba la profundidad como número, por ejemplo 10",
+    ]);
+  });
+
   it("uses the request time as the default event time", () => {
     const now = new Date("2026-10-09T23:52:41Z");
     expect(defaultEarthquake(now).datetime).toBe("2026-10-09T23:52");

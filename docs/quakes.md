@@ -66,9 +66,9 @@ need the API token. The web app proxies the files, as it does a job's outputs.
 `/quakes` lists the events, newest first. `/quakes/{number}` shows one event:
 its largest intensity and PGA, a map with one layer per grid, and each station's
 recorded and predicted value. A failed map shows its `error` and the epicentre.
-Both pages and their files are public; the site root sends a signed-out visitor
-to `/quakes`. `/quakes/feed.xml` is an Atom feed of the newest 50 events, which
-the list page advertises in its head. Simulations sit in the `(member)` route
+Both pages and their files are public and sit in the `(site)` route group with
+the landing page. `/quakes/feed.xml` is an Atom feed of the newest 50 events,
+which the list page advertises in its head. Simulations sit in the `(app)` route
 group, whose layout sends a signed-out visitor to sign in. The preview server
 (`bun --filter web serve:preview`) serves three synthetic events, one of them
 failed.

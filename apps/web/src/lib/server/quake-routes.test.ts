@@ -7,9 +7,9 @@ vi.mock("#lib/server/compute-api.js", () => ({
   computeRequestConfig: mocks.computeRequestConfig,
   computeClient: () => ({ GET: mocks.GET }),
 }));
-import { load as loadQuake } from "../../routes/(app)/quakes/[number]/+page.server";
-import { GET as getFile } from "../../routes/(app)/quakes/[number]/files/[name]/+server";
-import { load as loadList } from "../../routes/(app)/quakes/+page.server";
+import { load as loadQuake } from "../../routes/(site)/quakes/[number]/+page.server";
+import { GET as getFile } from "../../routes/(site)/quakes/[number]/files/[name]/+server";
+import { load as loadList } from "../../routes/(site)/quakes/+page.server";
 
 // The quake pages are public, so every call here comes from a signed-out reader.
 const READER = null;

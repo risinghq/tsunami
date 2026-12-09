@@ -44,3 +44,6 @@ export function createRateLimiter({ limit, windowMs, now = Date.now }: Options) 
  * once after a 400 ms pause, so 60 a minute covers steady typing.
  */
 export const allowVisitorEstimate = createRateLimiter({ limit: 60, windowMs: 60_000 });
+
+/** Three recovery mails an hour per address, so the form cannot flood someone's inbox. */
+export const allowResetMail = createRateLimiter({ limit: 3, windowMs: 3_600_000 });

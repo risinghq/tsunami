@@ -84,11 +84,11 @@
   <title>Tsunami · Hora de llegada a cada puerto</title>
   <meta
     name="description"
-    content="Elija un sismo del Pacífico y vea cuándo llega la primera ola a 17 puertos, de La Cruz a Arica. Gratis y sin cuenta."
+    content="Hora de llegada de un tsunami y altura de la ola en 17 puertos del Perú, de La Cruz a Arica, calculadas a partir de los datos del sismo."
   />
 </svelte:head>
 
-<Hero {presets} latest={data.recentQuakes?.[0]} />
+<Hero {presets} latest={data.recentQuakes?.[0]} signedIn={data.user !== null} />
 
 <section aria-labelledby="live-title">
   <SectionLabel index={1} total={5} spaced title="En vivo" id="live-title" />
@@ -205,10 +205,15 @@
     <AsciiSwell columns={200} rows={22} />
   </div>
   <div class="gutter closing-text">
-    <h2 id="closing-title" class="t-h2">Pruebe con <span class="accent">su propio sismo</span></h2>
+    <h2 id="closing-title" class="t-h2">Simule un sismo <span class="accent">en minutos</span></h2>
+    <p class="t-body-lg muted">Indique magnitud, profundidad y epicentro. La cuenta es gratuita.</p>
     <div class="ctas">
-      <Button href="#hero-title">Calcular la llegada</Button>
-      <Button href="/signup" variant="tertiary">Crear cuenta</Button>
+      {#if data.user}
+        <Button href="/new">Nueva simulación</Button>
+      {:else}
+        <Button href="/signup">Crear cuenta</Button>
+        <Button href="/login" variant="tertiary">Iniciar sesión</Button>
+      {/if}
     </div>
   </div>
 </section>

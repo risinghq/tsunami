@@ -1,0 +1,52 @@
+<p class="lead">
+  Una simulación lista dice cuándo llega la primera ola a cada puerto. Lo demás depende del modelo que eligió.
+</p>
+
+<h2>Llegada a los puertos</h2>
+<p>La tabla lista los 17 puertos de La Cruz a Arica, del primero en recibir la ola al último. Para cada uno da:</p>
+<ul>
+  <li><strong>Llega en</strong>: el tiempo desde el sismo hasta la primera ola.</li>
+  <li><strong>Hora UTC</strong>: la hora de llegada. <strong>+1 d</strong> indica el día siguiente.</li>
+  <li><strong>Distancia</strong>: del epicentro al puerto.</li>
+</ul>
+<p>
+  Con el modelo Pronóstico, los tiempos salen de la propia simulación. Con el modelo DHN, salen del método de la DHN, el
+  mismo que usa el panel Estimado antes de enviar. Por eso los dos pueden diferir en algunos minutos.
+</p>
+
+<h2>Modelo Pronóstico</h2>
+<h3>Mapa</h3>
+<p>El mapa tiene dos capas. Cambie de capa con los botones sobre el mapa.</p>
+<ul>
+  <li>
+    <strong>Altura máxima</strong>: la mayor altura que alcanza el mar en cada punto durante la simulación, en metros.
+    Los valores muy bajos no se pintan.
+  </li>
+  <li><strong>Tiempo de arribo</strong>: cuánto tarda la ola en llegar a cada punto del océano.</li>
+</ul>
+<p>Toque el mar o pase el puntero sobre él para leer el valor de un punto. El punto azul marca el epicentro.</p>
+
+<h3>Estaciones</h3>
+<p>
+  Muestra la altura del mar en un puerto a lo largo del tiempo. Elija el puerto en la lista. La curva dice cuándo llega
+  la primera ola, cuántas siguen y cuál es la mayor; la primera no siempre es la más alta. Puede sumar la marea prevista
+  para ese momento o medir sobre la pleamar media.
+</p>
+
+<h2>Modelo DHN</h2>
+<p>Entrega los documentos del procedimiento de la DHN para descargar:</p>
+<table>
+  <thead><tr><th>Archivo</th><th>Formato</th></tr></thead>
+  <tbody>
+    <tr><td>Mapa de altura máxima</td><td>PDF</td></tr>
+    <tr><td>Mapa de tiempos de arribo</td><td>PDF</td></tr>
+    <tr><td>Mareogramas por puerto</td><td>SVG</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <p>
+    Los archivos y mapas se guardan 90 días. Después la página conserva los datos del sismo y los tiempos de llegada.
+    Descargue lo que quiera guardar.
+  </p>
+</div>

@@ -1,6 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 
+import { signUpProblems, type Problems } from "#lib/auth-form.js";
 import { safeRedirectPath } from "#lib/redirect.js";
 import { auth, socialProviders } from "#lib/server/auth.js";
 import { formText } from "#lib/server/form-text.js";
@@ -12,15 +13,22 @@ export const load: PageServerLoad = ({ locals, url }) => {
   return { providers: socialProviders };
 };
 
-function signUpMessage(error: APIError): { message: string; existing: boolean } {
+/** Better Auth's refusal as a problem on the field it concerns. */
+function refusal(error: APIError): {
+  problems: Problems;
+  existing: boolean;
+} {
   const code = error.body?.code ?? "";
   if (code.startsWith("USER_ALREADY_EXISTS")) {
-    return { message: "Ya existe una cuenta con ese correo.", existing: true };
+    return { problems: { email: "Ya existe una cuenta con este correo" }, existing: true };
   }
-  if (code === "VALIDATION_ERROR") {
-    return { message: "Revise el correo: no parece válido.", existing: false };
+  if (code.startsWith("PASSWORD_")) {
+    return {
+      problems: { password: "Elija una contraseña de 8 a 128 caracteres" },
+      existing: false,
+    };
   }
-  return { message: "No se pudo crear la cuenta. Intente de nuevo.", existing: false };
+  return { problems: { email: "No se pudo crear la cuenta con este correo" }, existing: false };
 }
 
 export const actions: Actions = {
@@ -30,22 +38,15 @@ export const actions: Actions = {
     const email = formText(form, "email").trim();
     const password = formText(form, "password");
 
-    if (name === "" || email === "") {
-      return fail(400, { name, email, message: "Escriba su nombre y su correo.", existing: false });
-    }
-    if (password.length < 8) {
-      return fail(400, {
-        name,
-        email,
-        message: "La contraseña necesita al menos 8 caracteres.",
-        existing: false,
-      });
+    const problems = signUpProblems(name, email, password);
+    if (Object.keys(problems).length > 0) {
+      return fail(400, { name, email, problems, existing: false });
     }
 
     try {
       await auth.api.signUpEmail({ body: { name, email, password }, headers: request.headers });
     } catch (e) {
-      if (e instanceof APIError) return fail(400, { name, email, ...signUpMessage(e) });
+      if (e instanceof APIError) return fail(400, { name, email, ...refusal(e) });
       throw e;
     }
 

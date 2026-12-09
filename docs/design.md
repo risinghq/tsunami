@@ -225,8 +225,10 @@ components show a still frame instead:
 
 | Component                       | Purpose                                                                                                                                                                                                                                              |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Header`                        | Fixed bar: brand, Simulaciones, Nueva simulación (hidden on `/new`) and the account menu (bits-ui dropdown)                                                                                                                                          |
-| `Footer`                        | Every app page: brand, links to the app, the project and the data sources, and the official-alert line                                                                                                                                               |
+| `Header`                        | Public site bar: brand, Sismos, Pronósticos, Documentación, and "Crear cuenta" or "Abrir la app" by sign-in state                                                                                                                                    |
+| `AppHeader`                     | App bar: brand back to the site, Nueva simulación, Simulaciones, Administración for admins, Documentación and the account menu. Menus open with `preventScroll={false}`, so the page keeps its scrollbar                                             |
+| `Footer`                        | Public site only: brand, links to the public pages, the project and the data sources, and the rising.sh credit                                                                                                                                       |
+| `AuthForm`                      | Sign-in, sign-up and recovery forms: `novalidate`, server validation, an `ErrorSummary` that takes focus, a submit button that is never disabled                                                                                                     |
 | `PageRails`                     | Fixed rails at the column edges                                                                                                                                                                                                                      |
 | `PageHeader`                    | Page title, description, back link, actions, rule and connectors                                                                                                                                                                                     |
 | `SectionLabel`                  | Numbered mono tag for a section                                                                                                                                                                                                                      |
@@ -245,15 +247,17 @@ components show a still frame instead:
 
 `apps/web/src/lib/components/ui/`:
 
-| Component    | Purpose                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`     | `primary`, `secondary`, `tertiary`; link or button; primary has the sheen layer                                                                                     |
-| `Field`      | Label, control, hint and error with `aria-describedby` and `aria-invalid`                                                                                           |
-| `Alert`      | `info`, `warning`, `error`: hairline box, a marker on the left edge in the tone's colour. Error uses `role="alert"`, the others `role="status"`                     |
-| `Status`     | Job state: `DotSpinner` while active, otherwise a square in the tone's colour, then the label                                                                       |
-| `Disclosure` | Button with `aria-expanded` and a panel that is `inert` while closed. `variant` is `row` (top rule, for lists) or `inset` (no rule, for use inside another surface) |
-| `DotSpinner` | The 12-dot flash loader                                                                                                                                             |
-| `ArrowIcon`  | Arrow glyph used by rows and downloads                                                                                                                              |
+| Component       | Purpose                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`        | `primary`, `secondary`, `tertiary`; link or button; primary has the sheen layer                                                                                     |
+| `Field`         | Label, then hint, then error above the control, with `aria-describedby` and `aria-invalid`                                                                          |
+| `ErrorSummary`  | "Hay un problema" box above a form: one link per problem, in field order, to its field. Takes focus after a failed submit                                           |
+| `PasswordInput` | Password control with a "Mostrar"/"Ocultar" button (`aria-pressed`) instead of a confirm field                                                                      |
+| `Alert`         | `info`, `warning`, `error`: hairline box, a marker on the left edge in the tone's colour. Error uses `role="alert"`, the others `role="status"`                     |
+| `Status`        | Job state: `DotSpinner` while active, otherwise a square in the tone's colour, then the label                                                                       |
+| `Disclosure`    | Button with `aria-expanded` and a panel that is `inert` while closed. `variant` is `row` (top rule, for lists) or `inset` (no rule, for use inside another surface) |
+| `DotSpinner`    | The 12-dot flash loader                                                                                                                                             |
+| `ArrowIcon`     | Arrow glyph used by rows and downloads                                                                                                                              |
 
 The alert, status and field patterns follow the same hairline, radius and marker
 language as the rest of the system.
@@ -310,8 +314,10 @@ The stories the screens must keep working:
   source values filled in. A quake outside the model's range shows no simulate
   action.
 - A visitor signs up or signs in with Google, GitHub or a password, and lands on
-  their simulations. An OAuth sign-in whose email already has a password account
-  fails with a message that says to use the password.
+  their simulations. A Google or GitHub sign-in joins the account that already
+  has its verified email.
+- A user who forgot the password asks for a link by email and sets a new one.
+  The answer is the same whether or not the email has an account.
 - A signed-in user who opens `/` goes straight to their simulations.
 - A reader without an account sees every quake page and never hits a sign-in
   wall there.
@@ -331,34 +337,49 @@ The stories the screens must keep working:
   the five source fields in a card floating over the top right. Below 996px the
   quakes are a scrolling strip and the card follows the ports. The estimate is
   open to visitors and limited per address. A strip under the tool gives the
-  method and "Simular este sismo", which leads to sign-up and then `/new` with
-  the same values. Then 01 "En vivo" (the three newest IGP reports and the
-  newest forecast, or the line saying none is running), 02 "Validación"
-  (`BuoyBars`), 03 "Resultados" (four cells of one grid), 04 "Código abierto"
-  (licence, repository, CLI command with a copy button) and 05 "Límites" (the
-  range and the official-alert line). A closing band with the swell repeats the
-  free estimate and the sign-up. The buoy bars are the one animation that starts
-  on scroll: they grow once, because the comparison is the content. A failed
-  quake or forecast feed hides its rows, never the page.
+  method and "Crear cuenta para simular" with "Iniciar sesión", which lead to
+  `/new` with the same values after the account step; a signed-in user sees
+  "Abrir en la app". The hero offers "Crear cuenta" (or "Abrir la app" when
+  signed in) and "Cómo funciona", which opens `/docs`. Then 01 "En vivo" (the
+  three newest IGP reports and the newest forecast, or the line saying none is
+  running), 02 "Validación" (`BuoyBars`), 03 "Resultados" (four cells of one
+  grid), 04 "Código abierto" (licence, repository, a replayed CLI run) and 05
+  "Límites" (the model's range). A closing band with the swell repeats the
+  sign-up. The buoy bars are the one animation that starts on scroll: they grow
+  once, because the comparison is the content. A failed quake or forecast feed
+  hides its rows, never the page.
 - **Quakes.** The reports grouped by day, newest first, 50 per page, with the
   magnitude, the place and a mark for a quake in the model's range.
 - **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
   offshore, the last three days) and links the worked events and the estimate.
+- **Docs.** `/docs`, public, for people who use the site. A sidebar groups the
+  pages from `lib/docs.ts` under Empezar, Simulaciones, Páginas públicas and
+  Referencia; below 900px it folds into a menu above the page.
 - **Sign-in and sign-up.** `AuthShell` card on the rails. Google and GitHub
-  buttons show above the form when their credentials are set.
+  buttons show above the form when their credentials are set. The server checks
+  every field and answers with an `ErrorSummary` that takes focus and links to
+  each field; fields keep their values and the submit button is never disabled.
+  The password has a show toggle instead of a confirm field.
+- **Password recovery.** "¿Olvidó su contraseña?" under the sign-in password
+  leads to `/forgot-password`, which always answers "Revise su correo". The link
+  in the mail opens `/reset-password`; an expired or used link says so and
+  offers a new one. A new password ends every session and returns to sign-in.
+  All of it is hidden, and the routes answer 404, until `SMTP_URL` and
+  `MAIL_FROM` are set.
 - **Quake.** The IGP report and shaking map, open to everyone. "Simular tsunami"
   opens `/new` with the report's values when the quake is in range.
 - **Simulations.** `PageHeader`, then one row per simulation: magnitude and
   coordinates, the state or progress line, `Status`, the age, and an arrow. Rows
   are links with a hover fill. A shortcut hint for the `N` key shows from 768px.
   An empty list redirects to `/new`, so the page has no empty state.
-- **New simulation.** `PageHeader`; below it the form column (`SectionLabel` 01
-  "Sismo", the fields; `SectionLabel` 02 "Estimado", the estimate) and the map
-  column, which is sticky from 996px. The submit bar is sticky at the bottom of
-  the form column. The estimate shows a skeleton while loading, a fading stale
-  state while recalculating, and an `Alert` with a retry on failure. The form
-  starts from `?quake=` (an IGP report), then from `?mw&depth&lat&lon&origin`
-  (the landing estimate), then from the default quake.
+- **New simulation.** From 996px the map fills the screen under the app bar. The
+  form is a card floating on the left, scrolling inside itself with the submit
+  button at its foot, and the estimate is a card on the bottom right. Below
+  996px the map takes the top of the screen and the two cards stack under it.
+  The estimate shows a skeleton while loading, a fading stale state while
+  recalculating, and an `Alert` with a retry on failure. The form starts from
+  `?quake=` (an IGP report), then from `?mw&depth&lat&lon&origin` (the landing
+  estimate), then from the default quake.
 - **Simulation.** `PageHeader` with a back link, the magnitude and muted
   coordinates, the event description, and `Status` plus the repeat action.
   Alerts for failure carry a "Detalle técnico" `Disclosure`. Running jobs show

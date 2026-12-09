@@ -14,3 +14,8 @@ export function isAdmin(user: Account | undefined, adminEmails = ADMIN_EMAILS ??
     .map((entry) => entry.trim().toLowerCase())
     .some((entry) => entry !== "" && entry === email);
 }
+
+/** What a page may show about the signed-in user. */
+export function viewer(user: Account & { name: string }) {
+  return { name: user.name, email: user.email, admin: isAdmin(user) };
+}

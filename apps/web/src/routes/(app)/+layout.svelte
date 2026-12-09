@@ -1,17 +1,19 @@
 <script lang="ts">
-  import Footer from "#lib/components/Footer.svelte";
-  import Header from "#lib/components/Header.svelte";
+  import { page } from "$app/state";
+
+  import AppHeader from "#lib/components/AppHeader.svelte";
 
   let { data, children } = $props();
+
+  // The new-simulation page is a full-screen map; every other app page reads as a column.
+  const fullBleed = $derived(page.route.id === "/(app)/new");
 </script>
 
 <a href="#contenido" class="skip t-label-md">Saltar al contenido</a>
-
-<Header user={data.user} />
-<main id="contenido" class="column">
+<AppHeader user={data.user} />
+<main id="contenido" class:column={!fullBleed} class:full={fullBleed}>
   {@render children()}
 </main>
-<Footer />
 
 <style>
   .skip {
@@ -33,7 +35,19 @@
 
   main {
     position: relative;
-    min-height: calc(100dvh - var(--header-height));
+    min-height: calc(100dvh - var(--app-header-height));
     padding-bottom: 80px;
+  }
+
+  main.full {
+    padding: 0;
+  }
+
+  /* A phone stacks the panels under the map and scrolls; a wide screen fits the stage to the window. */
+  @media (min-width: 996px) {
+    main.full {
+      height: calc(100dvh - var(--app-header-height));
+      min-height: 0;
+    }
   }
 </style>

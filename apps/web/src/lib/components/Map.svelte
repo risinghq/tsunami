@@ -28,6 +28,9 @@
     onpointer,
     interactive = true,
     zoom = 4,
+    bleed = false,
+    cooperative = true,
+    padding = { top: 0, right: 0, bottom: 0, left: 0 },
     class: klass = "",
   }: {
     lat?: number | null;
@@ -41,6 +44,12 @@
     /** Click or drag the marker to move the epicenter. */
     interactive?: boolean;
     zoom?: number;
+    /** Edge to edge, with no frame, for a map that fills its page. */
+    bleed?: boolean;
+    /** Wheel zoom needs Ctrl, so a page that scrolls past the map keeps scrolling. */
+    cooperative?: boolean;
+    /** Pixels covered by panels over the map; centring keeps the epicentre clear of them. */
+    padding?: { top: number; right: number; bottom: number; left: number };
     class?: string;
   } = $props();
 
@@ -188,7 +197,7 @@
       style: basemapStyle(),
       center: start,
       zoom,
-      cooperativeGestures: true,
+      cooperativeGestures: cooperative,
       attributionControl: { compact: true },
     });
     map = target;
@@ -225,6 +234,17 @@
   });
 
   $effect(() => {
+    if (!map || !ready) return;
+    if (cooperative) map.cooperativeGestures.enable();
+    else map.cooperativeGestures.disable();
+  });
+
+  $effect(() => {
+    const inset = { ...padding };
+    if (map && ready) map.easeTo({ padding: inset, duration: 300 });
+  });
+
+  $effect(() => {
     const data = faultData();
     if (ready) map?.getSource<GeoJSONSource>("fault")?.setData(data);
   });
@@ -240,7 +260,7 @@
   });
 </script>
 
-<div class="frame {klass}">
+<div class="frame {klass}" class:bleed>
   <!-- maplibre-gl.css is unlayered and sets position on its element, so size it from a wrapper. -->
   <div class="wrapper">
     <div bind:this={container} class="canvas" role="application" aria-label="Mapa del epicentro"></div>
@@ -274,6 +294,11 @@
     border: 1px solid var(--border-faint);
     border-radius: 12px;
     background: var(--ink-alpha-4);
+  }
+
+  .frame.bleed {
+    border: 0;
+    border-radius: 0;
   }
 
   .wrapper {

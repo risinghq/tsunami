@@ -25,6 +25,8 @@
   const latest = $derived(Math.max(1, ...all.map((row) => row.minutes)));
 </script>
 
+<!-- Columns follow the space the table gets, so it fits a side panel as well as a page. -->
+<div class="arrivals">
 <table class="t-body-md">
   <caption class="sr-only">Llegada de la primera ola por puerto, de la más próxima a la más tardía</caption>
   <thead>
@@ -59,8 +61,15 @@
     {expanded ? "Mostrar menos" : `Ver ${hidden} puertos más`}
   </button>
 {/if}
+</div>
 
 <style>
+  /* Size containment drops the content width, so the wrapper must claim its parent's width. */
+  .arrivals {
+    width: 100%;
+    container-type: inline-size;
+  }
+
   table {
     width: 100%;
     border-collapse: collapse;
@@ -89,6 +98,11 @@
   .end {
     padding-left: 16px;
     text-align: right;
+    white-space: nowrap;
+  }
+
+  tbody th {
+    white-space: nowrap;
   }
 
   .first {
@@ -144,7 +158,7 @@
     color: var(--ink);
   }
 
-  @media (min-width: 640px) {
+  @container (min-width: 440px) {
     .distance {
       display: table-cell;
     }

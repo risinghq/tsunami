@@ -12,6 +12,8 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { db } from "#lib/server/db/index.js";
+import { sendMail } from "#lib/server/mailer.js";
+import { markEmailProven, resetMail } from "#lib/server/password-reset.js";
 import { dropUnprovenPassword } from "#lib/server/provider-claim.js";
 import { configuredProviders } from "#lib/server/social-providers.js";
 
@@ -29,10 +31,19 @@ export const auth = betterAuth({
     TSDHN_PREVIEW === "1" ? { allowedHosts: ["*"], protocol: "http", fallback: ORIGIN } : ORIGIN,
   secret: BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg" }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    sendResetPassword: ({ user, url }) => {
+      sendMail({ to: user.email, ...resetMail(url) });
+      return Promise.resolve();
+    },
+    // A reset may follow a stolen password, so it ends every open session.
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: ({ user }) => markEmailProven(user.id),
+  },
   socialProviders: social.config,
-  // Password sign-ups are never verified here (there is no mailer), so a
-  // provider sign-in with a verified email may join the user of that email.
+  // A password sign-up is never verified (only a password reset proves the
+  // email), so a provider sign-in with a verified email may join the user of that email.
   // dropUnprovenPassword then removes the password whoever registered it set,
   // which closes the account to someone who signed up first with a stranger's
   // address. A provider that reports the email unverified still fails with

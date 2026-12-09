@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("#lib/server/compute-api.js", () => ({
   computeRequestConfig: mocks.computeRequestConfig,
 }));
-import { GET } from "../../routes/(app)/(member)/simulations/[id]/outputs/[name]/+server";
+import { GET } from "../../routes/(app)/simulations/[id]/outputs/[name]/+server";
 
 const SIM = { id: "sim-1", outputs: ["max_height_map"] };
 

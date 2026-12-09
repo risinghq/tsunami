@@ -9,7 +9,7 @@
       links: [
         { label: "Sismos", href: "/quakes" },
         { label: "Pronósticos", href: "/forecasts" },
-        { label: "Nueva simulación", href: "/new" },
+        { label: "Documentación", href: "/docs" },
       ],
     },
     {
