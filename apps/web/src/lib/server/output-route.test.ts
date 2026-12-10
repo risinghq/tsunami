@@ -86,9 +86,14 @@ describe("output download route", () => {
         }),
       );
 
-    const response = await GET(context({ fetch }) as never);
+    const request = new Request("https://tsunami.example/x", {
+      headers: { "accept-encoding": "gzip" },
+    });
+    const response = await GET(context({ fetch, request }) as never);
 
     expect(await response.text()).toBe("%PDF-1.7");
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(response.headers.get("content-length")).toBe("8");
     expect(response.headers.get("content-type")).toBe("application/pdf");
     expect(response.headers.get("content-disposition")).toBe('attachment; filename="result.pdf"');
     expect(response.headers.get("set-cookie")).toBeNull();
@@ -99,6 +104,37 @@ describe("output download route", () => {
       { headers: { authorization: "Bearer token" }, redirect: "manual" },
     );
     expect(fetch).toHaveBeenNthCalledWith(2, "http://storage:9000/result.pdf?signature=x");
+  });
+
+  it.each([
+    ["gzips a grid for a browser that accepts gzip", "gzip, deflate, br", "gzip"],
+    ["sends a grid as stored to a browser that refuses gzip", "gzip;q=0, identity", null],
+  ])("%s", async (_name, acceptEncoding, encoding) => {
+    const grid = new Uint8Array(4096).map((_, i) => i % 7);
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 307, headers: { location: "http://storage:9000/zmax.u16" } }),
+      )
+      .mockResolvedValueOnce(
+        new Response(grid, {
+          headers: { "content-type": "application/octet-stream", "content-length": "4096" },
+        }),
+      );
+    const request = new Request("https://tsunami.example/x", {
+      headers: { "accept-encoding": acceptEncoding },
+    });
+
+    const response = await GET(context({ fetch, request }) as never);
+
+    expect(response.headers.get("content-encoding")).toBe(encoding);
+    expect(response.headers.get("vary")).toBe("accept-encoding");
+    expect(response.headers.get("cache-control")).toBe("private, max-age=604800, immutable");
+    const body =
+      encoding === "gzip"
+        ? response.body!.pipeThrough(new DecompressionStream("gzip"))
+        : response.body!;
+    expect(new Uint8Array(await new Response(body).arrayBuffer())).toEqual(grid);
   });
 
   it("returns a controlled gateway error when storage does not return the file", async () => {
