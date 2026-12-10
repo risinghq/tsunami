@@ -77,9 +77,9 @@
   // A forecast from before the timelapse kept no frames, and the layer stays hidden.
   const frames = $derived.by(() => {
     const header = framesHeader(event.documents ?? {});
-    const files = forecastBase;
-    if (!header || !files || !event.files.includes("surface_frames")) return null;
-    return { header, load: () => loadFrames(fetch, files, header) };
+    const frameBase = forecastBase;
+    if (!header || !frameBase || !event.files.includes("surface_frames")) return null;
+    return { header, load: () => loadFrames(fetch, frameBase, header) };
   });
 
   const hasArrivals = $derived(arrivals.length > 0 && !!event.travel_times);

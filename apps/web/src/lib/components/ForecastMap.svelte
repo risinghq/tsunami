@@ -6,20 +6,16 @@
   import type { ForecastGrids, ForecastRecords } from "#lib/forecast.js";
   import {
     ARRIVAL_RAMP,
-    type Frames,
-    type FramesHeader,
-    frameValueAt,
     gridCorners,
     gridMax,
     gridQuantile,
     HEIGHT_RAMP,
     mercatorRows,
-    paintFrame,
     paintGrid,
     rampGradient,
-    SURFACE_RAMP,
     valueAt,
   } from "#lib/forecast-grid.js";
+  import { type Frames, type FramesHeader, frameValueAt, paintFrame, SURFACE_RAMP } from "#lib/surface-frames.js";
   import { formatHeight } from "#lib/format.js";
   import { prefersReducedMotion } from "svelte/motion";
 
@@ -72,14 +68,17 @@
   $effect(() => {
     if (layer !== "surface" || requested || !frames) return;
     requested = true;
-    frames.load().then(
-      (loaded) => {
-        surface = loaded;
-        playing = !prefersReducedMotion.current;
-      },
-      (failure: Error) => (surfaceError = failure.message),
-    );
+    void loadSurface(frames.load);
   });
+
+  async function loadSurface(load: () => Promise<Frames>) {
+    try {
+      surface = await load();
+      playing = !prefersReducedMotion.current;
+    } catch (failure) {
+      surfaceError = failure instanceof Error ? failure.message : String(failure);
+    }
+  }
 
   // About eight frames a second: a two-hour run of 5-minute frames plays in three seconds, a long
   // one of 120 frames in fifteen. The last frame holds a beat before the loop starts again.

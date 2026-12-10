@@ -175,7 +175,7 @@ function frames(input: EarthquakeInput) {
   const time = Array.from({ length: FRAME_SPAN_S / FRAME_STEP_S + 1 }, (_, i) => i * FRAME_STEP_S);
   const scale = sourceHeight(input.Mw);
   const values = new Int8Array(time.length * kept * kept).fill(-128);
-  const { west, north, east, south } = header(input, size, 1, "m");
+  const { west, north, south } = header(input, size, 1, "m");
   for (let row = 0; row < kept; row++) {
     const lat = north - row * FRAME_STRIDE * STEP_DEGREES;
     for (let col = 0; col < kept; col++) {
@@ -185,7 +185,9 @@ function frames(input: EarthquakeInput) {
       time.forEach((t, frame) => {
         const since = t - arrival;
         const surface =
-          since < 0 ? 0 : height * Math.sin((2 * Math.PI * since) / PERIOD_S) * Math.exp(-since / DECAY_S);
+          since < 0
+            ? 0
+            : height * Math.sin((2 * Math.PI * since) / PERIOD_S) * Math.exp(-since / DECAY_S);
         values[(frame * kept + row) * kept + col] = Math.round(
           Math.sign(surface) * Math.sqrt(Math.min(1, Math.abs(surface) / scale)) * 127,
         );
@@ -198,7 +200,10 @@ function frames(input: EarthquakeInput) {
       west,
       east: Math.round((west + (kept - 1) * FRAME_STRIDE * STEP_DEGREES) * 10) / 10,
       north,
-      south: Math.max(south, Math.round((north - (kept - 1) * FRAME_STRIDE * STEP_DEGREES) * 10) / 10),
+      south: Math.max(
+        south,
+        Math.round((north - (kept - 1) * FRAME_STRIDE * STEP_DEGREES) * 10) / 10,
+      ),
       width: kept,
       height: kept,
       count: time.length,

@@ -1,13 +1,10 @@
+import { type Grid, gridCorners, parseGrid, parseGridHeader } from "#lib/forecast-grid.js";
 import {
   type Frames,
   type FramesHeader,
-  type Grid,
-  gridCorners,
   parseFrames,
   parseFramesHeader,
-  parseGrid,
-  parseGridHeader,
-} from "#lib/forecast-grid.js";
+} from "#lib/surface-frames.js";
 import { parseStationRecords, type StationRecords } from "#lib/station-records.js";
 import { parseTides, type Tides } from "#lib/tides.js";
 
@@ -90,6 +87,10 @@ export function framesHeader(documents: ForecastDocuments): FramesHeader | null 
 }
 
 /** Reads the frames from `base`, the page's outputs route. Megabytes, so only on request. */
-export async function loadFrames(fetch: Fetch, base: string, header: FramesHeader): Promise<Frames> {
+export async function loadFrames(
+  fetch: Fetch,
+  base: string,
+  header: FramesHeader,
+): Promise<Frames> {
   return parseFrames(header, await bytes(fetch, base, "surface_frames"));
 }
