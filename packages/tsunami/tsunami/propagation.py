@@ -46,7 +46,8 @@ class Result:
     arrival: Array
     surface: Array
     dt: float
-    frames: Array
+    # float32: a long run keeps over a hundred frames of the whole domain.
+    frames: npt.NDArray[np.float32]
     frame_time: Array
 
 

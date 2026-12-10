@@ -72,8 +72,8 @@ def test_a_forecast_writes_grids_and_station_records(
     # holds a frame at least every five minutes of the hour. Land is no data.
     frames_header = json.loads((out / "frames.json").read_text())
     count, height, width = (frames_header[k] for k in ("count", "height", "width"))
-    frames = np.frombuffer((out / "frames.i8").read_bytes(), dtype="i1")
-    frames = frames.reshape(count, height, width)
+    raw = np.frombuffer((out / "frames.i8").read_bytes(), dtype="i1")
+    frames = raw.reshape(count, height, width)
     assert frames_header["time"] == [300.0 * i for i in range(13)]
     frame_lon = np.linspace(frames_header["west"], frames_header["east"], width)
     assert (frames[:, :, frame_lon > -71.0] == -128).all()
