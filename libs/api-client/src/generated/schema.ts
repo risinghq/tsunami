@@ -175,7 +175,11 @@ export interface paths {
         };
         /** Get Quake */
         get: operations["get_quake_api_v1_quakes__number__get"];
-        put?: never;
+        /**
+         * Put Quake
+         * @description Publish a quake's map. Its grids must already be in object storage.
+         */
+        put: operations["put_quake_api_v1_quakes__number__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -226,7 +230,8 @@ export interface paths {
         };
         /** Get Forecast */
         get: operations["get_forecast_api_v1_forecasts__event__get"];
-        put?: never;
+        /** Put Forecast */
+        put: operations["put_forecast_api_v1_forecasts__event__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -986,6 +991,58 @@ export interface components {
             travel_times?: components["schemas"]["TsunamiTravelResponse"] | null;
         };
         /**
+         * QuakeDetail
+         * @description One quake with its map's small JSON files, by file name: each grid's
+         *     header, each set of stations as GeoJSON and the tide-map spec. Object
+         *     storage keeps only the grids.
+         */
+        QuakeDetail: {
+            /** Number */
+            number: number;
+            /** Origin */
+            origin: string;
+            /** Lon */
+            lon: number;
+            /** Lat */
+            lat: number;
+            /** Depth */
+            depth: number;
+            /** Magnitude */
+            magnitude: number;
+            /** Regime */
+            regime?: string | null;
+            /**
+             * Stations
+             * @default 0
+             */
+            stations: number;
+            /**
+             * Records
+             * @default 0
+             */
+            records: number;
+            /** Largest Intensity */
+            largest_intensity?: number | null;
+            /** Largest Pga */
+            largest_pga?: number | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Error */
+            error?: string | null;
+            /** Mapped At */
+            mapped_at: string;
+            /**
+             * Documents
+             * @default {}
+             */
+            documents: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * QuakeList
          * @description Every mapped earthquake, newest first.
          */
@@ -1505,8 +1562,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuakeSummary"];
+                    "application/json": components["schemas"]["QuakeDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_quake_api_v1_quakes__number__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuakeDetail"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1533,6 +1625,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A map file the row keeps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Successful Response */
             307: {
                 headers: {
@@ -1603,6 +1702,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ForecastDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_forecast_api_v1_forecasts__event__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                event: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastSummary"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

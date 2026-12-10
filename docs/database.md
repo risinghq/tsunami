@@ -29,6 +29,13 @@ only and is excluded from web migrations.
 The compute service creates and writes `compute.jobs` and the `task_queue`
 schema that pgjob owns. `compute.jobs.simulation_id` links a compute job to the
 web simulation. It is unique, so a repeated submission returns the same job.
+`compute.jobs.documents` holds a finished job's small outputs as JSON; R2 holds
+only its large files.
+
+`compute.quakes` holds each [quake map](quakes.md): its summary and its small
+files (grid headers, stations, the map spec) keyed by file name.
+`compute.forecasts` holds each [forecast](forecasts.md) summary. The quakes
+service writes both through the compute API and never connects to the database.
 
 `tsdhn-compute-migrate` applies the numbered files in
 `packages/api/api/migrations/` in name order. It records each applied file in
@@ -49,6 +56,9 @@ security scopes each to the deployment's queue.
 | `COMPUTE_PRODUCER_ROLE` | API              | enqueue and read (`PRODUCE`)     | `SELECT`, `INSERT` |
 | `COMPUTE_WORKER_ROLE`   | worker           | claim and transition (`CONSUME`) | `SELECT`, `UPDATE` |
 | `COMPUTE_PURGER_ROLE`   | worker retention | inspect plus delete queue jobs   | none               |
+
+The producer also has `SELECT`, `INSERT` and `UPDATE` on `compute.quakes` and
+`compute.forecasts`.
 
 Only a worker with `TSDHN_RETENTION_ENABLED` on connects as the purger. Worker
 hosts turn it off and hold no purger password.

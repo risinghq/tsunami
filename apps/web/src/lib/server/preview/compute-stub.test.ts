@@ -1,4 +1,4 @@
-import type { Quake } from "@tsdhn/api-client";
+import type { Quake, QuakeDetail } from "@tsdhn/api-client";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -242,10 +242,10 @@ describe("compute stub quakes", () => {
   });
 
   it("serves every layer of a mapped quake, strongest at the epicentre", async () => {
-    const quake = (await (await call("/api/v1/quakes/412")).json()) as Quake;
+    const quake = (await (await call("/api/v1/quakes/412")).json()) as QuakeDetail;
     const base = `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/quakes/412/files`;
     const layers = await Promise.all(
-      layersOf(quake.files).map((layer) => loadQuakeLayer(follow, base, layer)),
+      layersOf(quake.files).map((layer) => loadQuakeLayer(follow, base, layer, quake.documents)),
     );
     for (const { grid, stations } of layers) {
       const centre = valueAt(grid, quake.lon, quake.lat) ?? 0;

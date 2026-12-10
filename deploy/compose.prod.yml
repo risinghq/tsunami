@@ -197,12 +197,15 @@ services:
       start_period: 60s
 
   # Maps every earthquake IGP's accelerometers record; see docs/quakes.md.
-  # It reads ACELDAT over the internet and writes only to storage.
+  # It reads ACELDAT over the internet, uploads grids to storage and stores the
+  # rest through the compute API.
   quakes:
     image: ${API_IMAGE}
     restart: unless-stopped
     depends_on:
       storage:
+        condition: service_healthy
+      api:
         condition: service_healthy
     environment:
       TSDHN_S3_ENDPOINT: ${TSDHN_S3_ENDPOINT:-storage:9000}
@@ -213,9 +216,9 @@ services:
       TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
       TSDHN_QUAKE_POLL_SECONDS: ${TSDHN_QUAKE_POLL_SECONDS:-300}
       TSDHN_QUAKE_HEARTBEAT_FILE: /var/tmp/quakes-heartbeat
-      # Forecasts go through the compute API like any other job; see
-      # docs/forecasts.md.
-      TSDHN_FORECAST_COMPUTE_URL: http://api:8000/api/v1
+      # Maps and forecasts are stored through the compute API; see
+      # docs/quakes.md and docs/forecasts.md.
+      TSDHN_COMPUTE_URL: http://api:8000/api/v1
       COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
     command: ["tsdhn-quakes"]
     networks: [backend, offsite]

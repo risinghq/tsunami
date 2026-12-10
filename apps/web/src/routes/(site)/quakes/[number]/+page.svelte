@@ -39,7 +39,7 @@
     loadError = null;
     if (!layer) return;
     let current = true;
-    loadQuakeLayer(fetch, base, layer).then(
+    loadQuakeLayer(fetch, base, layer, quake.documents).then(
       (result) => current && (loaded = result),
       (error: Error) => current && (loadError = error.message),
     );

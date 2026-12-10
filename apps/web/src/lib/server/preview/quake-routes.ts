@@ -4,7 +4,16 @@ export const QUAKE_FILES_PREFIX = "/_preview/quake-files/";
 
 const QUAKE_ROUTE = /^\/api\/v1\/quakes\/(\d+)(?:\/files\/([^/]+))?$/u;
 
-/** A quake's summary, a redirect to one of its files, or undefined for another path. */
+/** Every file but the grids' bytes, parsed, as the compute API keeps them in `compute.quakes`. */
+function documents(quake: PreviewQuake): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(quake.files)
+      .filter(([name]) => !name.endsWith(".u16"))
+      .map(([name, output]) => [name, JSON.parse(Buffer.from(output.body).toString())]),
+  );
+}
+
+/** A quake's detail, a redirect to one of its files, or undefined for another path. */
 function quakeRoute(quakes: PreviewQuake[], path: string): Response | undefined {
   const match = QUAKE_ROUTE.exec(path);
   if (match === null) return undefined;
@@ -12,7 +21,7 @@ function quakeRoute(quakes: PreviewQuake[], path: string): Response | undefined 
   const name = encoded === undefined ? undefined : decodeURIComponent(encoded);
   const found = quakes.find((quake) => String(quake.summary.number) === number);
   if (found === undefined) return Response.json({ detail: "Quake not found" }, { status: 404 });
-  if (name === undefined) return Response.json(found.summary);
+  if (name === undefined) return Response.json({ ...found.summary, documents: documents(found) });
   if (!(name in found.files)) return Response.json({ detail: "File not found" }, { status: 404 });
   const location = `${QUAKE_FILES_PREFIX}${number}/${encodeURIComponent(name)}`;
   return new Response(null, { status: 307, headers: { location } });

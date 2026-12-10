@@ -6,27 +6,22 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import urllib3
+from compute_catalogue import COMPUTE, Answer, Catalogue
 from memory_bucket import Bucket
 
 from api import forecasts
-from api.core.storage import FORECAST_INDEX, OutputStore
+from api.compute_client import Compute
+from api.core.storage import OutputStore
 from api.usgs import QUERY, Usgs
 
 DATA = Path(__file__).parent / "data"
-COMPUTE = "http://api:8000/api/v1"
 EVENT = "us6000uee5"
 # A day after the Attu event, the only oceanic one in the feed.
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
 OUTPUTS = {"max_height_grid": "max_height.f32", "station_records": "records.json"}
 
 
-class _Answer:
-    def __init__(self, status: int, document: Any = None) -> None:
-        self.status = status
-        self.data = json.dumps(document).encode()
-
-    def json(self) -> Any:
-        return json.loads(self.data)
+_Answer = Answer
 
 
 class _World:
@@ -42,11 +37,14 @@ class _World:
         self.refuse: int | None = None
         self.submitted: list[dict[str, Any]] = []
         self.jobs: dict[str, str] = {}
+        self.catalogue = Catalogue()
 
     def request(self, method: str, url: str, json: Any = None, **_: Any) -> _Answer:
         if url.startswith(QUERY):
             return self._usgs(parse_qs(urlsplit(url).query))
         path = url.removeprefix(COMPUTE)
+        if path.startswith("/forecasts"):
+            return self.catalogue.request(method, path, json)
         if method == "POST" and path == "/jobs":
             return self._submit(json)
         job = path.split("/")[2]
@@ -88,9 +86,7 @@ class _World:
 
 def _poll(world: _World, store: OutputStore) -> int:
     http: Any = world
-    return forecasts.poll(
-        Usgs(http), forecasts.Compute(http, COMPUTE, "token"), store, NOW
-    )
+    return forecasts.poll(Usgs(http), Compute(http, COMPUTE, "token"), store, NOW)
 
 
 def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault(
@@ -110,7 +106,7 @@ def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault(
         "dip": 67.93,
         "rake": -17.12,
     }
-    [entry] = bucket.index(FORECAST_INDEX)
+    [entry] = world.catalogue.listed("forecasts")
     assert (entry["event"], entry["fault"], entry["status"]) == (
         EVENT,
         "usgs",
@@ -125,11 +121,11 @@ def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault(
 def test_a_finished_forecast_is_left_alone(bucket: Bucket, store: OutputStore) -> None:
     world = _World(bucket)
     _poll(world, store)
-    listed = bucket.index(FORECAST_INDEX)
+    listed = world.catalogue.listed("forecasts")
 
     assert _poll(world, store) == 0
     assert len(world.submitted) == 1
-    assert bucket.index(FORECAST_INDEX) == listed
+    assert world.catalogue.listed("forecasts") == listed
 
 
 def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor(
@@ -138,7 +134,7 @@ def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor(
     world = _World(bucket, tensor=False)
     _poll(world, store)
     assert world.submitted[0]["input"]["mechanism"] is None
-    assert bucket.index(FORECAST_INDEX)[0]["fault"] == "table"
+    assert world.catalogue.listed("forecasts")[0]["fault"] == "table"
 
     assert _poll(world, store) == 0
     world.tensor = True
@@ -148,7 +144,7 @@ def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor(
         forecasts.simulation_id(EVENT, "table"),
         forecasts.simulation_id(EVENT, "usgs"),
     ]
-    [entry] = bucket.index(FORECAST_INDEX)
+    [entry] = world.catalogue.listed("forecasts")
     assert (entry["fault"], entry["status"]) == ("usgs", "completed")
 
 
@@ -160,7 +156,7 @@ def test_a_failed_job_is_listed_with_its_error(
 
     _poll(world, store)
 
-    [entry] = bucket.index(FORECAST_INDEX)
+    [entry] = world.catalogue.listed("forecasts")
     assert (entry["status"], entry["error"], entry["files"]) == (
         "failed",
         "diverged",
@@ -175,7 +171,7 @@ def test_a_refused_job_is_listed_as_failed(bucket: Bucket, store: OutputStore) -
 
     _poll(world, store)
 
-    [entry] = bucket.index(FORECAST_INDEX)
+    [entry] = world.catalogue.listed("forecasts")
     assert entry["status"] == "failed"
     assert "422" in entry["error"]
 
@@ -186,4 +182,4 @@ def test_a_compute_outage_ends_the_poll(bucket: Bucket, store: OutputStore) -> N
 
     with pytest.raises(urllib3.exceptions.HTTPError, match="503"):
         _poll(world, store)
-    assert FORECAST_INDEX not in bucket.objects
+    assert world.catalogue.forecasts == {}

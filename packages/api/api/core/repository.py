@@ -279,6 +279,83 @@ async def get_documents(simulation_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(documents)) if documents else {}
 
 
+async def list_quakes() -> list[dict[str, Any]]:
+    """Every quake summary, newest earthquake first."""
+    async with acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT summary::text FROM compute.quakes ORDER BY origin DESC"
+        )
+    return [json.loads(row[0]) for row in rows]
+
+
+async def get_quake(number: int) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """A quake's summary and its map documents by file name, or None."""
+    async with acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT summary::text, documents::text FROM compute.quakes"
+            " WHERE number = $1",
+            number,
+        )
+    if row is None:
+        return None
+    return json.loads(row[0]), json.loads(row[1])
+
+
+async def put_quake(
+    number: int, summary: dict[str, Any], documents: dict[str, Any]
+) -> None:
+    async with acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO compute.quakes (number, origin, summary, documents)
+            VALUES ($1, $2, $3::jsonb, $4::jsonb)
+            ON CONFLICT (number) DO UPDATE SET
+              origin = EXCLUDED.origin,
+              summary = EXCLUDED.summary,
+              documents = EXCLUDED.documents,
+              updated_at = now()
+            """,
+            number,
+            summary["origin"],
+            json.dumps(summary),
+            json.dumps(documents),
+        )
+
+
+async def list_forecasts() -> list[dict[str, Any]]:
+    """Every forecast summary, newest earthquake first."""
+    async with acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT summary::text FROM compute.forecasts ORDER BY origin DESC"
+        )
+    return [json.loads(row[0]) for row in rows]
+
+
+async def get_forecast(event: str) -> dict[str, Any] | None:
+    async with acquire() as conn:
+        summary = await conn.fetchval(
+            "SELECT summary::text FROM compute.forecasts WHERE event = $1", event
+        )
+    return cast(dict[str, Any], json.loads(summary)) if summary else None
+
+
+async def put_forecast(summary: dict[str, Any]) -> None:
+    async with acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO compute.forecasts (event, origin, summary)
+            VALUES ($1, $2, $3::jsonb)
+            ON CONFLICT (event) DO UPDATE SET
+              origin = EXCLUDED.origin,
+              summary = EXCLUDED.summary,
+              updated_at = now()
+            """,
+            summary["event"],
+            summary["origin"],
+            json.dumps(summary),
+        )
+
+
 async def get_current_step(conn: asyncpg.Connection, job_uuid: uuid.UUID) -> str | None:
     async with transient_connection_errors(conn):
         row = await conn.fetchrow(

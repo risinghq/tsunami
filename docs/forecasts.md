@@ -7,11 +7,10 @@ alerts for Peru, and every forecast page says so.
 
 ## The poll
 
-When `TSDHN_FORECAST_COMPUTE_URL` is set, each quake poll ends with a forecast
-poll (`api/forecasts.py`). It asks the USGS event feed for the earthquakes of
-magnitude 7 or more in the last three days, and keeps those that USGS flags as
-oceanic (`tsunami=1`) and whose epicentre lies inside the forecast domain. Going
-newest first:
+Each quake poll ends with a forecast poll (`api/forecasts.py`). It asks the USGS
+event feed for the earthquakes of magnitude 7 or more in the last three days,
+and keeps those that USGS flags as oceanic (`tsunami=1`) and whose epicentre
+lies inside the forecast domain. Going newest first:
 
 1. An event with no forecast is queued.
 2. An event whose forecast used the provisional fault is queued again once USGS
@@ -27,8 +26,8 @@ USGS publishes a tensor, the job uses the plane of the mecfoc table, as a
 simulation submitted with no mechanism does. So an event runs at most twice, and
 the second run replaces the first.
 
-Without `TSDHN_FORECAST_COMPUTE_URL` the service maps quakes only. If USGS or
-the compute API does not answer, the poll stops and the next one starts again.
+If USGS or the compute API does not answer, the poll stops and the next one
+starts again.
 
 ## Jobs
 
@@ -44,25 +43,27 @@ The jobs live only in `compute.jobs`, with no row in the web app's
 
 ## Storage
 
-| Key                        | Content                                       |
-| -------------------------- | --------------------------------------------- |
-| `forecasts/index.json`     | Every forecast's summary, newest origin first |
-| `forecasts/{event}/{name}` | A copy of the completed job's output `{name}` |
+| Where                      | Content                                                                |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `compute.forecasts`        | Each forecast's summary, with the job's calculation and travel times   |
+| `forecasts/{event}/{name}` | A copy of each of the completed job's large outputs (grids, PDFs, SVG) |
 
 A job's own outputs under `simulations/` expire with retention; the copies do
-not. The service copies the outputs first and publishes the index last, so the
-index never names a missing file. `event` is the USGS event id.
+not. The service copies the outputs first, then sends the summary to
+`PUT /api/v1/forecasts/{event}`, so the API never lists a missing file. `event`
+is the USGS event id.
 
 ## API
 
-| Route                                        | Answer                                                         |
-| -------------------------------------------- | -------------------------------------------------------------- |
-| `GET /api/v1/forecasts`                      | `ForecastList`, the index                                      |
-| `GET /api/v1/forecasts/{event}`              | `ForecastSummary`, or 404 for an event the index does not list |
-| `GET /api/v1/forecasts/{event}/files/{name}` | 307 to a signed URL; 404 for a name that is not in `files`     |
+| Route                                        | Answer                                                 |
+| -------------------------------------------- | ------------------------------------------------------ |
+| `GET /api/v1/forecasts`                      | `ForecastList`, every summary, newest origin first     |
+| `GET /api/v1/forecasts/{event}`              | `ForecastSummary`, or 404 for an unknown event         |
+| `PUT /api/v1/forecasts/{event}`              | Stores a `ForecastSummary`; 204                        |
+| `GET /api/v1/forecasts/{event}/files/{name}` | A small file from the database, or 307 to a signed URL |
 
-Each route answers 503 while storage is down and needs the API token. The web
-app proxies them, as it does the quake routes.
+Each route needs the API token. The web app proxies them, as it does the quake
+routes.
 
 ## Web pages
 

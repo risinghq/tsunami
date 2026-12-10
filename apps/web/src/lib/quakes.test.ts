@@ -75,7 +75,7 @@ describe("parseQuakeStations", () => {
 });
 
 describe("loadQuakeLayer", () => {
-  it("reads the grid and the stations of the layer's period", async () => {
+  it("reads only the grid's bytes, with the header and stations from the page", async () => {
     const header = {
       west: 280,
       east: 281,
@@ -88,19 +88,23 @@ describe("loadQuakeLayer", () => {
       unit: "MMI",
       order: "rows from north to south",
     };
-    const files: Record<string, () => Response> = {
-      "/q/mmi.json": () => Response.json(header),
-      "/q/mmi.u16": () => new Response(new Uint16Array([100, 200, 300, 400]).buffer),
-      "/q/pga.geojson": () =>
-        Response.json({ type: "FeatureCollection", features: [station("A", 1)] }),
+    const documents = {
+      "mmi.json": header,
+      "pga.geojson": { type: "FeatureCollection", features: [station("A", 1)] },
     };
-    const fetch = ((url: string) =>
-      Promise.resolve(
-        files[url]?.() ?? new Response(null, { status: 404 }),
-      )) as typeof globalThis.fetch;
+    const asked: string[] = [];
+    const fetch = ((url: string) => {
+      asked.push(url);
+      return Promise.resolve(
+        url === "/q/mmi.u16"
+          ? new Response(new Uint16Array([100, 200, 300, 400]).buffer)
+          : new Response(null, { status: 404 }),
+      );
+    }) as typeof globalThis.fetch;
 
-    const layer = await loadQuakeLayer(fetch, "/q", QUAKE_LAYERS[0]);
+    const layer = await loadQuakeLayer(fetch, "/q", QUAKE_LAYERS[0], documents);
 
+    expect(asked).toEqual(["/q/mmi.u16"]);
     expect(layer.grid.header.unit).toBe("MMI");
     expect(layer.stations.map((s) => s.station)).toEqual(["A"]);
   });
@@ -109,7 +113,9 @@ describe("loadQuakeLayer", () => {
     const fetch = (() =>
       Promise.resolve(new Response(null, { status: 404 }))) as unknown as typeof globalThis.fetch;
 
-    await expect(loadQuakeLayer(fetch, "/q", QUAKE_LAYERS[1])).rejects.toThrow("answered 404");
+    await expect(loadQuakeLayer(fetch, "/q", QUAKE_LAYERS[1], {})).rejects.toThrow(
+      "pga.u16 answered 404",
+    );
   });
 });
 
