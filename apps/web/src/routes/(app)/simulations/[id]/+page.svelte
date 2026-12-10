@@ -22,7 +22,7 @@
     type ForecastRecords,
     isForecast,
     loadGrids,
-    loadRecords,
+    readRecords,
   } from "#lib/forecast.js";
   import type { StationRecord } from "#lib/station-records.js";
   import {
@@ -142,10 +142,20 @@
     };
   });
 
-  // Records are small and fill the panel; the grids are megabytes and only colour the map.
-  let records = $state<ForecastRecords | null>(null);
+  // The job row carries the records, so they render with the page. Only the grids, megabytes that
+  // colour the map, are fetched; their files expire with retention while the records stay.
+  const read = $derived.by((): { records: ForecastRecords | null; error: string | null } => {
+    if (data.sim.documents.station_records === undefined) return { records: null, error: null };
+    try {
+      return { records: readRecords(data.sim.documents), error: null };
+    } catch (error) {
+      return { records: null, error: (error as Error).message };
+    }
+  });
+  const records = $derived(read.records);
   let grids = $state<ForecastGrids | null>(null);
-  let forecastError = $state<string | null>(null);
+  let gridError = $state<string | null>(null);
+  const forecastError = $derived(read.error ?? gridError);
   const forecast = $derived<Forecast | null>(records && grids ? { ...records, ...grids } : null);
 
   // The cards float over the map only on a wide screen; there the map keeps its data clear of them.
@@ -162,17 +172,16 @@
       ? `/simulations/${data.sim.id}/outputs`
       : null,
   );
-  const forecastTides = $derived(live.outputs.includes("tides"));
 
   $effect(() => {
-    records = null;
     grids = null;
-    forecastError = null;
+    gridError = null;
     if (!forecastBase) return;
     let current = true;
-    const failed = (error: Error) => current && (forecastError = error.message);
-    loadRecords(fetch, forecastBase, forecastTides).then((loaded) => current && (records = loaded), failed);
-    loadGrids(fetch, forecastBase).then((loaded) => current && (grids = loaded), failed);
+    loadGrids(fetch, forecastBase, data.sim.documents).then(
+      (loaded) => current && (grids = loaded),
+      (error: Error) => current && (gridError = error.message),
+    );
     return () => (current = false);
   });
 

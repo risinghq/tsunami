@@ -46,7 +46,7 @@
 
 <div class="note">
   <p>
-    Los archivos y mapas se guardan 90 días. Después la página conserva los datos del sismo y los tiempos de llegada.
+    Los archivos y mapas se guardan 90 días. Después la página conserva los datos del sismo, los tiempos de llegada y los mareogramas.
     Descargue lo que quiera guardar.
   </p>
 </div>

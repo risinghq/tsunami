@@ -17,43 +17,52 @@ export interface ForecastGrids {
 
 export type Forecast = ForecastRecords & ForecastGrids;
 
+/**
+ * The small forecast outputs the compute job keeps in its row, by output name. They arrive with
+ * the page; only the two grids are files.
+ */
+export interface ForecastDocuments {
+  station_records?: unknown;
+  tides?: unknown;
+  max_height_grid_header?: unknown;
+  arrival_time_grid_header?: unknown;
+}
+
 /** Whether a job's outputs are those of the forecast model. */
 export function isForecast(outputs: string[]): boolean {
   return outputs.includes("max_height_grid");
 }
 
-type Fetch = typeof globalThis.fetch;
-
-async function file(fetch: Fetch, base: string, name: string): Promise<Response> {
-  const response = await fetch(`${base}/${name}`);
-  if (!response.ok) throw new Error(`${name} answered ${response.status}`);
-  return response;
-}
-
-/** Reads the station records and tides from `base`, the page's outputs route. */
-export async function loadRecords(
-  fetch: Fetch,
-  base: string,
-  withTides: boolean,
-): Promise<ForecastRecords> {
-  const [stationDocument, tideDocument] = await Promise.all([
-    file(fetch, base, "station_records").then((r) => r.json()),
-    withTides ? file(fetch, base, "tides").then((r) => r.json()) : null,
-  ]);
-  const stations = parseStationRecords(stationDocument);
+/** The station records and tides of a forecast, from its job's documents. */
+export function readRecords(documents: ForecastDocuments): ForecastRecords {
+  if (documents.station_records === undefined) throw new Error("station_records is missing");
+  const stations = parseStationRecords(documents.station_records);
   return {
     stations,
-    tides: tideDocument === null ? null : parseTides(tideDocument, stations.time.length),
+    tides: documents.tides === undefined ? null : parseTides(documents.tides, stations.time.length),
   };
 }
 
+type Fetch = typeof globalThis.fetch;
+
+async function bytes(fetch: Fetch, base: string, name: string): Promise<ArrayBuffer> {
+  const response = await fetch(`${base}/${name}`);
+  if (!response.ok) throw new Error(`${name} answered ${response.status}`);
+  return response.arrayBuffer();
+}
+
 /** Reads the height and arrival grids from `base`, the page's outputs route. */
-export async function loadGrids(fetch: Fetch, base: string): Promise<ForecastGrids> {
-  const [heightHeader, height, arrivalHeader, arrival] = await Promise.all([
-    file(fetch, base, "max_height_grid_header").then((r) => r.json()),
-    file(fetch, base, "max_height_grid").then((r) => r.arrayBuffer()),
-    file(fetch, base, "arrival_time_grid_header").then((r) => r.json()),
-    file(fetch, base, "arrival_time_grid").then((r) => r.arrayBuffer()),
+export async function loadGrids(
+  fetch: Fetch,
+  base: string,
+  documents: ForecastDocuments,
+): Promise<ForecastGrids> {
+  const [height, arrival] = await Promise.all([
+    bytes(fetch, base, "max_height_grid"),
+    bytes(fetch, base, "arrival_time_grid"),
   ]);
-  return { height: parseGrid(heightHeader, height), arrival: parseGrid(arrivalHeader, arrival) };
+  return {
+    height: parseGrid(documents.max_height_grid_header, height),
+    arrival: parseGrid(documents.arrival_time_grid_header, arrival),
+  };
 }

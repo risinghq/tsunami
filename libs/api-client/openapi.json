@@ -393,6 +393,9 @@
           "307": {
             "description": "Successful Response"
           },
+          "200": {
+            "description": "A JSON output kept with the job"
+          },
           "410": {
             "description": "Retention deleted the files"
           },
@@ -670,7 +673,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForecastSummary"
+                  "$ref": "#/components/schemas/ForecastDetail"
                 }
               }
             }
@@ -1263,7 +1266,7 @@
           "worker"
         ],
         "summary": "Uploads",
-        "description": "Presign a PUT for each named output.",
+        "description": "Presign a PUT for each named `object` output.",
         "operationId": "uploads_api_v1_worker_jobs__job_id__uploads_post",
         "parameters": [
           {
@@ -1875,6 +1878,15 @@
             "maxItems": 32,
             "minItems": 1,
             "title": "Outputs"
+          },
+          "documents": {
+            "additionalProperties": true,
+            "propertyNames": {
+              "maxLength": 64
+            },
+            "type": "object",
+            "title": "Documents",
+            "default": {}
           }
         },
         "type": "object",
@@ -1885,7 +1897,7 @@
           "outputs"
         ],
         "title": "CompletionReport",
-        "description": "The finished run. Every named output must be uploaded already."
+        "description": "The finished run.\n\nEvery named `object` output must be uploaded already. `documents` holds\nthe parsed `document` outputs, which the job row keeps instead."
       },
       "EarthquakeInput": {
         "properties": {
@@ -2014,6 +2026,134 @@
         ],
         "title": "FailureReport",
         "description": "A failed run. `message` stays in the queue's history, not on the job."
+      },
+      "ForecastDetail": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude"
+          },
+          "magnitude_type": {
+            "type": "string",
+            "title": "Magnitude Type"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "fault": {
+            "type": "string",
+            "enum": [
+              "usgs",
+              "table"
+            ],
+            "title": "Fault"
+          },
+          "mechanism": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mechanism"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simulation_id": {
+            "type": "string",
+            "title": "Simulation Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalculationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "travel_times": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TsunamiTravelResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "documents": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Documents",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "origin",
+          "lon",
+          "lat",
+          "depth",
+          "magnitude",
+          "magnitude_type",
+          "place",
+          "fault",
+          "simulation_id",
+          "status",
+          "updated_at"
+        ],
+        "title": "ForecastDetail",
+        "description": "One forecast with its job's small JSON outputs, by output name."
       },
       "ForecastList": {
         "properties": {

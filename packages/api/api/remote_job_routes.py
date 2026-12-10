@@ -311,8 +311,14 @@ def _stored(
 async def uploads(
     job_id: uuid.UUID, req: UploadRequest, worker: RemoteWorker, broker: ActiveBroker
 ) -> UploadTargets:
-    """Presign a PUT for each named output."""
+    """Presign a PUT for each named `object` output."""
     specs = _specs(req.outputs)
+    kept = sorted(spec.name for spec in specs if spec.storage != "object")
+    if kept:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Outputs kept with the job, not uploaded: {', '.join(kept)}",
+        )
     async with broker.acquire() as conn:
         _lease, row = await _held(conn, broker, job_id, req.lease_token, worker)
     expires_at = (datetime.now(UTC) + UPLOAD_URL_TTL).isoformat()
@@ -350,12 +356,20 @@ async def complete(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Required outputs missing: {', '.join(absent)}",
         )
+    documents = {spec.name for spec in specs if spec.storage == "document"}
+    if set(req.documents) != documents:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="documents must hold exactly the named document outputs: "
+            + ", ".join(sorted(documents)),
+        )
     async with broker.acquire() as conn:
         _lease, row = await _held(conn, broker, job_id, req.lease_token, worker)
     simulation_id = row["simulation_id"]
     outputs = _stored(simulation_id, specs)
     missing = await asyncio.to_thread(
-        output_store.missing_objects, [output["key"] for output in outputs]
+        output_store.missing_objects,
+        [output["key"] for output in outputs if "key" in output],
     )
     if missing:
         raise HTTPException(
@@ -388,6 +402,7 @@ async def complete(
             row,
             calculation=calculation,
             travel_times=travel_times,
+            documents=req.documents,
             outputs=outputs,
             result_location=location,
             finished_at=finished_at,

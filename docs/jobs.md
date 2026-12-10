@@ -66,9 +66,18 @@ submission error. The researcher can retry with the same `simulation_id`.
 2. It takes the workspace lock and runs the engine in
    `TSDHN_JOBS_DIR/{simulation_id}`.
 3. Progress callbacks update the compute job and notify listeners.
-4. The worker uploads the output files and their metadata to object storage.
-5. It marks the job `completed` only after the upload succeeds, then removes the
+4. The worker uploads the large output files (grids, PDFs, SVG, CSV) and their
+   metadata to object storage.
+5. It marks the job `completed` only after the upload succeeds, in the same
+   update that writes the small JSON outputs to the job row, then removes the
    workspace.
+
+The job row keeps every output of a few kilobytes: `calculation` and
+`travel_times` in their own columns, and the input, runtime, grid headers,
+station records and tides in `documents`. A page that reads the job reads them
+in the same query and renders them with its first HTML; only the grids are
+fetched afterwards. The engine's output catalogue (`OUTPUT_SPECS` in
+`tsdhn/engine.py`) decides where each output lives.
 
 Output responses carry names and filenames, not object storage keys.
 
@@ -85,10 +94,12 @@ lists the setting.
 
 1. The browser asks the web app for an output name.
 2. The web app checks the session, simulation ownership and available names.
-3. The compute API answers with a 307 redirect to a signed object storage URL.
-   It signs at the start of the hour, so every request in that hour gets the
-   same URL and the browser cache can keep the file. The URL stays valid for one
-   hour plus `TSDHN_OUTPUT_URL_TTL_SECONDS` (default 900).
+3. For an output the job row keeps, the compute API answers with the JSON itself
+   and the web app passes it on. For a file, it answers with a 307 redirect to a
+   signed object storage URL. It signs at the start of the hour, so every
+   request in that hour gets the same URL and the browser cache can keep the
+   file. The URL stays valid for one hour plus `TSDHN_OUTPUT_URL_TTL_SECONDS`
+   (default 900).
 4. The web app passes an https URL on as a 302, and the browser downloads the
    file from object storage. A job's outputs never change, so the URL asks the
    store to let the browser keep the file for an hour.
@@ -103,8 +114,8 @@ instead of redirecting.
 
 A completed job keeps its files for `TSDHN_OUTPUT_RETENTION_DAYS` days after it
 finishes (default 90; `0` keeps them forever). The job itself stays: its
-parameters, calculation and arrival times remain, and its status carries
-`outputs_expired_at`.
+parameters, calculation, arrival times and `documents` remain, and its status
+carries `outputs_expired_at`.
 
 For an expired job the simulation page replaces the file list with a notice that
 the files were deleted on that date and that the parameters and arrival times

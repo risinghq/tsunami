@@ -14,7 +14,7 @@ client = Minio(
     secret_key=os.environ["TSDHN_S3_SECRET_KEY"],
     secure=False,
 )
-for suffix in ("metadata.json", "outputs/calculation.json", "outputs/travel_times.csv"):
+for suffix in ("metadata.json", "outputs/travel_times.csv"):
     object_name = f"simulations/{simulation_id}/{suffix}"
     client.stat_object(os.environ["TSDHN_S3_BUCKET"], object_name)
     print(f"found {object_name}")

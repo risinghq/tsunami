@@ -10,8 +10,9 @@ export interface DownloadOptions {
 }
 
 /**
- * Answer a download of a file in private object storage. The compute API
- * answers `path` with a redirect to a signed URL. A status listed in
+ * Answer a download of an output. The compute API answers `path` with a
+ * redirect to a signed URL for a file in private object storage, or with the
+ * JSON itself for an output the job row keeps. A status listed in
  * `refusals` becomes that error; any other non-redirect is a gateway error.
  *
  * A browser goes to an https store (R2) itself, so the bytes never pass
@@ -30,6 +31,8 @@ export async function downloadStoredFile(
 
   const refusal = refusals[upstream.status];
   if (refusal !== undefined) error(upstream.status, refusal);
+  // A small output kept with the job row comes back as the body itself.
+  if (upstream.status === 200 && upstream.body !== null) return passOn(upstream);
 
   const location = upstream.headers.get("location");
   if (upstream.status !== 307 || location === null) {
@@ -43,6 +46,16 @@ export async function downloadStoredFile(
   if (location.startsWith("http://")) return relay(fetch, location, kept);
   kept.set("location", location);
   return new Response(null, { status: 302, headers: kept });
+}
+
+function passOn(upstream: Response): Response {
+  const headers = new Headers();
+  for (const name of [...RELAYED_HEADERS, "cache-control"]) {
+    const value = upstream.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  if (upstream.headers.has("content-encoding")) headers.delete("content-length");
+  return new Response(upstream.body, { headers });
 }
 
 async function relay(

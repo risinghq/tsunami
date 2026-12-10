@@ -94,6 +94,29 @@ describe("output download route", () => {
     );
   });
 
+  it("passes on an output the job row keeps", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response('{"stations":[]}', {
+        headers: {
+          "content-type": "application/json",
+          "content-encoding": "gzip",
+          "content-length": "40",
+          "cache-control": "private, max-age=604800, immutable",
+          "set-cookie": "compute=leak",
+        },
+      }),
+    );
+
+    const response = await GET(context({ fetch }) as never);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(response.headers.get("cache-control")).toBe("private, max-age=604800, immutable");
+    expect(response.headers.get("content-length")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(await response.json()).toEqual({ stations: [] });
+  });
+
   it("relays a file from a store the browser cannot reach", async () => {
     const signed = "http://storage:9000/sim-1/zmax.u16?X-Amz-Signature=x";
     const fetch = vi.fn((url: string) =>

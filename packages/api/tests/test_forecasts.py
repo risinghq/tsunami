@@ -117,8 +117,9 @@ def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault(
         "completed",
     )
     assert entry["files"] == sorted(OUTPUTS)
-    for name, filename in OUTPUTS.items():
-        assert bucket.objects[f"forecasts/{EVENT}/{name}"] == filename.encode()
+    # Only the grid is copied; the job row keeps the station records.
+    assert bucket.objects[f"forecasts/{EVENT}/max_height_grid"] == b"max_height.f32"
+    assert f"forecasts/{EVENT}/station_records" not in bucket.objects
 
 
 def test_a_finished_forecast_is_left_alone(bucket: Bucket, store: OutputStore) -> None:

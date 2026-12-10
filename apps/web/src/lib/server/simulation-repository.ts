@@ -4,7 +4,11 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { computeJob } from "#lib/server/db/compute.js";
 import * as schema from "#lib/server/db/schema.js";
 import { type NewSimulation, simulation } from "#lib/server/db/schema.js";
+import type { ForecastDocuments } from "#lib/forecast.js";
 import { type SimulationDetails, toSimulationDetails } from "#lib/server/simulation-details.js";
+
+/** One simulation with the small outputs its page renders; the list leaves them out. */
+export type SimulationPage = SimulationDetails & { documents: ForecastDocuments };
 
 export type SimulationDatabase = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -60,17 +64,19 @@ export function createSimulationRepository(database: SimulationDatabase) {
       return rows.map(toSimulationDetails);
     },
 
-    async getSimulation(userId: string, id: string): Promise<SimulationDetails | undefined> {
+    async getSimulation(userId: string, id: string): Promise<SimulationPage | undefined> {
       // The id column is a UUID and Postgres rejects any other text with an error.
       if (!UUID.test(id)) return undefined;
       const rows = await database
-        .select(simulationDetailsSelection)
+        .select({ ...simulationDetailsSelection, documents: computeJob.documents })
         .from(simulation)
         .leftJoin(computeJob, eq(computeJob.simulationId, simulation.id))
         .where(and(eq(simulation.id, id), eq(simulation.userId, userId)))
         .limit(1);
       const [row] = rows;
-      return row === undefined ? undefined : toSimulationDetails(row);
+      if (row === undefined) return undefined;
+      const { documents, ...details } = row;
+      return { ...toSimulationDetails(details), documents: documents ?? {} };
     },
   };
 }

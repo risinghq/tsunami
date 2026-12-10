@@ -24,6 +24,7 @@ from api.core.storage import OutputStore
 from api.schemas import Fault, ForecastSummary
 from api.usgs import Event, Usgs
 from tsdhn.domain import EarthquakeInput, Mechanism
+from tsdhn.engine import SPECS_BY_NAME
 from tsdhn.forecast import reaches
 
 __all__ = ["MIN_MAGNITUDE", "REVISIT", "Compute", "poll", "simulation_id"]
@@ -207,7 +208,13 @@ def _follow(
         "error": state.get("error"),
     }
     if files:
-        store.copy_forecast(entry["event"], job, files)
+        # The job row keeps the other outputs, and never expires.
+        objects = {
+            name: filename
+            for name, filename in files.items()
+            if SPECS_BY_NAME[name].storage == "object"
+        }
+        store.copy_forecast(entry["event"], job, objects)
         update["files"] = sorted(files)
     return _updated(entry, **update)
 

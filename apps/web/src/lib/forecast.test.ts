@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isForecast, loadGrids, loadRecords } from "./forecast";
+import { type ForecastDocuments, isForecast, loadGrids, readRecords } from "./forecast";
 
 const HEADER = {
   west: 280,
@@ -14,85 +14,94 @@ const HEADER = {
   order: "rows from north to south",
 };
 
-const FILES: Record<string, () => Response> = {
-  max_height_grid_header: () => Response.json({ ...HEADER, unit: "m" }),
+const STATIONS = {
+  time: [0, 60],
+  stations: [
+    {
+      name: "Callao",
+      lon: -77.2,
+      lat: -12.1,
+      cell: { lon: -77.25, lat: -12.1, depth: 12, distance: 4.1 },
+      arrival: 60,
+      peak: 0.2,
+      series: [0, 0.2],
+    },
+  ],
+  skipped: [],
+};
+
+const TIDES = {
+  origin: "2026-10-09T09:30:00Z",
+  stations: [
+    {
+      name: "Callao",
+      gauge: "call",
+      mhw: 0.4,
+      series: [0.05, 0.15],
+      levels: {
+        predicted: { arrival: 0.1, highest: 0.35 },
+        mhw: { arrival: 0.4, highest: 0.65 },
+      },
+    },
+  ],
+};
+
+const DOCUMENTS: ForecastDocuments = {
+  max_height_grid_header: { ...HEADER, unit: "m" },
+  arrival_time_grid_header: { ...HEADER, scale: 1, unit: "s" },
+  station_records: STATIONS,
+  tides: TIDES,
+};
+
+const GRIDS: Record<string, () => Response> = {
   max_height_grid: () => new Response(new Uint16Array([10, 20, 30, 65535]).buffer),
-  arrival_time_grid_header: () => Response.json({ ...HEADER, scale: 1, unit: "s" }),
   arrival_time_grid: () => new Response(new Uint16Array([60, 120, 180, 65535]).buffer),
-  station_records: () =>
-    Response.json({
-      time: [0, 60],
-      stations: [
-        {
-          name: "Callao",
-          lon: -77.2,
-          lat: -12.1,
-          cell: { lon: -77.25, lat: -12.1, depth: 12, distance: 4.1 },
-          arrival: 60,
-          peak: 0.2,
-          series: [0, 0.2],
-        },
-      ],
-      skipped: [],
-    }),
-  tides: () =>
-    Response.json({
-      origin: "2026-10-09T09:30:00Z",
-      stations: [
-        {
-          name: "Callao",
-          gauge: "call",
-          mhw: 0.4,
-          series: [0.05, 0.15],
-          levels: {
-            predicted: { arrival: 0.1, highest: 0.35 },
-            mhw: { arrival: 0.4, highest: 0.65 },
-          },
-        },
-      ],
-    }),
 };
 
 function fakeFetch(missing?: string) {
   return vi.fn((url: string) => {
     const name = url.split("/").at(-1)!;
     return Promise.resolve(
-      name === missing ? new Response("gone", { status: 404 }) : FILES[name](),
+      name === missing ? new Response("gone", { status: 404 }) : GRIDS[name](),
     );
   });
 }
 
 describe("loadGrids", () => {
-  it("reads both grids from the outputs route", async () => {
+  it("fetches only the two grids and reads them with the job row's headers", async () => {
     const fetch = fakeFetch();
-    const grids = await loadGrids(fetch as never, "/simulations/s/outputs");
+    const grids = await loadGrids(fetch as never, "/simulations/s/outputs", DOCUMENTS);
 
-    expect(fetch).toHaveBeenCalledWith("/simulations/s/outputs/max_height_grid");
+    expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual([
+      "/simulations/s/outputs/arrival_time_grid",
+      "/simulations/s/outputs/max_height_grid",
+    ]);
     expect([...grids.height.values]).toEqual([10, 20, 30, 65535]);
     expect(grids.arrival.header.unit).toBe("s");
   });
 
   it("names the output that failed", async () => {
-    await expect(loadGrids(fakeFetch("arrival_time_grid") as never, "/o")).rejects.toThrow(
-      /arrival_time_grid answered 404/u,
-    );
+    await expect(
+      loadGrids(fakeFetch("arrival_time_grid") as never, "/o", DOCUMENTS),
+    ).rejects.toThrow(/arrival_time_grid answered 404/u);
   });
 });
 
-describe("loadRecords", () => {
-  it("reads the station records and the tides", async () => {
-    const records = await loadRecords(fakeFetch() as never, "/o", true);
+describe("readRecords", () => {
+  it("reads the station records and the tides from the job row", () => {
+    const records = readRecords(DOCUMENTS);
 
     expect(records.stations.stations[0].name).toBe("Callao");
     expect(records.tides?.stations[0].levels.predicted.arrival).toBe(0.1);
   });
 
-  it("asks for no tides from a job that predates them", async () => {
-    const fetch = fakeFetch("tides");
-    const records = await loadRecords(fetch as never, "/o", false);
+  it("has no tides for a job that predates them", () => {
+    const { tides: _, ...older } = DOCUMENTS;
+    expect(readRecords(older).tides).toBeNull();
+  });
 
-    expect(records.tides).toBeNull();
-    expect(fetch).not.toHaveBeenCalledWith("/o/tides");
+  it("fails when the job row has no station records", () => {
+    expect(() => readRecords({})).toThrow(/station_records is missing/u);
   });
 });
 

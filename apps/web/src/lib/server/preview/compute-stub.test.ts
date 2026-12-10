@@ -3,11 +3,12 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { loadGrids, loadRecords } from "#lib/forecast.js";
+import { loadGrids, readRecords } from "#lib/forecast.js";
 import { valueAt } from "#lib/forecast-grid.js";
 import { type JobFrame, parseFrame } from "#lib/job-stream.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
 import { previewSchema } from "#lib/schema/compute.js";
+import { computeJob } from "#lib/server/db/compute.js";
 import { simulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
@@ -198,12 +199,12 @@ describe("compute stub", () => {
     const stubFetch = (url: string | URL | Request) =>
       follow(url instanceof Request ? url.url : url.toString());
     const base = `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`;
-    const grids = await loadGrids(stubFetch, base);
-    const records = await loadRecords(
-      stubFetch,
-      base,
-      seen.at(-1)?.outputs?.includes("tides") ?? false,
-    );
+    const [{ documents }] = await db
+      .select({ documents: computeJob.documents })
+      .from(computeJob)
+      .where(eq(computeJob.simulationId, simulation_id));
+    const grids = await loadGrids(stubFetch, base, documents);
+    const records = readRecords(documents);
     const { header } = grids.height;
     expect(header.west).toBeLessThan(input.lon0);
     expect(header.east).toBeGreaterThan(input.lon0);

@@ -26,7 +26,7 @@ from api.core.errors import OutputsExpiredError, TransientInfraError
 from api.core.lifecycle import JOB_ID_RE, TERMINAL_STATUSES
 from api.core.storage import iso, output_store
 from tsdhn.domain import EarthquakeInput, JobStatus, Model
-from tsdhn.engine import SimulationResult
+from tsdhn.engine import SPECS_BY_NAME, SimulationOutputs, SimulationResult
 
 __all__ = [
     "StoredOutput",
@@ -35,6 +35,8 @@ __all__ = [
     "create_or_get_job",
     "fetch_by_id",
     "get_current_step",
+    "get_document",
+    "get_documents",
     "get_job_status",
     "get_outputs",
     "is_database_connected",
@@ -244,6 +246,37 @@ async def get_outputs(simulation_id: str) -> list[StoredOutput]:
     if row["status"] != JobStatus.COMPLETED.value:
         return []
     return cast(list[StoredOutput], json.loads(row["outputs"]))
+
+
+async def get_document(simulation_id: str, name: str) -> str | None:
+    """The JSON text of a job's `document` or `result` output `name`, or None."""
+    async with acquire() as conn:
+        return cast(
+            str | None,
+            await conn.fetchval(
+                """
+                SELECT (CASE $2
+                  WHEN 'calculation' THEN calculation
+                  WHEN 'travel_times_json' THEN travel_times
+                  ELSE documents -> $2
+                END)::text
+                FROM compute.jobs
+                WHERE simulation_id = $1
+                """,
+                as_uuid(simulation_id),
+                name,
+            ),
+        )
+
+
+async def get_documents(simulation_id: str) -> dict[str, Any]:
+    """A job's `document` outputs by name; empty for an unknown job."""
+    async with acquire() as conn:
+        documents = await conn.fetchval(
+            "SELECT documents::text FROM compute.jobs WHERE simulation_id = $1",
+            as_uuid(simulation_id),
+        )
+    return cast(dict[str, Any], json.loads(documents)) if documents else {}
 
 
 async def get_current_step(conn: asyncpg.Connection, job_uuid: uuid.UUID) -> str | None:
@@ -759,16 +792,17 @@ async def record_failure(
 def stored_outputs(
     simulation_id: str, files: list[tuple[str, str, str]]
 ) -> list[StoredOutput]:
-    """Describe each `(name, filename, content_type)` as compute.jobs stores it."""
-    return [
-        {
-            "name": name,
-            "key": f"simulations/{simulation_id}/outputs/{filename}",
-            "filename": filename,
-            "content_type": content_type,
-        }
-        for name, filename, content_type in files
-    ]
+    """Describe each `(name, filename, content_type)` as compute.jobs stores it.
+
+    Only an `object` output has a storage `key`; the others live in the row.
+    """
+    stored: list[StoredOutput] = []
+    for name, filename, content_type in files:
+        output = {"name": name, "filename": filename, "content_type": content_type}
+        if SPECS_BY_NAME[name].storage == "object":
+            output["key"] = f"simulations/{simulation_id}/outputs/{filename}"
+        stored.append(output)
+    return stored
 
 
 def result_manifest(
@@ -796,7 +830,7 @@ def result_manifest(
 async def complete_job(
     conn: asyncpg.Connection, row: JobRow, result: SimulationResult, attempt: int
 ) -> bool:
-    """Upload the result, then record it with `record_completion`.
+    """Upload the result's objects, then record it with `record_completion`.
 
     Returns whether the completion was recorded. The upload has happened by
     the time the UPDATE runs, so a refused write leaves objects in object
@@ -806,6 +840,8 @@ async def complete_job(
     simulation_id = str(row["simulation_id"])
     calculation = result.calculation.model_dump(mode="json")
     travel_times = result.travel_times.model_dump(mode="json")
+    documents = await anyio.to_thread.run_sync(result.outputs.documents)
+    objects = SimulationOutputs(result.outputs.root, result.outputs.objects())
     outputs = stored_outputs(
         simulation_id,
         [
@@ -826,7 +862,7 @@ async def complete_job(
         lambda: output_store.upload_simulation_result(
             simulation_id=simulation_id,
             compute_job_id=str(row["id"]),
-            outputs=result.outputs,
+            outputs=objects,
             metadata=metadata,
         )
     )
@@ -836,6 +872,7 @@ async def complete_job(
             row,
             calculation=calculation,
             travel_times=travel_times,
+            documents=documents,
             outputs=outputs,
             result_location=(bucket, metadata_key),
             finished_at=now,
@@ -849,6 +886,7 @@ async def record_completion(
     *,
     calculation: dict[str, Any],
     travel_times: dict[str, Any],
+    documents: dict[str, Any],
     outputs: list[StoredOutput],
     result_location: tuple[str, str],
     finished_at: datetime,
@@ -876,7 +914,7 @@ async def record_completion(
         SET status = $1, details = $2, calculation = $3::text::jsonb,
             travel_times = $4::text::jsonb, outputs = $5::text::jsonb,
             result_bucket = $6, result_key = $7, error = NULL,
-            finished_at = $8, updated_at = now()
+            finished_at = $8, updated_at = now(), documents = $12::text::jsonb
         WHERE id = $9 AND owner_attempt = $10
           AND status <> ALL($11::text[])
         RETURNING id
@@ -892,6 +930,7 @@ async def record_completion(
         row["id"],
         attempt,
         TERMINAL_STATUSES,
+        json.dumps(documents),
     )
     if written is None:
         logger.error(

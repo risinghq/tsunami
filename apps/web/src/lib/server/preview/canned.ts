@@ -86,13 +86,37 @@ export function filesFor(model: Model, input: EarthquakeInput): Record<string, C
   return { ...common, ...Object.fromEntries(MAPS.map((name) => [name, OUTPUTS[name]])) };
 }
 
+/** The outputs the job row keeps in its `documents` column, as the engine's catalogue marks them. */
+const DOCUMENTS = new Set([
+  "input",
+  "runtime",
+  "max_height_grid_header",
+  "arrival_time_grid_header",
+  "station_records",
+  "tides",
+]);
+/** The outputs the job row keeps in its `calculation` and `travel_times` columns. */
+const RESULTS = new Set(["calculation", "travel_times_json"]);
+
 export function storedOutputs(model: Model, input: EarthquakeInput): StoredOutput[] {
   return Object.entries(filesFor(model, input)).map(([name, output]) => ({
     name,
-    key: `preview/${name}`,
+    ...(DOCUMENTS.has(name) || RESULTS.has(name) ? {} : { key: `preview/${name}` }),
     filename: output.filename,
     content_type: output.content_type,
   }));
+}
+
+/** The `documents` column of a finished job of this model and input. */
+export function documentsFor(model: Model, input: EarthquakeInput): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(filesFor(model, input))
+      .filter(([name]) => DOCUMENTS.has(name))
+      .map(([name, output]): [string, unknown] => [
+        name,
+        JSON.parse(Buffer.from(output.body).toString()),
+      ]),
+  );
 }
 
 function minimalPdf(text: string): string {

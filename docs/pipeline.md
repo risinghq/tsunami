@@ -46,7 +46,9 @@ Pacific crop of ETOPO 2022 at 1' ([Deploy](deploy.md#forecast-bathymetry)).
 | `station_records`          | `forecast/stations.json` | Each station's record, arrival, peak    |
 | `tides`                    | `forecast/tides.json`    | Each station's tide and mean high water |
 
-A forecast job writes no PDF or SVG; the web app draws the grids itself.
+A forecast job writes no PDF or SVG; the web app draws the grids itself. The two
+`.u16` grids go to object storage; the headers, station records and tides are a
+few kilobytes and stay in the job row ([Jobs](jobs.md#run)).
 
 ## Rounding between stages
 

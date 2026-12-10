@@ -18,7 +18,7 @@
     type ForecastRecords,
     isForecast,
     loadGrids,
-    loadRecords,
+    readRecords,
   } from "#lib/forecast.js";
   import { formatCoordinates, formatInstant, formatMagnitude } from "#lib/format.js";
   import { isInFlight } from "#lib/simulation-status.js";
@@ -41,25 +41,34 @@
     return () => clearInterval(timer);
   });
 
-  // Records are small and fill the stations section; the grids are megabytes and only colour the map.
-  let records = $state<ForecastRecords | null>(null);
+  // The forecast row carries the records, so they render with the page. Only the grids, megabytes
+  // that colour the map, are fetched.
+  const read = $derived.by((): { records: ForecastRecords | null; error: string | null } => {
+    if (event.status !== "completed" || !isForecast(event.files)) return { records: null, error: null };
+    try {
+      return { records: readRecords(event.documents ?? {}), error: null };
+    } catch (error) {
+      return { records: null, error: (error as Error).message };
+    }
+  });
+  const records = $derived(read.records);
   let grids = $state<ForecastGrids | null>(null);
-  let forecastError = $state<string | null>(null);
+  let gridError = $state<string | null>(null);
+  const forecastError = $derived(read.error ?? gridError);
   const forecast = $derived<Forecast | null>(records && grids ? { ...records, ...grids } : null);
 
   // Primitives, so a reload with the same files does not fetch the grids again.
   const forecastBase = $derived(event.status === "completed" && isForecast(event.files) ? base : null);
-  const withTides = $derived(event.files.includes("tides"));
 
   $effect(() => {
-    records = null;
     grids = null;
-    forecastError = null;
+    gridError = null;
     if (!forecastBase) return;
     let current = true;
-    const failed = (error: Error) => current && (forecastError = error.message);
-    loadRecords(fetch, forecastBase, withTides).then((loaded) => current && (records = loaded), failed);
-    loadGrids(fetch, forecastBase).then((loaded) => current && (grids = loaded), failed);
+    loadGrids(fetch, forecastBase, event.documents ?? {}).then(
+      (loaded) => current && (grids = loaded),
+      (error: Error) => current && (gridError = error.message),
+    );
     return () => (current = false);
   });
 
