@@ -17,6 +17,8 @@ IMAGES_FILE="$ROOT/images.env"
 ENV_FILE=${TSDHN_ENV_FILE:-/etc/tsdhn/prod.env}
 DUMPS="$ROOT/backups"
 KEEP_DUMPS=20
+# pull-deploy reads this status as "retry on the next run".
+BUSY=75
 REGISTRY=ghcr.io/risinghq
 IMAGES=(api web backup)
 COSIGN=ghcr.io/sigstore/cosign/cosign:v2.4.3@sha256:c77247c92f4dfea851c70555738226498393e34e2f9ca83cb959e51c230e4ad7
@@ -111,6 +113,13 @@ rollback() {
 main() {
 	local sha=${1:-} short name
 	[[ $sha =~ ^[0-9a-f]{40}$ ]] || die "usage: deploy.sh <full commit sha>"
+	# Two deploys at once (the timer and a manual run) each roll the other's
+	# containers back. The lock lives as long as this process.
+	exec 9>>"$ROOT/deploy.lock"
+	if ! flock --nonblock 9; then
+		echo "deploy: another deploy is running" >&2
+		exit "$BUSY"
+	fi
 	cd "$REPO"
 
 	git fetch --quiet origin master

@@ -14,6 +14,7 @@ REPO="$ROOT/repo"
 FAILED="$ROOT/failed"
 SEARCH=50
 ROLLED_BACK=3
+BUSY=75
 
 released() {
 	docker manifest inspect "ghcr.io/risinghq/tsdhn-backup:sha-${1::7}" >/dev/null 2>&1
@@ -32,6 +33,9 @@ main() {
 		"$REPO/deploy/deploy.sh" "$sha" || status=$?
 		if ((status == ROLLED_BACK)); then
 			echo "$sha" >"$FAILED"
+		elif ((status == BUSY)); then
+			echo "pull-deploy: another deploy is running; retrying on the next run" >&2
+			return 0
 		fi
 		return "$status"
 	done
