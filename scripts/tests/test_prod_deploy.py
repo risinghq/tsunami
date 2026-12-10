@@ -1,5 +1,6 @@
 """Run the production deploy entry points with a fake docker on PATH."""
 
+import fcntl
 import os
 import subprocess
 from pathlib import Path
@@ -376,4 +377,21 @@ def test_pull_deploy_retries_a_release_that_failed_before_the_switch(
     assert first.returncode == 1
     assert not (root / "failed").exists()
     assert second.returncode == 0, second.stderr
+    assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
+
+
+def test_pull_deploy_leaves_a_running_deploy_alone_and_retries_later(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+
+    with (root / "deploy.lock").open("a") as running:
+        fcntl.flock(running, fcntl.LOCK_EX)
+        busy = pull_deploy(env, root, shas[1])
+    after = pull_deploy(env, root, shas[1])
+
+    assert busy.returncode == 0, busy.stderr
+    assert "another deploy is running" in busy.stderr
+    assert not (root / "failed").exists()
+    assert after.returncode == 0, after.stderr
     assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
