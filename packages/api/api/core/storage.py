@@ -26,9 +26,7 @@ from tsdhn.engine import SimulationOutputs
 
 __all__ = [
     "FORECASTS",
-    "FORECAST_INDEX",
     "QUAKES",
-    "QUAKE_INDEX",
     "OutputStore",
     "content_encoding",
     "forecast_key",
@@ -43,9 +41,7 @@ _UNREACHABLE = (S3ClientError, urllib3.exceptions.HTTPError, OSError)
 _SIGNING_WINDOW = timedelta(hours=1)
 
 QUAKES = "quakes"
-QUAKE_INDEX = f"{QUAKES}/index.json"
 FORECASTS = "forecasts"
-FORECAST_INDEX = f"{FORECASTS}/index.json"
 
 
 class OutputStore:
@@ -220,46 +216,16 @@ class OutputStore:
             raise TransientInfraError("deleting expired outputs failed") from e
         return len(names)
 
-    def quakes(self) -> list[dict[str, Any]]:
-        """Return the quake index, or an empty one before the first map."""
-        return self._index(QUAKE_INDEX)
-
-    def forecasts(self) -> list[dict[str, Any]]:
-        """Return the forecast index, or an empty one before the first forecast."""
-        return self._index(FORECAST_INDEX)
-
-    def _index(self, key: str) -> list[dict[str, Any]]:
-        try:
-            response = self._client.get_object(self.bucket, key)
-            try:
-                index: list[dict[str, Any]] = json.loads(response.read())
-            finally:
-                response.close()
-                response.release_conn()
-        except S3Error as e:
-            if e.code == "NoSuchKey":
-                return []
-            raise TransientInfraError(f"reading {key} failed") from e
-        except _UNREACHABLE as e:
-            raise TransientInfraError(f"reading {key} failed") from e
-        return index
-
-    def publish_quake(
-        self, number: int, folder: Path, index: list[dict[str, Any]]
-    ) -> None:
-        """Upload a quake's map files, then the index that lists them.
-
-        The index goes last, so it never names a file that is not there yet.
-        """
+    def put_quake_grids(self, number: int, paths: list[Path]) -> None:
+        """Upload a quake's grids, gzipped. The database keeps its other files."""
         try:
             self.ensure_bucket()
-            for path in sorted(folder.iterdir()):
+            for path in paths:
                 self._put_file(
-                    quake_key(number, path.name), path, _content_type(path.name)
+                    quake_key(number, path.name), path, "application/octet-stream"
                 )
-            self._put_index(QUAKE_INDEX, index)
         except _UNREACHABLE as e:
-            raise TransientInfraError("publishing the quake map failed") from e
+            raise TransientInfraError("uploading the quake grids failed") from e
 
     def copy_forecast(
         self, event: str, simulation_id: str, files: dict[str, str]
@@ -279,23 +245,6 @@ class OutputStore:
                 )
         except _UNREACHABLE as e:
             raise TransientInfraError("copying the forecast failed") from e
-
-    def publish_forecasts(self, index: list[dict[str, Any]]) -> None:
-        try:
-            self.ensure_bucket()
-            self._put_index(FORECAST_INDEX, index)
-        except _UNREACHABLE as e:
-            raise TransientInfraError("publishing the forecast index failed") from e
-
-    def _put_index(self, key: str, index: list[dict[str, Any]]) -> None:
-        payload = json.dumps(index, separators=(",", ":")).encode("utf-8")
-        self._client.put_object(
-            bucket_name=self.bucket,
-            object_name=key,
-            data=BytesIO(payload),
-            length=len(payload),
-            content_type="application/json",
-        )
 
     def presigned_url(
         self,
@@ -355,14 +304,6 @@ def content_encoding(content_type: str) -> str | None:
 _COMPRESSIBLE = frozenset(
     {"application/octet-stream", "application/json", "application/geo+json"}
 )
-
-
-def _content_type(name: str) -> str:
-    if name.endswith(".geojson"):
-        return "application/geo+json"
-    if name.endswith(".json"):
-        return "application/json"
-    return "application/octet-stream"
 
 
 def iso(value: datetime | None) -> str | None:

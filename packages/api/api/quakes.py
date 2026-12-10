@@ -1,19 +1,20 @@
 """Map the shaking of every earthquake IGP's accelerometers record.
 
 Every poll asks ACELDAT for the events of the year. The service maps each
-event the quake index does not list yet. IGP adds an event's records over the
+event the compute API does not list yet. IGP adds an event's records over the
 following hours, so an event younger than REVISIT is mapped again whenever IGP
-lists a different number of stations for it. Each map goes to object storage
-under `quakes/{number}/`, and `quakes/index.json` lists every map; the compute
-API serves both. Nothing here touches the database.
+lists a different number of stations for it. A map's grids go to object
+storage under `quakes/{number}/`; its summary, grid headers and station files
+go to the compute API, which keeps them in `compute.quakes`. The service has no
+database access of its own.
 
-When `TSDHN_FORECAST_COMPUTE_URL` is set, each poll also runs
-`api.forecasts.poll`, which queues the tsunami forecast of large offshore
-earthquakes.
+Each poll also runs `api.forecasts.poll`, which queues the tsunami forecast of
+large offshore earthquakes.
 
 Run one instance per deployment, on the main host.
 """
 
+import json
 import logging
 import signal
 import tempfile
@@ -22,15 +23,17 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType
+from typing import Any
 
 import numpy as np
 import urllib3
 
 from api import forecasts
+from api.compute_client import Compute, ComputeError
 from api.core.errors import TransientInfraError
 from api.core.settings import (
-    FORECAST_COMPUTE_TOKEN,
-    FORECAST_COMPUTE_URL,
+    COMPUTE_TOKEN,
+    COMPUTE_URL,
     LOG_LEVEL,
     QUAKE_HEARTBEAT_FILE,
     QUAKE_POLL_SECONDS,
@@ -141,16 +144,17 @@ def map_quake(
 
 def poll(
     source: Aceldat,
+    compute: Compute,
     store: OutputStore,
     now: datetime,
     stopping: Callable[[], bool] = lambda: False,
 ) -> int:
     """Map the events that are new or gained stations, and return how many.
 
-    Events go newest first, and the index is published after each, so a
+    Events go newest first, and each map is stored as soon as it is made, so a
     restart keeps every map already made.
     """
-    index = {quake["number"]: quake for quake in store.quakes()}
+    index = {quake["number"]: quake for quake in compute.quakes()}
     years = sorted({now.year, (now - REVISIT).year})
     catalogue = [event for year in years for event in source.events(year)]
     mapped = 0
@@ -171,8 +175,7 @@ def poll(
         with tempfile.TemporaryDirectory(prefix=f"quake-{event.number}-") as name:
             folder = Path(name)
             summary = _map_or_fail(event, records, len(stations), folder)
-            index[event.number] = summary.model_dump()
-            store.publish_quake(event.number, folder, _ordered(index))
+            _publish(compute, store, summary, folder)
         mapped += 1
         logger.info(
             "mapped event %d (M%.1f) from %d records",
@@ -181,6 +184,23 @@ def poll(
             len(records),
         )
     return mapped
+
+
+def _publish(
+    compute: Compute, store: OutputStore, summary: QuakeSummary, folder: Path
+) -> None:
+    """Upload the grids, then store the summary that names them.
+
+    The summary goes last, so the API never lists a grid that is not there yet.
+    """
+    paths = sorted(folder.iterdir())
+    store.put_quake_grids(summary.number, [p for p in paths if p.suffix == ".u16"])
+    documents: dict[str, Any] = {
+        path.name: json.loads(path.read_text())
+        for path in paths
+        if path.suffix != ".u16"
+    }
+    compute.put_quake({**summary.model_dump(mode="json"), "documents": documents})
 
 
 def _map_or_fail(
@@ -224,10 +244,6 @@ def _recent(event: Event, now: datetime) -> bool:
     return now - _origin(event) < REVISIT
 
 
-def _ordered(index: dict[int, dict[str, object]]) -> list[dict[str, object]]:
-    return sorted(index.values(), key=lambda quake: str(quake["origin"]), reverse=True)
-
-
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -260,41 +276,45 @@ def main() -> None:  # pragma: no cover
         retries=urllib3.Retry(total=3, backoff_factor=2.0),
         headers={"User-Agent": "tsunami-quakes"},
     )
+    if not COMPUTE_URL:
+        raise SystemExit("TSDHN_COMPUTE_URL is not set")
     usgs = Usgs(http)
-    compute = (
-        forecasts.Compute(http, FORECAST_COMPUTE_URL, FORECAST_COMPUTE_TOKEN)
-        if FORECAST_COMPUTE_URL
-        else None
-    )
+    compute = Compute(http, COMPUTE_URL, COMPUTE_TOKEN)
     logger.info(
-        "mapping ACELDAT events every %d s, %s",
+        "mapping ACELDAT events and forecasting large offshore ones every %d s",
         QUAKE_POLL_SECONDS,
-        "forecasting large offshore ones" if compute else "forecasting none",
     )
     while not stop.is_set():
         with tempfile.TemporaryDirectory(prefix="aceldat-") as name:
-            try:
-                poll(
+            _attempt(
+                "ACELDAT",
+                lambda: poll(
                     Aceldat(http, Path(name)),
+                    compute,
                     output_store,
                     datetime.now(UTC),
                     checkpoint,
-                )
-            except _UNANSWERED as error:
-                logger.warning("ACELDAT did not answer: %s", error)
-            except TransientInfraError as error:
-                logger.warning("%s", error)
-        if compute is not None and not stop.is_set():
-            try:
-                forecasts.poll(
+                ),
+            )
+        if not stop.is_set():
+            _attempt(
+                "USGS",
+                lambda: forecasts.poll(
                     usgs, compute, output_store, datetime.now(UTC), checkpoint
-                )
-            except _UNANSWERED as error:
-                logger.warning("USGS or the compute API did not answer: %s", error)
-            except TransientInfraError as error:
-                logger.warning("%s", error)
+                ),
+            )
         _beat()
         stop.wait(QUAKE_POLL_SECONDS)
+
+
+def _attempt(source: str, run: Callable[[], int]) -> None:  # pragma: no cover
+    """Run one poll; a failure waits for the next one instead of stopping."""
+    try:
+        run()
+    except _UNANSWERED as error:
+        logger.warning("%s or the compute API did not answer: %s", source, error)
+    except (TransientInfraError, ComputeError) as error:
+        logger.warning("%s", error)
 
 
 if __name__ == "__main__":  # pragma: no cover

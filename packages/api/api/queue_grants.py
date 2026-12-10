@@ -84,6 +84,9 @@ def queue_roles() -> tuple[QueueRole, ...]:
                 # The worker routes enroll, authenticate and revoke workers.
                 ("worker_enrollments", "SELECT, INSERT, UPDATE"),
                 ("workers", "SELECT, INSERT, UPDATE"),
+                # The quakes service publishes its maps and forecasts here.
+                ("quakes", "SELECT, INSERT, UPDATE"),
+                ("forecasts", "SELECT, INSERT, UPDATE"),
             ),
             # The admin overview lists the workers from their heartbeats.
             extra_queue_privileges=(("runtime_heartbeats", "SELECT"),),

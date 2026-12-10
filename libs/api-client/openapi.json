@@ -503,10 +503,71 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QuakeSummary"
+                  "$ref": "#/components/schemas/QuakeDetail"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "jobs",
+          "quakes"
+        ],
+        "summary": "Put Quake",
+        "description": "Publish a quake's map. Its grids must already be in object storage.",
+        "operationId": "put_quake_api_v1_quakes__number__put",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuakeDetail"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -568,6 +629,9 @@
         "responses": {
           "307": {
             "description": "Successful Response"
+          },
+          "200": {
+            "description": "A map file the row keeps"
           },
           "422": {
             "description": "Validation Error",
@@ -633,6 +697,66 @@
       }
     },
     "/api/v1/forecasts/{event}": {
+      "put": {
+        "tags": [
+          "jobs",
+          "forecasts"
+        ],
+        "summary": "Put Forecast",
+        "operationId": "put_forecast_api_v1_forecasts__event__put",
+        "parameters": [
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastSummary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "jobs",
@@ -2730,6 +2854,118 @@
           "message"
         ],
         "title": "ProgressReport"
+      },
+      "QuakeDetail": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth"
+          },
+          "magnitude": {
+            "type": "number",
+            "title": "Magnitude"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "stations": {
+            "type": "integer",
+            "title": "Stations",
+            "default": 0
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records",
+            "default": 0
+          },
+          "largest_intensity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largest Intensity"
+          },
+          "largest_pga": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largest Pga"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "mapped_at": {
+            "type": "string",
+            "title": "Mapped At"
+          },
+          "documents": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Documents",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "origin",
+          "lon",
+          "lat",
+          "depth",
+          "magnitude",
+          "mapped_at"
+        ],
+        "title": "QuakeDetail",
+        "description": "One quake with its map's small JSON files, by file name: each grid's\nheader, each set of stations as GeoJSON and the tide-map spec. Object\nstorage keeps only the grids."
       },
       "QuakeList": {
         "properties": {

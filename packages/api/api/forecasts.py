@@ -7,9 +7,9 @@ plane of USGS's preferred moment tensor; until USGS publishes one the job takes
 the mecfoc table's, and the event runs again once the tensor appears. So an
 event runs at most twice.
 
-A job's outputs expire with retention, so a completed forecast is copied to
-`forecasts/{event}/`, and `forecasts/index.json` lists every forecast; the
-compute API serves both. Nothing here touches the database.
+A job's outputs expire with retention, so a completed forecast's large files
+are copied to `forecasts/{event}/`. Its summary, with the job's calculation and
+travel times, goes to the compute API, which keeps it in `compute.forecasts`.
 """
 
 import logging
@@ -18,8 +18,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import urllib3
-
+from api.compute_client import Compute, ComputeError
 from api.core.storage import OutputStore
 from api.schemas import Fault, ForecastSummary
 from api.usgs import Event, Usgs
@@ -27,7 +26,7 @@ from tsdhn.domain import EarthquakeInput, Mechanism
 from tsdhn.engine import SPECS_BY_NAME
 from tsdhn.forecast import reaches
 
-__all__ = ["MIN_MAGNITUDE", "REVISIT", "Compute", "poll", "simulation_id"]
+__all__ = ["MIN_MAGNITUDE", "REVISIT", "poll", "simulation_id"]
 
 logger = logging.getLogger(__name__)
 
@@ -38,59 +37,6 @@ FINAL = frozenset({"completed", "failed"})
 # Job ids are uuid5 names under this namespace, so a repeated poll asks for
 # the same job and the compute API returns it instead of queueing another.
 NAMESPACE = uuid.UUID("5d7c4b1e-2f0a-4c55-9a43-7c2b8e1f6a30")
-
-
-class ComputeError(Exception):
-    """The compute API refused a request."""
-
-
-class Compute:
-    """The compute API, as the web server calls it."""
-
-    def __init__(self, http: urllib3.PoolManager, url: str, token: str) -> None:
-        self._http = http
-        self._url = url.rstrip("/")
-        self._headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        }
-
-    def submit(self, simulation_id: str, data: EarthquakeInput) -> str:
-        """Queue a forecast job, or find the one queued before; return its status."""
-        body = {
-            "simulation_id": simulation_id,
-            "input": data.model_dump(mode="json"),
-            "model": "forecast",
-        }
-        answer = self._request("POST", "/jobs", body)
-        status: str = answer["status"]
-        return status
-
-    def job(self, simulation_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/jobs/{simulation_id}")
-
-    def outputs(self, simulation_id: str) -> dict[str, str]:
-        """Return each output's name and stored file name."""
-        answer = self._request("GET", f"/jobs/{simulation_id}/outputs")
-        return {output["name"]: output["filename"] for output in answer["outputs"]}
-
-    def _request(
-        self, method: str, path: str, body: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
-        response = self._http.request(
-            method, f"{self._url}{path}", json=body, headers=self._headers
-        )
-        if response.status >= 500:
-            raise urllib3.exceptions.HTTPError(
-                f"the compute API answered {response.status} to {method} {path}"
-            )
-        if response.status >= 400:
-            raise ComputeError(
-                f"the compute API answered {response.status} to {method} {path}: "
-                f"{response.data.decode(errors='replace')}"
-            )
-        answer: dict[str, Any] = response.json()
-        return answer
 
 
 def simulation_id(event: str, fault: str) -> str:
@@ -105,17 +51,17 @@ def poll(
     stopping: Callable[[], bool] = lambda: False,
 ) -> int:
     """Queue the forecasts new events need, follow the open ones, and return
-    how many index entries changed.
+    how many forecasts changed.
 
-    The index is published after each change, so a restart loses nothing.
+    Each change is stored as it happens, so a restart loses nothing.
     """
-    index = {forecast["event"]: forecast for forecast in store.forecasts()}
+    index = {forecast["event"]: forecast for forecast in compute.forecasts()}
     changed = 0
 
     def publish(entry: dict[str, Any]) -> None:
         nonlocal changed
         index[entry["event"]] = entry
-        store.publish_forecasts(_ordered(index))
+        compute.put_forecast(entry)
         changed += 1
 
     for event in _forecastable(usgs.events(now - REVISIT, MIN_MAGNITUDE)):
@@ -223,10 +169,6 @@ def _updated(entry: dict[str, Any], **update: Any) -> dict[str, Any]:
     if all(entry.get(key) == value for key, value in update.items()):
         return entry
     return {**entry, **update, "updated_at": _stamp(datetime.now(UTC))}
-
-
-def _ordered(index: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    return sorted(index.values(), key=lambda entry: entry["origin"], reverse=True)
 
 
 def _stamp(moment: datetime) -> str:

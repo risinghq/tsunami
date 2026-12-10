@@ -1,6 +1,5 @@
 """An object store held in memory, for tests of what the API stores."""
 
-import json
 from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
@@ -104,7 +103,3 @@ class Bucket:
                 "request",
                 "host",
             )
-
-    def index(self, key: str) -> list[dict[str, Any]]:
-        listed: list[dict[str, Any]] = json.loads(self.objects[key])
-        return listed

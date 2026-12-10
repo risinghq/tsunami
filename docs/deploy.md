@@ -17,42 +17,42 @@ simulations.
 The API, worker and quakes services read these environment variables. Defaults
 apply when a variable is unset.
 
-| Variable                                                            | Default                                          | Meaning                                                             |
-| ------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
-| `COMPUTE_DATABASE_URL`                                              | `postgresql://tsdhn:tsdhn@localhost:5432/tsdhn`  | Schema-owner URL, used for migrations and provisioning              |
-| `COMPUTE_RUNTIME_DATABASE_URL`                                      | `COMPUTE_DATABASE_URL`                           | Passwordless URL that runtime roles connect through                 |
-| `TSDHN_PG_PORT`                                                     | `5432`                                           | Port in the default `COMPUTE_DATABASE_URL`                          |
-| `COMPUTE_QUEUE`, `COMPUTE_QUEUE_SCHEMA`                             | `simulations`, `task_queue`                      | Queue name and the schema pgjob owns                                |
-| `COMPUTE_PRODUCER_ROLE`, `_WORKER_ROLE`, `_PURGER_ROLE`             | `tsdhn_producer`, `tsdhn_worker`, `tsdhn_purger` | Runtime role names                                                  |
-| `COMPUTE_PRODUCER_PASSWORD`, `_WORKER_PASSWORD`, `_PURGER_PASSWORD` | none (required)                                  | Runtime role passwords                                              |
-| `APP_DB_ROLE`, `APP_DB_PASSWORD`                                    | `tsdhn_app`, none                                | Web runtime role                                                    |
-| `TSDHN_DB_POOL_MIN_SIZE`, `TSDHN_DB_POOL_MAX_SIZE`                  | `0`, `10`                                        | Connection pool bounds                                              |
-| `TSDHN_JOBS_DIR`                                                    | `jobs`                                           | Directory that holds one workspace per simulation                   |
-| `TSDHN_WORKER_CONCURRENCY`                                          | `1`                                              | Simulations a worker runs at once                                   |
-| `TSDHN_WORKER_LEASE_SECONDS`                                        | `60`                                             | Queue lease length                                                  |
-| `TSDHN_WORKER_ID`                                                   | empty                                            | Worker name in queue records                                        |
-| `TSDHN_WORKER_HEARTBEAT_FILE`                                       | empty                                            | File the worker touches every 10 seconds while the database answers |
-| `TSDHN_WORKER_MODE`                                                 | `direct`                                         | `remote` runs jobs through the API's worker routes                  |
-| `TSDHN_WORKER_API_URL`                                              | none (required when remote)                      | Base URL of the worker routes, `https://SITE/api/worker`            |
-| `TSDHN_ENROLLMENT_CODE`                                             | empty                                            | One-time code a remote worker trades for its token on first start   |
-| `TSDHN_WORKER_NAME`                                                 | the host name                                    | Name a remote worker enrolls under                                  |
-| `TSDHN_WORKER_CREDENTIAL_FILE`                                      | `/var/lib/tsdhn/worker-credential.json`          | File that keeps a remote worker's token                             |
-| `TSDHN_NUMBA_THREADS`                                               | all visible CPUs                                 | Threads for the solver                                              |
-| `TSDHN_QUAKE_POLL_SECONDS`                                          | `300`                                            | Seconds between two [quake](quakes.md) polls of ACELDAT             |
-| `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll  |
-| `TSDHN_FORECAST_COMPUTE_URL`                                        | empty                                            | Compute API the quakes service submits [forecasts](forecasts.md) to |
-| `TSDHN_LOG_LEVEL`                                                   | `INFO`                                           | Log level                                                           |
-| `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API uploads to and signs download URLs for           |
-| `TSDHN_S3_ACCESS_KEY`, `TSDHN_S3_SECRET_KEY`                        | `tsdhn-local`, `tsdhn-local-secret`              | S3 credentials                                                      |
-| `TSDHN_S3_BUCKET`, `TSDHN_S3_SECURE`                                | `tsdhn-results`, `false`                         | Bucket name and TLS                                                 |
-| `TSDHN_S3_REGION`                                                   | `us-east-1`                                      | Region that signs download URLs; `auto` for Cloudflare R2           |
-| `TSDHN_RETENTION_ENABLED`                                           | `true`                                           | `false` turns off the output expiry and queue purge on this host    |
-| `TSDHN_OUTPUT_URL_TTL_SECONDS`                                      | `900`                                            | Lifetime of a download URL                                          |
-| `TSDHN_OUTPUT_RETENTION_DAYS`                                       | `90`                                             | Days a completed job keeps its output files; `0` keeps them         |
-| `TSDHN_SSE_MAX_DURATION_SECONDS`                                    | `1800`                                           | Longest progress stream                                             |
-| `COMPUTE_API_TOKEN`                                                 | none (required)                                  | Bearer token for every route except health and version              |
-| `TSDHN_ALLOWED_ORIGINS`                                             | empty                                            | Comma-separated origins that may call the API directly              |
-| `TSDHN_HOST`, `TSDHN_PORT`                                          | `127.0.0.1`, `8000`                              | Address `tsdhn-api` listens on                                      |
+| Variable                                                            | Default                                          | Meaning                                                                                       |
+| ------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `COMPUTE_DATABASE_URL`                                              | `postgresql://tsdhn:tsdhn@localhost:5432/tsdhn`  | Schema-owner URL, used for migrations and provisioning                                        |
+| `COMPUTE_RUNTIME_DATABASE_URL`                                      | `COMPUTE_DATABASE_URL`                           | Passwordless URL that runtime roles connect through                                           |
+| `TSDHN_PG_PORT`                                                     | `5432`                                           | Port in the default `COMPUTE_DATABASE_URL`                                                    |
+| `COMPUTE_QUEUE`, `COMPUTE_QUEUE_SCHEMA`                             | `simulations`, `task_queue`                      | Queue name and the schema pgjob owns                                                          |
+| `COMPUTE_PRODUCER_ROLE`, `_WORKER_ROLE`, `_PURGER_ROLE`             | `tsdhn_producer`, `tsdhn_worker`, `tsdhn_purger` | Runtime role names                                                                            |
+| `COMPUTE_PRODUCER_PASSWORD`, `_WORKER_PASSWORD`, `_PURGER_PASSWORD` | none (required)                                  | Runtime role passwords                                                                        |
+| `APP_DB_ROLE`, `APP_DB_PASSWORD`                                    | `tsdhn_app`, none                                | Web runtime role                                                                              |
+| `TSDHN_DB_POOL_MIN_SIZE`, `TSDHN_DB_POOL_MAX_SIZE`                  | `0`, `10`                                        | Connection pool bounds                                                                        |
+| `TSDHN_JOBS_DIR`                                                    | `jobs`                                           | Directory that holds one workspace per simulation                                             |
+| `TSDHN_WORKER_CONCURRENCY`                                          | `1`                                              | Simulations a worker runs at once                                                             |
+| `TSDHN_WORKER_LEASE_SECONDS`                                        | `60`                                             | Queue lease length                                                                            |
+| `TSDHN_WORKER_ID`                                                   | empty                                            | Worker name in queue records                                                                  |
+| `TSDHN_WORKER_HEARTBEAT_FILE`                                       | empty                                            | File the worker touches every 10 seconds while the database answers                           |
+| `TSDHN_WORKER_MODE`                                                 | `direct`                                         | `remote` runs jobs through the API's worker routes                                            |
+| `TSDHN_WORKER_API_URL`                                              | none (required when remote)                      | Base URL of the worker routes, `https://SITE/api/worker`                                      |
+| `TSDHN_ENROLLMENT_CODE`                                             | empty                                            | One-time code a remote worker trades for its token on first start                             |
+| `TSDHN_WORKER_NAME`                                                 | the host name                                    | Name a remote worker enrolls under                                                            |
+| `TSDHN_WORKER_CREDENTIAL_FILE`                                      | `/var/lib/tsdhn/worker-credential.json`          | File that keeps a remote worker's token                                                       |
+| `TSDHN_NUMBA_THREADS`                                               | all visible CPUs                                 | Threads for the solver                                                                        |
+| `TSDHN_QUAKE_POLL_SECONDS`                                          | `300`                                            | Seconds between two [quake](quakes.md) polls of ACELDAT                                       |
+| `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll                            |
+| `TSDHN_COMPUTE_URL`                                                 | empty, required by the quakes service            | Compute API the quakes service stores [maps](quakes.md) and [forecasts](forecasts.md) through |
+| `TSDHN_LOG_LEVEL`                                                   | `INFO`                                           | Log level                                                                                     |
+| `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API uploads to and signs download URLs for                                     |
+| `TSDHN_S3_ACCESS_KEY`, `TSDHN_S3_SECRET_KEY`                        | `tsdhn-local`, `tsdhn-local-secret`              | S3 credentials                                                                                |
+| `TSDHN_S3_BUCKET`, `TSDHN_S3_SECURE`                                | `tsdhn-results`, `false`                         | Bucket name and TLS                                                                           |
+| `TSDHN_S3_REGION`                                                   | `us-east-1`                                      | Region that signs download URLs; `auto` for Cloudflare R2                                     |
+| `TSDHN_RETENTION_ENABLED`                                           | `true`                                           | `false` turns off the output expiry and queue purge on this host                              |
+| `TSDHN_OUTPUT_URL_TTL_SECONDS`                                      | `900`                                            | Lifetime of a download URL                                                                    |
+| `TSDHN_OUTPUT_RETENTION_DAYS`                                       | `90`                                             | Days a completed job keeps its output files; `0` keeps them                                   |
+| `TSDHN_SSE_MAX_DURATION_SECONDS`                                    | `1800`                                           | Longest progress stream                                                                       |
+| `COMPUTE_API_TOKEN`                                                 | none (required)                                  | Bearer token for every route except health and version                                        |
+| `TSDHN_ALLOWED_ORIGINS`                                             | empty                                            | Comma-separated origins that may call the API directly                                        |
+| `TSDHN_HOST`, `TSDHN_PORT`                                          | `127.0.0.1`, `8000`                              | Address `tsdhn-api` listens on                                                                |
 
 Retry limits, the 24 hour workspace lifetime and the seven day queue retention
 are fixed in the code. [Jobs](jobs.md) states them, and what a user sees when

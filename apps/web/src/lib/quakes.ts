@@ -80,23 +80,23 @@ export interface QuakeLayerData {
   stations: QuakeStation[];
 }
 
-/** Reads one layer from `base`, the page's `/files` route. */
+/**
+ * One layer: its header and stations come with the page in `documents`; only
+ * the grid's bytes are read from `base`, the page's `/files` route.
+ */
 export async function loadQuakeLayer(
   fetch: typeof globalThis.fetch,
   base: string,
   layer: QuakeLayer,
+  documents: Record<string, unknown>,
 ): Promise<QuakeLayerData> {
-  async function file(name: string): Promise<Response> {
-    const response = await fetch(`${base}/${name}`);
-    if (!response.ok) throw new Error(`${name} answered ${response.status}`);
-    return response;
-  }
-  const [header, bytes, stations] = await Promise.all([
-    file(`${layer.grid}.json`).then((r) => r.json()),
-    file(`${layer.grid}.u16`).then((r) => r.arrayBuffer()),
-    file(`${layer.stations}.geojson`).then((r) => r.json()),
-  ]);
-  return { grid: parseGrid(header, bytes), stations: parseQuakeStations(stations) };
+  const name = `${layer.grid}.u16`;
+  const response = await fetch(`${base}/${name}`);
+  if (!response.ok) throw new Error(`${name} answered ${response.status}`);
+  return {
+    grid: parseGrid(documents[`${layer.grid}.json`], await response.arrayBuffer()),
+    stations: parseQuakeStations(documents[`${layer.stations}.geojson`]),
+  };
 }
 
 // USGS ShakeMap's intensity colours, from 0 (white) through I to X.

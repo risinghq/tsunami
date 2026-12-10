@@ -615,3 +615,30 @@ async def test_a_reclaimed_job_does_not_keep_the_previous_failure(
     assert running["error"] is None
     assert running["finished_at"] is None
     assert running["started_at"] is not None
+
+
+@pytest.mark.asyncio
+async def test_published_quakes_and_forecasts_replace_and_list_newest_first(
+    queue: Queue,
+) -> None:
+    older = {"number": 1, "origin": "2026-01-01T00:00:00Z", "mw": 7.0}
+    newer = {"number": 2, "origin": "2026-02-01T00:00:00Z", "mw": 6.5}
+    await repository.put_quake(1, older, {"mmi.json": {"scale": 1}})
+    await repository.put_quake(2, newer, {})
+    republished = older | {"mw": 7.1}
+    await repository.put_quake(1, republished, {"mmi.json": {"scale": 2}})
+
+    assert await repository.list_quakes() == [newer, republished]
+    assert await repository.get_quake(1) == (republished, {"mmi.json": {"scale": 2}})
+    assert await repository.get_quake(3) is None
+
+    first = {"event": "a", "origin": "2026-01-01T00:00:00Z", "jobs": []}
+    second = {"event": "b", "origin": "2026-02-01T00:00:00Z", "jobs": []}
+    await repository.put_forecast(first)
+    await repository.put_forecast(second)
+    rerun = first | {"jobs": ["x"]}
+    await repository.put_forecast(rerun)
+
+    assert await repository.list_forecasts() == [second, rerun]
+    assert await repository.get_forecast("a") == rerun
+    assert await repository.get_forecast("c") is None

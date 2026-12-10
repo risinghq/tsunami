@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import type { Quake } from "@tsdhn/api-client";
+import type { Quake, QuakeDetail } from "@tsdhn/api-client";
 
 import { computeClient } from "#lib/server/compute-api.js";
 
@@ -24,7 +24,11 @@ export async function listQuakes(fetch: typeof globalThis.fetch): Promise<Quake[
   return data.quakes;
 }
 
-export async function getQuake(fetch: typeof globalThis.fetch, number: number): Promise<Quake> {
+/** One quake, with the documents its map draws from (grid headers, stations). */
+export async function getQuake(
+  fetch: typeof globalThis.fetch,
+  number: number,
+): Promise<QuakeDetail> {
   const { data, response } = await computeClient(fetch).GET("/api/v1/quakes/{number}", {
     params: { path: { number } },
   });

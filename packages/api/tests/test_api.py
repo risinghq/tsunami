@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from api import __version__, routes
 from api import main as main_module
 from api.core import db, repository
-from api.core.errors import OutputsExpiredError, TransientInfraError
+from api.core.errors import OutputsExpiredError
 from api.core.storage import output_store
 from api.main import app
 
@@ -517,24 +517,86 @@ def test_quakes_require_a_token(client: TestClient) -> None:
     assert client.get("/api/v1/quakes").status_code == 401
 
 
-def test_quakes_list_the_index(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+class _Rows:
+    """`compute.quakes` and `compute.forecasts`, behind the repository calls."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.quakes: dict[int, tuple[dict[str, Any], dict[str, Any]]] = {}
+        self.forecasts: dict[str, dict[str, Any]] = {}
+        for name in ("list_quakes", "get_quake", "put_quake"):
+            monkeypatch.setattr(repository, name, getattr(self, name))
+        for name in ("list_forecasts", "get_forecast", "put_forecast"):
+            monkeypatch.setattr(repository, name, getattr(self, name))
+
+    async def list_quakes(self) -> list[dict[str, Any]]:
+        return [summary for summary, _ in self.quakes.values()]
+
+    async def get_quake(
+        self, number: int
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        return self.quakes.get(number)
+
+    async def put_quake(
+        self, number: int, summary: dict[str, Any], documents: dict[str, Any]
+    ) -> None:
+        self.quakes[number] = (summary, documents)
+
+    async def list_forecasts(self) -> list[dict[str, Any]]:
+        return list(self.forecasts.values())
+
+    async def get_forecast(self, event: str) -> dict[str, Any] | None:
+        return self.forecasts.get(event)
+
+    async def put_forecast(self, summary: dict[str, Any]) -> None:
+        self.forecasts[summary["event"]] = summary
+
+
+@pytest.fixture
+def rows(monkeypatch: pytest.MonkeyPatch) -> _Rows:
+    return _Rows(monkeypatch)
+
+
+MAP_SPEC = {"layers": ["mmi"]}
+
+
+def test_a_published_quake_is_listed_and_served_with_its_documents(
+    client: TestClient, rows: _Rows
 ) -> None:
-    monkeypatch.setattr(output_store, "quakes", lambda: [QUAKE])
+    put = client.put(
+        "/api/v1/quakes/20260847",
+        headers=_auth(),
+        json=QUAKE | {"documents": {"map.json": MAP_SPEC}},
+    )
 
     listed = client.get("/api/v1/quakes", headers=_auth())
     one = client.get("/api/v1/quakes/20260847", headers=_auth())
+    spec = client.get("/api/v1/quakes/20260847/files/map.json", headers=_auth())
     missing = client.get("/api/v1/quakes/1", headers=_auth())
 
+    assert put.status_code == 204
     assert listed.json()["quakes"][0]["number"] == 20260847
+    assert "documents" not in listed.json()["quakes"][0]
     assert one.json()["files"] == ["map.json", "mmi.u16"]
+    assert one.json()["documents"] == {"map.json": MAP_SPEC}
+    assert spec.json() == MAP_SPEC
+    # A remap replaces the row under the same address.
+    assert spec.headers["cache-control"] == "no-cache"
     assert missing.status_code == 404
 
 
-def test_quake_file_redirects_only_for_a_listed_file(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+def test_a_quake_is_refused_under_another_events_number(
+    client: TestClient, rows: _Rows
 ) -> None:
-    monkeypatch.setattr(output_store, "quakes", lambda: [QUAKE])
+    response = client.put("/api/v1/quakes/1", headers=_auth(), json=QUAKE)
+
+    assert response.status_code == 422
+    assert rows.quakes == {}
+
+
+def test_quake_file_redirects_only_for_a_listed_file(
+    client: TestClient, rows: _Rows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows.quakes[20260847] = (QUAKE, {})
     monkeypatch.setattr(
         output_store,
         "presigned_url",
@@ -562,19 +624,6 @@ def test_quake_file_redirects_only_for_a_listed_file(
     assert unlisted.status_code == 404
 
 
-def test_quakes_are_unavailable_while_storage_is_down(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def down() -> list[dict[str, Any]]:
-        raise TransientInfraError("reading the quake index failed")
-
-    monkeypatch.setattr(output_store, "quakes", down)
-
-    response = client.get("/api/v1/quakes", headers=_auth())
-
-    assert response.status_code == 503
-
-
 FORECAST = {
     "event": "us6000uee5",
     "origin": "2026-12-05T08:12:44Z",
@@ -597,10 +646,9 @@ def test_forecasts_require_a_token(client: TestClient) -> None:
     assert client.get("/api/v1/forecasts").status_code == 401
 
 
-def test_forecasts_list_the_index(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+def test_a_published_forecast_is_listed_with_its_jobs_documents(
+    client: TestClient, rows: _Rows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(output_store, "forecasts", lambda: [FORECAST])
     documents: dict[str, object] = {"tides": {"stations": []}}
 
     async def job_documents(simulation_id: str) -> dict[str, object]:
@@ -608,10 +656,14 @@ def test_forecasts_list_the_index(
 
     monkeypatch.setattr(repository, "get_documents", job_documents)
 
+    put = client.put("/api/v1/forecasts/us6000uee5", headers=_auth(), json=FORECAST)
+    refused = client.put("/api/v1/forecasts/us0", headers=_auth(), json=FORECAST)
     listed = client.get("/api/v1/forecasts", headers=_auth())
     one = client.get("/api/v1/forecasts/us6000uee5", headers=_auth())
     missing = client.get("/api/v1/forecasts/us0", headers=_auth())
 
+    assert (put.status_code, refused.status_code) == (204, 422)
+    assert list(rows.forecasts) == ["us6000uee5"]
     assert listed.json()["forecasts"][0]["event"] == "us6000uee5"
     assert "documents" not in listed.json()["forecasts"][0]
     assert one.json()["mechanism"]["dip"] == 67.93
@@ -620,9 +672,9 @@ def test_forecasts_list_the_index(
 
 
 def test_forecast_file_redirects_only_for_a_listed_file(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, rows: _Rows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(output_store, "forecasts", lambda: [FORECAST])
+    rows.forecasts["us6000uee5"] = FORECAST
     monkeypatch.setattr(
         output_store,
         "presigned_url",

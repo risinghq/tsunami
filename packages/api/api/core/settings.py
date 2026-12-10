@@ -16,13 +16,13 @@ __all__ = [
     "COMPUTE_QUEUE",
     "COMPUTE_QUEUE_SCHEMA",
     "COMPUTE_RUNTIME_DATABASE_URL",
+    "COMPUTE_TOKEN",
+    "COMPUTE_URL",
     "COMPUTE_WORKER_PASSWORD",
     "COMPUTE_WORKER_ROLE",
     "DB_POOL_MAX_SIZE",
     "DB_POOL_MIN_SIZE",
     "ENROLLMENT_CODE",
-    "FORECAST_COMPUTE_TOKEN",
-    "FORECAST_COMPUTE_URL",
     "JOBS_DIR",
     "LOG_LEVEL",
     "NUMBA_THREADS",
@@ -209,10 +209,9 @@ QUAKE_HEARTBEAT_FILE: Path | None = (
     if os.environ.get("TSDHN_QUAKE_HEARTBEAT_FILE")
     else None
 )
-# The quakes service queues event forecasts through the compute API. Without a
-# URL it maps quakes only.
-FORECAST_COMPUTE_URL = os.environ.get("TSDHN_FORECAST_COMPUTE_URL", "")
-FORECAST_COMPUTE_TOKEN = os.environ.get("COMPUTE_API_TOKEN", "")
+# The quakes service stores its maps and forecasts through the compute API.
+COMPUTE_URL = os.environ.get("TSDHN_COMPUTE_URL", "")
+COMPUTE_TOKEN = os.environ.get("COMPUTE_API_TOKEN", "")
 
 SSE_MAX_DURATION = int(os.environ.get("TSDHN_SSE_MAX_DURATION_SECONDS", str(30 * 60)))
 
