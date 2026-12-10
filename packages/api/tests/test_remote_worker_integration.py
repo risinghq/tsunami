@@ -23,6 +23,7 @@ from conftest import UseTiming
 from memory_bucket import Bucket
 from pgjob import JobState
 from pgjob.admin import Admin
+from pydantic import BaseModel
 from remote_api import (
     ADMIN,
     API,
@@ -132,6 +133,18 @@ def _workspaces(jobs_dir: Path) -> list[Path]:
     return [entry for entry in jobs_dir.iterdir() if entry.is_dir()]
 
 
+REPORTED: dict[str, tuple[type[BaseModel], BaseModel]] = {
+    "calculation": (
+        CalculationResponse,
+        CalculationResponse.model_validate(CALCULATION),
+    ),
+    "travel_times_json": (
+        TsunamiTravelResponse,
+        TsunamiTravelResponse.model_validate(TRAVEL_TIMES),
+    ),
+}
+
+
 def _content(name: str) -> bytes:
     return f'{{"output": "{name}"}}'.encode()
 
@@ -233,7 +246,12 @@ async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
     for spec in REQUIRED:
         published = await download(client, simulation_id, spec.name)
         assert published.status_code == 200, spec.name
-        assert published.content == _content(spec.name), spec.name
+        if spec.storage == "result":
+            # The row keeps what the worker reported, not the file it wrote.
+            model, reported = REPORTED[spec.name]
+            assert model.model_validate_json(published.content) == reported, spec.name
+        else:
+            assert published.content == _content(spec.name), spec.name
         assert published.headers["Content-Type"] == spec.content_type, spec.name
         # The job row keeps the other outputs, and the API serves them as is.
         stored_encoding = (

@@ -335,7 +335,7 @@ async def test_a_restored_job_is_readable_through_the_api(
     assert job["travel_times"]["arrival_times"] == {"PORT": "2026-01-23T01:00:00Z"}
     assert [output["name"] for output in outputs["outputs"]] == ["travel_times_csv"]
     assert fetched.status_code == 200
-    assert fetched.headers["content-type"] == "text/csv"
+    assert fetched.headers["content-type"].split(";")[0] == "text/csv"
     assert fetched.text == f"port,marker\nPORT,{MARKER}\n"
 
 

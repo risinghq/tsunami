@@ -114,9 +114,7 @@ export function documentsFor(model: Model, input: EarthquakeInput): Record<strin
       .filter(([name]) => DOCUMENTS.has(name))
       .map(([name, output]): [string, unknown] => [
         name,
-        JSON.parse(
-          typeof output.body === "string" ? output.body : new TextDecoder().decode(output.body),
-        ),
+        JSON.parse(Buffer.from(output.body).toString()),
       ]),
   );
 }

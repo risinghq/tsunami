@@ -21,8 +21,11 @@ TOKEN = "test-compute-api-token"
 ADMIN = {"Authorization": f"Bearer {TOKEN}"}
 ORIGIN = datetime(2026, 1, 23, tzinfo=UTC)
 INPUT = EarthquakeInput(Mw=8.0, h=10.0, lat0=-20.5, lon0=-70.5, origin=ORIGIN)
+STORAGE = {spec.name: spec.storage for spec in OUTPUT_SPECS}
 REQUIRED = [spec.name for spec in OUTPUT_SPECS if spec.required]
-OPTIONAL = next(spec.name for spec in OUTPUT_SPECS if not spec.required)
+OPTIONAL = next(
+    spec.name for spec in OUTPUT_SPECS if not spec.required and spec.storage == "object"
+)
 CALCULATION = {
     "length": 1.0,
     "width": 2.0,
@@ -41,6 +44,20 @@ TRAVEL_TIMES = {
     "distances": {"PORT": 100.0},
 }
 RESULT = {"calculation": CALCULATION, "travel_times": TRAVEL_TIMES}
+
+
+def objects(names: list[str]) -> list[str]:
+    """The outputs a worker uploads; the job row keeps the rest."""
+    return [name for name in names if STORAGE[name] == "object"]
+
+
+def completion(names: list[str]) -> dict[str, Any]:
+    """A `complete` body naming `names`, each document holding its own name."""
+    documents = {
+        name: {"output": name} for name in names if STORAGE[name] == "document"
+    }
+    return {"outputs": names, **RESULT, "documents": documents}
+
 
 # A claim answers at once and a transient failure is due again at once.
 IMMEDIATE = Timing(claim_wait_seconds=0.0, retry_backoff=lambda _attempt: 0.0)

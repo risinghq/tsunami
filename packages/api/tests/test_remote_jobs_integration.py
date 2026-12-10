@@ -27,8 +27,10 @@ from remote_api import (
     RESULT,
     TRAVEL_TIMES,
     WAITING,
+    completion,
     download,
     enroll,
+    objects,
     queue_state,
     status,
     submit,
@@ -85,8 +87,8 @@ async def _finish(
     client: httpx2.AsyncClient, token: str, claimed: dict[str, Any]
 ) -> httpx2.Response:
     """Upload the required outputs and report the run complete."""
-    await _upload(client, token, claimed, REQUIRED)
-    return await _call(client, token, claimed, "complete", outputs=REQUIRED, **RESULT)
+    await _upload(client, token, claimed, objects(REQUIRED))
+    return await _call(client, token, claimed, "complete", **completion(REQUIRED))
 
 
 @pytest.mark.asyncio
@@ -124,17 +126,17 @@ async def test_a_worker_runs_a_simulation_that_clients_then_see_completed(
     assert running["travel_times"]["distances"] == TRAVEL_TIMES["distances"]
 
     outputs = [*REQUIRED, OPTIONAL]
-    await _upload(client, token, claimed, outputs)
-    completed = await _call(
-        client, token, claimed, "complete", outputs=outputs, **RESULT
-    )
+    await _upload(client, token, claimed, objects(outputs))
+    completed = await _call(client, token, claimed, "complete", **completion(outputs))
 
     assert completed.status_code == 204
     assert (await status(client, simulation_id))["status"] == "completed"
     listed = await client.get(f"{API}/jobs/{simulation_id}/outputs", headers=ADMIN)
     assert {output["name"] for output in listed.json()["outputs"]} == set(outputs)
-    for name in outputs:
+    for name in objects(outputs):
         assert (await download(client, simulation_id, name)).content == name.encode()
+    for name, document in completion(outputs)["documents"].items():
+        assert (await download(client, simulation_id, name)).json() == document
     assert await queue_state(admin, claimed["job_id"]) == JobState.SUCCEEDED
 
 
@@ -181,8 +183,8 @@ async def test_a_worker_takes_over_a_job_whose_lease_lapsed(
     refused: dict[str, dict[str, Any]] = {
         "heartbeat": {},
         "progress": {"message": "Computing"},
-        "uploads": {"outputs": REQUIRED},
-        "complete": {"outputs": REQUIRED, **RESULT},
+        "uploads": {"outputs": objects(REQUIRED)},
+        "complete": completion(REQUIRED),
         "fail": {"error_type": "ValueError"},
     }
     for action, body in refused.items():
@@ -303,23 +305,24 @@ async def test_completion_needs_every_required_output_uploaded(
     token = await enroll(client)
     simulation_id = await submit(client)
     claimed = await _claimed(client, token)
-    missing, *rest = REQUIRED
-
-    unnamed = await _call(client, token, claimed, "complete", outputs=rest, **RESULT)
+    unnamed = await _call(
+        client, token, claimed, "complete", **completion(REQUIRED[1:])
+    )
     assert unnamed.status_code == 422
-    await _upload(client, token, claimed, rest)
     not_uploaded = await _call(
-        client, token, claimed, "complete", outputs=REQUIRED, **RESULT
+        client, token, claimed, "complete", **completion(REQUIRED)
     )
     assert not_uploaded.status_code == 422
-    unknown = await _call(client, token, claimed, "uploads", outputs=["secrets"])
-    assert unknown.status_code == 422
+    without_documents = {**completion(REQUIRED), "documents": {}}
+    await _upload(client, token, claimed, objects(REQUIRED))
+    undocumented = await _call(client, token, claimed, "complete", **without_documents)
+    assert undocumented.status_code == 422
+    for refused in (["secrets"], [REQUIRED[0]]):
+        unknown = await _call(client, token, claimed, "uploads", outputs=refused)
+        assert unknown.status_code == 422, refused
     assert (await status(client, simulation_id))["status"] == "running"
 
-    await _upload(client, token, claimed, [missing])
-    completed = await _call(
-        client, token, claimed, "complete", outputs=REQUIRED, **RESULT
-    )
+    completed = await _call(client, token, claimed, "complete", **completion(REQUIRED))
     assert completed.status_code == 204
 
 
