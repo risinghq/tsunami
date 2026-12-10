@@ -12,7 +12,14 @@
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
-  import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
+  import {
+    type Forecast,
+    type ForecastGrids,
+    type ForecastRecords,
+    isForecast,
+    loadGrids,
+    loadRecords,
+  } from "#lib/forecast.js";
   import { formatCoordinates, formatInstant, formatMagnitude } from "#lib/format.js";
   import { isInFlight } from "#lib/simulation-status.js";
 
@@ -34,28 +41,31 @@
     return () => clearInterval(timer);
   });
 
-  let forecast = $state<Forecast | null>(null);
+  // Records are small and fill the stations section; the grids are megabytes and only colour the map.
+  let records = $state<ForecastRecords | null>(null);
+  let grids = $state<ForecastGrids | null>(null);
   let forecastError = $state<string | null>(null);
+  const forecast = $derived<Forecast | null>(records && grids ? { ...records, ...grids } : null);
 
   // Primitives, so a reload with the same files does not fetch the grids again.
   const forecastBase = $derived(event.status === "completed" && isForecast(event.files) ? base : null);
   const withTides = $derived(event.files.includes("tides"));
 
   $effect(() => {
-    forecast = null;
+    records = null;
+    grids = null;
     forecastError = null;
     if (!forecastBase) return;
     let current = true;
-    loadForecast(fetch, forecastBase, withTides).then(
-      (loaded) => current && (forecast = loaded),
-      (error: Error) => current && (forecastError = error.message),
-    );
+    const failed = (error: Error) => current && (forecastError = error.message);
+    loadRecords(fetch, forecastBase, withTides).then((loaded) => current && (records = loaded), failed);
+    loadGrids(fetch, forecastBase).then((loaded) => current && (grids = loaded), failed);
     return () => (current = false);
   });
 
   const hasArrivals = $derived(arrivals.length > 0 && !!event.travel_times);
-  const sectionCount = $derived((forecast ? 1 : 0) + (hasArrivals ? 1 : 0) + (files.length > 0 ? 1 : 0));
-  const arrivalsIndex = $derived((forecast ? 1 : 0) + 1);
+  const sectionCount = $derived((records ? 1 : 0) + (hasArrivals ? 1 : 0) + (files.length > 0 ? 1 : 0));
+  const arrivalsIndex = $derived((records ? 1 : 0) + 1);
 </script>
 
 <svelte:head>
@@ -130,10 +140,10 @@
       {/if}
     </div>
 
-    {#if forecast}
+    {#if records}
       <SectionLabel index={1} total={sectionCount} title="Estaciones" id="stations-title" />
       <section aria-labelledby="stations-title" class="block">
-        <StationRecords records={forecast.stations} tides={forecast.tides} />
+        <StationRecords records={records.stations} tides={records.tides} />
       </section>
     {/if}
 

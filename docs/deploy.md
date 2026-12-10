@@ -58,10 +58,11 @@ Retry limits, the 24 hour workspace lifetime and the seven day queue retention
 are fixed in the code. [Jobs](jobs.md) states them, and what a user sees when
 the output retention has deleted a job's files.
 
-The web app downloads each output from the address in the signed URL the API
-returns and streams it to the browser. `TSDHN_S3_ENDPOINT` must therefore name
-an address the web app reaches: `storage:9000` for the bundled RustFS, or the S3
-host of an external store such as [Cloudflare R2](#object-storage-on-r2).
+Downloads follow the signed URL the API returns. For an https store such as
+[Cloudflare R2](#object-storage-on-r2), the web app redirects the browser to it,
+and the bucket needs the CORS rule in that section. For the bundled RustFS
+(`storage:9000`, plain http) the web app fetches the file and relays it, so
+`TSDHN_S3_ENDPOINT` must name an address the web app reaches.
 
 ## Local stack
 
@@ -489,11 +490,41 @@ downloads cost no egress fee.
    tsdhn-prod exec api curl -fsS http://127.0.0.1:8000/api/v1/health
    ```
 
+7. Let the site read the bucket, since browsers download outputs from it
+   directly. Paste this rule into the bucket's **Settings > CORS Policy**:
+
+   ```json
+   {
+     "rules": [
+       {
+         "allowed": {
+           "origins": ["https://tsunami.rising.sh"],
+           "methods": ["GET", "HEAD"],
+           "headers": ["*"]
+         },
+         "exposeHeaders": [
+           "Content-Length",
+           "Content-Type",
+           "Content-Encoding",
+           "Content-Disposition"
+         ],
+         "maxAgeSeconds": 86400
+       }
+     ]
+   }
+   ```
+
+   `cf r2 buckets cors get tsdhn-results` prints the rule and
+   `cf r2 buckets cors delete tsdhn-results` removes it. Without the rule the
+   maps fail to load their grids.
+
 `TSDHN_S3_REGION=auto` is the region R2 signs for. The API signs each download
-URL with the endpoint, the region and the secret key. A plain `curl` of the URL
-downloads the file until `TSDHN_OUTPUT_URL_TTL_SECONDS` pass. A key limited to
-one bucket may not look the bucket up. The API reads that refusal as "the bucket
-exists" and any other failure as "storage is down".
+URL with the endpoint, the region and the secret key, at the start of the hour.
+A `curl` of the URL downloads the file for one hour plus
+`TSDHN_OUTPUT_URL_TTL_SECONDS`. Grids and GeoJSON are stored gzipped, so use
+`curl --compressed` to get them decoded. A key limited to one bucket may not
+look the bucket up. The API reads that refusal as "the bucket exists" and any
+other failure as "storage is down".
 
 Objects written to RustFS stay in the `storage-data` volume. Copy them into the
 new bucket before you switch, or the jobs that list them point at files the new

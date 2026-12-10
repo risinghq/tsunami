@@ -80,19 +80,18 @@ describe("forecast file", () => {
     return { locals: { user: READER }, fetch, params: { event: "us6000uee5", name } };
   }
 
-  it("streams the stored file", async () => {
+  it("sends the browser to the stored file", async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(null, { status: 307, headers: { location: "http://storage/grid" } }),
-      )
-      .mockResolvedValueOnce(new Response("grid"));
+        new Response(null, { status: 307, headers: { location: "https://storage.example/grid" } }),
+      );
 
     const response = await getFile(context(fetch) as never);
 
-    expect(await response.text()).toBe("grid");
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://storage.example/grid");
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
       "https://compute.example/api/v1/forecasts/us6000uee5/files/max_height_grid",
       {
         headers: {},

@@ -1,5 +1,6 @@
+import gzip
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ from minio import Minio as S3Client
 from minio.commonconfig import CopySource
 from minio.error import MinioException as S3ClientError
 from minio.error import S3Error
+from minio.helpers import DictType
 
 from api.core.errors import TransientInfraError
 from api.core.settings import (
@@ -28,6 +30,7 @@ __all__ = [
     "QUAKES",
     "QUAKE_INDEX",
     "OutputStore",
+    "content_encoding",
     "forecast_key",
     "output_store",
     "quake_key",
@@ -37,6 +40,8 @@ _UNREACHABLE = (S3ClientError, urllib3.exceptions.HTTPError, OSError)
 
 # Quake maps and event forecasts never expire: retention only deletes under
 # `simulations/`.
+_SIGNING_WINDOW = timedelta(hours=1)
+
 QUAKES = "quakes"
 QUAKE_INDEX = f"{QUAKES}/index.json"
 FORECASTS = "forecasts"
@@ -101,11 +106,10 @@ class OutputStore:
             self.ensure_bucket()
 
             for output in outputs.files:
-                self._client.fput_object(
-                    bucket_name=self.bucket,
-                    object_name=f"{prefix}/outputs/{output.path.name}",
-                    file_path=str(output.path),
-                    content_type=output.content_type,
+                self._put_file(
+                    f"{prefix}/outputs/{output.path.name}",
+                    output.path,
+                    output.content_type,
                     metadata={
                         "simulation-id": simulation_id,
                         "compute-job-id": compute_job_id,
@@ -118,6 +122,33 @@ class OutputStore:
             raise TransientInfraError("output upload failed") from e
 
         return self.bucket, metadata_key
+
+    def _put_file(
+        self,
+        key: str,
+        path: Path,
+        content_type: str,
+        metadata: DictType | None = None,
+    ) -> None:
+        """Store one file, gzipped when `content_encoding` says so."""
+        if content_encoding(content_type) is None:
+            self._client.fput_object(
+                bucket_name=self.bucket,
+                object_name=key,
+                file_path=str(path),
+                content_type=content_type,
+                metadata=metadata,
+            )
+            return
+        payload = gzip.compress(path.read_bytes(), compresslevel=6)
+        self._client.put_object(
+            bucket_name=self.bucket,
+            object_name=key,
+            data=BytesIO(payload),
+            length=len(payload),
+            content_type=content_type,
+            metadata={**(metadata or {}), "Content-Encoding": "gzip"},
+        )
 
     def presigned_upload_url(self, object_name: str, *, ttl: timedelta) -> str:
         """Return a URL a remote worker can PUT one output file to."""
@@ -223,11 +254,8 @@ class OutputStore:
         try:
             self.ensure_bucket()
             for path in sorted(folder.iterdir()):
-                self._client.fput_object(
-                    bucket_name=self.bucket,
-                    object_name=quake_key(number, path.name),
-                    file_path=str(path),
-                    content_type=_content_type(path.name),
+                self._put_file(
+                    quake_key(number, path.name), path, _content_type(path.name)
                 )
             self._put_index(QUAKE_INDEX, index)
         except _UNREACHABLE as e:
@@ -269,18 +297,36 @@ class OutputStore:
             content_type="application/json",
         )
 
-    def presigned_url(self, object_name: str, *, filename: str) -> str:
-        """Return a short-lived URL for downloading an output file."""
+    def presigned_url(
+        self,
+        object_name: str,
+        *,
+        filename: str,
+        cache_control: str | None = None,
+        now: datetime | None = None,
+    ) -> str:
+        """Return a short-lived URL for downloading an output file.
+
+        The URL is signed as of the start of the hour, so every request in that
+        hour gets the same URL and a browser can answer it from its cache. It
+        still lives at least `OUTPUT_URL_TTL` from `now`. `cache_control`, when
+        given, is the Cache-Control the store answers with.
+        """
+        signed_at = (now or datetime.now(UTC)).replace(
+            minute=0, second=0, microsecond=0
+        )
+        response_headers: DictType = {
+            "response-content-disposition": f'attachment; filename="{filename}"'
+        }
+        if cache_control is not None:
+            response_headers["response-cache-control"] = cache_control
         try:
             return self._client.presigned_get_object(
                 bucket_name=self.bucket,
                 object_name=object_name,
-                expires=timedelta(seconds=OUTPUT_URL_TTL),
-                response_headers={
-                    "response-content-disposition": (
-                        f'attachment; filename="{filename}"'
-                    )
-                },
+                expires=_SIGNING_WINDOW + timedelta(seconds=OUTPUT_URL_TTL),
+                request_date=signed_at,
+                response_headers=response_headers,
             )
         except _UNREACHABLE as e:
             raise TransientInfraError("presigning output URL failed") from e
@@ -292,6 +338,23 @@ def quake_key(number: int, name: str) -> str:
 
 def forecast_key(event: str, name: str) -> str:
     return f"{FORECASTS}/{event}/{name}"
+
+
+def content_encoding(content_type: str) -> str | None:
+    """Return how an output of this type is stored: "gzip" or as it is.
+
+    Grids, JSON and CSV shrink to a quarter or less; PDFs and images are
+    compressed already. The object keeps a `Content-Encoding: gzip` header, so a
+    browser unpacks it on download and a byte never crosses the wire twice.
+    """
+    if content_type.startswith("text/") or content_type in _COMPRESSIBLE:
+        return "gzip"
+    return None
+
+
+_COMPRESSIBLE = frozenset(
+    {"application/octet-stream", "application/json", "application/geo+json"}
+)
 
 
 def _content_type(name: str) -> str:

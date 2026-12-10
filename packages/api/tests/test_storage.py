@@ -1,3 +1,5 @@
+import gzip
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
@@ -8,6 +10,7 @@ from minio.error import S3Error
 from urllib3.exceptions import ProtocolError
 
 from api.core.errors import TransientInfraError
+from api.core.settings import OUTPUT_URL_TTL
 from api.core.storage import OutputStore
 from tsdhn.engine import OutputFile, SimulationOutputs
 
@@ -129,6 +132,65 @@ def test_upload_simulation_result_creates_bucket_and_persists_manifest(
     }
     assert client.metadata_uploads[0]["payload"] == b'{"status":"completed"}'
     assert client.metadata_uploads[0]["content_type"] == "application/json"
+
+
+def test_a_grid_is_stored_gzipped_and_a_pdf_as_it_is(tmp_path: Path) -> None:
+    store = OutputStore.__new__(OutputStore)
+    store.bucket = "tsdhn-results"
+    client = _RecordingStorageClient()
+    store._client = client  # type: ignore[assignment]
+
+    grid = bytes(range(256)) * 64
+    (tmp_path / "max_height.u16").write_bytes(grid)
+    (tmp_path / "maxola.pdf").write_bytes(b"%PDF-1.4\n")
+    outputs = SimulationOutputs(
+        root=tmp_path,
+        files=(
+            OutputFile(
+                "max_height_grid",
+                tmp_path / "max_height.u16",
+                "application/octet-stream",
+            ),
+            OutputFile("max_height_map", tmp_path / "maxola.pdf", "application/pdf"),
+        ),
+    )
+
+    store.upload_simulation_result(
+        simulation_id="job-1", compute_job_id="c-1", outputs=outputs, metadata={}
+    )
+
+    stored_grid = client.metadata_uploads[0]
+    assert stored_grid["object_name"] == "simulations/job-1/outputs/max_height.u16"
+    assert gzip.decompress(stored_grid["payload"]) == grid
+    assert stored_grid["metadata"]["Content-Encoding"] == "gzip"
+    assert [u["object_name"] for u in client.uploads] == [
+        "simulations/job-1/outputs/maxola.pdf"
+    ]
+
+
+def test_a_download_url_is_the_same_all_hour() -> None:
+    store = OutputStore.__new__(OutputStore)
+    store.bucket = "tsdhn-results"
+    client = _RecordingStorageClient()
+    store._client = client  # type: ignore[assignment]
+
+    signed: list[dict[str, Any]] = []
+    for minute in (5, 55):
+        store.presigned_url(
+            "simulations/job-1/max_height.u16",
+            filename="max_height.u16",
+            cache_control="private, max-age=3600, immutable",
+            now=datetime(2026, 12, 10, 10, minute, tzinfo=UTC),
+        )
+        assert client.presign is not None
+        signed.append(client.presign)
+
+    assert signed[0] == signed[1]
+    assert signed[0]["request_date"] == datetime(2026, 12, 10, 10, tzinfo=UTC)
+    assert signed[0]["expires"] == timedelta(hours=1, seconds=OUTPUT_URL_TTL)
+    assert signed[0]["response_headers"]["response-cache-control"] == (
+        "private, max-age=3600, immutable"
+    )
 
 
 def test_presigned_url_names_the_download_filename() -> None:

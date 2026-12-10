@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isForecast, loadForecast } from "./forecast";
+import { isForecast, loadGrids, loadRecords } from "./forecast";
 
 const HEADER = {
   west: 280,
@@ -62,30 +62,37 @@ function fakeFetch(missing?: string) {
   });
 }
 
-describe("loadForecast", () => {
-  it("reads both grids and the station records from the outputs route", async () => {
+describe("loadGrids", () => {
+  it("reads both grids from the outputs route", async () => {
     const fetch = fakeFetch();
-    const forecast = await loadForecast(fetch as never, "/simulations/s/outputs", true);
+    const grids = await loadGrids(fetch as never, "/simulations/s/outputs");
 
     expect(fetch).toHaveBeenCalledWith("/simulations/s/outputs/max_height_grid");
-    expect([...forecast.height.values]).toEqual([10, 20, 30, 65535]);
-    expect(forecast.arrival.header.unit).toBe("s");
-    expect(forecast.stations.stations[0].name).toBe("Callao");
-    expect(forecast.tides?.stations[0].levels.predicted.arrival).toBe(0.1);
+    expect([...grids.height.values]).toEqual([10, 20, 30, 65535]);
+    expect(grids.arrival.header.unit).toBe("s");
+  });
+
+  it("names the output that failed", async () => {
+    await expect(loadGrids(fakeFetch("arrival_time_grid") as never, "/o")).rejects.toThrow(
+      /arrival_time_grid answered 404/u,
+    );
+  });
+});
+
+describe("loadRecords", () => {
+  it("reads the station records and the tides", async () => {
+    const records = await loadRecords(fakeFetch() as never, "/o", true);
+
+    expect(records.stations.stations[0].name).toBe("Callao");
+    expect(records.tides?.stations[0].levels.predicted.arrival).toBe(0.1);
   });
 
   it("asks for no tides from a job that predates them", async () => {
     const fetch = fakeFetch("tides");
-    const forecast = await loadForecast(fetch as never, "/o", false);
+    const records = await loadRecords(fetch as never, "/o", false);
 
-    expect(forecast.tides).toBeNull();
+    expect(records.tides).toBeNull();
     expect(fetch).not.toHaveBeenCalledWith("/o/tides");
-  });
-
-  it("names the output that failed", async () => {
-    await expect(
-      loadForecast(fakeFetch("arrival_time_grid") as never, "/o", false),
-    ).rejects.toThrow(/arrival_time_grid answered 404/u);
   });
 });
 

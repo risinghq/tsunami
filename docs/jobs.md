@@ -85,12 +85,19 @@ lists the setting.
 
 1. The browser asks the web app for an output name.
 2. The web app checks the session, simulation ownership and available names.
-3. The compute API returns an object storage URL that is valid for
-   `TSDHN_OUTPUT_URL_TTL_SECONDS` (default 900). The compute API answers with a
-   307 redirect and the web app passes it on as a 302.
-4. The browser downloads the file from object storage.
+3. The compute API answers with a 307 redirect to a signed object storage URL.
+   It signs at the start of the hour, so every request in that hour gets the
+   same URL and the browser cache can keep the file. The URL stays valid for one
+   hour plus `TSDHN_OUTPUT_URL_TTL_SECONDS` (default 900).
+4. The web app passes an https URL on as a 302, and the browser downloads the
+   file from object storage. A job's outputs never change, so the URL asks the
+   store to let the browser keep the file for an hour.
 
-Neither the web app nor the compute API relays output bytes.
+Grids, GeoJSON and other text outputs are stored gzipped with
+`Content-Encoding: gzip`, so the store serves them compressed and the browser
+decodes them. A store the browser cannot reach, such as the bundled RustFS on
+`http://storage:9000`, gets a plain http URL; the web app relays that file
+instead of redirecting.
 
 ### Expired outputs
 

@@ -353,7 +353,9 @@ def test_output_download_redirects_to_a_presigned_url(
     monkeypatch.setattr(
         output_store,
         "presigned_url",
-        lambda key, *, filename: f"https://storage.example/{key}?sig=abc",
+        lambda key, *, filename, cache_control=None: (
+            f"https://storage.example/{key}?cache={str(cache_control).replace(' ', '')}"
+        ),
     )
 
     response = client.get(
@@ -362,9 +364,11 @@ def test_output_download_redirects_to_a_presigned_url(
         follow_redirects=False,
     )
     assert response.status_code == 307
-    assert response.headers["location"].startswith(
-        "https://storage.example/simulations/"
+    assert response.headers["location"] == (
+        f"https://storage.example/simulations/{SIMULATION_ID}/outputs/maxola.pdf"
+        "?cache=private,max-age=3600,immutable"
     )
+    assert response.headers["cache-control"] == "private, max-age=900"
 
 
 def test_unknown_output_name_is_404(
@@ -495,7 +499,9 @@ def test_quake_file_redirects_only_for_a_listed_file(
     monkeypatch.setattr(
         output_store,
         "presigned_url",
-        lambda key, *, filename: f"https://storage.example/{key}?name={filename}",
+        lambda key, *, filename, cache_control=None: (
+            f"https://storage.example/{key}?name={filename}&cache={cache_control}"
+        ),
     )
 
     found = client.get(
@@ -511,7 +517,8 @@ def test_quake_file_redirects_only_for_a_listed_file(
 
     assert found.status_code == 307
     assert found.headers["location"] == (
-        "https://storage.example/quakes/20260847/mmi.u16?name=20260847-mmi.u16"
+        "https://storage.example/quakes/20260847/mmi.u16"
+        "?name=20260847-mmi.u16&cache=None"
     )
     assert unlisted.status_code == 404
 
@@ -572,7 +579,9 @@ def test_forecast_file_redirects_only_for_a_listed_file(
     monkeypatch.setattr(
         output_store,
         "presigned_url",
-        lambda key, *, filename: f"https://storage.example/{key}?name={filename}",
+        lambda key, *, filename, cache_control=None: (
+            f"https://storage.example/{key}?name={filename}&cache={cache_control}"
+        ),
     )
 
     found = client.get(
@@ -588,7 +597,8 @@ def test_forecast_file_redirects_only_for_a_listed_file(
 
     assert found.status_code == 307
     assert found.headers["location"] == (
-        "https://storage.example/forecasts/us6000uee5/tides?name=us6000uee5-tides"
+        "https://storage.example/forecasts/us6000uee5/tides"
+        "?name=us6000uee5-tides&cache=None"
     )
     assert unlisted.status_code == 404
 

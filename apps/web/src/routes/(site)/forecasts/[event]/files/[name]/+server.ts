@@ -1,11 +1,11 @@
 import { forecastEvent, UNAVAILABLE } from "#lib/server/forecasts.js";
-import { relayStoredFile } from "#lib/server/stored-file.js";
+import { downloadStoredFile } from "#lib/server/stored-file.js";
 
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = ({ fetch, params, request }) => {
+export const GET: RequestHandler = ({ fetch, params }) => {
   const event = forecastEvent(params.event);
-  return relayStoredFile(
+  return downloadStoredFile(
     fetch,
     `/api/v1/forecasts/${event}/files/${encodeURIComponent(params.name)}`,
     {
@@ -13,7 +13,6 @@ export const GET: RequestHandler = ({ fetch, params, request }) => {
         404: "Este archivo no está disponible.",
         503: UNAVAILABLE,
       },
-      request,
     },
   );
 };

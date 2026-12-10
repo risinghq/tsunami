@@ -4,29 +4,26 @@ import { computeRequestConfig } from "#lib/server/compute-api.js";
 
 const RELAYED_HEADERS = ["content-type", "content-length", "content-disposition"];
 
-// Grids and JSON shrink to about a quarter with gzip; PDFs and images are compressed already.
-const COMPRESSIBLE = /^(?:application\/(?:octet-stream|json|geo\+json)|text\/)/u;
-
-export interface RelayOptions {
+export interface DownloadOptions {
   /** The message for each status the compute API may answer instead of a redirect. */
   refusals?: Record<number, string>;
-  /** The browser's request, read for the encodings it accepts. */
-  request?: Request;
-  /** A Cache-Control value, for a file that never changes under its URL. */
-  cacheControl?: string;
 }
 
 /**
- * Stream a file from private object storage through the web app. The compute
- * API answers `path` with a redirect to a signed URL. A status listed in
+ * Answer a download of a file in private object storage. The compute API
+ * answers `path` with a redirect to a signed URL. A status listed in
  * `refusals` becomes that error; any other non-redirect is a gateway error.
- * Only the file's own headers are relayed. A compressible file is gzipped on
- * the way when the browser accepts it: the host's upload is the slow link.
+ *
+ * A browser goes to an https store (R2) itself, so the bytes never pass
+ * through this host; the store serves grids and JSON gzipped and allows this
+ * site's origin. The API's Cache-Control is kept, since the signed URL
+ * outlives it. A bundled store signs plain http URLs on the compose network,
+ * which no browser can reach, so this host relays those.
  */
-export async function relayStoredFile(
+export async function downloadStoredFile(
   fetch: typeof globalThis.fetch,
   path: string,
-  { refusals = {}, request, cacheControl }: RelayOptions = {},
+  { refusals = {} }: DownloadOptions = {},
 ): Promise<Response> {
   const { url, headers } = computeRequestConfig();
   const upstream = await fetch(`${url}${path}`, { headers, redirect: "manual" });
@@ -39,31 +36,28 @@ export async function relayStoredFile(
     error(502, "No se pudo preparar la descarga.");
   }
 
+  const kept = new Headers();
+  const cacheControl = upstream.headers.get("cache-control");
+  if (cacheControl !== null) kept.set("cache-control", cacheControl);
+
+  if (location.startsWith("http://")) return relay(fetch, location, kept);
+  kept.set("location", location);
+  return new Response(null, { status: 302, headers: kept });
+}
+
+async function relay(
+  fetch: typeof globalThis.fetch,
+  location: string,
+  headers: Headers,
+): Promise<Response> {
   const file = await fetch(location);
   if (!file.ok || file.body === null) error(502, "No se pudo leer el resultado.");
 
-  const relayed = new Headers();
   for (const name of RELAYED_HEADERS) {
     const value = file.headers.get(name);
-    if (value !== null) relayed.set(name, value);
+    if (value !== null) headers.set(name, value);
   }
-  if (cacheControl !== undefined) relayed.set("cache-control", cacheControl);
-
-  if (!COMPRESSIBLE.test(relayed.get("content-type") ?? "")) {
-    return new Response(file.body, { headers: relayed });
-  }
-  relayed.set("vary", "accept-encoding");
-  if (!acceptsGzip(request)) return new Response(file.body, { headers: relayed });
-
-  relayed.delete("content-length");
-  relayed.set("content-encoding", "gzip");
-  return new Response(file.body.pipeThrough(new CompressionStream("gzip")), { headers: relayed });
-}
-
-function acceptsGzip(request: Request | undefined): boolean {
-  const accepted = request?.headers.get("accept-encoding") ?? "";
-  return accepted.split(",").some((coding) => {
-    const [name, ...params] = coding.trim().toLowerCase().split(";");
-    return name === "gzip" && !params.some((param) => /^q=0(?:\.0*)?$/u.test(param.trim()));
-  });
+  // fetch has already decoded a gzipped object, so its stored length is wrong.
+  if (file.headers.has("content-encoding")) headers.delete("content-length");
+  return new Response(file.body, { headers });
 }

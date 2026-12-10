@@ -16,7 +16,14 @@
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
-  import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
+  import {
+    type Forecast,
+    type ForecastGrids,
+    type ForecastRecords,
+    isForecast,
+    loadGrids,
+    loadRecords,
+  } from "#lib/forecast.js";
   import type { StationRecord } from "#lib/station-records.js";
   import {
     formatCoordinates,
@@ -135,8 +142,11 @@
     };
   });
 
-  let forecast = $state<Forecast | null>(null);
+  // Records are small and fill the panel; the grids are megabytes and only colour the map.
+  let records = $state<ForecastRecords | null>(null);
+  let grids = $state<ForecastGrids | null>(null);
   let forecastError = $state<string | null>(null);
+  const forecast = $derived<Forecast | null>(records && grids ? { ...records, ...grids } : null);
 
   // The cards float over the map only on a wide screen; there the map keeps its data clear of them.
   const wide = new MediaQuery("min-width: 996px");
@@ -155,14 +165,14 @@
   const forecastTides = $derived(live.outputs.includes("tides"));
 
   $effect(() => {
-    forecast = null;
+    records = null;
+    grids = null;
     forecastError = null;
     if (!forecastBase) return;
     let current = true;
-    loadForecast(fetch, forecastBase, forecastTides).then(
-      (loaded) => current && (forecast = loaded),
-      (error: Error) => current && (forecastError = error.message),
-    );
+    const failed = (error: Error) => current && (forecastError = error.message);
+    loadRecords(fetch, forecastBase, forecastTides).then((loaded) => current && (records = loaded), failed);
+    loadGrids(fetch, forecastBase).then((loaded) => current && (grids = loaded), failed);
     return () => (current = false);
   });
 
@@ -172,13 +182,13 @@
   // methods. Show one source: the forecast when it ran, the travel times otherwise.
   const expectsForecast = $derived(forecastBase !== null);
   const firstStation = $derived(
-    forecast?.stations.stations
+    records?.stations.stations
       .filter((s) => s.arrival !== null)
       .reduce<StationRecord | null>((a, b) => (a === null || (b.arrival ?? 0) < (a.arrival ?? 0) ? b : a), null) ??
       null,
   );
   const peakStation = $derived(
-    forecast?.stations.stations.reduce<StationRecord | null>((a, b) => (a === null || b.peak > a.peak ? b : a), null) ??
+    records?.stations.stations.reduce<StationRecord | null>((a, b) => (a === null || b.peak > a.peak ? b : a), null) ??
       null,
   );
 
@@ -298,7 +308,7 @@
               <span class="t-h4 num">{formatDuration((firstStation.arrival ?? 0) / 60)}</span>
               <span class="t-body-sm">{firstStation.name}</span>
             </div>
-          {:else if forecast}
+          {:else if records}
             <p class="t-body-md">La ola no llega a ninguna estación.</p>
           {/if}
           {#if peakStation}
@@ -325,10 +335,10 @@
       <div><Button href="/new?from={data.sim.id}" variant="secondary">Repetir con otros datos</Button></div>
     {/if}
 
-    {#if forecast}
+    {#if records}
       <section aria-labelledby="stations-title" class="part">
         <h2 id="stations-title" class="t-label-lg">Mareogramas</h2>
-        <StationRecords records={forecast.stations} tides={forecast.tides} />
+        <StationRecords records={records.stations} tides={records.tides} />
       </section>
     {/if}
 

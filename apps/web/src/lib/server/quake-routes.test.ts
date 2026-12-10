@@ -109,21 +109,18 @@ describe("quake file", () => {
     return { locals: { user: READER }, fetch, params: { number: "7", name } };
   }
 
-  it("streams the stored file", async () => {
+  it("sends the browser to the stored file", async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(null, { status: 307, headers: { location: "http://storage/pga" } }),
-      )
-      .mockResolvedValueOnce(
-        new Response("{}", { headers: { "content-type": "application/geo+json" } }),
+        new Response(null, { status: 307, headers: { location: "https://storage.example/pga" } }),
       );
 
     const response = await getFile(context(fetch) as never);
 
-    expect(await response.text()).toBe("{}");
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://storage.example/pga");
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
       "https://compute.example/api/v1/quakes/7/files/pga.geojson",
       {
         headers: {},

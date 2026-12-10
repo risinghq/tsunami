@@ -16,7 +16,7 @@ from api.core import db, repository
 from api.core.db import notify_channel
 from api.core.errors import OutputsExpiredError, TransientInfraError
 from api.core.queue import get_queue
-from api.core.settings import SSE_MAX_DURATION
+from api.core.settings import OUTPUT_URL_TTL, SSE_MAX_DURATION
 from api.core.storage import forecast_key, output_store, quake_key
 from api.core.tasks import enqueue_simulation
 from api.schemas import (
@@ -203,10 +203,8 @@ async def get_output(simulation_id: str, name: str) -> RedirectResponse:
             detail=f"No output '{name}' for this job",
         )
 
-    url = await anyio.to_thread.run_sync(
-        partial(output_store.presigned_url, match["key"], filename=match["filename"])
-    )
-    return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+    # A job's outputs never change under their key.
+    return await _download(match["key"], match["filename"], immutable=True)
 
 
 async def _index(load: Any) -> list[dict[str, Any]]:
@@ -218,11 +216,28 @@ async def _index(load: Any) -> list[dict[str, Any]]:
         ) from e
 
 
-async def _download(key: str, filename: str) -> RedirectResponse:
+async def _download(
+    key: str, filename: str, *, immutable: bool = False
+) -> RedirectResponse:
+    """Redirect to a signed URL for the file.
+
+    The redirect may be cached for `OUTPUT_URL_TTL`, which the signed URL
+    always outlives. An immutable file also tells the browser to keep the
+    bytes for as long as that URL is handed out.
+    """
     url = await anyio.to_thread.run_sync(
-        partial(output_store.presigned_url, key, filename=filename)
+        partial(
+            output_store.presigned_url,
+            key,
+            filename=filename,
+            cache_control="private, max-age=3600, immutable" if immutable else None,
+        )
     )
-    return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+    return RedirectResponse(
+        url=url,
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+        headers={"Cache-Control": f"private, max-age={OUTPUT_URL_TTL}"},
+    )
 
 
 async def _quakes() -> list[QuakeSummary]:

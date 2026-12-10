@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { loadForecast } from "#lib/forecast.js";
+import { loadGrids, loadRecords } from "#lib/forecast.js";
 import { valueAt } from "#lib/forecast-grid.js";
 import { type JobFrame, parseFrame } from "#lib/job-stream.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
@@ -195,17 +195,21 @@ describe("compute stub", () => {
       const response = await call(path);
       return stub.file(response.headers.get("location") ?? "");
     };
-    const forecast = await loadForecast(
-      (url) => follow(url instanceof Request ? url.url : url.toString()),
-      `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`,
+    const stubFetch = (url: string | URL | Request) =>
+      follow(url instanceof Request ? url.url : url.toString());
+    const base = `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`;
+    const grids = await loadGrids(stubFetch, base);
+    const records = await loadRecords(
+      stubFetch,
+      base,
       seen.at(-1)?.outputs?.includes("tides") ?? false,
     );
-    const { header } = forecast.height;
+    const { header } = grids.height;
     expect(header.west).toBeLessThan(input.lon0);
     expect(header.east).toBeGreaterThan(input.lon0);
-    expect(valueAt(forecast.height, input.lon0, input.lat0)).toBeGreaterThan(1);
-    expect(forecast.stations.stations.map((station) => station.name)).toContain("Callao");
-    expect(forecast.tides?.origin).toBe(input.origin);
+    expect(valueAt(grids.height, input.lon0, input.lat0)).toBeGreaterThan(1);
+    expect(records.stations.stations.map((station) => station.name)).toContain("Callao");
+    expect(records.tides?.origin).toBe(input.origin);
   });
 
   it("serves no file for an output the job does not have", async () => {
