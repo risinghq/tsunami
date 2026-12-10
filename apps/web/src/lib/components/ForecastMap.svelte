@@ -20,7 +20,24 @@
     lat,
     lon,
     faultCorners,
-  }: { forecast: Forecast; lat: number; lon: number; faultCorners: Corner[] | null } = $props();
+    padding,
+    bleed = false,
+    cooperative = true,
+    mapClass = "h-72 lg:h-[28rem]",
+    controlsClass = "",
+  }: {
+    forecast: Forecast;
+    lat: number;
+    lon: number;
+    faultCorners: Corner[] | null;
+    /** Pixels covered by panels over the map. */
+    padding?: { top: number; right: number; bottom: number; left: number };
+    bleed?: boolean;
+    cooperative?: boolean;
+    /** The map and its controls are siblings, so a page can float the controls over the map. */
+    mapClass?: string;
+    controlsClass?: string;
+  } = $props();
 
   type Layer = "height" | "arrival";
   let layer = $state<Layer>("height");
@@ -64,9 +81,22 @@
   }
 </script>
 
-<Map {lat} {lon} {faultCorners} grid={image} {points} onpointer={(p) => (pointer = p)} interactive={false} zoom={5} class="h-72 lg:h-[28rem]" />
+<Map
+  {lat}
+  {lon}
+  {faultCorners}
+  grid={image}
+  {points}
+  {padding}
+  {bleed}
+  {cooperative}
+  onpointer={(p) => (pointer = p)}
+  interactive={false}
+  zoom={5}
+  class={mapClass}
+/>
 
-<div class="controls">
+<div class="controls {controlsClass}">
   <MapLayers
     name="forecast-layer"
     options={[

@@ -42,6 +42,8 @@
     var(--ink-alpha-2) 0 56px 56px -20px, var(--ink-alpha-4) 0 32px 32px -20px,
     var(--ink-alpha-4) 0 16px 24px -12px, #0000000d 0 0 0 1px, var(--background-base) 0 0 0 10px;
   --menu-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a;
+  /* The chosen option of a segmented control: lifted inside its track, no outer ring. */
+  --segment-shadow: 0 1px 2px #0000000f, 0 0 0 1px #0000000d;
 
   /* Raised surfaces: long soft falloff plus a 1px ring instead of a border. */
   --card-shadow:
@@ -166,6 +168,7 @@
     --surface-shadow:
       #00000066 0 24px 48px -16px, var(--ink-alpha-6) 0 0 0 1px, var(--background-base) 0 0 0 10px;
     --menu-shadow: 0 8px 24px -4px #0009;
+    --segment-shadow: 0 1px 2px #00000066, 0 0 0 1px var(--ink-alpha-7);
   }
 }
 

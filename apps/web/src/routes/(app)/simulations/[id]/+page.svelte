@@ -2,19 +2,18 @@
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import type { Calculation, TravelTimes } from "@tsdhn/api-client";
+  import { MediaQuery } from "svelte/reactivity";
 
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
   import ForecastMap from "#lib/components/ForecastMap.svelte";
   import Map from "#lib/components/Map.svelte";
-  import PageHeader from "#lib/components/PageHeader.svelte";
-  import ScrambleText from "#lib/components/ScrambleText.svelte";
-  import SectionLabel from "#lib/components/SectionLabel.svelte";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import StationRecords from "#lib/components/StationRecords.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
+  import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import { type Forecast, isForecast, loadForecast } from "#lib/forecast.js";
@@ -28,7 +27,7 @@
     formatWhen,
   } from "#lib/format.js";
   import { followJob } from "#lib/job-stream.js";
-  import { canResubmit, isFinished, progressOf } from "#lib/simulation-status.js";
+  import { canResubmit, isFinished, milestonesOf } from "#lib/simulation-status.js";
 
   interface Job {
     status: string;
@@ -66,7 +65,15 @@
   let lostStream = $state(false);
 
   const finished = $derived(isFinished(live.status));
-  const progress = $derived(progressOf(live));
+  const milestones = $derived(
+    milestonesOf({
+      status: live.status,
+      step: live.step,
+      hasSource: live.calculation !== null,
+      hasArrivals: live.travelTimes !== null,
+    }),
+  );
+
   const arrivals = $derived(live.travelTimes ? portArrivals(live.travelTimes, params.origin) : []);
   const faultCorners = $derived(
     live.calculation?.rectangle_corners.map((c) => ({ lat: c.lat, lon: c.lon })) ?? null,
@@ -131,6 +138,14 @@
   let forecast = $state<Forecast | null>(null);
   let forecastError = $state<string | null>(null);
 
+  // The cards float over the map only on a wide screen; there the map keeps its data clear of them.
+  const wide = new MediaQuery("min-width: 996px");
+  const padding = $derived(
+    wide.current
+      ? { top: 16, right: forecast ? 352 : 16, bottom: 16, left: 452 }
+      : { top: 0, right: 0, bottom: 0, left: 0 },
+  );
+
   // Primitives, so a new `live` object with the same outputs does not fetch again.
   const forecastBase = $derived(
     live.status === "completed" && !data.sim.outputsExpiredAt && isForecast(live.outputs)
@@ -167,47 +182,60 @@
       null,
   );
 
-  const inProgress = $derived(!canResubmit(live.status) && live.status !== "failed" && !finished);
-  const showResults = $derived(!canResubmit(live.status) && live.status === "completed");
+  const showResults = $derived(live.status === "completed");
   const hasArrivals = $derived(!expectsForecast && arrivals.length > 0 && !!live.travelTimes);
-  // Number only the rendered sections.
-  const sections = $derived(
-    [
-      inProgress ? "progress" : null,
-      showResults ? "summary" : null,
-      forecast ? "stations" : null,
-      hasArrivals ? "arrivals" : null,
-      showResults ? "files" : null,
-    ].filter((name) => name !== null),
-  );
-  const indexOf = (name: string) => sections.indexOf(name) + 1;
 </script>
 
 <svelte:head>
   <title>Mw {formatMagnitude(params.Mw)} · Simulaciones · Tsunami</title>
 </svelte:head>
 
-<PageHeader titleClass="t-h2" back={{ href: "/simulations", label: "Simulaciones" }}>
-  {#snippet title()}
-    Mw {formatMagnitude(params.Mw)}
-    <span class="muted coords">· {formatCoordinates(params.lat0, params.lon0)}</span>
-  {/snippet}
-  {#snippet description()}
-    {eventLabel} · creada
-    <time datetime={data.sim.createdAt.toISOString()}>{formatWhen(data.sim.createdAt)}</time>
-  {/snippet}
-  {#snippet actions()}
-    <Status status={live.status} />
-    {#if live.status === "completed"}
-      <Button href="/new?from={data.sim.id}" variant="secondary">Repetir con otros datos</Button>
-    {/if}
-  {/snippet}
-</PageHeader>
+<div class="stage">
+  {#if forecast}
+    <ForecastMap
+      {forecast}
+      lat={params.lat0}
+      lon={params.lon0}
+      {faultCorners}
+      {padding}
+      bleed
+      cooperative={!wide.current}
+      mapClass="map"
+      controlsClass="panel map-key"
+    />
+  {:else}
+    <Map
+      lat={params.lat0}
+      lon={params.lon0}
+      {faultCorners}
+      interactive={false}
+      zoom={5}
+      {padding}
+      bleed
+      cooperative={!wide.current}
+      class="map"
+    />
+  {/if}
 
-<div class="layout">
-  <div class="main">
+  <aside class="panel side" aria-labelledby="sim-title">
+    <header class="head">
+      <a href="/simulations" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Simulaciones</a>
+      <div class="title-row">
+        <h1 id="sim-title" class="t-h4">
+          Mw {formatMagnitude(params.Mw)}
+          <span class="sr-only">en</span>
+          <span class="coords t-body-md muted">{formatCoordinates(params.lat0, params.lon0)}</span>
+        </h1>
+        <Status status={live.status} />
+      </div>
+      <p class="t-body-sm muted">
+        {eventLabel} · creada
+        <time datetime={data.sim.createdAt.toISOString()}>{formatWhen(data.sim.createdAt)}</time>
+      </p>
+    </header>
+
     {#if canResubmit(live.status)}
-      <div class="block stack">
+      <div class="stack">
         <Alert tone="error" title="No se envió al servicio de cálculo">
           La simulación quedó guardada, pero el servicio no la recibió. Puede enviarla de nuevo.
           {#if live.error}
@@ -224,7 +252,7 @@
         </form>
       </div>
     {:else if live.status === "failed"}
-      <div class="block stack">
+      <div class="stack">
         <Alert tone="error" title="La simulación falló">
           No se generaron los resultados. Puede intentarlo de nuevo con los mismos datos.
           {#if live.error}
@@ -236,93 +264,92 @@
         <div><Button href="/new?from={data.sim.id}">Intentar de nuevo</Button></div>
       </div>
     {:else if !finished}
-      <SectionLabel index={indexOf("progress")} total={sections.length} title="Avance" id="progress-title" />
-      <section aria-labelledby="progress-title" class="block">
-        <div class="progress-head">
-          <p class="t-h5"><ScrambleText text={progress.label} /></p>
-          {#if progress.position}<span class="num t-body-sm muted">Paso {progress.position}</span>{/if}
-        </div>
-        <div
-          class="track"
-          role="progressbar"
-          aria-label="Avance de la simulación"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress.percent ?? undefined}
-        >
-          <div
-            class="fill"
-            class:indeterminate={progress.percent === null}
-            style:width={progress.percent === null ? undefined : `${progress.percent}%`}
-          ></div>
-        </div>
-        <p class="t-body-sm muted progress-note">
+      <section aria-labelledby="progress-title" class="stack">
+        <h2 id="progress-title" class="t-label-lg">Avance</h2>
+        <ol class="milestones" aria-live="polite">
+          {#each milestones as step (step.label)}
+            <li class="milestone {step.state}" aria-current={step.state === "current" ? "step" : undefined}>
+              <span class="mark" aria-hidden="true">
+                {#if step.state === "current"}<DotSpinner />{:else if step.state === "done"}✓{/if}
+              </span>
+              <span class="t-body-md">{step.label}</span>
+            </li>
+          {/each}
+        </ol>
+        <p class="t-body-sm muted">
           {data.sim.model === "forecast" ? "Tarda unos minutos." : "Tarda unos 15 minutos."}
-          Puede cerrar la página; el avance queda en Simulaciones.
-          {#if reconnecting}<span class="warn"> Reconectando…</span>{/if}
-          {#if lostStream}
-            <span class="warn">
-              Se perdió la conexión con el avance.
-              <button type="button" class="retry" onclick={() => invalidateAll()}>Reintentar</button>
-            </span>
-          {/if}
+          Puede cerrar esta página: la simulación sigue y la encontrará en
+          <a href="/simulations" class="link">Simulaciones</a>.
         </p>
+        {#if reconnecting}<p class="t-body-sm warn">Reconectando…</p>{/if}
+        {#if lostStream}
+          <p class="t-body-sm warn">
+            Se perdió la conexión con el avance.
+            <button type="button" class="retry" onclick={() => invalidateAll()}>Reintentar</button>
+          </p>
+        {/if}
       </section>
-    {:else if live.status === "completed"}
-      <SectionLabel index={indexOf("summary")} total={sections.length} title="Resumen" id="summary-title" />
-      <section aria-labelledby="summary-title" class="block summary">
+    {:else if showResults}
+      <section aria-label="Resumen" class="figures">
         {#if expectsForecast}
           {#if firstStation}
-            <p class="t-h3 first">{firstStation.name} en {formatDuration((firstStation.arrival ?? 0) / 60)}</p>
+            <div class="figure">
+              <span class="t-body-sm muted">Primera ola</span>
+              <span class="t-h4 num">{formatDuration((firstStation.arrival ?? 0) / 60)}</span>
+              <span class="t-body-sm">{firstStation.name}</span>
+            </div>
           {:else if forecast}
-            <p class="t-h3 first">La ola no llega a ninguna estación</p>
+            <p class="t-body-md">La ola no llega a ninguna estación.</p>
           {/if}
           {#if peakStation}
-            <p class="t-body-lg">Altura máxima de {formatHeight(peakStation.peak)} en {peakStation.name}.</p>
+            <div class="figure">
+              <span class="t-body-sm muted">Altura máxima</span>
+              <span class="t-h4 num">{formatHeight(peakStation.peak)}</span>
+              <span class="t-body-sm">{peakStation.name}</span>
+            </div>
           {/if}
         {:else if arrivals.length > 0}
-          <p class="t-h3 first">{arrivals[0].port} en {formatDuration(arrivals[0].minutes)}</p>
-          <p class="t-body-lg">Primera ola a las {arrivals[0].clock} UTC.</p>
-        {/if}
-        {#if live.calculation}
-          <p class="t-body-lg warning">{live.calculation.tsunami_warning}</p>
-        {/if}
-        {#if forecastError}
-          <Alert tone="error">No se pudieron leer los mapas: {forecastError}</Alert>
+          <div class="figure">
+            <span class="t-body-sm muted">Primera ola</span>
+            <span class="t-h4 num">{formatDuration(arrivals[0].minutes)}</span>
+            <span class="t-body-sm">{arrivals[0].port} · {arrivals[0].clock} UTC</span>
+          </div>
         {/if}
       </section>
+      {#if live.calculation}
+        <p class="t-body-sm muted warning">{live.calculation.tsunami_warning}</p>
+      {/if}
+      {#if forecastError}
+        <Alert tone="error">No se pudieron leer los mapas: {forecastError}</Alert>
+      {/if}
+      <div><Button href="/new?from={data.sim.id}" variant="secondary">Repetir con otros datos</Button></div>
     {/if}
 
     {#if forecast}
-      <SectionLabel index={indexOf("stations")} total={sections.length} title="Estaciones" id="stations-title" />
-      <section aria-labelledby="stations-title" class="block">
+      <section aria-labelledby="stations-title" class="part">
+        <h2 id="stations-title" class="t-label-lg">Mareogramas</h2>
         <StationRecords records={forecast.stations} tides={forecast.tides} />
       </section>
     {/if}
 
     {#if hasArrivals && live.travelTimes}
-      <SectionLabel
-        index={indexOf("arrivals")}
-        total={sections.length}
-        title="Llegada de la primera ola"
-        id="arrivals-title"
-      />
-      <section aria-labelledby="arrivals-title" class="block">
+      <section aria-labelledby="arrivals-title" class="part">
+        <h2 id="arrivals-title" class="t-label-lg">Llegada de la primera ola</h2>
         <ArrivalTable travelTimes={live.travelTimes} origin={params.origin} />
       </section>
     {/if}
 
     {#if showResults}
-      <SectionLabel index={indexOf("files")} total={sections.length} title="Archivos" id="files-title" />
-      <section aria-labelledby="files-title">
+      <section aria-labelledby="files-title" class="part">
+        <h2 id="files-title" class="t-label-lg">Archivos</h2>
         {#if data.sim.outputsExpiredAt}
-          <p class="t-body-md muted block">
+          <p class="t-body-md muted">
             Los archivos de esta simulación se eliminaron el
             {formatDate(data.sim.outputsExpiredAt)}. Los parámetros y los tiempos de
             arribo se conservan.
           </p>
         {:else if mainFiles.length === 0 && otherFiles.length === 0}
-          <p class="t-body-md muted block">La simulación terminó, pero no dejó archivos.</p>
+          <p class="t-body-md muted">La simulación terminó, pero no dejó archivos.</p>
         {:else}
           <ul class="files">
             {#each mainFiles as [name, label, kind] (name)}
@@ -356,47 +383,77 @@
     {/if}
 
     {#if live.calculation}
-      <div class="source"><SourceDetails calculation={live.calculation} variant="inset" /></div>
+      <div class="part"><SourceDetails calculation={live.calculation} variant="inset" /></div>
     {/if}
-  </div>
 
-  <div class="mapcol">
-    {#if forecast}
-      <ForecastMap {forecast} lat={params.lat0} lon={params.lon0} {faultCorners} />
-    {:else}
-      <Map
-        lat={params.lat0}
-        lon={params.lon0}
-        {faultCorners}
-        interactive={false}
-        zoom={5}
-        class="h-60 lg:h-96"
-      />
+    {#if !forecast}
       <p class="t-body-sm muted caption">
-        {faultCorners ? "Epicentro y plano de falla (rectángulo naranja)." : "Epicentro."}
+        {faultCorners ? "En el mapa: epicentro y plano de falla (rectángulo azul punteado)." : "En el mapa: epicentro."}
       </p>
     {/if}
-  </div>
+  </aside>
 </div>
 
 <style>
-  .layout {
-    display: grid;
+  .stage {
+    display: flex;
+    flex-direction: column;
   }
 
-  .main {
-    min-width: 0;
-    order: 1;
+  .stage :global(.map) {
+    height: 42dvh;
+    flex: none;
   }
 
-  .mapcol {
-    order: 2;
-    padding: 16px;
-    border-top: 1px solid var(--border-faint);
+  .panel {
+    padding: 24px 16px;
+    border-bottom: 1px solid var(--border-faint);
+    background: var(--surface);
   }
 
-  .caption {
-    margin-top: 8px;
+  /* ForecastMap's legend and layer switch; a class passed to a child is not scoped here. */
+  .stage :global(.map-key) {
+    margin: 0;
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--border-faint);
+    background: var(--surface);
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .back {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    color: var(--ink-alpha-64);
+    transition: color 0.2s;
+  }
+
+  .back:hover {
+    color: var(--ink);
+  }
+
+  .back :global(.back-arrow) {
+    rotate: 180deg;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   .muted {
@@ -404,11 +461,9 @@
   }
 
   .coords {
+    display: block;
+    margin-top: 2px;
     font-weight: 400;
-  }
-
-  .block {
-    padding: 32px 16px;
   }
 
   .stack {
@@ -417,42 +472,84 @@
     gap: 16px;
   }
 
-  .trace {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  .part {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border-faint);
   }
 
-  .progress-head {
+  .milestones {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .milestone {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ink-alpha-48);
+    transition: color 0.3s;
+  }
+
+  .milestone.done,
+  .milestone.current {
+    color: var(--ink);
+  }
+
+  .mark {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    flex: none;
+    place-items: center;
+    border: 1px solid var(--border-faint);
+    border-radius: 50%;
+    color: var(--tide-ink);
+    font-size: 11px;
+  }
+
+  .done .mark {
+    border-color: var(--tide-100);
+    background: color-mix(in srgb, var(--tide-100) 10%, transparent);
+  }
+
+  .current .mark {
+    border-color: transparent;
+  }
+
+  .link {
+    color: var(--tide-ink);
+  }
+
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     gap: 12px;
   }
 
-  .track {
-    height: 6px;
-    margin-top: 16px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: var(--ink-alpha-7);
+  .figure {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
   }
 
-  .fill {
-    height: 100%;
-    border-radius: 3px;
-    background: var(--tide-100);
-    transition: width var(--duration-spring-snap) var(--ease-spring-snap);
+  .num {
+    font-variant-numeric: tabular-nums;
   }
 
-  .indeterminate {
-    width: 100%;
-    background: linear-gradient(90deg, var(--tide-24) 40%, var(--tide-100) 50%, var(--tide-24) 60%);
-    background-size: 200% 100%;
-    animation: shimmer 1.6s linear infinite;
-  }
-
-  .progress-note {
-    margin-top: 16px;
+  .trace {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .warn {
@@ -473,12 +570,17 @@
     border-top: 1px solid var(--border-faint);
   }
 
+  .files {
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
+  }
+
   .file {
     display: flex;
-    min-height: 56px;
+    min-height: 52px;
     align-items: center;
     gap: 12px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     transition: background-color 0.15s;
   }
 
@@ -508,11 +610,6 @@
     color: var(--ink-alpha-64);
   }
 
-  .others {
-    padding-inline: 16px;
-    border-top: 1px solid var(--border-faint);
-  }
-
   .other {
     display: flex;
     min-height: 44px;
@@ -526,77 +623,52 @@
     color: var(--tide-ink);
   }
 
-  .first {
-    font-weight: 450;
-  }
-
-  .summary {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .warning {
-    color: var(--ink-alpha-64);
-  }
-
-  .source {
-    padding-inline: 16px;
-    border-top: 1px solid var(--border-faint);
-  }
-
-  @keyframes shimmer {
-    from {
-      background-position-x: 100%;
-    }
-
-    to {
-      background-position-x: -100%;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .indeterminate {
-      animation: none;
-      background: var(--tide-24);
-    }
-  }
-
   @media (min-width: 640px) {
-    .block,
-    .file,
-    .others,
-    .source {
+    .panel {
       padding-inline: 32px;
     }
-
-    .mapcol {
-      padding: 24px 32px;
-      border-top: 0;
-    }
   }
 
+  /* The map fills the stage and the cards float over it. */
   @media (min-width: 996px) {
-    .layout {
-      grid-template-columns: minmax(0, 1fr) 26rem;
+    .stage {
+      position: relative;
+      height: 100%;
     }
 
-    .main {
-      order: 1;
-      border-right: 1px solid var(--border-faint);
+    .stage :global(.map) {
+      position: absolute;
+      inset: 0;
+      height: auto;
     }
 
-    .mapcol {
-      position: sticky;
-      top: var(--header-offset);
-      order: 2;
-      align-self: start;
+    .panel,
+    .stage :global(.map-key) {
+      position: absolute;
+      z-index: 2;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 24px;
-      border-bottom: 0;
+      border: 0;
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--float-shadow);
     }
 
-    .block {
-      padding-block: 40px;
+    .side {
+      top: 16px;
+      bottom: 16px;
+      left: 16px;
+      width: 420px;
+    }
+
+    /* Below the map's zoom buttons, which sit in the top right corner. */
+    .stage :global(.map-key) {
+      right: 16px;
+      bottom: 16px;
+      width: 320px;
+      max-height: calc(100% - 152px);
+      padding: 20px;
     }
   }
 </style>

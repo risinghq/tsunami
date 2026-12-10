@@ -399,15 +399,15 @@
     .fields {
       grid-template-columns: minmax(0, 1fr);
     }
-
   }
 
-  /* With room beside the column, the card hangs over the rail and the rule
-     above it, lifted off the page. */
+  /* With room above the tabs, the card rises over the rule that tops the
+     tool, lifted off the page. It stays inside the side rails, and sits above
+     them: they are a fixed layer over the page (PageRails). */
   @media (min-width: 1280px) {
     .params {
-      top: -40px;
-      right: -64px;
+      z-index: 3;
+      top: -48px;
     }
   }
 

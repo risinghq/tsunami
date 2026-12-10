@@ -110,7 +110,9 @@
 
   .console {
     position: relative;
-    animation: rise 1s var(--ease-disclosure) 280ms both;
+    /* Backwards fill only: a finished animation that kept its fill would hold
+       the console in its own stacking layer, under the fixed page rails. */
+    animation: rise 1s var(--ease-disclosure) 280ms backwards;
   }
 
   @keyframes rise {
@@ -221,8 +223,12 @@
     }
   }
 
+  /* On a desktop the intro fills most of the first screen, so the tool starts
+     near the fold instead of crowding the headline. */
   @media (min-width: 996px) {
     .intro {
+      min-height: min(78vh, 760px);
+      justify-content: center;
       padding-block: 176px 160px;
     }
   }
