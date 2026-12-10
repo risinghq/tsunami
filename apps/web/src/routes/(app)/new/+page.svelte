@@ -228,9 +228,7 @@
       {#if $message}
         <Alert tone="error">{$message}</Alert>
       {/if}
-      <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>
-      <p class="t-body-sm muted">Puede cerrar la página; el progreso queda en Simulaciones.</p>
-    </div>
+      <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>    </div>
   </form>
 
   <section aria-labelledby="estimate-title" aria-live="polite" class="panel estimate">

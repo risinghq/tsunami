@@ -55,6 +55,14 @@
   // Box-drawing characters are the table's frame; they recede behind the values.
   const segments = (text: string) => text.split(/([─-╿]+)/u);
 
+  // The window is shorter than the run, so it follows the newest line the way
+  // a terminal does.
+  $effect(() => {
+    void shown;
+    void typed;
+    screen.scrollTop = screen.scrollHeight;
+  });
+
   $effect(() => {
     if (prefersReducedMotion()) {
       showAll();
@@ -100,14 +108,7 @@
     </span>
   </figcaption>
   <div class="screen t-mono-xs" bind:this={screen}>
-    <!-- The whole run, unseen, holds the screen at its final size: nothing
-         scrolls inside and the page below never moves while it plays. -->
-    <div class="layer ghost" aria-hidden="true">
-      {#each lines as line, index (index)}
-        {@render row(line)}
-      {/each}
-    </div>
-    <div class="layer" aria-label="Una corrida del cálculo en la terminal">
+    <div aria-label="Una corrida del cálculo en la terminal">
       {#each lines.slice(0, shown) as line, index (index)}
         {@render row(line)}
       {/each}
@@ -182,32 +183,28 @@
     transform: scale(0.96);
   }
 
-  /* On a phone the widest table rows still run past the edge; they pan
-     sideways under a fade instead of showing a scrollbar. */
+  /* A fixed window of about twenty lines, so the page below never moves while
+     the run plays. Earlier lines leave under a fade at the top; on a phone the
+     widest table rows also pan sideways under a fade at the right. Both
+     scroll by wheel or touch without a scrollbar. */
   .screen {
-    display: grid;
-    overflow: auto hidden;
+    height: 360px;
+    overflow: auto;
     padding: 20px;
     line-height: 16px;
     scrollbar-width: none;
-    mask-image: linear-gradient(to left, transparent, black 24px);
+    mask-image:
+      linear-gradient(to bottom, transparent, black 40px), linear-gradient(to left, transparent, black 24px);
+    mask-composite: intersect;
   }
 
   .screen::-webkit-scrollbar {
     display: none;
   }
 
-  .layer {
-    grid-area: 1 / 1;
-  }
-
-  .ghost {
-    visibility: hidden;
-  }
-
   @media (min-width: 768px) {
     .screen {
-      mask-image: none;
+      mask-image: linear-gradient(to bottom, transparent, black 40px);
     }
   }
 

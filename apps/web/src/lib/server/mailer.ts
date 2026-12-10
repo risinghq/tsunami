@@ -1,3 +1,4 @@
+import type { MailContent } from "@tsdhn/mail";
 import { MAIL_FROM, SMTP_URL } from "$app/env/private";
 import { createTransport } from "nodemailer";
 
@@ -10,23 +11,19 @@ export const mailConfigured = isSet(SMTP_URL) && isSet(MAIL_FROM);
 
 const transport = mailConfigured ? createTransport(SMTP_URL) : null;
 
-export interface Mail {
-  to: string;
-  subject: string;
-  text: string;
-}
-
 /**
- * Sends in the background and logs a failure. A caller that awaited the send
- * would answer later for an existing account than for an unknown one, which
- * tells a stranger which emails have accounts.
+ * Renders and sends in the background and logs a failure. A caller that
+ * awaited the send would answer later for an existing account than for an
+ * unknown one, which tells a stranger which emails have accounts.
  */
-export function sendMail(mail: Mail): void {
+export function sendMail(to: string, content: Promise<MailContent>): void {
   if (transport === null) {
     console.error("mail: SMTP_URL or MAIL_FROM is not set; nothing sent");
     return;
   }
-  transport.sendMail({ from: MAIL_FROM, ...mail }).catch((error: unknown) => {
-    console.error("mail: send failed", error);
-  });
+  content
+    .then((mail) => transport.sendMail({ from: MAIL_FROM, to, ...mail }))
+    .catch((error: unknown) => {
+      console.error("mail: send failed", error);
+    });
 }

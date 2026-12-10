@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Map as MapLibre, Marker, setWorkerUrl } from "maplibre-gl";
   import type { ExpressionSpecification, GeoJSONSource, ImageSource } from "maplibre-gl";
   import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -241,7 +241,15 @@
 
   $effect(() => {
     const inset = { ...padding };
-    if (map && ready) map.easeTo({ padding: inset, duration: 300 });
+    if (!map || !ready) return;
+    // A fitted grid fits again inside the new padding; untracked, so a repaint does not refit.
+    const fit = untrack(() => grid);
+    if (fit) {
+      map.setPadding(inset);
+      fitGrid(map, fit.corners);
+    } else {
+      map.easeTo({ padding: inset, duration: 300 });
+    }
   });
 
   $effect(() => {

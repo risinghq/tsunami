@@ -49,6 +49,48 @@ export function stepLabel(step: string | null): string {
   return (step === null ? undefined : STEP_LABEL[step]) ?? "Preparando el cálculo";
 }
 
+export type MilestoneState = "done" | "current" | "pending";
+
+export interface Milestone {
+  label: string;
+  state: MilestoneState;
+}
+
+/** Worker steps that come after the wave has crossed the ocean. */
+const AFTER_PROPAGATION = new Set(["max_height_map", "mareogram", "arrival_times", "arrival_map"]);
+
+/**
+ * What a running simulation has finished, in the user's words. Each milestone
+ * is settled by a fact the job already reports, so the list never claims work
+ * the worker has not done.
+ */
+export function milestonesOf(job: {
+  status: string;
+  step: string | null;
+  hasSource: boolean;
+  hasArrivals: boolean;
+}): Milestone[] {
+  const done = [
+    job.status === "running" || job.status === "completed",
+    job.hasSource,
+    job.hasArrivals,
+    job.status === "completed" || (job.step !== null && AFTER_PROPAGATION.has(job.step)),
+    job.status === "completed",
+  ];
+  const labels = [
+    "Recibida",
+    "Fuente del sismo",
+    "Llegada a los puertos",
+    "Propagación de la ola",
+    "Mapas y mareogramas",
+  ];
+  const current = done.indexOf(false);
+  return labels.map((label, i) => ({
+    label,
+    state: done[i] ? "done" : i === current ? "current" : "pending",
+  }));
+}
+
 export interface Progress {
   /** What the worker is doing now, in the user's words. */
   label: string;

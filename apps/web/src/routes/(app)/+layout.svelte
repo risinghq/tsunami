@@ -5,8 +5,8 @@
 
   let { data, children } = $props();
 
-  // The new-simulation page is a full-screen map; every other app page reads as a column.
-  const fullBleed = $derived(page.route.id === "/(app)/new");
+  // A simulation's form and its result are full-screen maps; every other app page reads as a column.
+  const fullBleed = $derived(page.route.id === "/(app)/new" || page.route.id === "/(app)/simulations/[id]");
 </script>
 
 <a href="#contenido" class="skip t-label-md">Saltar al contenido</a>

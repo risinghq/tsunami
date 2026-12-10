@@ -9,11 +9,12 @@ import {
 } from "$app/env/private";
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { renderResetMail } from "@tsdhn/mail";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { db } from "#lib/server/db/index.js";
 import { sendMail } from "#lib/server/mailer.js";
-import { markEmailProven, resetMail } from "#lib/server/password-reset.js";
+import { markEmailProven } from "#lib/server/password-reset.js";
 import { dropUnprovenPassword } from "#lib/server/provider-claim.js";
 import { configuredProviders } from "#lib/server/social-providers.js";
 
@@ -34,7 +35,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     sendResetPassword: ({ user, url }) => {
-      sendMail({ to: user.email, ...resetMail(url) });
+      sendMail(user.email, renderResetMail(url));
       return Promise.resolve();
     },
     // A reset may follow a stolen password, so it ends every open session.

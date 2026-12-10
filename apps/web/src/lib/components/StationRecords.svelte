@@ -184,6 +184,7 @@
   }
 
   .option {
+    position: relative;
     display: flex;
     min-height: 36px;
     align-items: center;
@@ -195,7 +196,7 @@
 
   .option.on {
     background: var(--surface);
-    box-shadow: var(--surface-shadow);
+    box-shadow: var(--segment-shadow);
     color: var(--ink);
   }
 

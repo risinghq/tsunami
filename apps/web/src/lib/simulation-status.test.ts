@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { canResubmit, isFinished, isInFlight, progressOf, statusMeta } from "./simulation-status";
+import {
+  canResubmit,
+  isFinished,
+  isInFlight,
+  milestonesOf,
+  progressOf,
+  statusMeta,
+} from "./simulation-status";
 
 const job = { status: "running", step: null, stepIndex: null, totalSteps: null };
 
@@ -16,6 +23,37 @@ describe("simulation status", () => {
 
   it("keeps an unknown status readable", () => {
     expect(statusMeta("paused")).toEqual({ label: "paused", tone: "neutral" });
+  });
+});
+
+describe("milestones", () => {
+  const states = (input: Parameters<typeof milestonesOf>[0]) =>
+    milestonesOf(input).map((m) => m.state);
+  const start = { status: "queued", step: null, hasSource: false, hasArrivals: false };
+
+  it.each([
+    [
+      "a queued job waits on the first",
+      start,
+      ["current", "pending", "pending", "pending", "pending"],
+    ],
+    [
+      "a running job with its source works on arrivals",
+      { ...start, status: "running", hasSource: true },
+      ["done", "done", "current", "pending", "pending"],
+    ],
+    [
+      "a map step means the wave has crossed",
+      { status: "running", step: "max_height_map", hasSource: true, hasArrivals: true },
+      ["done", "done", "done", "done", "current"],
+    ],
+    [
+      "a completed job has every milestone",
+      { status: "completed", step: null, hasSource: true, hasArrivals: true },
+      ["done", "done", "done", "done", "done"],
+    ],
+  ])("%s", (_name, input, expected) => {
+    expect(states(input)).toEqual(expected);
   });
 });
 

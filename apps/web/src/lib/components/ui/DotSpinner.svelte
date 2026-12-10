@@ -15,13 +15,14 @@
     [3, 7],
   ];
 
-  const isCorner = ([x, y]: number[]) => (x === 3 || x === 15) && (y === 3 || y === 15);
+  const cycle = 0.78;
+  /** Each dot trails the one before it, so a bright head chases its fading tail around the square. A negative delay starts mid-cycle, never blank. */
+  const delayOf = (index: number) => `${((index - dots.length) * cycle) / dots.length}s`;
 </script>
 
 <span class="spinner" aria-hidden="true">
-  {#each dots as dot (dot.join())}
-    <span class="dot" data-corner={isCorner(dot) ? "" : undefined} style:left="{dot[0]}px" style:top="{dot[1]}px"
-    ></span>
+  {#each dots as dot, index (dot.join())}
+    <span class="dot" style:left="{dot[0]}px" style:top="{dot[1]}px" style:animation-delay={delayOf(index)}></span>
   {/each}
 </span>
 
@@ -40,10 +41,6 @@
     height: 2px;
     background: var(--tide-100);
     animation: flash 0.78s linear infinite;
-  }
-
-  .dot[data-corner] {
-    animation-delay: 0.12s;
   }
 
   @keyframes flash {

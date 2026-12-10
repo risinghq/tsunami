@@ -169,7 +169,7 @@
     {:else}
       <Map lat={event.lat} lon={event.lon} {faultCorners} interactive={false} zoom={5} class="h-60 lg:h-96" />
       <p class="t-body-sm muted caption">
-        {faultCorners ? "Epicentro y plano de falla (rectángulo naranja)." : "Epicentro."}
+        {faultCorners ? "Epicentro y plano de falla (rectángulo azul punteado)." : "Epicentro."}
       </p>
     {/if}
   </div>

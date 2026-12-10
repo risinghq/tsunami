@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/package.json
 COPY libs/api-client/package.json libs/api-client/package.json
+COPY libs/mail/package.json libs/mail/package.json
 RUN bun install --frozen-lockfile
 
 COPY libs ./libs
