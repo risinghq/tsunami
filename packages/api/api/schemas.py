@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -182,6 +182,12 @@ class ForecastSummary(BaseModel):
     files: list[str] = []
     error: str | None = None
     updated_at: str
+
+
+class ForecastDetail(ForecastSummary):
+    """One forecast with its job's small JSON outputs, by output name."""
+
+    documents: dict[str, Any] = {}
 
 
 class ForecastList(BaseModel):
@@ -375,11 +381,16 @@ class UploadTargets(BaseModel):
 
 
 class CompletionReport(LeaseHeld):
-    """The finished run. Every named output must be uploaded already."""
+    """The finished run.
+
+    Every named `object` output must be uploaded already. `documents` holds
+    the parsed `document` outputs, which the job row keeps instead.
+    """
 
     calculation: CalculationResponse
     travel_times: TsunamiTravelResponse
     outputs: Annotated[list[OutputName], Field(min_length=1, max_length=32)]
+    documents: dict[OutputName, Any] = {}
 
 
 class FailureReport(LeaseHeld):

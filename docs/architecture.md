@@ -145,13 +145,14 @@ The worker uses local disk while a simulation runs. The work directory holds
 intermediate files and the checkpoints that recovery needs. Checkpoints stay on
 the host that wrote them, so a job that moves to another host starts over.
 
-Object storage stores completed output files. It is S3-compatible: Cloudflare R2
-in production, or the bundled RustFS. Every worker uploads to it directly, and
-the API signs the download URLs against the same endpoint. The compute database
-stores their names, media types, filenames and private object keys. Public API
-responses omit the object keys. The main host deletes a job's files after the
-output retention ([Jobs](jobs.md#output-retention)); worker hosts run no
-retention pass.
+Object storage stores the large output files: grids, PDFs, SVG and CSV. The
+small JSON outputs live in the job row instead ([Jobs](jobs.md#run)). It is
+S3-compatible: Cloudflare R2 in production, or the bundled RustFS. Every worker
+uploads to it directly, and the API signs the download URLs against the same
+endpoint. The compute database stores their names, media types, filenames and
+private object keys. Public API responses omit the object keys. The main host
+deletes a job's files after the output retention
+([Jobs](jobs.md#output-retention)); worker hosts run no retention pass.
 
 The production stack copies the database and the stored outputs off the host
 every day. The work directory is not copied, so a restored stack has none of the

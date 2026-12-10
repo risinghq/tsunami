@@ -442,7 +442,7 @@ export interface paths {
         put?: never;
         /**
          * Uploads
-         * @description Presign a PUT for each named output.
+         * @description Presign a PUT for each named `object` output.
          */
         post: operations["uploads_api_v1_worker_jobs__job_id__uploads_post"];
         delete?: never;
@@ -655,7 +655,10 @@ export interface components {
         };
         /**
          * CompletionReport
-         * @description The finished run. Every named output must be uploaded already.
+         * @description The finished run.
+         *
+         *     Every named `object` output must be uploaded already. `documents` holds
+         *     the parsed `document` outputs, which the job row keeps instead.
          */
         CompletionReport: {
             /**
@@ -667,6 +670,13 @@ export interface components {
             travel_times: components["schemas"]["TsunamiTravelResponse"];
             /** Outputs */
             outputs: string[];
+            /**
+             * Documents
+             * @default {}
+             */
+            documents: {
+                [key: string]: unknown;
+            };
         };
         /** EarthquakeInput */
         EarthquakeInput: {
@@ -729,6 +739,56 @@ export interface components {
              * @default false
              */
             transient: boolean;
+        };
+        /**
+         * ForecastDetail
+         * @description One forecast with its job's small JSON outputs, by output name.
+         */
+        ForecastDetail: {
+            /** Event */
+            event: string;
+            /** Origin */
+            origin: string;
+            /** Lon */
+            lon: number;
+            /** Lat */
+            lat: number;
+            /** Depth */
+            depth: number;
+            /** Magnitude */
+            magnitude: number;
+            /** Magnitude Type */
+            magnitude_type: string;
+            /** Place */
+            place: string;
+            /**
+             * Fault
+             * @enum {string}
+             */
+            fault: "usgs" | "table";
+            mechanism?: components["schemas"]["Mechanism"] | null;
+            /** Simulation Id */
+            simulation_id: string;
+            /** Status */
+            status: string;
+            calculation?: components["schemas"]["CalculationResponse"] | null;
+            travel_times?: components["schemas"]["TsunamiTravelResponse"] | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Error */
+            error?: string | null;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Documents
+             * @default {}
+             */
+            documents: {
+                [key: string]: unknown;
+            };
         };
         /**
          * ForecastList
@@ -1363,6 +1423,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A JSON output kept with the job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Successful Response */
             307: {
                 headers: {
@@ -1534,7 +1601,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForecastSummary"];
+                    "application/json": components["schemas"]["ForecastDetail"];
                 };
             };
             /** @description Validation Error */

@@ -235,9 +235,11 @@ async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
         assert published.status_code == 200, spec.name
         assert published.content == _content(spec.name), spec.name
         assert published.headers["Content-Type"] == spec.content_type, spec.name
-        assert published.headers.get("Content-Encoding") == content_encoding(
-            spec.content_type
-        ), spec.name
+        # The job row keeps the other outputs, and the API serves them as is.
+        stored_encoding = (
+            content_encoding(spec.content_type) if spec.storage == "object" else None
+        )
+        assert published.headers.get("Content-Encoding") == stored_encoding, spec.name
     assert (tmp_path / "heartbeat").exists()
     assert _workspaces(tmp_path / "jobs") == []
 

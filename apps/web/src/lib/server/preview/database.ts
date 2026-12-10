@@ -10,7 +10,14 @@ import * as schema from "#lib/server/db/schema.js";
 import type { NewSimulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
-import { calculationFor, DEMO_USER, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
+import {
+  calculationFor,
+  DEMO_USER,
+  documentsFor,
+  STEPS,
+  storedOutputs,
+  travelTimesFor,
+} from "./canned.js";
 import { jobInput } from "./job-input.js";
 
 const MIGRATIONS = new URL("../../../../drizzle", import.meta.url).pathname;
@@ -29,6 +36,7 @@ const COMPUTE_JOBS = `
     calculation jsonb,
     travel_times jsonb,
     outputs jsonb NOT NULL DEFAULT '[]'::jsonb,
+    documents jsonb NOT NULL DEFAULT '{}'::jsonb,
     error text,
     started_at timestamptz,
     finished_at timestamptz,
@@ -171,6 +179,7 @@ function jobRow(
         step: steps.at(-1),
         stepIndex: steps.length,
         outputs: storedOutputs(model, input),
+        documents: documentsFor(model, input),
         finishedAt: new Date(createdAt.getTime() + job.minutes * MINUTE),
       };
   }

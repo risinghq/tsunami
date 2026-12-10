@@ -371,6 +371,45 @@ def test_output_download_redirects_to_a_presigned_url(
     assert response.headers["cache-control"] == "private, max-age=900"
 
 
+def test_a_document_output_is_served_from_the_job_row(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        repository,
+        "get_outputs",
+        _async(
+            [
+                {
+                    "name": "tides",
+                    "filename": "tides.json",
+                    "content_type": "application/json",
+                }
+            ]
+        ),
+    )
+    asked: list[tuple[str, str]] = []
+
+    async def document(simulation_id: str, name: str) -> str:
+        asked.append((simulation_id, name))
+        return '{"stations": []}'
+
+    monkeypatch.setattr(repository, "get_document", document)
+
+    response = client.get(
+        f"/api/v1/jobs/{SIMULATION_ID}/outputs/tides",
+        headers=_auth(),
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"stations": []}
+    assert asked == [(SIMULATION_ID, "tides")]
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="tides.json"'
+    )
+    assert response.headers["cache-control"] == "private, max-age=3600, immutable"
+
+
 def test_unknown_output_name_is_404(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -562,13 +601,21 @@ def test_forecasts_list_the_index(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(output_store, "forecasts", lambda: [FORECAST])
+    documents: dict[str, object] = {"tides": {"stations": []}}
+
+    async def job_documents(simulation_id: str) -> dict[str, object]:
+        return documents if simulation_id == SIMULATION_ID else {}
+
+    monkeypatch.setattr(repository, "get_documents", job_documents)
 
     listed = client.get("/api/v1/forecasts", headers=_auth())
     one = client.get("/api/v1/forecasts/us6000uee5", headers=_auth())
     missing = client.get("/api/v1/forecasts/us0", headers=_auth())
 
     assert listed.json()["forecasts"][0]["event"] == "us6000uee5"
+    assert "documents" not in listed.json()["forecasts"][0]
     assert one.json()["mechanism"]["dip"] == 67.93
+    assert one.json()["documents"] == documents
     assert missing.status_code == 404
 
 
@@ -584,7 +631,25 @@ def test_forecast_file_redirects_only_for_a_listed_file(
         ),
     )
 
+    async def document(simulation_id: str, name: str) -> str | None:
+        return (
+            '{"stations": []}'
+            if (simulation_id, name)
+            == (
+                SIMULATION_ID,
+                "tides",
+            )
+            else None
+        )
+
+    monkeypatch.setattr(repository, "get_document", document)
+
     found = client.get(
+        "/api/v1/forecasts/us6000uee5/files/max_height_grid",
+        headers=_auth(),
+        follow_redirects=False,
+    )
+    kept = client.get(
         "/api/v1/forecasts/us6000uee5/files/tides",
         headers=_auth(),
         follow_redirects=False,
@@ -597,9 +662,13 @@ def test_forecast_file_redirects_only_for_a_listed_file(
 
     assert found.status_code == 307
     assert found.headers["location"] == (
-        "https://storage.example/forecasts/us6000uee5/tides"
-        "?name=us6000uee5-tides&cache=None"
+        "https://storage.example/forecasts/us6000uee5/max_height_grid"
+        "?name=us6000uee5-max_height_grid&cache=None"
     )
+    assert kept.status_code == 200
+    assert kept.json() == {"stations": []}
+    # A rerun replaces the forecast's job, so its documents are revalidated.
+    assert kept.headers["cache-control"] == "no-cache"
     assert unlisted.status_code == 404
 
 

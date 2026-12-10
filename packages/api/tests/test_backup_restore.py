@@ -97,8 +97,8 @@ def _role_passwords() -> Iterator[None]:
 
 
 def _simulation_result(directory: Path) -> SimulationResult:
-    output = directory / "calculation.json"
-    output.write_text(json.dumps({"marker": MARKER}), encoding="utf-8")
+    output = directory / "travel_times.csv"
+    output.write_text(f"port,marker\nPORT,{MARKER}\n", encoding="utf-8")
     return SimulationResult(
         calculation=CalculationResponse(
             length=1.0,
@@ -120,7 +120,7 @@ def _simulation_result(directory: Path) -> SimulationResult:
         runtime=RuntimeContext(model_dir=directory, model_version="test"),
         outputs=SimulationOutputs(
             root=directory,
-            files=(OutputFile("calculation", output, "application/json"),),
+            files=(OutputFile("travel_times_csv", output, "text/csv"),),
         ),
     )
 
@@ -324,19 +324,19 @@ async def test_a_restored_job_is_readable_through_the_api(
             job = (await client.get(f"/api/v1/jobs/{simulation_id}")).json()
             outputs = (await client.get(f"/api/v1/jobs/{simulation_id}/outputs")).json()
             download = await client.get(
-                f"/api/v1/jobs/{simulation_id}/outputs/calculation"
+                f"/api/v1/jobs/{simulation_id}/outputs/travel_times_csv"
             )
             assert download.status_code == 307
         async with httpx2.AsyncClient() as storage_client:
             fetched = await storage_client.get(download.headers["location"])
 
     assert job["status"] == "completed"
-    assert job["outputs"] == ["calculation"]
+    assert job["outputs"] == ["travel_times_csv"]
     assert job["travel_times"]["arrival_times"] == {"PORT": "2026-01-23T01:00:00Z"}
-    assert [output["name"] for output in outputs["outputs"]] == ["calculation"]
+    assert [output["name"] for output in outputs["outputs"]] == ["travel_times_csv"]
     assert fetched.status_code == 200
-    assert fetched.headers["content-type"] == "application/json"
-    assert json.loads(fetched.content) == {"marker": MARKER}
+    assert fetched.headers["content-type"] == "text/csv"
+    assert fetched.text == f"port,marker\nPORT,{MARKER}\n"
 
 
 def test_restore_refuses_a_database_that_already_has_jobs(
@@ -430,7 +430,7 @@ def test_restore_refuses_a_bucket_that_already_holds_objects(
     assert wiped.returncode == 0, wiped.stdout + wiped.stderr
     names = [o.object_name for o in client.list_objects(BUCKET, recursive=True)]
     assert "unrelated/keep.txt" not in names
-    assert any(name and name.endswith("/outputs/calculation.json") for name in names)
+    assert any(name and name.endswith("/outputs/travel_times.csv") for name in names)
 
 
 @pytest.fixture(scope="module")

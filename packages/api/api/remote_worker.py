@@ -183,8 +183,8 @@ class ComputeApi:
         await self._job_post(job, "progress", message=message, **fields)
 
     async def upload(self, job: ClaimedJob, result: SimulationResult) -> list[str]:
-        """PUT every output to its presigned URL and return their names."""
-        files = result.outputs.by_name()
+        """PUT each `object` output to its presigned URL; return every output name."""
+        files = {output.name: output for output in result.outputs.objects()}
         response = await self._job_post(job, "uploads", outputs=list(files))
         for target in UploadTargets.model_validate(response.json()).uploads:
             content = await asyncio.to_thread(files[target.name].path.read_bytes)
@@ -199,7 +199,7 @@ class ComputeApi:
                 raise TransientInfraError(
                     f"the object store refused {target.name} with {stored.status_code}"
                 )
-        return list(files)
+        return list(result.outputs.by_name())
 
     async def complete(
         self, job: ClaimedJob, result: SimulationResult, outputs: list[str]
@@ -210,6 +210,7 @@ class ComputeApi:
             calculation=result.calculation.model_dump(mode="json"),
             travel_times=result.travel_times.model_dump(mode="json"),
             outputs=outputs,
+            documents=await asyncio.to_thread(result.outputs.documents),
         )
 
     async def fail(self, job: ClaimedJob, error: Exception, *, transient: bool) -> None:

@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import type { QuakeForecast } from "@tsdhn/api-client";
+import type { QuakeForecast, QuakeForecastDetail } from "@tsdhn/api-client";
 
 import { computeClient } from "#lib/server/compute-api.js";
 
@@ -27,7 +27,7 @@ export async function listForecasts(fetch: typeof globalThis.fetch): Promise<Qua
 export async function getForecast(
   fetch: typeof globalThis.fetch,
   event: string,
-): Promise<QuakeForecast> {
+): Promise<QuakeForecastDetail> {
   const { data, response } = await computeClient(fetch).GET("/api/v1/forecasts/{event}", {
     params: { path: { event } },
   });

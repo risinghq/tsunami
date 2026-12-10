@@ -3,7 +3,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import (
@@ -21,6 +21,7 @@ from tsdhn.utils.file_utils import prepare_work_dir
 
 __all__ = [
     "OUTPUT_SPECS",
+    "SPECS_BY_NAME",
     "OutputFile",
     "OutputSpec",
     "ProgressCallback",
@@ -28,6 +29,7 @@ __all__ = [
     "SimulationOutputs",
     "SimulationRequest",
     "SimulationResult",
+    "Storage",
     "run_simulation",
     "write_simulation_outputs",
 ]
@@ -57,14 +59,24 @@ class OutputFile:
     content_type: str
 
 
+Storage = Literal["object", "document", "result"]
+
+
 @dataclass(frozen=True)
 class OutputSpec:
-    """One file a run can publish. `required` files exist after every run."""
+    """One file a run can publish. `required` files exist after every run.
+
+    `storage` says where the compute service keeps it. An `object` goes to
+    object storage. A `document` is a small JSON file kept with the job row,
+    so a page reads it in the query that loads the job. A `result` is the
+    calculation or travel times the run already reports as a field.
+    """
 
     name: str
     relative_path: str
     content_type: str
     required: bool
+    storage: Storage = "object"
 
     @property
     def filename(self) -> str:
@@ -73,11 +85,29 @@ class OutputSpec:
 
 # Each stored file name is unique, because outputs are stored flat by file name.
 OUTPUT_SPECS: tuple[OutputSpec, ...] = (
-    OutputSpec("input", "input.json", "application/json", required=True),
-    OutputSpec("runtime", "runtime.json", "application/json", required=True),
-    OutputSpec("calculation", "calculation.json", "application/json", required=True),
     OutputSpec(
-        "travel_times_json", "travel_times.json", "application/json", required=True
+        "input", "input.json", "application/json", required=True, storage="document"
+    ),
+    OutputSpec(
+        "runtime",
+        "runtime.json",
+        "application/json",
+        required=True,
+        storage="document",
+    ),
+    OutputSpec(
+        "calculation",
+        "calculation.json",
+        "application/json",
+        required=True,
+        storage="result",
+    ),
+    OutputSpec(
+        "travel_times_json",
+        "travel_times.json",
+        "application/json",
+        required=True,
+        storage="result",
     ),
     OutputSpec("travel_times_csv", "travel_times.csv", "text/csv", required=True),
     OutputSpec("max_height_map", "maxola.pdf", "application/pdf", required=False),
@@ -94,6 +124,7 @@ OUTPUT_SPECS: tuple[OutputSpec, ...] = (
         "forecast/zmax.json",
         "application/json",
         required=False,
+        storage="document",
     ),
     OutputSpec(
         "arrival_time_grid",
@@ -106,12 +137,25 @@ OUTPUT_SPECS: tuple[OutputSpec, ...] = (
         "forecast/arrival.json",
         "application/json",
         required=False,
+        storage="document",
     ),
     OutputSpec(
-        "station_records", "forecast/stations.json", "application/json", required=False
+        "station_records",
+        "forecast/stations.json",
+        "application/json",
+        required=False,
+        storage="document",
     ),
-    OutputSpec("tides", "forecast/tides.json", "application/json", required=False),
+    OutputSpec(
+        "tides",
+        "forecast/tides.json",
+        "application/json",
+        required=False,
+        storage="document",
+    ),
 )
+
+SPECS_BY_NAME: dict[str, OutputSpec] = {spec.name: spec for spec in OUTPUT_SPECS}
 
 
 @dataclass(frozen=True)
@@ -121,6 +165,18 @@ class SimulationOutputs:
 
     def by_name(self) -> dict[str, OutputFile]:
         return {output.name: output for output in self.files}
+
+    def objects(self) -> tuple[OutputFile, ...]:
+        """The files that go to object storage."""
+        return tuple(f for f in self.files if SPECS_BY_NAME[f.name].storage == "object")
+
+    def documents(self) -> dict[str, Any]:
+        """The parsed `document` outputs, by name."""
+        return {
+            f.name: json.loads(f.path.read_text(encoding="utf-8"))
+            for f in self.files
+            if SPECS_BY_NAME[f.name].storage == "document"
+        }
 
 
 @dataclass(frozen=True)

@@ -22,6 +22,7 @@ from api.core.tasks import enqueue_simulation
 from api.schemas import (
     AdminOverview,
     CalculationPreview,
+    ForecastDetail,
     ForecastList,
     ForecastSummary,
     HealthStatus,
@@ -37,6 +38,7 @@ from api.schemas import (
 from api.security import require_compute_api_token
 from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import EarthquakeInput, JobStatus
+from tsdhn.engine import SPECS_BY_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -191,9 +193,12 @@ async def list_outputs(simulation_id: str) -> OutputList:
     "/jobs/{simulation_id}/outputs/{name}",
     status_code=status.HTTP_307_TEMPORARY_REDIRECT,
     response_class=RedirectResponse,
-    responses={status.HTTP_410_GONE: {"description": "Retention deleted the files"}},
+    responses={
+        status.HTTP_200_OK: {"description": "A JSON output kept with the job"},
+        status.HTTP_410_GONE: {"description": "Retention deleted the files"},
+    },
 )
-async def get_output(simulation_id: str, name: str) -> RedirectResponse:
+async def get_output(simulation_id: str, name: str) -> Response:
     outputs = await _outputs_or_error(simulation_id)
 
     match = next((output for output in outputs if output["name"] == name), None)
@@ -203,8 +208,35 @@ async def get_output(simulation_id: str, name: str) -> RedirectResponse:
             detail=f"No output '{name}' for this job",
         )
 
+    if "key" not in match:
+        return await _document(simulation_id, name, match["filename"])
     # A job's outputs never change under their key.
     return await _download(match["key"], match["filename"], immutable=True)
+
+
+async def _document(
+    simulation_id: str, name: str, filename: str, *, immutable: bool = True
+) -> Response:
+    """Serve an output the job row keeps, as the JSON file it was written as.
+
+    A forecast's documents are not immutable: a rerun replaces its job.
+    """
+    text = await repository.get_document(simulation_id, name)
+    if text is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No output '{name}' for this job",
+        )
+    return Response(
+        content=text,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, max-age=3600, immutable"
+            if immutable
+            else "no-cache",
+        },
+    )
 
 
 async def _index(load: Any) -> list[dict[str, Any]]:
@@ -297,9 +329,11 @@ async def list_forecasts() -> ForecastList:
     return ForecastList(forecasts=[ForecastSummary.model_validate(f) for f in index])
 
 
-@router.get("/forecasts/{event}", response_model=ForecastSummary, tags=["forecasts"])
-async def get_forecast(event: str) -> ForecastSummary:
-    return await _forecast(event)
+@router.get("/forecasts/{event}", response_model=ForecastDetail, tags=["forecasts"])
+async def get_forecast(event: str) -> ForecastDetail:
+    forecast = await _forecast(event)
+    documents = await repository.get_documents(forecast.simulation_id)
+    return ForecastDetail(**forecast.model_dump(), documents=documents)
 
 
 @router.get(
@@ -308,12 +342,17 @@ async def get_forecast(event: str) -> ForecastSummary:
     response_class=RedirectResponse,
     tags=["forecasts"],
 )
-async def get_forecast_file(event: str, name: str) -> RedirectResponse:
+async def get_forecast_file(event: str, name: str) -> Response:
     forecast = await _forecast(event)
     if name not in forecast.files:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No file '{name}' in the forecast of event {event}",
+        )
+    spec = SPECS_BY_NAME.get(name)
+    if spec is not None and spec.storage != "object":
+        return await _document(
+            forecast.simulation_id, name, f"{event}-{name}", immutable=False
         )
     return await _download(forecast_key(event, name), f"{event}-{name}")
 

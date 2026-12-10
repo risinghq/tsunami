@@ -457,10 +457,10 @@ async def test_complete_job_persists_the_uploaded_manifest_and_result(
     assert status["outputs"] == ["calculation"]
     assert uploaded["simulation_id"] == simulation_id_text
 
+    # The job row holds the calculation, so its entry has no object key.
     assert await repository.get_outputs(simulation_id_text) == [
         {
             "name": "calculation",
-            "key": f"simulations/{simulation_id_text}/outputs/calculation.json",
             "filename": "calculation.json",
             "content_type": "application/json",
         }

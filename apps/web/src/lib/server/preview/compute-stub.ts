@@ -10,7 +10,14 @@ import { computeJob, type ComputeJob } from "#lib/server/db/compute.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
 import { previewOverview } from "./admin-overview.js";
-import { calculationFor, filesFor, STEPS, storedOutputs, travelTimesFor } from "./canned.js";
+import {
+  calculationFor,
+  documentsFor,
+  filesFor,
+  STEPS,
+  storedOutputs,
+  travelTimesFor,
+} from "./canned.js";
 import { jobInput } from "./job-input.js";
 import { createForecastPreview } from "./forecast-events.js";
 import { createQuakePreview } from "./quake-routes.js";
@@ -106,7 +113,12 @@ function stagesOf(input: EarthquakeInput, model: Model): (() => Partial<ComputeJ
         error: `RuntimeError: the source at ${input.h} km is deeper than ${DEEPEST_SOURCE_KM} km and makes no tsunami (preview failure)`,
         finishedAt: new Date(),
       })
-    : () => ({ status: "completed", outputs: storedOutputs(model, input), finishedAt: new Date() });
+    : () => ({
+        status: "completed",
+        outputs: storedOutputs(model, input),
+        documents: documentsFor(model, input),
+        finishedAt: new Date(),
+      });
   return [
     () => ({ status: "running", startedAt: new Date() }),
     ...steps.map((step, index) => () => ({
