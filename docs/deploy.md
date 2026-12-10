@@ -406,9 +406,9 @@ such as a registry outage, changed nothing and is retried on the next run.
 
 One deploy runs at a time. `deploy.sh` holds a lock on `/srv/tsdhn/deploy.lock`
 while it runs, and a second deploy exits 75 without touching the stack. Two
-deploys at once would each roll back the other's containers. `pull-deploy`
-reads 75 as "try again on the next run", so a deploy started by hand never
-leaves a commit in `/srv/tsdhn/failed` because the timer fired at the same time.
+deploys at once would each roll back the other's containers. `pull-deploy` reads
+75 as "try again on the next run", so a deploy started by hand never leaves a
+commit in `/srv/tsdhn/failed` because the timer fired at the same time.
 
 The signature check means a write to the registry alone cannot deploy an image.
 The image must come from `release.yml` running on master or a version tag for
