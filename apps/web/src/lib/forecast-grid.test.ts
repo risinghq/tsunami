@@ -5,8 +5,10 @@ import {
   colorAt,
   gridCorners,
   gridMax,
+  type Grid,
   gridQuantile,
   HEIGHT_RAMP,
+  mercatorRows,
   paintGrid,
   parseGrid,
   rampGradient,
@@ -121,6 +123,27 @@ describe("paintGrid", () => {
     const pixels = paintGrid(grid, { ramp: ARRIVAL_RAMP, top: 0.4, clearAbove: true });
     expect(pixel(pixels, 4)[3]).toBe(210);
     expect(pixel(pixels, 5)[3]).toBe(0);
+  });
+
+  it("places each row where Web Mercator draws its latitude", () => {
+    // One-degree rows from the equator to 60°S; each cell holds its row number.
+    const height = 61;
+    const tall: Grid = {
+      header: {
+        ...grid.header,
+        ...{ west: 0, east: 1, north: 0, south: -60, width: 2, height, scale: 1 },
+      },
+      values: Uint16Array.from({ length: height * 2 }, (_, i) => Math.floor(i / 2)),
+    };
+    const rows = mercatorRows(tall.header);
+    // The image's middle row lies at the Mercator midpoint of 0.5°N..60.5°S,
+    // 35.4°S, not the linear midpoint at 30°S.
+    expect(rows[30]).toBe(35);
+    expect([rows[0], rows[height - 1]]).toEqual([0, height - 1]);
+    const pixels = paintGrid(tall, { ramp: HEIGHT_RAMP, top: 60 });
+    expect(pixel(pixels, 30 * 2).slice(0, 3)).toEqual(
+      colorAt(HEIGHT_RAMP, Math.round((35 / 60) * 255) / 255),
+    );
   });
 
   it("fades the weakest cells in from clear", () => {

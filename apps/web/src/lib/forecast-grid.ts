@@ -183,18 +183,46 @@ export interface PaintOptions {
   alpha?: number;
 }
 
-/** RGBA pixels for the grid, one per cell, north row first. Land is clear. */
+const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+const mercatorLat = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
+
+/**
+ * The source row each image row shows. MapLibre stretches an image linearly
+ * between its corners in Web Mercator, but the grid's rows are equally spaced
+ * in latitude. Drawn as is, a grid 25° tall lands about 15 km south of the
+ * coast at its middle. Image row r instead shows the cell at the latitude
+ * Mercator puts there.
+ */
+export function mercatorRows(header: GridHeader): Uint32Array {
+  const { dy } = steps(header);
+  const top = mercatorY(header.north + dy / 2);
+  const bottom = mercatorY(header.south - dy / 2);
+  const rows = new Uint32Array(header.height);
+  for (let r = 0; r < header.height; r++) {
+    const lat = mercatorLat(top + ((bottom - top) * (r + 0.5)) / header.height);
+    const source = Math.round((header.north - lat) / dy);
+    rows[r] = Math.min(header.height - 1, Math.max(0, source));
+  }
+  return rows;
+}
+
+/**
+ * RGBA pixels for the grid, north row first, with rows placed for Web
+ * Mercator (see `mercatorRows`) to fit `gridCorners`. Land is clear.
+ */
 export function paintGrid(
   { header, values }: Grid,
   { ramp, top, clearAbove = false, fade, alpha = 210 }: PaintOptions,
 ): Uint8ClampedArray<ArrayBuffer> {
   const pixels = new Uint8ClampedArray(values.length * 4);
   const lut = Array.from({ length: 256 }, (_, i) => colorAt(ramp, i / 255));
+  const rows = mercatorRows(header);
   // The top and fade in stored units, so the loop does not scale every cell.
   const rawTop = top / header.scale;
   const [fadeFrom, fadeTo] = fade ? fade.map((v) => v / header.scale) : [-Infinity, -Infinity];
   for (let i = 0; i < values.length; i++) {
-    const raw = values[i];
+    const row = Math.floor(i / header.width);
+    const raw = values[rows[row] * header.width + (i - row * header.width)];
     if (raw === header.nodata || (clearAbove && raw > rawTop)) continue;
     const [r, g, b] = lut[rawTop > 0 ? Math.min(255, Math.round((raw / rawTop) * 255)) : 255];
     const p = i * 4;
