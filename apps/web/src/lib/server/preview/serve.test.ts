@@ -211,8 +211,11 @@ describe.skipIf(!hasBun)("preview mode served", () => {
     expect(frame).toMatchObject({ status: "running", step: "propagation", step_index: 3 });
   });
 
-  it("streams a download from the file the stub serves", async () => {
-    const file = await get(`/simulations/${SEEDED[0].id}/outputs/max_height_map`);
+  it("sends a download to the file the stub serves", async () => {
+    const redirect = await get(`/simulations/${SEEDED[0].id}/outputs/max_height_map`);
+    expect(redirect.status).toBe(302);
+
+    const file = await get(new URL(redirect.headers.get("location")!, base).pathname);
     expect(file.status).toBe(200);
     expect(file.headers.get("content-type")).toBe("application/pdf");
   });

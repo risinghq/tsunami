@@ -14,6 +14,7 @@ cancelled.
 """
 
 import asyncio
+import gzip
 import json
 import logging
 import os
@@ -187,12 +188,12 @@ class ComputeApi:
         response = await self._job_post(job, "uploads", outputs=list(files))
         for target in UploadTargets.model_validate(response.json()).uploads:
             content = await asyncio.to_thread(files[target.name].path.read_bytes)
+            headers = {"Content-Type": target.content_type}
+            if target.content_encoding == "gzip":
+                content = await asyncio.to_thread(gzip.compress, content, 6)
+                headers["Content-Encoding"] = "gzip"
             stored = await _send(
-                self._http,
-                "PUT",
-                target.url,
-                content=content,
-                headers={"Content-Type": target.content_type},
+                self._http, "PUT", target.url, content=content, headers=headers
             )
             if stored.status_code >= 300:
                 raise TransientInfraError(

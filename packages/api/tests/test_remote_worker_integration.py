@@ -38,6 +38,7 @@ from remote_api import (
 
 from api import remote_worker
 from api.core import tasks
+from api.core.storage import content_encoding
 from api.main import app
 from api.remote_worker import (
     ComputeApi,
@@ -234,6 +235,9 @@ async def test_a_served_worker_enrolls_runs_a_job_and_publishes_its_outputs(
         assert published.status_code == 200, spec.name
         assert published.content == _content(spec.name), spec.name
         assert published.headers["Content-Type"] == spec.content_type, spec.name
+        assert published.headers.get("Content-Encoding") == content_encoding(
+            spec.content_type
+        ), spec.name
     assert (tmp_path / "heartbeat").exists()
     assert _workspaces(tmp_path / "jobs") == []
 

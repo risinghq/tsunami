@@ -357,11 +357,16 @@ class UploadRequest(LeaseHeld):
 
 
 class UploadTarget(BaseModel):
-    """A presigned PUT for one output. The PUT must send `content_type`."""
+    """A presigned PUT for one output. The PUT must send `content_type`.
+
+    When `content_encoding` is set, the worker compresses the file with it and
+    sends it as the `Content-Encoding` header, so the store serves it that way.
+    """
 
     name: str
     url: str
     content_type: str
+    content_encoding: str | None = None
     expires_at: str
 
 

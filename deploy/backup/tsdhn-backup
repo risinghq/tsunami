@@ -101,6 +101,11 @@ backup() {
         return 1
     fi
     rclone sync "store:$TSDHN_S3_BUCKET" "$WORK/objects"
+    # The mirror keeps the stored bytes but not their headers. A gzipped
+    # output without `Content-Encoding: gzip` reaches a reader as raw gzip, so
+    # the snapshot names those objects and restore sets the header again.
+    rclone lsf -R --files-only --metadata-include "content-encoding=gzip" \
+        "store:$TSDHN_S3_BUCKET" >"$WORK/db/gzip-objects"
 
     log "writing the snapshot"
     restic backup --host "$SNAPSHOT_HOST" --tag tsdhn "$WORK/db" "$WORK/objects"
@@ -177,6 +182,12 @@ restore() {
     pg_restore --single-transaction --exit-on-error --no-owner --no-acl \
         --dbname "${PGDATABASE:-tsdhn}" "$WORK/restore$WORK/db/tsdhn.dump"
     rclone "$transfer" "$WORK/restore$WORK/objects" "store:$TSDHN_S3_BUCKET"
+    gzipped="$WORK/restore$WORK/db/gzip-objects"
+    if [ -s "$gzipped" ]; then
+        rclone copy --ignore-times --files-from-raw "$gzipped" \
+            --header-upload "Content-Encoding: gzip" \
+            "$WORK/restore$WORK/objects" "store:$TSDHN_S3_BUCKET"
+    fi
     rm -rf "$WORK/restore"
 
     jobs="$(psql --no-psqlrc -Atc "SELECT count(*) FROM compute.jobs")"

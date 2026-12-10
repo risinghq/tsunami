@@ -25,7 +25,7 @@ from pgjob import JobState, Lease
 from api.core import repository, workers
 from api.core.broker import Broker, get_broker
 from api.core.db import JobRow, transient_connection_errors
-from api.core.storage import output_store
+from api.core.storage import content_encoding, output_store
 from api.core.tasks import RUN_SIMULATION, TRANSIENT_RETRY, decode_payload
 from api.schemas import (
     ClaimedJob,
@@ -326,6 +326,7 @@ async def uploads(
                 name=spec.name,
                 url=url,
                 content_type=spec.content_type,
+                content_encoding=content_encoding(spec.content_type),
                 expires_at=expires_at,
             )
         )

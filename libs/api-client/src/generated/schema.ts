@@ -1046,6 +1046,9 @@ export interface components {
         /**
          * UploadTarget
          * @description A presigned PUT for one output. The PUT must send `content_type`.
+         *
+         *     When `content_encoding` is set, the worker compresses the file with it and
+         *     sends it as the `Content-Encoding` header, so the store serves it that way.
          */
         UploadTarget: {
             /** Name */
@@ -1054,6 +1057,8 @@ export interface components {
             url: string;
             /** Content Type */
             content_type: string;
+            /** Content Encoding */
+            content_encoding?: string | null;
             /** Expires At */
             expires_at: string;
         };

@@ -59,95 +59,73 @@ describe("output download route", () => {
     expect(mocks.computeRequestConfig).not.toHaveBeenCalled();
   });
 
-  it("returns a controlled gateway error when compute does not redirect", async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));
-    const requestContext = context({ fetch });
+  it.each([
+    ["a compute error", 500, 502],
+    ["deleted files", 410, 410],
+  ])("turns %s into an error page", async (_name, upstream, expected) => {
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: upstream }));
 
-    await expectHttpError(GET(requestContext as never), 502);
+    await expectHttpError(GET(context({ fetch }) as never), expected);
   });
 
-  it("streams the stored file after ownership and output checks", async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(null, {
-          status: 307,
-          headers: { location: "http://storage:9000/result.pdf?signature=x" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response("%PDF-1.7", {
-          headers: {
-            "content-type": "application/pdf",
-            "content-length": "8",
-            "content-disposition": 'attachment; filename="result.pdf"',
-            "set-cookie": "storage=leak",
-          },
-        }),
-      );
+  it("redirects the owner to the signed URL with the API's cache lifetime", async () => {
+    const signed = "https://bucket.example/sim-1/zmax.u16?X-Amz-Signature=x";
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(null, {
+        status: 307,
+        headers: {
+          location: signed,
+          "cache-control": "private, max-age=900",
+          "set-cookie": "compute=leak",
+        },
+      }),
+    );
 
-    const request = new Request("https://tsunami.example/x", {
-      headers: { "accept-encoding": "gzip" },
-    });
-    const response = await GET(context({ fetch, request }) as never);
+    const response = await GET(context({ fetch }) as never);
 
-    expect(await response.text()).toBe("%PDF-1.7");
-    expect(response.headers.get("content-encoding")).toBeNull();
-    expect(response.headers.get("content-length")).toBe("8");
-    expect(response.headers.get("content-type")).toBe("application/pdf");
-    expect(response.headers.get("content-disposition")).toBe('attachment; filename="result.pdf"');
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(signed);
+    expect(response.headers.get("cache-control")).toBe("private, max-age=900");
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(mocks.getSimulation).toHaveBeenCalledWith("user-1", "sim-1");
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
       "https://compute.example/api/v1/jobs/sim-1/outputs/max_height_map",
       { headers: { authorization: "Bearer token" }, redirect: "manual" },
     );
-    expect(fetch).toHaveBeenNthCalledWith(2, "http://storage:9000/result.pdf?signature=x");
   });
 
-  it.each([
-    ["gzips a grid for a browser that accepts gzip", "gzip, deflate, br", "gzip"],
-    ["sends a grid as stored to a browser that refuses gzip", "gzip;q=0, identity", null],
-  ])("%s", async (_name, acceptEncoding, encoding) => {
-    const grid = new Uint8Array(4096).map((_, i) => i % 7);
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(null, { status: 307, headers: { location: "http://storage:9000/zmax.u16" } }),
-      )
-      .mockResolvedValueOnce(
-        new Response(grid, {
-          headers: { "content-type": "application/octet-stream", "content-length": "4096" },
-        }),
-      );
-    const request = new Request("https://tsunami.example/x", {
-      headers: { "accept-encoding": acceptEncoding },
-    });
+  it("relays a file from a store the browser cannot reach", async () => {
+    const signed = "http://storage:9000/sim-1/zmax.u16?X-Amz-Signature=x";
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve(
+        url === signed
+          ? new Response(new Uint8Array([1, 2, 3]), {
+              headers: {
+                "content-type": "application/octet-stream",
+                "content-disposition": 'attachment; filename="zmax.u16"',
+                "content-encoding": "gzip",
+                "content-length": "40",
+              },
+            })
+          : new Response(null, {
+              status: 307,
+              headers: {
+                location: signed,
+                "cache-control": "private, max-age=900",
+              },
+            }),
+      ),
+    );
 
-    const response = await GET(context({ fetch, request }) as never);
+    const response = await GET(context({ fetch }) as never);
 
-    expect(response.headers.get("content-encoding")).toBe(encoding);
-    expect(response.headers.get("vary")).toBe("accept-encoding");
-    expect(response.headers.get("cache-control")).toBe("private, max-age=604800, immutable");
-    const body =
-      encoding === "gzip"
-        ? response.body!.pipeThrough(new DecompressionStream("gzip"))
-        : response.body!;
-    expect(new Uint8Array(await new Response(body).arrayBuffer())).toEqual(grid);
-  });
-
-  it("returns a controlled gateway error when storage does not return the file", async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(null, {
-          status: 307,
-          headers: { location: "http://storage:9000/result.pdf" },
-        }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 403 }));
-
-    await expectHttpError(GET(context({ fetch }) as never), 502);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("content-type")).toBe("application/octet-stream");
+    expect(response.headers.get("content-disposition")).toBe('attachment; filename="zmax.u16"');
+    expect(response.headers.get("cache-control")).toBe("private, max-age=900");
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(response.headers.get("content-length")).toBeNull();
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
   });
 });

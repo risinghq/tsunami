@@ -2899,6 +2899,17 @@
             "type": "string",
             "title": "Content Type"
           },
+          "content_encoding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Encoding"
+          },
           "expires_at": {
             "type": "string",
             "title": "Expires At"
@@ -2912,7 +2923,7 @@
           "expires_at"
         ],
         "title": "UploadTarget",
-        "description": "A presigned PUT for one output. The PUT must send `content_type`."
+        "description": "A presigned PUT for one output. The PUT must send `content_type`.\n\nWhen `content_encoding` is set, the worker compresses the file with it and\nsends it as the `Content-Encoding` header, so the store serves it that way."
       },
       "UploadTargets": {
         "properties": {
