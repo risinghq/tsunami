@@ -13,10 +13,12 @@
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import {
-    type Forecast,
     type ForecastGrids,
     type ForecastRecords,
+    framesHeader,
+    gridExtent,
     isForecast,
+    loadFrames,
     loadGrids,
     readRecords,
   } from "#lib/forecast.js";
@@ -55,7 +57,7 @@
   let grids = $state<ForecastGrids | null>(null);
   let gridError = $state<string | null>(null);
   const forecastError = $derived(read.error ?? gridError);
-  const forecast = $derived<Forecast | null>(records && grids ? { ...records, ...grids } : null);
+  const extent = $derived(gridExtent(event.documents ?? {}));
 
   // Primitives, so a reload with the same files does not fetch the grids again.
   const forecastBase = $derived(event.status === "completed" && isForecast(event.files) ? base : null);
@@ -70,6 +72,14 @@
       (error: Error) => current && (gridError = error.message),
     );
     return () => (current = false);
+  });
+
+  // A forecast from before the timelapse kept no frames, and the layer stays hidden.
+  const frames = $derived.by(() => {
+    const header = framesHeader(event.documents ?? {});
+    const frameBase = forecastBase;
+    if (!header || !frameBase || !event.files.includes("surface_frames")) return null;
+    return { header, load: () => loadFrames(fetch, frameBase, header) };
   });
 
   const hasArrivals = $derived(arrivals.length > 0 && !!event.travel_times);
@@ -183,8 +193,8 @@
   </div>
 
   <div class="mapcol">
-    {#if forecast}
-      <ForecastMap {forecast} lat={event.lat} lon={event.lon} {faultCorners} />
+    {#if records && forecastBase}
+      <ForecastMap {records} {grids} {frames} {extent} error={gridError} lat={event.lat} lon={event.lon} {faultCorners} />
     {:else}
       <Map lat={event.lat} lon={event.lon} {faultCorners} interactive={false} zoom={5} class="h-60 lg:h-96" />
       <p class="t-body-sm muted caption">

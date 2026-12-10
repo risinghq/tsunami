@@ -17,10 +17,12 @@
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import {
-    type Forecast,
     type ForecastGrids,
     type ForecastRecords,
+    framesHeader,
+    gridExtent,
     isForecast,
+    loadFrames,
     loadGrids,
     readRecords,
   } from "#lib/forecast.js";
@@ -98,6 +100,8 @@
     max_height_grid_header: ["Cabecera de la grilla de altura", "JSON"],
     arrival_time_grid: ["Grilla de tiempos de arribo", "u16"],
     arrival_time_grid_header: ["Cabecera de la grilla de arribo", "JSON"],
+    surface_frames: ["Evolución de la superficie del mar", "i8"],
+    surface_frames_header: ["Cabecera de la evolución", "JSON"],
     station_records: ["Registros por estación", "JSON"],
     tides: ["Marea por estación", "JSON"],
     calculation: ["Parámetros de la fuente", "JSON"],
@@ -156,21 +160,22 @@
   let grids = $state<ForecastGrids | null>(null);
   let gridError = $state<string | null>(null);
   const forecastError = $derived(read.error ?? gridError);
-  const forecast = $derived<Forecast | null>(records && grids ? { ...records, ...grids } : null);
-
-  // The cards float over the map only on a wide screen; there the map keeps its data clear of them.
-  const wide = new MediaQuery("min-width: 996px");
-  const padding = $derived(
-    wide.current
-      ? { top: 16, right: forecast ? 352 : 16, bottom: 16, left: 452 }
-      : { top: 0, right: 0, bottom: 0, left: 0 },
-  );
+  const extent = $derived(gridExtent(data.sim.documents));
 
   // Primitives, so a new `live` object with the same outputs does not fetch again.
   const forecastBase = $derived(
     live.status === "completed" && !data.sim.outputsExpiredAt && isForecast(live.outputs)
       ? `/simulations/${data.sim.id}/outputs`
       : null,
+  );
+
+  // The cards float over the map only on a wide screen; there the map keeps its data clear of them.
+  // The layer card's room is kept from the first frame, so the view does not shift when it fills.
+  const wide = new MediaQuery("min-width: 996px");
+  const padding = $derived(
+    wide.current
+      ? { top: 16, right: records && forecastBase ? 352 : 16, bottom: 16, left: 452 }
+      : { top: 0, right: 0, bottom: 0, left: 0 },
   );
 
   $effect(() => {
@@ -183,6 +188,14 @@
       (error: Error) => current && (gridError = error.message),
     );
     return () => (current = false);
+  });
+
+  // A run from before the timelapse kept no frames, and the layer stays hidden.
+  const frames = $derived.by(() => {
+    const header = framesHeader(data.sim.documents);
+    const base = forecastBase;
+    if (!header || !base || !live.outputs.includes("surface_frames")) return null;
+    return { header, load: () => loadFrames(fetch, base, header) };
   });
 
   const eventLabel = $derived(`Sismo del ${formatInstant(new Date(params.origin))} UTC`);
@@ -210,9 +223,13 @@
 </svelte:head>
 
 <div class="stage">
-  {#if forecast}
+  {#if records && forecastBase}
     <ForecastMap
-      {forecast}
+      {records}
+      {grids}
+      {frames}
+      {extent}
+      error={gridError}
       lat={params.lat0}
       lon={params.lon0}
       {faultCorners}
@@ -405,7 +422,7 @@
       <div class="part"><SourceDetails calculation={live.calculation} variant="inset" /></div>
     {/if}
 
-    {#if !forecast}
+    {#if !(records && forecastBase)}
       <p class="t-body-sm muted caption">
         {faultCorners ? "En el mapa: epicentro y plano de falla (rectángulo azul punteado)." : "En el mapa: epicentro."}
       </p>

@@ -92,6 +92,7 @@ const DOCUMENTS = new Set([
   "runtime",
   "max_height_grid_header",
   "arrival_time_grid_header",
+  "surface_frames_header",
   "station_records",
   "tides",
 ]);

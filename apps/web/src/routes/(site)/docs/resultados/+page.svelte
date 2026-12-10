@@ -16,13 +16,18 @@
 
 <h2>Modelo Pronóstico</h2>
 <h3>Mapa</h3>
-<p>El mapa tiene dos capas. Cambie de capa con los botones sobre el mapa.</p>
+<p>Cambie de capa con los botones sobre el mapa.</p>
 <ul>
   <li>
-    <strong>Altura máxima</strong>: la mayor altura que alcanza el mar en cada punto durante la simulación, en metros.
-    Los valores muy bajos no se pintan.
+    <strong>Altura</strong>: la mayor altura que alcanza el mar en cada punto durante la simulación, en metros. Los
+    valores muy bajos no se pintan.
   </li>
-  <li><strong>Tiempo de arribo</strong>: cuánto tarda la ola en llegar a cada punto del océano.</li>
+  <li><strong>Arribo</strong>: cuánto tarda la ola en llegar a cada punto del océano.</li>
+  <li>
+    <strong>Evolución</strong>: el mar cada pocos minutos, desde el sismo hasta el final de la simulación. Rojo es el mar
+    sobre su nivel y azul, bajo él. Use el botón para reproducir o pausar y la barra para ir a un momento. Solo la
+    tienen las simulaciones creadas desde diciembre de 2026.
+  </li>
 </ul>
 <p>Toque el mar o pase el puntero sobre él para leer el valor de un punto. El punto azul marca el epicentro.</p>
 

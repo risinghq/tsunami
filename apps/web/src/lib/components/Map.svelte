@@ -24,6 +24,7 @@
     lon = $bindable(-70.5),
     faultCorners = null,
     grid = null,
+    extent = null,
     points = [],
     onpointer,
     interactive = true,
@@ -38,6 +39,8 @@
     faultCorners?: Corner[] | null;
     /** Drawn under the fault; the view fits it the first time it arrives. */
     grid?: GridImage | null;
+    /** The area the view frames from its first frame, so a grid that arrives later does not move it. */
+    extent?: GridImage["corners"] | null;
     points?: Corner[];
     /** The point under the pointer, or null when the pointer leaves the map. */
     onpointer?: (point: Corner | null) => void;
@@ -113,10 +116,15 @@
       target.addLayer({ id: "grid", type: "raster", source: "grid", paint }, "fault-fill");
       target.getSource<ImageSource>("grid")?.updateImage({ image: next.image });
     }
-    if (!fitted) {
+    if (!fitted && !extent) {
       fitted = true;
       fitGrid(target, next.corners);
     }
+  }
+
+  /** What the view frames: the given extent, else the grid once it arrives. */
+  function framed(): GridImage["corners"] | null {
+    return extent ?? grid?.corners ?? null;
   }
 
   /** Place names in Spanish where OpenStreetMap has them, the local name otherwise. */
@@ -201,6 +209,10 @@
       attributionControl: { compact: true },
     });
     map = target;
+    if (extent) {
+      target.setPadding(padding);
+      fitGrid(target, extent);
+    }
     marker = new Marker({ element: epicentre(), draggable: interactive }).setLngLat(start).addTo(target);
     wireInput(target, marker);
     target.on("error", () => {
@@ -225,7 +237,8 @@
 
   function recentre() {
     if (!map) return;
-    if (grid) fitGrid(map, grid.corners);
+    const area = framed();
+    if (area) fitGrid(map, area);
     else if (lon !== null && lat !== null) map.flyTo({ center: [lon, lat], zoom, duration: 500 });
   }
 
@@ -242,11 +255,11 @@
   $effect(() => {
     const inset = { ...padding };
     if (!map || !ready) return;
-    // A fitted grid fits again inside the new padding; untracked, so a repaint does not refit.
-    const fit = untrack(() => grid);
-    if (fit) {
+    // A framed area fits again inside the new padding; untracked, so a repaint does not refit.
+    const area = untrack(framed);
+    if (area) {
       map.setPadding(inset);
-      fitGrid(map, fit.corners);
+      fitGrid(map, area);
     } else {
       map.easeTo({ padding: inset, duration: 300 });
     }
