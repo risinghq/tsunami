@@ -272,6 +272,11 @@ The output is data for an interactive map, not a picture:
   north to south, and 65535 marks land or no wave.
 - `zmax.json` and `arrival.json`: the bounds of the cell centres, the shape, and
   the `scale` that turns a value into metres or seconds.
+- `frames.i8` and `frames.json`: the sea surface at most 120 times, at least 5
+  minutes apart, on every n-th row and column so a frame holds at most 150 000
+  cells. A signed byte b is `sign(b) * scale * (b / 127)²` metres, and -128
+  marks land. The square root spends the bytes on the small waves far from the
+  source rather than on the metres over it.
 - `stations.json`: the sample times and, for each station, its cell, its record
   from its level at the origin, its arrival and its peak.
 

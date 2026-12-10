@@ -55,6 +55,13 @@ OCEAN_DEPTH = 4000.0
 # hours after the first, as shelf and edge waves (Ioualalen et al. 2013).
 AFTER = 3 * 3600.0
 
+# The timelapse of the sea surface: at most FRAMES frames, at least
+# FRAME_SECONDS apart, of at most FRAME_CELLS cells each. A browser plays
+# 120 frames of 150 000 cells from about 18 MB of bytes, 2 to 4 MB gzipped.
+FRAMES = 120
+FRAME_SECONDS = 300.0
+FRAME_CELLS = 150_000
+
 
 @dataclass(frozen=True)
 class Scenario:
@@ -91,7 +98,9 @@ class Forecast:
     zmax is in metres and arrival in seconds after the origin, both NaN on land
     and arrival also where no wave passed the threshold. records holds one
     column per placement, the sea level relative to its level at the origin.
-    A wave arrives where the sea first moves threshold metres.
+    A wave arrives where the sea first moves threshold metres. frames holds
+    the sea surface in metres at frame_time, on every frame_stride-th row
+    and column of the grid, NaN on land.
     """
 
     scenario: Scenario
@@ -103,6 +112,9 @@ class Forecast:
     placements: list[Placement]
     skipped: list[str]
     threshold: float
+    frames: Array
+    frame_time: Array
+    frame_stride: int
 
     def arrivals(self) -> list[float | None]:
         """Return the seconds after the origin of each station's arrival.
@@ -193,13 +205,23 @@ def forecast(
             skipped.append(station.name)
         else:
             placed.append(station)
+    run_seconds = duration(scenario, stations) if seconds is None else seconds
+    interval = 60.0
+    frame_every = max(
+        math.ceil(FRAME_SECONDS / interval),
+        math.ceil(run_seconds / interval / (FRAMES - 1)),
+    )
+    stride = math.ceil(math.sqrt(grid.depth.size / FRAME_CELLS))
     result = propagate(
         grid,
         surface(grid, [fault]),
-        duration(scenario, stations) if seconds is None else seconds,
+        run_seconds,
         placed,
+        interval=interval,
         threshold=threshold,
         dtype=np.float32,
+        frame_every=frame_every,
+        frame_stride=stride,
     )
     wet = grid.wet
     return Forecast(
@@ -214,6 +236,9 @@ def forecast(
         placements=result.placements,
         skipped=skipped,
         threshold=threshold,
+        frames=np.where(wet[::stride, ::stride], result.frames, np.nan),
+        frame_time=result.frame_time,
+        frame_stride=stride,
     )
 
 
@@ -221,13 +246,24 @@ def write(result: Forecast, folder: Path) -> None:
     """Write zmax and arrival as grid files, and the stations as JSON.
 
     The grids are in metres and seconds, as tsunami.gridfile writes them, with
-    NODATA on land and in cells no wave reached. `stations.json` holds the
+    NODATA on land and in cells no wave reached. `frames.i8` holds the
+    timelapse of the sea surface, as gridfile.write_frames writes it.
+    `stations.json` holds the
     sample times and each station's record, arrival and peak.
     """
     folder.mkdir(parents=True, exist_ok=True)
     gridfile.write(folder / "zmax", result.grid.lon, result.grid.lat, result.zmax, "m")
     gridfile.write(
         folder / "arrival", result.grid.lon, result.grid.lat, result.arrival, "s"
+    )
+    stride = result.frame_stride
+    gridfile.write_frames(
+        folder / "frames",
+        result.grid.lon[::stride],
+        result.grid.lat[::stride],
+        result.frame_time,
+        result.frames,
+        "m",
     )
     stations = []
     arrivals = result.arrivals()

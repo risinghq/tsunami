@@ -3,15 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   ARRIVAL_RAMP,
   colorAt,
+  frameValueAt,
   gridCorners,
   gridMax,
   type Grid,
   gridQuantile,
   HEIGHT_RAMP,
   mercatorRows,
+  paintFrame,
   paintGrid,
+  parseFrames,
+  parseFramesHeader,
   parseGrid,
   rampGradient,
+  SURFACE_RAMP,
   valueAt,
 } from "./forecast-grid";
 
@@ -109,9 +114,45 @@ describe("colours", () => {
   });
 });
 
-describe("paintGrid", () => {
-  const pixel = (pixels: Uint8ClampedArray, i: number) => [...pixels.slice(i * 4, i * 4 + 4)];
+const pixel = (pixels: Uint8ClampedArray, i: number) => [...pixels.slice(i * 4, i * 4 + 4)];
 
+describe("frames", () => {
+  // Two frames of the 2×2 grid at 280..281 E, 0..1 S. The north-east cell is land.
+  const header = parseFramesHeader({
+    west: 280,
+    east: 281,
+    south: -1,
+    north: 0,
+    width: 2,
+    height: 2,
+    count: 2,
+    time: [0, 300],
+    scale: 4,
+    nodata: -128,
+  });
+  const frames = parseFrames(header!, new Int8Array([0, -128, 0, 0, 127, -128, -64, 0]).buffer);
+
+  it("rejects times that do not match the count, and bytes that do not match the header", () => {
+    expect(parseFramesHeader({ ...header, time: [0] })).toBeNull();
+    expect(() => parseFrames(header!, new ArrayBuffer(7))).toThrow();
+  });
+
+  it("decodes the signed square root per frame, with land as null", () => {
+    expect(frameValueAt(frames, 0, 280, 0)).toBe(0);
+    expect(frameValueAt(frames, 1, 280, 0)).toBe(4);
+    expect(frameValueAt(frames, 1, 280, -1)).toBeCloseTo(-4 * (64 / 127) ** 2);
+    expect(frameValueAt(frames, 1, 281, 0)).toBeNull();
+  });
+
+  it("paints crests red and troughs blue, and leaves calm sea and land clear", () => {
+    const pixels = paintFrame(frames, 1, mercatorRows(frames.header), new Uint8ClampedArray(16));
+    expect(pixel(pixels, 0)).toEqual([...SURFACE_RAMP.stops[5], 230]);
+    expect(pixel(pixels, 2)[2]).toBeGreaterThan(pixel(pixels, 2)[0]);
+    expect([1, 3].map((i) => pixel(pixels, i)[3])).toEqual([0, 0]);
+  });
+});
+
+describe("paintGrid", () => {
   it("leaves land clear and saturates values above the top", () => {
     const pixels = paintGrid(grid, { ramp: HEIGHT_RAMP, top: 0.4 });
     expect(pixel(pixels, 2)).toEqual([0, 0, 0, 0]);

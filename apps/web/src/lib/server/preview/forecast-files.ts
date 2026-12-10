@@ -164,11 +164,66 @@ function littleEndian(values: Uint16Array): Uint8Array<ArrayBuffer> {
   return new Uint8Array(bytes.buffer);
 }
 
+const FRAME_STEP_S = 5 * 60;
+const FRAME_SPAN_S = 4 * 3600;
+const FRAME_STRIDE = 2;
+
+/** Sea-surface frames in `write_frames`' signed square-root bytes: the ring the grids imply, ringing down. */
+function frames(input: EarthquakeInput) {
+  const size = Math.round((2 * HALF_SPAN_DEGREES) / STEP_DEGREES) + 1;
+  const kept = Math.floor((size - 1) / FRAME_STRIDE) + 1;
+  const time = Array.from({ length: FRAME_SPAN_S / FRAME_STEP_S + 1 }, (_, i) => i * FRAME_STEP_S);
+  const scale = sourceHeight(input.Mw);
+  const values = new Int8Array(time.length * kept * kept).fill(-128);
+  const { west, north, east, south } = header(input, size, 1, "m");
+  for (let row = 0; row < kept; row++) {
+    const lat = north - row * FRAME_STRIDE * STEP_DEGREES;
+    for (let col = 0; col < kept; col++) {
+      const lon = west + col * FRAME_STRIDE * STEP_DEGREES;
+      if (lon >= coastLon(lat)) continue;
+      const { height, arrival } = wave(input, lat, lon);
+      time.forEach((t, frame) => {
+        const since = t - arrival;
+        const surface =
+          since < 0 ? 0 : height * Math.sin((2 * Math.PI * since) / PERIOD_S) * Math.exp(-since / DECAY_S);
+        values[(frame * kept + row) * kept + col] = Math.round(
+          Math.sign(surface) * Math.sqrt(Math.min(1, Math.abs(surface) / scale)) * 127,
+        );
+      });
+    }
+  }
+  return {
+    values,
+    header: {
+      west,
+      east: Math.round((west + (kept - 1) * FRAME_STRIDE * STEP_DEGREES) * 10) / 10,
+      north,
+      south: Math.max(south, Math.round((north - (kept - 1) * FRAME_STRIDE * STEP_DEGREES) * 10) / 10),
+      width: kept,
+      height: kept,
+      count: time.length,
+      time,
+      scale,
+      encoding: "signed square root",
+      nodata: -128,
+      unit: "m",
+      order: "frames in time, each in rows from north to south",
+    },
+  };
+}
+
 /** The forecast outputs for an input, by output name. */
 export function forecastFiles(input: EarthquakeInput): Record<string, CannedFile> {
   const { size, heights, arrivals } = grids(input);
   const records = stations(input);
+  const surface = frames(input);
   return {
+    surface_frames: {
+      filename: "frames.i8",
+      content_type: "application/octet-stream",
+      body: new Uint8Array(surface.values.buffer),
+    },
+    surface_frames_header: jsonFile("frames.json", surface.header),
     max_height_grid: gridFile("zmax.u16", heights),
     max_height_grid_header: jsonFile("zmax.json", header(input, size, HEIGHT_SCALE, "m")),
     arrival_time_grid: gridFile("arrival.u16", arrivals),

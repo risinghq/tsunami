@@ -1,4 +1,13 @@
-import { type Grid, parseGrid } from "#lib/forecast-grid.js";
+import {
+  type Frames,
+  type FramesHeader,
+  type Grid,
+  gridCorners,
+  parseFrames,
+  parseFramesHeader,
+  parseGrid,
+  parseGridHeader,
+} from "#lib/forecast-grid.js";
 import { parseStationRecords, type StationRecords } from "#lib/station-records.js";
 import { parseTides, type Tides } from "#lib/tides.js";
 
@@ -15,8 +24,6 @@ export interface ForecastGrids {
   arrival: Grid;
 }
 
-export type Forecast = ForecastRecords & ForecastGrids;
-
 /**
  * The small forecast outputs the compute job keeps in its row, by output name. They arrive with
  * the page; only the two grids are files.
@@ -26,6 +33,7 @@ export interface ForecastDocuments {
   tides?: unknown;
   max_height_grid_header?: unknown;
   arrival_time_grid_header?: unknown;
+  surface_frames_header?: unknown;
 }
 
 /** Whether a job's outputs are those of the forecast model. */
@@ -41,6 +49,15 @@ export function readRecords(documents: ForecastDocuments): ForecastRecords {
     stations,
     tides: documents.tides === undefined ? null : parseTides(documents.tides, stations.time.length),
   };
+}
+
+/**
+ * The image corners of the forecast's grids, from the height header in its documents, so a map
+ * frames the forecast area before the grids arrive. Both grids share one extent.
+ */
+export function gridExtent(documents: ForecastDocuments): ReturnType<typeof gridCorners> | null {
+  const header = parseGridHeader(documents.max_height_grid_header);
+  return header ? gridCorners(header) : null;
 }
 
 type Fetch = typeof globalThis.fetch;
@@ -65,4 +82,14 @@ export async function loadGrids(
     height: parseGrid(documents.max_height_grid_header, height),
     arrival: parseGrid(documents.arrival_time_grid_header, arrival),
   };
+}
+
+/** The run's sea-surface frames header, from its documents; null for a run that kept none. */
+export function framesHeader(documents: ForecastDocuments): FramesHeader | null {
+  return parseFramesHeader(documents.surface_frames_header);
+}
+
+/** Reads the frames from `base`, the page's outputs route. Megabytes, so only on request. */
+export async function loadFrames(fetch: Fetch, base: string, header: FramesHeader): Promise<Frames> {
+  return parseFrames(header, await bytes(fetch, base, "surface_frames"));
 }

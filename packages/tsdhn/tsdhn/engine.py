@@ -140,6 +140,19 @@ OUTPUT_SPECS: tuple[OutputSpec, ...] = (
         storage="document",
     ),
     OutputSpec(
+        "surface_frames",
+        "forecast/frames.i8",
+        "application/octet-stream",
+        required=False,
+    ),
+    OutputSpec(
+        "surface_frames_header",
+        "forecast/frames.json",
+        "application/json",
+        required=False,
+        storage="document",
+    ),
+    OutputSpec(
         "station_records",
         "forecast/stations.json",
         "application/json",

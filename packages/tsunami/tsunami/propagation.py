@@ -34,7 +34,9 @@ class Result:
     in metres, one column per placement. zmax is the highest elevation each
     cell reached and arrival the first second its elevation passed the
     threshold, NaN where it never did. surface is the elevation at the end
-    of the run.
+    of the run. frames holds snapshots of the elevation, (frames, rows,
+    cols), on every stride-th row and column from the first; frame_time
+    holds their seconds. Both are empty unless the run asked for frames.
     """
 
     time: Array
@@ -44,6 +46,8 @@ class Result:
     arrival: Array
     surface: Array
     dt: float
+    frames: Array
+    frame_time: Array
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,8 @@ def propagate(
     threshold: float = 0.01,
     kernel: str = "cpu",
     dtype: npt.DTypeLike = np.float64,
+    frame_every: int = 0,
+    frame_stride: int = 1,
 ) -> Result:
     """Propagate an instantaneous sea-surface uplift for duration seconds.
 
@@ -87,7 +93,9 @@ def propagate(
     steps fills each interval. Wet cells shallower than min_depth are
     deepened to it: linear theory breaks down at the shore, and a floor
     keeps near-dry cells from ringing. `kernel` names the backend and
-    `dtype` the precision it steps in.
+    `dtype` the precision it steps in. With frame_every above zero, every
+    frame_every-th gauge sample also keeps a frame of the elevation on every
+    frame_stride-th row and column.
     """
     if uplift.shape != grid.depth.shape:
         raise ValueError(
@@ -100,10 +108,16 @@ def propagate(
     rows = np.array([p.row for p in run.placements], dtype=np.intp)
     cols = np.array([p.col for p in run.placements], dtype=np.intp)
     series = np.empty((run.samples, rows.size))
+    frame_rows = np.arange(0, grid.lat.size, frame_stride, dtype=np.intp)[:, None]
+    frame_cols = np.arange(0, grid.lon.size, frame_stride, dtype=np.intp)[None, :]
+    kept = range(0, run.samples, frame_every) if frame_every > 0 else range(0)
+    frames = np.empty((len(kept), frame_rows.size, frame_cols.size), np.float32)
     for sample in range(run.samples):
         if sample:
             stepper.advance(run.substeps)
         series[sample] = stepper.sample(rows, cols)
+        if sample in kept:
+            frames[sample // frame_every] = stepper.sample(frame_rows, frame_cols)
     surface, zmax, arrival = stepper.fields()
     return Result(
         time=run.time,
@@ -113,6 +127,8 @@ def propagate(
         arrival=arrival,
         surface=surface,
         dt=run.dt,
+        frames=frames,
+        frame_time=run.time[list(kept)],
     )
 
 

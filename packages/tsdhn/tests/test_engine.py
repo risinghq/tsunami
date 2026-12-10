@@ -227,7 +227,14 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
         {"step": "forecast", "step_index": 1, "total_steps": 1},
     ) in events
     names = set(result.outputs.by_name())
-    assert {"max_height_grid", "arrival_time_grid", "station_records", "tides"} <= names
+    assert {
+        "max_height_grid",
+        "arrival_time_grid",
+        "surface_frames",
+        "surface_frames_header",
+        "station_records",
+        "tides",
+    } <= names
     assert "max_height_map" not in names
     header = json.loads((work_dir / "forecast" / "zmax.json").read_text())
     stations = json.loads((work_dir / "forecast" / "stations.json").read_text())

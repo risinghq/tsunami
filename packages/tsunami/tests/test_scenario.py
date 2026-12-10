@@ -68,6 +68,25 @@ def test_a_forecast_writes_grids_and_station_records(
     assert abs(int(peak[1]) - col) <= 2
     assert arrival[row, col] * arrival_header["scale"] < 60.0
 
+    # The timelapse starts at the origin with the uplift over the source and
+    # holds a frame at least every five minutes of the hour. Land is no data.
+    frames_header = json.loads((out / "frames.json").read_text())
+    count, height, width = (frames_header[k] for k in ("count", "height", "width"))
+    frames = np.frombuffer((out / "frames.i8").read_bytes(), dtype="i1")
+    frames = frames.reshape(count, height, width)
+    assert frames_header["time"] == [300.0 * i for i in range(13)]
+    frame_lon = np.linspace(frames_header["west"], frames_header["east"], width)
+    assert (frames[:, :, frame_lon > -71.0] == -128).all()
+    first = np.where(frames[0] == -128, 0, frames[0]).astype(float)
+    top = np.unravel_index(np.argmax(np.abs(first)), first.shape)
+    frame_lat = np.linspace(frames_header["north"], frames_header["south"], height)
+    assert abs(frame_lat[top[0]] - PISCO.lat) < 0.5
+    assert abs(frame_lon[top[1]] - PISCO.lon) < 0.5
+    assert abs(first[top]) == 127
+    # By the hour's end the wave has left the source and lowered it.
+    last = np.where(frames[-1] == -128, 0, frames[-1]).astype(float)
+    assert abs(last[top]) < 0.5 * abs(first[top])
+
     document = json.loads((out / "stations.json").read_text())
     assert document["skipped"] == ["Cusco"]
     assert document["time"][-1] == 3600.0

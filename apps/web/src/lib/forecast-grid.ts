@@ -41,10 +41,15 @@ const gridHeaderSchema = z.object({
   unit: z.enum(GRID_UNITS),
 }) satisfies z.ZodType<GridHeader>;
 
-export function parseGrid(header: unknown, bytes: ArrayBuffer): Grid {
+/** A grid header from a job's documents, or null when it is missing or malformed. */
+export function parseGridHeader(header: unknown): GridHeader | null {
   const result = gridHeaderSchema.safeParse(header);
-  if (!result.success) throw new Error("The grid header is incomplete");
-  const parsed = result.data;
+  return result.success ? result.data : null;
+}
+
+export function parseGrid(header: unknown, bytes: ArrayBuffer): Grid {
+  const parsed = parseGridHeader(header);
+  if (!parsed) throw new Error("The grid header is incomplete");
   if (
     parsed.width < 2 ||
     parsed.height < 2 ||
@@ -56,7 +61,112 @@ export function parseGrid(header: unknown, bytes: ArrayBuffer): Grid {
   return { header: parsed, values: new Uint16Array(bytes) };
 }
 
-function steps({ west, east, south, north, width, height }: GridHeader) {
+/** Where a grid or a set of frames lies: the bounds of its cell centres and its shape. */
+export type Bounds = Pick<GridHeader, "west" | "east" | "south" | "north" | "width" | "height">;
+
+/**
+ * Snapshots of the sea surface as `tsunami.gridfile.write_frames` writes them: one signed byte a
+ * cell, frame after frame, each in rows from north to south. A byte b is
+ * `sign(b) × scale × (b / 127)²` metres, so most bytes go to the small waves far from the source.
+ */
+export interface FramesHeader extends Bounds {
+  count: number;
+  /** Seconds after the quake, one per frame. */
+  time: number[];
+  scale: number;
+  nodata: number;
+}
+
+export interface Frames {
+  header: FramesHeader;
+  values: Int8Array;
+}
+
+const framesHeaderSchema = z.object({
+  west: z.number(),
+  east: z.number(),
+  south: z.number(),
+  north: z.number(),
+  width: z.number(),
+  height: z.number(),
+  count: z.number(),
+  time: z.array(z.number()),
+  scale: z.number(),
+  nodata: z.number(),
+}) satisfies z.ZodType<FramesHeader>;
+
+/** A frames header from a job's documents, or null when the run kept no frames. */
+export function parseFramesHeader(header: unknown): FramesHeader | null {
+  const result = framesHeaderSchema.safeParse(header);
+  if (!result.success) return null;
+  const parsed = result.data;
+  return parsed.count >= 1 && parsed.time.length === parsed.count && parsed.width >= 2 && parsed.height >= 2
+    ? parsed
+    : null;
+}
+
+export function parseFrames(header: FramesHeader, bytes: ArrayBuffer): Frames {
+  if (bytes.byteLength !== header.count * header.width * header.height) {
+    throw new Error("The frames do not match their header");
+  }
+  return { header, values: new Int8Array(bytes) };
+}
+
+/** The sea surface in metres at the cell nearest a point in one frame, or null off the sea. */
+export function frameValueAt({ header, values }: Frames, frame: number, lon: number, lat: number): number | null {
+  const cell = cellAt(header, lon, lat);
+  if (cell === null) return null;
+  const raw = values[frame * header.width * header.height + cell];
+  if (raw === header.nodata) return null;
+  return Math.sign(raw) * header.scale * (raw / 127) ** 2;
+}
+
+// ColorBrewer RdBu, reversed: troughs blue, crests red. The middle is never drawn, since the calm
+// sea is left clear.
+export const SURFACE_RAMP: Ramp = {
+  stops: [
+    [33, 102, 172],
+    [103, 169, 207],
+    [209, 229, 240],
+    [253, 219, 199],
+    [239, 138, 98],
+    [178, 24, 43],
+  ],
+};
+
+/**
+ * RGBA pixels for one frame, placed for Web Mercator like `paintGrid`. A byte maps straight onto
+ * the ramp, since the file already spreads its bytes by the square root. Cells fade in from clear
+ * as the sea leaves rest, so the calm sea and land show the basemap.
+ */
+export function paintFrame(
+  { header, values }: Frames,
+  frame: number,
+  rows: Uint32Array,
+  out: Uint8ClampedArray<ArrayBuffer>,
+): Uint8ClampedArray<ArrayBuffer> {
+  const { width, height } = header;
+  const lut = Array.from({ length: 256 }, (_, i) => colorAt(SURFACE_RAMP, i / 255));
+  const start = frame * width * height;
+  out.fill(0);
+  for (let row = 0; row < height; row++) {
+    const from = start + rows[row] * width;
+    for (let col = 0; col < width; col++) {
+      const raw = values[from + col];
+      if (raw === header.nodata || raw === 0) continue;
+      const [r, g, b] = lut[Math.round(((raw + 127) / 254) * 255)];
+      const p = (row * width + col) * 4;
+      out[p] = r;
+      out[p + 1] = g;
+      out[p + 2] = b;
+      // Full colour from about 6% of the frames' largest wave; the square root puts that at 32.
+      out[p + 3] = Math.min(230, Math.abs(raw) * 8);
+    }
+  }
+  return out;
+}
+
+function steps({ west, east, south, north, width, height }: Bounds) {
   return { dx: (east - west) / (width - 1), dy: (north - south) / (height - 1) };
 }
 
@@ -65,7 +175,7 @@ function steps({ west, east, south, north, width, height }: GridHeader) {
  * Longitudes are moved to start in -180..180 and grow eastward from there, so
  * a grid across the antimeridian runs past 180, which MapLibre accepts.
  */
-export function gridCorners(header: GridHeader): [Point, Point, Point, Point] {
+export function gridCorners(header: Bounds): [Point, Point, Point, Point] {
   const { dx, dy } = steps(header);
   const west = wrap(header.west - dx / 2);
   const east = west + (header.east - header.west) + dx;
@@ -85,15 +195,22 @@ function wrap(lon: number): number {
 
 /** The value of the cell nearest to a point, in the grid's unit, or null off the sea. */
 export function valueAt({ header, values }: Grid, lon: number, lat: number): number | null {
-  const { dx, dy } = steps(header);
+  const cell = cellAt(header, lon, lat);
+  if (cell === null) return null;
+  const raw = values[cell];
+  return raw === header.nodata ? null : raw * header.scale;
+}
+
+/** The index of the cell nearest a point, rows from north to south, or null outside the grid. */
+function cellAt(bounds: Bounds, lon: number, lat: number): number | null {
+  const { dx, dy } = steps(bounds);
   // Distance east of the westmost centre, on any longitude convention.
-  let east = (((lon - header.west) % 360) + 360) % 360;
+  let east = (((lon - bounds.west) % 360) + 360) % 360;
   if (east > 360 - dx / 2) east -= 360;
   const col = Math.round(east / dx);
-  const row = Math.round((header.north - lat) / dy);
-  if (col < 0 || col >= header.width || row < 0 || row >= header.height) return null;
-  const raw = values[row * header.width + col];
-  return raw === header.nodata ? null : raw * header.scale;
+  const row = Math.round((bounds.north - lat) / dy);
+  if (col < 0 || col >= bounds.width || row < 0 || row >= bounds.height) return null;
+  return row * bounds.width + col;
 }
 
 /** The largest value on the grid, in the grid's unit; 0 for an empty grid. */
@@ -193,7 +310,7 @@ const mercatorLat = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90
  * coast at its middle. Image row r instead shows the cell at the latitude
  * Mercator puts there.
  */
-export function mercatorRows(header: GridHeader): Uint32Array {
+export function mercatorRows(header: Bounds): Uint32Array {
   const { dy } = steps(header);
   const top = mercatorY(header.north + dy / 2);
   const bottom = mercatorY(header.south - dy / 2);
