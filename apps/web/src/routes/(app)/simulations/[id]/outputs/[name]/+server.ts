@@ -5,7 +5,7 @@ import { relayStoredFile } from "#lib/server/stored-file.js";
 
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ params, locals, fetch }) => {
+export const GET: RequestHandler = async ({ params, locals, fetch, request }) => {
   if (!locals.user) error(401);
 
   const sim = await locals.simulationRepository.getSimulation(locals.user.id, params.id);
@@ -14,6 +14,11 @@ export const GET: RequestHandler = async ({ params, locals, fetch }) => {
   return relayStoredFile(
     fetch,
     `/api/v1/jobs/${encodeURIComponent(sim.id)}/outputs/${encodeURIComponent(params.name)}`,
-    { 410: "Los archivos de esta simulación se eliminaron." },
+    {
+      refusals: { 410: "Los archivos de esta simulación se eliminaron." },
+      request,
+      // A finished job's outputs never change; only its owner may keep a copy.
+      cacheControl: "private, max-age=604800, immutable",
+    },
   );
 };
