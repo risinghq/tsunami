@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsunami.flood import Flood, G, Grid, Nest, Scheme, Side
+from tsunami.flood import Feed, Flood, G, Grid, Nest, Scheme, Side, cascade
 
 DATA = Path(__file__).parent / "data"
 
@@ -221,6 +221,35 @@ def test_a_nested_box_passes_the_outer_wave_through_untouched(north: bool) -> No
     assert np.abs(line - wave(x, flood.t)).max() < 0.06 * a
     flood.run((n + 3 * lead) / c)
     assert np.abs(flood.level).max() < 0.01 * a
+
+
+def test_a_finer_box_fed_by_an_outer_run_carries_the_same_wave() -> None:
+    # A hump spreads in an open basin over a still bed. A box three times
+    # finer sits off its centre, fed along all four sides by the basin run.
+    # Averaged back onto the basin's cells, the box must hold the basin's
+    # sea while the ring passes through it, and be still once it has gone.
+    dx, n, d, a, ratio = 1.0, 80, 1.0, 0.01, 3
+    centre = (np.arange(n) + 0.5) * dx
+    x, y = np.meshgrid(centre, centre)
+    hump = a * np.exp(-(((x - 30.0) ** 2 + (y - 30.0) ** 2) / 6.0**2))
+    outer = Flood(Grid(np.full((n, n), -d), dx, dx, dx / 2, dx / 2), hump)
+
+    first, count = 40, 20
+    fine = dx / ratio
+    start = first * dx + fine / 2
+    inner_grid = Grid(np.full((count * ratio,) * 2, -d), fine, fine, start, start)
+    feed = Feed(outer, inner_grid)
+    inner = Flood(inner_grid, 0.0, sides=feed.sides())
+
+    box = slice(first, first + count)
+    worst = 0.0
+    for until in np.arange(5.0, 45.0, 5.0):
+        cascade([outer, inner], [feed], until, every=0.5)
+        coarse = inner.level.reshape(count, ratio, count, ratio).mean(axis=(1, 3))
+        worst = max(worst, float(np.abs(coarse - outer.level[box, box]).max()))
+    peak = float(np.abs(outer.max_surface[box, box]).max())
+    assert peak > 0.1 * a
+    assert worst < 0.1 * peak
 
 
 @pytest.mark.jit
