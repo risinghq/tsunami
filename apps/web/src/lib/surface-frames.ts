@@ -81,12 +81,22 @@ export const SURFACE_RAMP: Ramp = {
 
 const SURFACE_LUT = Array.from({ length: 256 }, (_, i) => colorAt(SURFACE_RAMP, i / 255));
 
+/** The lowest top a frame is coloured against. Under it a late frame shows rounding noise. */
+export const FRAME_TOP_FLOOR_METRES = 0.01;
+
+/** The byte that stands for `metres` in these frames, rounded up, from 1 to 127. */
+function byteFor(header: FramesHeader, metres: number): number {
+  return Math.min(127, Math.max(1, Math.ceil(127 * Math.sqrt(metres / header.scale))));
+}
+
 /**
- * The byte at the 99th percentile of one frame's moving sea, at least 2. The wave loses height as
- * it spreads, so a scale shared by all frames leaves the late ones near zero; each frame is
- * coloured against its own top instead, and the legend says what that top is in metres.
+ * The byte at the 99th percentile of one frame's moving sea, at least the byte for
+ * FRAME_TOP_FLOOR_METRES. The wave loses height as it spreads, so a scale shared by all frames
+ * leaves the late ones near zero; each frame is coloured against its own top instead, and the
+ * legend says what that top is in metres.
  */
 export function frameTop({ header, values }: Frames, frame: number): number {
+  const floor = byteFor(header, FRAME_TOP_FLOOR_METRES);
   const size = header.width * header.height;
   const counts = new Uint32Array(128);
   let moving = 0;
@@ -99,9 +109,9 @@ export function frameTop({ header, values }: Frames, frame: number): number {
   let seen = 0;
   for (let byte = 1; byte < 128; byte++) {
     seen += counts[byte];
-    if (seen >= moving * 0.99) return Math.max(byte, 2);
+    if (seen >= moving * 0.99) return Math.max(byte, floor);
   }
-  return 2;
+  return floor;
 }
 
 /** The metres a frame's top byte stands for. */
@@ -111,8 +121,8 @@ export function topMetres(header: FramesHeader, top: number): number {
 
 /**
  * RGBA pixels for one frame, placed for Web Mercator like `paintGrid`. Heights map linearly onto
- * the ramp between minus and plus the frame's top, and cells fade in from clear over the first
- * 15% of it, so the calm sea and land show the basemap.
+ * the ramp between minus and plus the frame's top. Cells under 5% of it stay clear and fade in
+ * up to 15%, so the calm sea and land show the basemap.
  */
 export function paintFrame(
   surface: Frames,
@@ -136,7 +146,7 @@ export function paintFrame(
       out[p] = r;
       out[p + 1] = g;
       out[p + 2] = b;
-      out[p + 3] = Math.min(230, (share / 0.15) * 230);
+      out[p + 3] = Math.min(230, Math.max(0, (share - 0.05) / 0.1) * 230);
     }
   }
   return out;

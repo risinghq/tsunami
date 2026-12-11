@@ -168,6 +168,13 @@ describe("frames", () => {
     expect(pixel(pixels, 0)).toEqual([...SURFACE_RAMP.stops[5], 230]);
     expect(pixel(pixels, 2)).toEqual([...SURFACE_RAMP.stops[0], 230]);
   });
+
+  it("does not stretch rounding noise to fill the scale", () => {
+    const calm = parseFrames(header!, new Int8Array([1, -128, -1, 0, 127, -128, -64, 0]).buffer);
+    expect(topMetres(calm.header, frameTop(calm, 0))).toBeGreaterThanOrEqual(0.01);
+    const pixels = paintFrame(calm, 0, mercatorRows(calm.header), new Uint8ClampedArray(16));
+    expect([0, 2].map((i) => pixel(pixels, i)[3])).toEqual([0, 0]);
+  });
 });
 
 describe("paintGrid", () => {
