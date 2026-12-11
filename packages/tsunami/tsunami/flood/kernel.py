@@ -18,7 +18,8 @@ prange = numba.prange
 GHOST = 2
 
 WALL = 0
-OPEN = 1
+LEVEL = 1
+OPEN = 2
 
 
 @numba.njit(cache=True, inline="always")
@@ -115,20 +116,88 @@ def velocities(h: Array, qx: Array, qy: Array, eps: float, u: Array, v: Array) -
             v[j, i] = qy[j, i] * scale
 
 
+@numba.njit(cache=True, inline="always")
+def _inflow(
+    h: float, q: float, level: float, bed: float, g: float, out: float
+) -> tuple[float, float]:
+    """Depth and normal discharge of a ghost cell held at a given level.
+
+    The characteristic leaving the domain carries u - 2c out through a west or
+    south side and u + 2c through an east or north one; out is -1 or +1 to
+    match. Keeping it fixes the ghost velocity, so a wave reflected inside
+    leaves through the side instead of bouncing off it.
+    """
+    depth = max(level - bed, 0.0)
+    if depth == 0.0:
+        return 0.0, 0.0
+    u = q / h if h > 0.0 else 0.0
+    return depth, depth * (u - out * 2.0 * (np.sqrt(g * depth) - np.sqrt(g * h)))
+
+
+@numba.njit(cache=True, inline="always")
+def _radiate(
+    h: float, q: float, level: float, flow: float, bed: float, g: float, out: float
+) -> tuple[float, float]:
+    """Depth and normal discharge of a ghost cell on an open side.
+
+    The ghost takes the outgoing invariant from inside and the incoming one
+    from the sea outside, at the given level and normal velocity flow. A wave
+    from inside crosses the side and nothing comes back in; a wave in the
+    outside state enters. Holding the level instead would reflect the first
+    upside down.
+    """
+    u = q / h if h > 0.0 else 0.0
+    c, outer = np.sqrt(g * h), np.sqrt(g * max(level - bed, 0.0))
+    if outer == 0.0:
+        flow = 0.0
+    celerity = (out * (u - flow) + 2.0 * c + 2.0 * outer) / 4.0
+    if celerity <= 0.0:
+        return 0.0, 0.0
+    depth = celerity * celerity / g
+    return depth, depth * (u + flow + out * 2.0 * (c - outer)) / 2.0
+
+
+@numba.njit(cache=True, inline="always")
+def _ghost(
+    kind: int,
+    h: float,
+    q: float,
+    level: float,
+    flow: float,
+    bed: float,
+    g: float,
+    out: float,
+) -> tuple[float, float]:
+    if kind == OPEN:
+        return _radiate(h, q, level, flow, bed, g, out)
+    return _inflow(h, q, level, bed, g, out)
+
+
 @numba.njit(cache=True)
 def boundaries(
-    h: Array, w: Array, qx: Array, qy: Array, z: Array, sides: Array
+    h: Array,
+    w: Array,
+    qx: Array,
+    qy: Array,
+    z: Array,
+    sides: Array,
+    edges: Array,
+    flows: Array,
+    g: float,
 ) -> None:
-    """Fill the ghost cells: a wall mirrors, an open side copies the edge.
+    """Fill the ghost cells: a wall mirrors, a LEVEL side holds a level.
 
     sides holds the kind of the west, east, south and north side in order.
-    The bed in the ghosts was set once at start and stays.
+    A LEVEL side holds its ghosts at edges[side], one level per padded row or
+    column; an OPEN side radiates into an outer sea at level edges[side] and
+    normal velocity flows[side]. The bed in the ghosts was set once at start
+    and stays.
     """
     ny, nx = h.shape
     for k in range(GHOST):
         for side in range(4):
             wall = sides[side] == WALL
-            flip = -1.0 if wall else 1.0
+            out = -1.0 if side % 2 == 0 else 1.0
             if side < 2:
                 if side == 0:
                     ghost = GHOST - 1 - k
@@ -137,10 +206,27 @@ def boundaries(
                     ghost = nx - GHOST + k
                     src = nx - GHOST - 1 - k if wall else nx - GHOST - 1
                 for j in range(ny):
-                    h[j, ghost] = h[j, src]
-                    w[j, ghost] = h[j, src] + z[j, ghost]
-                    qx[j, ghost] = flip * qx[j, src]
-                    qy[j, ghost] = qy[j, src]
+                    if wall:
+                        h[j, ghost] = h[j, src]
+                        qx[j, ghost] = -qx[j, src]
+                        qy[j, ghost] = qy[j, src]
+                    else:
+                        d, q = _ghost(
+                            sides[side],
+                            h[j, src],
+                            qx[j, src],
+                            edges[side, j],
+                            flows[side, j],
+                            z[j, ghost],
+                            g,
+                            out,
+                        )
+                        h[j, ghost] = d
+                        qx[j, ghost] = q
+                        qy[j, ghost] = (
+                            qy[j, src] * d / h[j, src] if h[j, src] > 0.0 else 0.0
+                        )
+                    w[j, ghost] = h[j, ghost] + z[j, ghost]
             else:
                 if side == 2:
                     ghost = GHOST - 1 - k
@@ -149,10 +235,27 @@ def boundaries(
                     ghost = ny - GHOST + k
                     src = ny - GHOST - 1 - k if wall else ny - GHOST - 1
                 for i in range(nx):
-                    h[ghost, i] = h[src, i]
-                    w[ghost, i] = h[src, i] + z[ghost, i]
-                    qx[ghost, i] = qx[src, i]
-                    qy[ghost, i] = flip * qy[src, i]
+                    if wall:
+                        h[ghost, i] = h[src, i]
+                        qx[ghost, i] = qx[src, i]
+                        qy[ghost, i] = -qy[src, i]
+                    else:
+                        d, q = _ghost(
+                            sides[side],
+                            h[src, i],
+                            qy[src, i],
+                            edges[side, i],
+                            flows[side, i],
+                            z[ghost, i],
+                            g,
+                            out,
+                        )
+                        h[ghost, i] = d
+                        qy[ghost, i] = q
+                        qx[ghost, i] = (
+                            qx[src, i] * d / h[src, i] if h[src, i] > 0.0 else 0.0
+                        )
+                    w[ghost, i] = h[ghost, i] + z[ghost, i]
 
 
 @numba.njit(cache=True, parallel=True)

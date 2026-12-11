@@ -295,11 +295,12 @@ VPC service reaches that container through the tunnel.
 The Worker source and its VPC binding live in
 [`deploy/edge/src/index.ts`](../deploy/edge/src/index.ts) and
 [`deploy/edge/cloudflare.config.ts`](../deploy/edge/cloudflare.config.ts).
-Deploy it from that directory:
+Deploy it from that directory with the `risinghq` cf profile. The account API
+token cannot configure the VPC binding, so a plain `bunx cf deploy` fails:
 
 ```sh
 cd deploy/edge
-bunx cf deploy
+bunx cf --profile risinghq deploy
 ```
 
 The Worker answers only on its custom domain, `tsunami.rising.sh`; its
