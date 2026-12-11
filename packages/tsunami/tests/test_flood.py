@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsunami.flood import Flood, G, Grid, Scheme
+from tsunami.flood import Flood, G, Grid, Scheme, Side
 
 DATA = Path(__file__).parent / "data"
 
@@ -166,3 +166,69 @@ def test_solitary_wave_runup_matches_the_nthmp_bp4_lab_cases(
     flood, _ = _beach(height, d, manning=0.01)
     flood.run(80.0 * np.sqrt(d / G))
     assert _runup(flood, d) == pytest.approx(runup, rel=0.10)
+
+
+@pytest.mark.jit
+@pytest.mark.parametrize("held", [0, 1], ids=["west", "east"])
+def test_a_level_side_fills_to_its_level_and_lets_a_wave_out(held: int) -> None:
+    # A held level reflects waves and the basin has no friction, so the fill
+    # ramps smoothly over many crossings or the basin sloshes for good.
+    dx, n = 1.0, 50
+    x = np.arange(n) * dx + dx / 2
+    z = _strip(np.full(n, -1.0))
+    rising, ramp = 0.1, 200.0
+
+    sides: list[Side] = ["wall"] * 4
+    sides[held] = lambda t: rising * (1 - np.cos(np.pi * min(t / ramp, 1.0))) / 2
+    flood = Flood(Grid(z, dx, dx), 0.0, sides=sides)
+    flood.run(ramp + 100.0)
+    assert np.abs(flood.level - rising).max() < 0.01 * rising
+
+    # The half of the hump that meets the held side comes back upside down
+    # and leaves through the open side with the other half.
+    sides[held] = lambda t: 0.0
+    sides[1 - held] = "open"
+    hump = 0.05 * np.exp(-(((x - x.mean()) / 5.0) ** 2))
+    flood = Flood(Grid(z, dx, dx), _strip(hump), sides=sides)
+    flood.run(3.0 * n * dx / np.sqrt(G))
+    assert np.abs(flood.level).max() < 0.03 * hump.max()
+
+
+@pytest.mark.jit
+def test_wave_in_the_monai_valley_matches_nthmp_bp7() -> None:
+    # NTHMP benchmark 7 (Matsuyama and Tanaka 2001): the 1:400 tank model of
+    # the Monai valley, Okushiri 1993. bp7_monai.npz holds the bed in tenths
+    # of a millimetre and the incident wave, which enters at the west side;
+    # the other sides are tank walls. Lab peaks are the maxima of
+    # output_ch5-7-9.xls and the lab run-up is the mean of OBS_RUNUP.txt. The
+    # tolerance is the NTHMP one for laboratory cases, 10%.
+    data = np.load(DATA / "bp7_monai.npz")
+    bed = data["bed"] / 1e4
+    wave = data["wave"].astype(np.float64)
+    dx = 0.014
+
+    def incident(t: float) -> float:
+        return float(np.interp(t, wave[:, 0], wave[:, 1], right=0.0))
+
+    flood = Flood(
+        Grid(bed, dx, dx),
+        0.0,
+        manning=0.01,
+        sides=(incident, "wall", "wall", "wall"),
+        eps=1e-4,
+        dry=1e-8,
+        wet=1e-4,
+    )
+    gauges = {(4.521, 1.196): 0.0369, (4.521, 1.696): 0.0390, (4.521, 2.196): 0.0454}
+    cells = [(round(y / dx), round(x / dx)) for x, y in gauges]
+    peaks = np.full(len(cells), -np.inf)
+    for t in np.arange(0.05, 25.0, 0.05):
+        flood.run(t)
+        peaks = np.maximum(peaks, [flood.level[c] for c in cells])
+    for peak, lab in zip(peaks, gauges.values(), strict=True):
+        assert peak == pytest.approx(lab, rel=0.10)
+    y, x = np.mgrid[0 : bed.shape[0], 0 : bed.shape[1]] * dx
+    valley = (x > 4.9) & (x < 5.45) & (y > 1.6) & (y < 2.3)
+    assert bed[valley & (flood.max_depth > 1e-3)].max() == pytest.approx(
+        0.0875, rel=0.10
+    )
