@@ -8,11 +8,11 @@ import numpy as np
 
 from tsunami.domain import read_elevation
 from tsunami.gauges import Gauge
-from tsunami.greens import Greens, greens, read_greens, write_greens
+from tsunami.greens import Greens, greens, write_greens
 from tsunami.hazard.assess import assess, scenario_peaks
 from tsunami.hazard.occurrence import simulate
 from tsunami.hazard.report import as_dict, tables
-from tsunami.hazard.zone import scenarios, zone
+from tsunami.hazard.zone import read_zone_greens, scenarios, zone
 from tsunami.source import Subfault
 
 PORTS = (
@@ -53,7 +53,10 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--bathymetry is needed to compute missing Green's functions")
 
     faults = zone()
-    unit = _unit(args, faults)
+    try:
+        unit = _unit(args, faults)
+    except ValueError as error:
+        parser.error(str(error))
     rng = np.random.default_rng(args.seed)
     every = scenarios()
     peaks = scenario_peaks(
@@ -76,7 +79,7 @@ def main(argv: list[str] | None = None) -> None:
 
 def _unit(args: argparse.Namespace, faults: list[Subfault]) -> Greens:
     if args.greens.exists():
-        return read_greens(args.greens)
+        return read_zone_greens(args.greens)
     grid = read_elevation(args.bathymetry, *DOMAIN, step=args.step / 60)
     unit = greens(grid, faults, args.hours * 3600.0, PORTS, workers=args.workers)
     args.greens.parent.mkdir(parents=True, exist_ok=True)

@@ -1,3 +1,4 @@
+import dataclasses
 import itertools
 import json
 import math
@@ -7,7 +8,7 @@ import numpy as np
 import pytest
 
 from tsunami.gauges import Placement
-from tsunami.greens import Greens, write_greens
+from tsunami.greens import Greens, geometry, write_greens
 from tsunami.hazard.__main__ import PORTS, main
 from tsunami.hazard.assess import Peaks, assess
 from tsunami.hazard.occurrence import (
@@ -139,11 +140,16 @@ def test_the_assessment_runs_from_saved_greens_functions(
         dt=1.0,
     )
     path = tmp_path / "zone.greens"
-    write_greens(path, unit)
     out = tmp_path / "results"
 
     with pytest.raises(SystemExit):
         main(["--greens", str(tmp_path / "missing.npz")])
+    # Records of another geometry, here none saved, would give wrong heights.
+    write_greens(path, unit)
+    with pytest.raises(SystemExit):
+        main(["--greens", str(path), "--out", str(out)])
+    capsys.readouterr()
+    write_greens(path, dataclasses.replace(unit, faults=geometry(zone())))
     main(
         [
             "--greens",
