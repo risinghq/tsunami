@@ -44,7 +44,7 @@ D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
 <pre class="formula">c = √(g · h)</pre>
 <p>
   A 4 000 m de profundidad eso son unos 710 km/h; cerca de la costa, a 50 m, unos 80 km/h. Por eso la ola se frena y
-  crece al llegar a la plataforma. El esquema numérico es TUNAMI-N1, un salto de rana sobre una grilla escalonada. La
+  crece al llegar a la plataforma. El esquema numérico es TUNAMI-F1, la forma esférica de TUNAMI-N1, un salto de rana sobre una grilla escalonada. La
   costa refleja la ola y los bordes de la grilla la dejan salir.
 </p>
 <div class="scroll">
