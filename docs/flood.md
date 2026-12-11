@@ -23,37 +23,9 @@ depth_on_land = np.where(bed > 0, flood.max_depth, 0.0)
 - `surface` is the starting water level. Where it lies below the bed, the cell
   starts dry.
 - `manning` is a number or one value per cell, in s/m^(1/3).
-- `sides` is `"wall"` or `"open"`, a level, or four of them in the order west,
-  east, south, north. An open side radiates: the ghost cell takes the
-  outgoing Riemann invariant u ± 2√(gh) from inside and the incoming one from
-  a still sea at the level the edge cell started at, so a wave crosses the
-  side and nothing comes back. Copying the edge cell into the ghosts, the
-  zero-gradient rule, has nothing that pulls the sea back to its level; on
-  the Okushiri 8" grid an outflow over a 500 m step in the bed at the north
-  edge fed itself until the sea there stood 2000 m low.
+- `sides` is `"wall"` or `"open"`, or four of them in the order west, east,
+  south, north.
 - On a spherical grid `dx` and `dy` are degrees.
-
-A level is a function of time in seconds that returns the sea level held along
-that side, one value or one per cell from south to north or west to east. It
-is how a wave enters: a wave maker in a tank, or an ocean model feeding a
-coastal grid. To nest a grid in a coarser one, sample the coarse `level` just
-outside the fine grid's sides every few seconds and interpolate in time:
-
-```python
-# west_rows[k] is the coarse level just west of the fine grid at times[k],
-# one value per fine row.
-def west(t: float) -> np.ndarray:
-    return np.array([np.interp(t, times, cell) for cell in west_rows.T])
-
-fine = Flood(fine_grid, surface, sides=(west, east, south, north))
-```
-
-A held side fixes the depth outside it at the level and takes the velocity from
-the outgoing Riemann invariant. Fixing the level makes the side a node: a wave
-from inside that the level does not already contain comes back upside down.
-That is right for nesting, where the coarse level holds every wave, and for a
-measured wave maker record such as BP7's, which holds the reflections. Where
-the level lies below the bed, the side is dry.
 
 `run(t)` advances to time `t` in seconds, with the largest stable steps. These
 read the state:
@@ -159,8 +131,8 @@ not the laboratory one, so BP6 is no test.
 - No dispersion. Short waves, the lee of islands and the shape of a breaking
   front need a Boussinesq model.
 - No curvature or Coriolis terms. Use the leapfrog for the ocean.
-- One uniform grid per run. Refinement is one-way nesting: each finer grid runs
-  after its parent, held at the parent's levels, and never feeds back.
+- One uniform grid. Refinement around a port means a smaller domain, with the
+  ocean model's levels at its open sides.
 - Breaking is a bore, not a turbulent front. Run-up of large breaking waves
   comes out about 10% low.
 
@@ -185,9 +157,6 @@ not the laboratory one, so BP6 is no test.
   Runup of solitary waves on a circular island. J. Fluid Mech. 302, 259–285.
 - NTHMP (2012). Proceedings and results of the 2011 NTHMP model benchmarking
   workshop. NOAA Special Report.
-- Matsuyama, M. and Tanaka, H. (2001). An experimental study of the highest
-  run-up height in the 1993 Hokkaido Nansei-oki earthquake tsunami. Proc.
-  International Tsunami Symposium 2001, 879–889.
 - Ritter, A. (1892). Die Fortpflanzung der Wasserwellen. Z. Ver. Deutsch. Ing.
   36, 947–954.
 - Synolakis, C. E. (1987). The runup of solitary waves. J. Fluid Mech. 185,
