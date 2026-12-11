@@ -15,7 +15,15 @@
     rampGradient,
     valueAt,
   } from "#lib/forecast-grid.js";
-  import { type Frames, type FramesHeader, frameValueAt, paintFrame, SURFACE_RAMP } from "#lib/surface-frames.js";
+  import {
+    type Frames,
+    type FramesHeader,
+    frameTop,
+    frameValueAt,
+    paintFrame,
+    SURFACE_RAMP,
+    topMetres,
+  } from "#lib/surface-frames.js";
   import { formatHeight } from "#lib/format.js";
   import { prefersReducedMotion } from "svelte/motion";
 
@@ -99,6 +107,8 @@
   });
   const surfaceRows = $derived(surface ? mercatorRows(surface.header) : null);
   const surfaceTime = $derived(surface ? surface.header.time[frame] : 0);
+  const frameTopByte = $derived(surface ? frameTop(surface, frame) : 2);
+  const frameMetres = $derived(surface ? topMetres(surface.header, frameTopByte) : 0);
 
   // Heights: a few cells near the source dwarf the coast, so the scale tops at
   // the 99.5th percentile and the reader can raise it. Arrivals: the slider
@@ -123,11 +133,23 @@
     if (layer === "surface") {
       if (!surface || !surfaceRows) return null;
       const { width, height } = surface.header;
-      const pixels = paintFrame(surface, frame, surfaceRows, new Uint8ClampedArray(width * height * 4));
+      const pixels = paintFrame(
+        surface,
+        frame,
+        surfaceRows,
+        new Uint8ClampedArray(width * height * 4),
+        frameTopByte,
+      );
       return { image: new ImageData(pixels, width, height), corners: gridCorners(surface.header) };
     }
     if (!grid) return null;
-    const pixels = paintGrid(grid, { ramp, top, clearAbove: layer === "arrival" });
+    // Seas the wave barely touches fade to clear, so 0 m does not paint the
+    // whole basin the colour of a small wave.
+    const fadeTo = Math.min(0.02, top / 4);
+    const pixels =
+      layer === "height"
+        ? paintGrid(grid, { ramp, top, fade: [fadeTo / 4, fadeTo] })
+        : paintGrid(grid, { ramp, top, clearAbove: true });
     return {
       image: new ImageData(pixels, grid.header.width, grid.header.height),
       corners: gridCorners(grid.header),
@@ -185,9 +207,9 @@
       <div class="legend">
         <div class="bar" style:background={rampGradient(SURFACE_RAMP)}></div>
         <div class="ends t-mono-xs muted">
-          <span>−{formatHeight(surface.header.scale)}</span>
+          <span>−{formatHeight(frameMetres)}</span>
           <span>0</span>
-          <span>+{formatHeight(surface.header.scale)}</span>
+          <span>+{formatHeight(frameMetres)}</span>
         </div>
       </div>
 
