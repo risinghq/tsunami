@@ -1,0 +1,169 @@
+# Flood
+
+`tsunami.flood` solves the nonlinear shallow-water equations with wetting and
+drying. It carries a wave from the shelf onto land and measures how far and how
+high it climbs. The leapfrog in `tsunami.propagation` stays the ocean model: it
+is linear and assumes the sea is much deeper than the wave. Near the shore
+neither holds, so a run hands the coastal sea to this solver.
+[Inundation](inundation.md) does the same job with GeoClaw for Chorrillos.
+
+## Use
+
+```python
+import numpy as np
+from tsunami.flood import Flood, Grid
+
+grid = Grid(bed, dx=1 / 3600, dy=1 / 3600, x0=-77.1, y0=-12.3, spherical=True)
+flood = Flood(grid, np.maximum(surface, bed), manning=0.025, sides="open")
+flood.run(3600.0)
+depth_on_land = np.where(bed > 0, flood.max_depth, 0.0)
+```
+
+- `bed` holds metres, positive up, one row per latitude from south to north.
+- `surface` is the starting water level. Where it lies below the bed, the cell
+  starts dry.
+- `manning` is a number or one value per cell, in s/m^(1/3).
+- `sides` is `"wall"` or `"open"`, or four of them in the order west, east,
+  south, north.
+- On a spherical grid `dx` and `dy` are degrees.
+
+`run(t)` advances to time `t` in seconds, with the largest stable steps. These
+read the state:
+
+| Property      | What it holds                                               |
+| ------------- | ----------------------------------------------------------- |
+| `depth`       | water depth, NaN where dry                                  |
+| `discharge`   | east and north discharge per metre of width                 |
+| `surface`     | water level, NaN where dry                                  |
+| `level`       | water level where wet, bed where dry                        |
+| `max_depth`   | deepest water each cell held so far                         |
+| `max_surface` | highest level each cell held while wet, NaN where never wet |
+
+`volume()` gives the water in the domain. With walls on every side it stays
+constant to rounding.
+
+## Equations
+
+The unknowns are the depth h and the discharges hu and hv over a bed z, with
+level w = h + z:
+
+    ∂h/∂t  + ∂(hu)/∂x + ∂(hv)/∂y = 0
+    ∂(hu)/∂t + ∂(hu² + gh²/2)/∂x + ∂(huv)/∂y = −gh ∂z/∂x − g n² u|u| / h^(1/3)
+    ∂(hv)/∂t + ∂(huv)/∂x + ∂(hv² + gh²/2)/∂y = −gh ∂z/∂y − g n² v|u| / h^(1/3)
+
+On a spherical grid a cell's east width is R cos φ Δλ at its own latitude, and
+the faces north and south of it are measured at theirs. The equations leave out
+the curvature and Coriolis terms. Over the minutes and kilometres of inundation
+they are small next to the bed slope and the friction.
+
+## Method
+
+Each piece comes from a paper, and each paper solved a problem the plain scheme
+has at the shore.
+
+| Piece                                                   | Source                      | Why                                                                                                                                                            |
+| ------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cell-centred finite volume, HLL flux                    | Toro (2001)                 | Conserves mass exactly and handles bores without oscillation.                                                                                                  |
+| Dry-bed wave speeds s = u ± 2√(gh) toward a dry side    | Toro (2001)                 | The front of water spreading onto dry land moves at u + 2√(gh), the Ritter speed.                                                                              |
+| Hydrostatic reconstruction                              | Chen and Noelle (2017)      | Still water stays still over any bed, and depths stay positive. Audusse et al. (2004) hold water on a slope above a dry cell; Chen and Noelle let it run down. |
+| Interface source split between the two cells            | Audusse et al. (2004)       | The reconstruction's pressure correction balances the bed source exactly.                                                                                      |
+| Minmod slopes of h, w, u and v                          | van Leer (1979)             | Second order in space. Slopes of w keep the lake at rest; slopes of h keep depths positive near the shore.                                                     |
+| SSP Runge-Kutta of order two                            | Gottlieb and Shu (1998)     | Second order in time without new oscillations.                                                                                                                 |
+| Desingularised velocity u = 2h(hu) / (h² + max(h², ε²)) | Kurganov and Petrova (2007) | A cell a micron deep does not produce a huge velocity from rounding.                                                                                           |
+| Implicit Manning step                                   | Liang and Marche (2009)     | Friction stays stable at any depth and cannot reverse the flow.                                                                                                |
+
+Three depth thresholds set what counts as water. Below `dry`, 1 μm by default, a
+cell holds no discharge, and the friction step skips it: there h^(4/3) can
+underflow to zero. `eps`, 1 mm, is the desingularisation depth. `wet`, 1 mm,
+decides which cells count for `surface` and `max_surface`.
+
+The time step is the CFL limit 0.45 over the fastest wave in any wet cell.
+
+## Benchmarks
+
+The tolerances are the NTHMP ones (NTHMP 2012): 5% for analytic cases, 10% for
+laboratory and 20% for field data. The error is the one NTHMP uses for a
+maximum: the difference over the measured peak. `test_flood.py` runs every row
+marked test.
+
+### Analytic
+
+| Case                                                              | Result                                                                                | Test |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---- |
+| Lake at rest over a rough, partly dry bed                         | discharge below 1e-10, level exact to 1e-10, both schemes, both grids                 | yes  |
+| Dam break onto a dry bed, Ritter (1892)                           | L1 depth error below 1%; the front within 3% of the exact position                    | yes  |
+| Planar surface in a parabolic bowl, Thacker (1981)                | depth error below 3% after a quarter, half and whole period                           | yes  |
+| BP1: solitary wave on a 1:19.85 beach, H/d 0.019 (Synolakis 1987) | profile maxima within 4.1% at t/τ 35 to 70; run-up within 5% of 2.831 √cot (H/d)^1.25 | yes  |
+
+### Laboratory
+
+BP4 is Synolakis's (1987) wave tank, with the beach of BP1 and 77 measured
+run-ups. Manning n = 0.01 stands for the tank's smooth surface. Run-up is the
+highest bed cell whose water ever exceeded 0.1% of the offshore depth.
+
+| Cases                     | Mean run-up error |
+| ------------------------- | ----------------: |
+| H/d < 0.045, not breaking |              6.9% |
+| H/d ≥ 0.045, breaking     |             10.5% |
+
+The test runs H/d 0.018, 0.038 and 0.188. The profiles of the non-breaking case
+H/d 0.0185 match within 10% at every time. The breaking case H/d 0.3 peaks 35%
+high at t/τ 20: with no dispersion, the wave steepens and breaks early, and the
+solver shows the breaking only as a bore.
+
+BP6 is the conical island of Briggs et al. (1995), a 7.2 m cone in a 32 cm
+basin. At dx 2.5 cm and n = 0.01:
+
+| Case | H/d   | Gauges in front and to the side | Lee gauge 22 | Mean run-up error |
+| ---- | ----- | ------------------------------- | -----------: | ----------------: |
+| A    | 0.045 | −14% to +9%                     |         +23% |    +24%, all high |
+| B    | 0.096 | +5% to +10%                     |         +59% |         23%, high |
+| C    | 0.181 | −4% to +8%                      |          −1% |          14%, low |
+
+Arrivals agree within 0.6 s. The front of the island is right; the lee is not.
+There the two halves of the wave wrap around the cone and meet. Liu et al.
+(1995) found that these trapped waves depend on dispersion, which the
+shallow-water equations leave out. The errors stay inside the field tolerance,
+not the laboratory one, so BP6 is no test.
+
+## Limits
+
+- No dispersion. Short waves, the lee of islands and the shape of a breaking
+  front need a Boussinesq model.
+- No curvature or Coriolis terms. Use the leapfrog for the ocean.
+- One uniform grid. Refinement around a port means a smaller domain, with the
+  ocean model's levels at its open sides.
+- Breaking is a bore, not a turbulent front. Run-up of large breaking waves
+  comes out about 10% low.
+
+## Sources
+
+- Audusse, E., Bouchut, F., Bristeau, M.-O., Klein, R. and Perthame, B. (2004).
+  A fast and stable well-balanced scheme with hydrostatic reconstruction for
+  shallow water flows. SIAM J. Sci. Comput. 25(6), 2050–2065.
+- Briggs, M. J., Synolakis, C. E., Harkins, G. S. and Green, D. R. (1995).
+  Laboratory experiments of tsunami runup on a circular island. Pure Appl.
+  Geophys. 144, 569–593.
+- Chen, G. and Noelle, S. (2017). A new hydrostatic reconstruction scheme based
+  on subcell reconstructions. SIAM J. Numer. Anal. 55(2), 758–784.
+- Gottlieb, S. and Shu, C.-W. (1998). Total variation diminishing Runge-Kutta
+  schemes. Math. Comp. 67, 73–85.
+- Kurganov, A. and Petrova, G. (2007). A second-order well-balanced positivity
+  preserving central-upwind scheme for the Saint-Venant system. Commun. Math.
+  Sci. 5(1), 133–160.
+- Liang, Q. and Marche, F. (2009). Numerical resolution of well-balanced shallow
+  water equations with complex source terms. Adv. Water Resour. 32, 873–884.
+- Liu, P. L.-F., Cho, Y.-S., Briggs, M. J., Lu, U. and Synolakis, C. E. (1995).
+  Runup of solitary waves on a circular island. J. Fluid Mech. 302, 259–285.
+- NTHMP (2012). Proceedings and results of the 2011 NTHMP model benchmarking
+  workshop. NOAA Special Report.
+- Ritter, A. (1892). Die Fortpflanzung der Wasserwellen. Z. Ver. Deutsch. Ing.
+  36, 947–954.
+- Synolakis, C. E. (1987). The runup of solitary waves. J. Fluid Mech. 185,
+  523–545.
+- Thacker, W. C. (1981). Some exact solutions to the nonlinear shallow-water
+  equations. J. Fluid Mech. 107, 499–508.
+- Toro, E. F. (2001). Shock-capturing methods for free-surface shallow flows.
+  Wiley.
+- van Leer, B. (1979). Towards the ultimate conservative difference scheme V. J.
+  Comput. Phys. 32, 101–136.

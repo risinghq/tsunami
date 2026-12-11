@@ -48,7 +48,7 @@ docs/                     Project manual
 libs/api-client/          Generated TypeScript client
 model/                    Model inputs and Fortran reference programs
 packages/tsdhn/           Simulation engine, its two models and researcher CLI
-packages/tsunami/         Okada sources, propagation, observations, strong motion, hazard
+packages/tsunami/         Okada sources, propagation, flooding, observations, strong motion, hazard
 packages/tsdhn-ttt/       Travel-time grids from a bathymetry grid
 packages/api/             FastAPI service and worker
 packages/tsdhn-parity/    Comparison with MATLAB and Fortran output
