@@ -77,7 +77,7 @@ grid moves to the closest sea cell within three cells. `result.placements` holds
 the cell each gauge used and its distance from it.
 
 `propagate` solves the linear shallow-water equations on the sphere with the
-staggered leapfrog scheme of TUNAMI-N1, which the DHN model also uses. The coast
+staggered leapfrog scheme of TUNAMI-F1, which the DHN model also uses. The coast
 reflects and the domain's edges let a wave out. It returns the gauge series
 every `interval` seconds, the highest elevation of each cell and the time the
 elevation first passed `threshold` metres.

@@ -1,7 +1,7 @@
 """Linear shallow-water propagation on a spherical longitude-latitude grid.
 
-The scheme is the staggered leapfrog of TUNAMI-N1 (Imamura et al. 2006) that
-the DHN model also uses: elevation at cell centres, discharge on the faces
+The scheme is the staggered leapfrog of TUNAMI-F1, the spherical form of
+TUNAMI-N1 (Imamura et al. 2006), that the DHN model also uses: elevation at cell centres, discharge on the faces
 between them, each advanced from the other half a step apart. Discharge
 through a face with land on either side stays zero, so the coast reflects.
 The outer faces radiate a wave normal to them out of the domain.
