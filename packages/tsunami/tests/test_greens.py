@@ -57,6 +57,9 @@ def test_workers_and_a_saved_copy_give_the_same_functions(
     np.testing.assert_array_equal(saved.heights, unit.heights)
     assert saved.placements == unit.placements
     assert saved.dt == unit.dt
+    assert saved.computed_for(FAULTS)
+    moved = [dataclasses.replace(f, dip=f.dip + 1.0) for f in FAULTS]
+    assert not saved.computed_for(moved)
 
 
 def test_the_fit_recovers_the_slip_from_noisy_records_with_a_gap(

@@ -30,13 +30,24 @@ class Greens:
     """Gauge records per metre of slip.
 
     heights has shape (samples, gauges, subfaults), in metres of sea surface
-    per metre of slip, sampled at time.
+    per metre of slip, sampled at time. faults holds each subfault's lon, lat,
+    depth and dip, so a reader can tell records of another geometry apart.
     """
 
     time: Array
     heights: Array
     placements: list[Placement]
     dt: float
+    faults: Array | None = None
+
+    def computed_for(self, faults: Sequence[Subfault]) -> bool:
+        """Whether these records belong to exactly these subfaults' geometry."""
+        if self.faults is None:
+            return False
+        theirs = geometry(faults)
+        return self.faults.shape == theirs.shape and bool(
+            np.allclose(self.faults, theirs, rtol=0.0, atol=1e-3)
+        )
 
     def synthetic(self, slip: Array) -> Array:
         """Return the gauge records, (samples, gauges), of a slip per subfault."""
@@ -82,7 +93,13 @@ def greens(
         heights=records.gauges,
         placements=records.placements,
         dt=records.dt,
+        faults=geometry(faults),
     )
+
+
+def geometry(faults: Sequence[Subfault]) -> Array:
+    """Return each subfault's lon, lat, depth and dip, the records' identity."""
+    return np.array([(f.lon, f.lat, f.depth, f.dip) for f in faults], dtype=float)
 
 
 @dataclass(frozen=True)
@@ -117,20 +134,22 @@ def _worker_uplift(index: int) -> Floats:
 def write_greens(path: Path, greens: Greens) -> None:
     """Save Green's functions to an .npz file that `read_greens` reads back."""
     placements = greens.placements
+    arrays: dict[str, Array] = {
+        "time": greens.time,
+        "heights": greens.heights,
+        "dt": np.asarray(greens.dt),
+        "names": np.array([p.gauge.name for p in placements]),
+        "gauges": np.array([(p.gauge.lon, p.gauge.lat) for p in placements]),
+        "cells": np.array([(p.row, p.col) for p in placements]),
+        "positions": np.array(
+            [(p.lon, p.lat, p.depth, p.distance) for p in placements]
+        ),
+    }
+    if greens.faults is not None:
+        arrays["faults"] = greens.faults
     # Through a handle, so numpy keeps the path as given and adds no suffix.
     with path.open("wb") as file:
-        np.savez(
-            file,
-            time=greens.time,
-            heights=greens.heights,
-            dt=greens.dt,
-            names=np.array([p.gauge.name for p in placements]),
-            gauges=np.array([(p.gauge.lon, p.gauge.lat) for p in placements]),
-            cells=np.array([(p.row, p.col) for p in placements]),
-            positions=np.array(
-                [(p.lon, p.lat, p.depth, p.distance) for p in placements]
-            ),
-        )
+        np.savez(file, allow_pickle=False, **arrays)
 
 
 def read_greens(path: Path) -> Greens:
@@ -159,6 +178,7 @@ def read_greens(path: Path) -> Greens:
             heights=data["heights"],
             placements=placements,
             dt=float(data["dt"]),
+            faults=data.get("faults"),
         )
 
 

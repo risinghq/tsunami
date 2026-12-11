@@ -10,23 +10,29 @@ Mendaña Fracture Zone and 200 km down dip, in eight sections of 80 km
 numbered from the south. A rupture covers whole neighbouring sections. Its
 width and uniform slip come from its length (their Table 2), and it slides
 down dip in 10 km steps.
+
+The study's zone is a plane at 15° dip. Here each subfault lies on the Slab2
+interface instead, whose dip steepens from about 6° at the trench to 22° at
+200 km. slab.csv holds the subfaults' centres, depths and dips, and
+`python -m tsunami.hazard.slab` rebuilds it from the Slab2 grid.
 """
 
+import csv
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
-from tsunami.source.plane import plane
+from tsunami.greens import Greens, read_greens
 from tsunami.source.subfault import Subfault
 
 STRIKE = 323.0
-DIP = 15.0
 RAKE = 90.0
 
 # The upper edge starts at the south-east corner and follows the trench axis
 # in ETOPO 2022 to within 15 km.
 ORIGIN = (-76.9, -14.6)
-TOP_DEPTH = 5e3
+SLAB = Path(__file__).with_name("slab.csv")
 
 CELL_LENGTH = 20e3
 CELL_WIDTH = 10e3
@@ -93,17 +99,32 @@ def zone() -> list[Subfault]:
     Subfault `a * DOWN + d` is cell a along strike from the south-east end
     and d down dip from the trench.
     """
-    return plane(
-        *ORIGIN,
-        TOP_DEPTH,
-        STRIKE,
-        DIP,
-        RAKE,
-        CELL_LENGTH,
-        CELL_WIDTH,
-        ALONG,
-        DOWN,
-    )
+    with SLAB.open(newline="") as file:
+        return [
+            Subfault(
+                lon=float(row["lon"]),
+                lat=float(row["lat"]),
+                depth=float(row["depth_m"]),
+                strike=STRIKE,
+                dip=float(row["dip"]),
+                rake=RAKE,
+                length=CELL_LENGTH,
+                width=CELL_WIDTH,
+                slip=0.0,
+            )
+            for row in csv.DictReader(file)
+        ]
+
+
+def read_zone_greens(path: Path) -> Greens:
+    """Read the zone's saved Green's functions, refusing another geometry's."""
+    unit = read_greens(path)
+    if not unit.computed_for(zone()):
+        raise ValueError(
+            f"{path} holds the records of another zone geometry;"
+            " delete it and run again to recompute it"
+        )
+    return unit
 
 
 def scenarios() -> list[Scenario]:
