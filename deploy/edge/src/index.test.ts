@@ -27,4 +27,25 @@ describe("edge Worker", () => {
     expect(forwarded?.headers.get("x-forwarded-for")).toBe("203.0.113.7");
     expect(forwarded?.headers.get("x-forwarded-proto")).toBe("https");
   });
+
+  it("answers 503 with a retry while the web container is down", async () => {
+    const response = await worker.fetch(
+      new Request("https://tsunami.rising.sh/simulations"),
+      {
+        WEB: {
+          fetch() {
+            return Promise.reject(new Error("connection refused"));
+          },
+          connect() {
+            throw new Error("connect is not used by this test");
+          },
+        },
+      },
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("5");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toContain("se recarga sola");
+  });
 });
