@@ -34,7 +34,8 @@
     mapClass = "h-72 lg:h-[28rem]",
     controlsClass = "",
   }: {
-    records: ForecastRecords;
+    /** The forecast model's station records; a DHN run has none, and the map draws no stations. */
+    records: ForecastRecords | null;
     /** Null while the grids download; the map and stations show meanwhile. */
     grids: ForecastGrids | null;
     /** The run's sea-surface snapshots, fetched only when the reader opens them. Null when the run kept none. */
@@ -133,7 +134,7 @@
     };
   });
 
-  const points = $derived(records.stations.stations.map((s) => ({ lat: s.lat, lon: s.lon })));
+  const points = $derived(records?.stations.stations.map((s) => ({ lat: s.lat, lon: s.lon })) ?? []);
 
   let pointer = $state<Corner | null>(null);
   const readout = $derived.by(() => {

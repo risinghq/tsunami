@@ -174,7 +174,7 @@
   const wide = new MediaQuery("min-width: 996px");
   const padding = $derived(
     wide.current
-      ? { top: 16, right: records && gridBase ? 352 : 16, bottom: 16, left: 452 }
+      ? { top: 16, right: gridBase ? 352 : 16, bottom: 16, left: 452 }
       : { top: 0, right: 0, bottom: 0, left: 0 },
   );
 
@@ -224,7 +224,7 @@
 </svelte:head>
 
 <div class="stage">
-  {#if records && gridBase}
+  {#if gridBase}
     <ForecastMap
       {records}
       {grids}
@@ -423,7 +423,7 @@
       <div class="part"><SourceDetails calculation={live.calculation} variant="inset" /></div>
     {/if}
 
-    {#if !(records && gridBase)}
+    {#if !gridBase}
       <p class="t-body-sm muted caption">
         {faultCorners ? "En el mapa: epicentro y plano de falla (rectángulo azul punteado)." : "En el mapa: epicentro."}
       </p>
