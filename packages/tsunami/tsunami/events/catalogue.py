@@ -1,9 +1,10 @@
 """Earthquakes whose tsunamis the toolkit checks against what gauges recorded.
 
 Each event pins the USGS finite-fault file it was run with, since the USGS
-revises its models and a newer version would change every number. Origin,
-magnitude and hypocentre are the USGS catalogue's. The mechanism is the
-shallow thrust plane of its preferred W-phase moment tensor.
+revises its models and a newer version would change every number. Events from
+before the USGS published finite faults have none. Origin and hypocentre are
+the USGS catalogue's. Magnitude and mechanism are the USGS W-phase moment
+tensor's, or for older events those of the study the entry cites.
 """
 
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from tsunami.observations import utc
+from tsunami.source.scaling import RIGIDITY
 
 USGS = "https://earthquake.usgs.gov/product/finite-fault"
 
@@ -23,7 +25,8 @@ class Event:
     gauge's location name to where its waveform comes from: "dart:ID" for an
     NDBC DART buoy or "ioc:CODE" for an IOC sea-level station. Every NCEI
     instrument reading inside the domain is a model gauge, with or without a
-    waveform.
+    waveform. rigidity in pascals turns the magnitude into the scaling
+    rectangle's slip.
     """
 
     name: str
@@ -36,11 +39,12 @@ class Event:
     strike: float
     dip: float
     rake: float
-    finite_fault: str
+    finite_fault: str | None
     ncei: int
     domain: tuple[float, float, float, float]
     hours: float
     records: dict[str, str]
+    rigidity: float = RIGIDITY
 
 
 EVENTS = {
@@ -62,6 +66,46 @@ EVENTS = {
             domain=(-88.0, -69.0, -24.0, -8.0),
             hours=4.0,
             records={"D32401 BPR, W-SW OF ARICA, CHILE": "dart:32401"},
+        ),
+        # Jimenez et al. (2023), JDR 18(8) 825: Mw 8.1 and the 330/17/90
+        # plane of their joint inversion. The USGS lists Ms 7.6.
+        Event(
+            name="lima1974",
+            title="Lima, Peru, 1974 (Mw 8.1)",
+            origin=utc("1974-10-03T14:21:29"),
+            mw=8.1,
+            lon=-77.795,
+            lat=-12.265,
+            depth=13e3,
+            strike=330.0,
+            dip=17.0,
+            rake=90.0,
+            finite_fault=None,
+            ncei=2068,
+            domain=(-84.0, -74.0, -18.0, -8.0),
+            hours=3.0,
+            records={},
+        ),
+        # Jimenez, Calvo and Tavera (2015), RIF 18: the GCMT plane, and the
+        # 20 GPa rigidity of a slow tsunami earthquake on the shallow
+        # interface.
+        Event(
+            name="chimbote1996",
+            title="Chimbote, Peru, 1996 (Mw 7.5)",
+            origin=utc("1996-02-21T12:51:01"),
+            mw=7.5,
+            lon=-79.587,
+            lat=-9.593,
+            depth=10e3,
+            strike=335.0,
+            dip=14.0,
+            rake=88.0,
+            finite_fault=None,
+            ncei=2261,
+            domain=(-86.0, -76.0, -14.0, -5.0),
+            hours=3.0,
+            records={},
+            rigidity=2e10,
         ),
         Event(
             name="maule2010",
@@ -99,7 +143,7 @@ EVENTS = {
             rake=107.0,
             finite_fault=f"{USGS}/usc000nzvd/us/1539808722675/complete_inversion.fsp",
             ncei=5557,
-            domain=(-80.0, -69.0, -28.0, -15.0),
+            domain=(-80.0, -69.0, -28.0, -11.0),
             hours=3.0,
             records={
                 "D32401 BPR, W-SW OF ARICA, CHILE": "dart:32401",
@@ -107,6 +151,8 @@ EVENTS = {
                 "PISAGUA": "ioc:pisa",
                 "IQUIQUE": "ioc:iqui",
                 "ARICA": "ioc:aric",
+                "MATARANI": "ioc:mata",
+                "CALLAO LA PUNTA": "ioc:call",
             },
         ),
         Event(

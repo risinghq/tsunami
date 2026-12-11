@@ -25,14 +25,24 @@ from tsunami.observations import (
     runups_url,
 )
 from tsunami.propagation import propagate
-from tsunami.source import Subfault, read_bodywave, read_fsp, scaling_rectangle
+from tsunami.source import (
+    Subfault,
+    read_bodywave,
+    read_corners,
+    read_fsp,
+    scaling_rectangle,
+)
 from tsunami.source.geo import Array
 
-SOURCES = ("usgs", "rectangle", "bodywave")
+SOURCES = ("usgs", "rectangle", "bodywave", "jimenez")
 
 # bodywave inversions shipped with the package, one folder per event holding
 # the event file, its structure and the fort.37 report the run wrote.
 BODYWAVE = Path(__file__).parent / "bodywave"
+
+# Slip models published by Jimenez and coauthors, one table per event,
+# transcribed from the paper each file cites.
+JIMENEZ = Path(__file__).parent / "jimenez"
 
 # Days of record on each side of the origin. Two days let the detiding fit
 # separate the main diurnal and semidiurnal constituents.
@@ -135,18 +145,30 @@ def run(
 
 
 def sources(event: Event) -> tuple[str, ...]:
-    """Return the sources the event can run from: bodywave only where shipped."""
-    shipped = (BODYWAVE / event.name / "fort.37").is_file()
-    return tuple(s for s in SOURCES if s != "bodywave" or shipped)
+    """Return the sources the event can run from.
+
+    The rectangle always can; the others only where the event has their model.
+    """
+    available = {
+        "usgs": event.finite_fault is not None,
+        "rectangle": True,
+        "bodywave": (BODYWAVE / event.name / "fort.37").is_file(),
+        "jimenez": (JIMENEZ / f"{event.name}.csv").is_file(),
+    }
+    return tuple(s for s in SOURCES if available[s])
 
 
 def subfaults(event: Event, source: str, cache: Path) -> list[Subfault]:
-    """Return the event's USGS model, its scaling rectangle or bodywave slip."""
+    """Return the slip model the source names for the event."""
     if source == "usgs":
+        if event.finite_fault is None:
+            raise ValueError(f"{event.name} has no USGS finite fault")
         return read_fsp(fetch(event.finite_fault, cache / "finite_fault.fsp"))
     if source == "bodywave":
         folder = BODYWAVE / event.name
         return read_bodywave(folder / "event.toml", folder / "fort.37")
+    if source == "jimenez":
+        return read_corners(JIMENEZ / f"{event.name}.csv")
     if source == "rectangle":
         return [
             scaling_rectangle(
@@ -157,6 +179,7 @@ def subfaults(event: Event, source: str, cache: Path) -> list[Subfault]:
                 event.strike,
                 event.dip,
                 event.rake,
+                rigidity=event.rigidity,
             )
         ]
     raise ValueError(f"source {source!r} is none of {SOURCES}")
