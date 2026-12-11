@@ -106,12 +106,10 @@ export function frameTop({ header, values }: Frames, frame: number): number {
     counts[Math.abs(raw)]++;
     moving++;
   }
-  let seen = 0;
-  for (let byte = 1; byte < 128; byte++) {
-    seen += counts[byte];
-    if (seen >= moving * 0.99) return Math.max(byte, floor);
-  }
-  return floor;
+  let byte = 1;
+  let seen = counts[1];
+  while (byte < 127 && seen < moving * 0.99) seen += counts[++byte];
+  return Math.max(byte, floor);
 }
 
 /** The metres a frame's top byte stands for. */
