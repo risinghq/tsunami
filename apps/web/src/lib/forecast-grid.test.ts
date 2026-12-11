@@ -81,9 +81,14 @@ describe("gridCorners", () => {
     ]);
   });
 
-  it("runs past 180 for a grid across the antimeridian", () => {
-    const [[west], [east]] = gridCorners({ ...grid.header, west: 179, east: 181 });
-    expect([west, east]).toEqual([178.5, 181.5]);
+  it.each([
+    ["centred on the antimeridian", 179, 181, [-181.5, -178.5]],
+    ["across the Pacific in 0..360 longitudes", 128, 292, [-232.5, -67.5]],
+  ])("keeps the centre of a grid %s inside the world", (_, west, east, expected) => {
+    const [[w], [e]] = gridCorners({ ...grid.header, west, east, width: east - west + 1 });
+    expect([w, e]).toEqual(expected);
+    expect((w + e) / 2).toBeGreaterThanOrEqual(-180);
+    expect((w + e) / 2).toBeLessThan(180);
   });
 });
 
