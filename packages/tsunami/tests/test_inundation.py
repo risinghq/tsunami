@@ -111,11 +111,12 @@ def _etopo(path: Path) -> Path:
     return path
 
 
-def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # Only one subfault moves the sea at Chorrillos, so the chosen Mw 9.0
-    # rupture must cover it.
+# A box inside the DEM fixture, which lies inland near -76.16, -12.56.
+BOX = ["-76.1660", "-76.1625", "-12.5598", "-12.5565"]
+
+
+def _inputs(tmp_path: Path) -> list[str]:
+    """Flags for a zone where only one subfault moves the sea at Chorrillos."""
     hot = 333
     time = np.arange(0.0, 3601.0, 600.0)
     heights = np.zeros((time.size, len(PORTS), 640))
@@ -126,14 +127,20 @@ def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
         Greens(time, heights, placements, 1.0, geometry(zone())),
     )
     etopo = _etopo(tmp_path / "etopo.nc")
-    run = tmp_path / "run"
-    # A box inside the DEM fixture, which lies inland near -76.16, -12.56.
-    box = ["-76.1660", "-76.1625", "-12.5598", "-12.5565"]
-    inputs = [
+    return [
         *("--etopo60", str(etopo), "--etopo15", str(etopo)),
         *("--dem", str(DATA / "glo30-tiled.tif")),
-        *("--greens", str(tmp_path / "zone.greens"), "--out", str(run)),
+        *("--greens", str(tmp_path / "zone.greens")),
     ]
+
+
+def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The chosen Mw 9.0 rupture must cover the one subfault that moves the sea.
+    run = tmp_path / "run"
+    box = BOX
+    inputs = [*_inputs(tmp_path), "--out", str(run)]
 
     main(["setup", *inputs, "--mw", "9.0", "--box", *box])
 
@@ -176,6 +183,26 @@ def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
         with pytest.raises(SystemExit):
             main(["setup", *inputs, *flags])
         assert message in capsys.readouterr().err, message
+
+
+def test_flood_saves_maxima_that_report_reads_back(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = tmp_path / "run"
+    flags = [*_inputs(tmp_path), "--mw", "9.0", "--box", *BOX, "--hours", "0.003"]
+
+    main(["flood", *flags, "--out", str(run)])
+
+    flooded = json.loads(capsys.readouterr().out)
+    assert flooded["mw"] == 9.0
+    assert flooded["manning"] == 0.025
+    saved = np.load(run / "maxima.npz")
+    assert saved["surface"].shape == saved["bed"].shape
+    assert saved["bed"].size > 0
+
+    main(["report", str(run)])
+
+    assert json.loads(capsys.readouterr().out) == flooded["flooding"]
 
 
 def _fgmax(run: Path, bed: np.ndarray, depth: np.ndarray, step: float) -> None:
