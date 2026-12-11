@@ -174,6 +174,8 @@ describe("frames", () => {
     expect(topMetres(calm.header, frameTop(calm, 0))).toBeGreaterThanOrEqual(0.01);
     const pixels = paintFrame(calm, 0, mercatorRows(calm.header), new Uint8ClampedArray(16));
     expect([0, 2].map((i) => pixel(pixels, i)[3])).toEqual([0, 0]);
+    const still = parseFrames(header!, new Int8Array([0, -128, 0, 0, 0, -128, 0, 0]).buffer);
+    expect(frameTop(still, 0)).toBe(frameTop(calm, 0));
   });
 });
 
