@@ -17,7 +17,7 @@ This solver is built for that. It is a cell-centred finite volume scheme:
 docs/flood.md gives the equations, the papers and the benchmarks it passes.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -26,7 +26,25 @@ import numpy as np
 from tsunami.flood import kernel
 from tsunami.source.geo import EARTH_RADIUS, Array
 
-type Side = Literal["wall", "open"]
+type Level = Callable[[float], float | Array]
+"""The water level held along a side at time t: one value, or one per cell."""
+type Sea = Callable[[float], tuple[float | Array, float | Array, float | Array]]
+"""Level, east velocity and north velocity outside a side at time t."""
+
+
+@dataclass(frozen=True)
+class Nest:
+    """A side fed by an outer grid: the sea there at each time.
+
+    The side radiates into that sea, so a wave from outside comes in and a
+    wave from inside leaves without coming back. A Level side holds the level
+    instead and reflects the outgoing wave, which rings in a nested box.
+    """
+
+    sea: Sea
+
+
+type Side = Literal["wall", "open"] | Level | Nest
 type Scheme = Literal["chen-noelle", "audusse"]
 
 G = 9.81
@@ -101,12 +119,29 @@ def _metrics(grid: Grid) -> _Metrics:
     )
 
 
-def _sides(sides: Side | Sequence[Side]) -> np.ndarray:
-    kinds = [sides] * 4 if isinstance(sides, str) else list(sides)
+def _sides(sides: Side | Sequence[Side]) -> list[Side]:
+    kinds = (
+        list(sides)
+        if isinstance(sides, Sequence) and not isinstance(sides, str)
+        else [sides] * 4
+    )
     if len(kinds) != 4:
         raise ValueError("sides are west, east, south and north")
-    codes = {"wall": kernel.WALL, "open": kernel.OPEN}
-    return np.array([codes[k] for k in kinds], dtype=np.int64)
+    return kinds
+
+
+def _codes(kinds: list[Side]) -> np.ndarray:
+    def code(kind: Side) -> int:
+        if isinstance(kind, Nest) or kind == "open":
+            return kernel.OPEN
+        return kernel.LEVEL if callable(kind) else kernel.WALL
+
+    return np.array([code(k) for k in kinds], dtype=np.int64)
+
+
+def _edge(level: Array, side: int) -> Array:
+    """The cells of a field along the west, east, south or north side."""
+    return (level[:, 0], level[:, -1], level[0, :], level[-1, :])[side]
 
 
 def _pad_bed(z: Array, sides: np.ndarray) -> Array:
@@ -130,9 +165,13 @@ class Flood:
     surface is the water level, a field or one still level; the depth is the
     part of it above the bed. u and v are the initial velocities. manning is
     the roughness n in s/m^(1/3), one value or a field. sides are west, east,
-    south and north. eps bounds the velocity of a film thinner than it, and
-    a cell under dry metres holds no discharge. A cell counts as wet for
-    the maxima when deeper than wet metres.
+    south and north; a side given as a Level holds the sea there at that
+    level, the way a wave maker feeds a flume. A Nest side takes the sea of an
+    outer grid, the way an ocean model feeds a coastal grid. An open side
+    lets a wave out into a still sea at the level each edge cell started at.
+    eps bounds the velocity of a film thinner than it, and a
+    cell under dry metres holds no discharge. A cell counts as wet for the
+    maxima when deeper than wet metres.
     """
 
     def __init__(
@@ -152,7 +191,11 @@ class Flood:
         wet: float = 1e-3,
     ) -> None:
         self.grid = grid
-        self._sides = _sides(sides)
+        kinds = _sides(sides)
+        self._sides = _codes(kinds)
+        self._levels = [
+            (s, k) for s, k in enumerate(kinds) if callable(k) or isinstance(k, Nest)
+        ]
         self._metrics = _metrics(grid)
         self._cn = scheme == "chen-noelle"
         self._g = g
@@ -183,16 +226,50 @@ class Flood:
         self._dh = np.zeros(shape)
         self._dqx = np.zeros(shape)
         self._dqy = np.zeros(shape)
-        self._prepare()
-        self._hmax = self._h.copy()
-        self._wmax = np.where(self._h > wet, self._w, -np.inf)
+        self._edges = np.zeros((4, max(shape)))
+        self._flows = np.zeros((4, max(shape)))
+        start = depth + grid.z
+        for side, kind in enumerate(kinds):
+            if kind == "open":
+                along = _edge(start, side)
+                self._edges[side, : along.size + 2 * _PAD] = np.pad(
+                    along, _PAD, mode="edge"
+                )
         self.t = 0.0
         self.steps = 0
+        self._prepare(0.0)
+        self._hmax = self._h.copy()
+        self._wmax = np.where(self._h > wet, self._w, -np.inf)
 
-    def _prepare(self) -> None:
-        """Levels, ghost cells and velocities of the current state."""
+    def _hold(self, t: float) -> None:
+        """Write the outer level and normal velocity of each fed side at time t."""
+        ny, nx = self.grid.shape
+        for side, kind in self._levels:
+            n = ny if side < 2 else nx
+            if isinstance(kind, Nest):
+                level, u, v = kind.sea(t)
+                flow = np.broadcast_to(np.asarray(u if side < 2 else v), (n,))
+                self._flows[side, : n + 2 * _PAD] = np.pad(flow, _PAD, mode="edge")
+            else:
+                level = kind(t)
+            along = np.broadcast_to(np.asarray(level, dtype=np.float64), (n,))
+            self._edges[side, : n + 2 * _PAD] = np.pad(along, _PAD, mode="edge")
+
+    def _prepare(self, t: float) -> None:
+        """Levels, ghost cells and velocities of the state at time t."""
+        self._hold(t)
         kernel.levels(self._h, self._z, self._w)
-        kernel.boundaries(self._h, self._w, self._qx, self._qy, self._z, self._sides)
+        kernel.boundaries(
+            self._h,
+            self._w,
+            self._qx,
+            self._qy,
+            self._z,
+            self._sides,
+            self._edges,
+            self._flows,
+            self._g,
+        )
         kernel.velocities(self._h, self._qx, self._qy, self._eps, self._u, self._v)
 
     def _rates(self) -> None:
@@ -244,7 +321,7 @@ class Flood:
                 keep,
                 self._dry,
             )
-            self._prepare()
+            self._prepare(self.t + dt)
         kernel.friction(
             self._h,
             self._qx,

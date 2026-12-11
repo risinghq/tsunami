@@ -23,9 +23,56 @@ depth_on_land = np.where(bed > 0, flood.max_depth, 0.0)
 - `surface` is the starting water level. Where it lies below the bed, the cell
   starts dry.
 - `manning` is a number or one value per cell, in s/m^(1/3).
-- `sides` is `"wall"` or `"open"`, or four of them in the order west, east,
-  south, north.
+- `sides` is `"wall"` or `"open"`, a level, a `Nest`, or four of them in the
+  order west, east, south, north. An open side radiates: the ghost cell takes
+  the outgoing Riemann invariant u ± 2√(gh) from inside and the incoming one
+  from a still sea at the level the edge cell started at, so a wave crosses the
+  side and nothing comes back. Copying the edge cell into the ghosts, the
+  zero-gradient rule, has nothing that pulls the sea back to its level; on the
+  Okushiri 8" grid an outflow over a 500 m step in the bed at the north edge fed
+  itself until the sea there stood 2000 m low.
 - On a spherical grid `dx` and `dy` are degrees.
+
+A level is a function of time in seconds that returns the sea level held along
+that side, one value or one per cell from south to north or west to east. It is
+how a wave maker feeds a tank. A held side fixes the depth outside it at the
+level and takes the velocity from the outgoing Riemann invariant. Fixing the
+level makes the side a node: a wave from inside that the level does not already
+contain comes back upside down. That is right for a measured wave maker record
+such as BP7's, which holds the reflections. Where the level lies below the bed,
+the side is dry.
+
+A `Nest` is how an ocean model or a coarser grid feeds a coastal grid. It wraps
+a function of time that returns the level and the east and north velocity
+outside the side, each one value or one per cell. The side radiates into that
+sea, like an open side into a still one: the ghost takes the outgoing invariant
+from inside and the incoming one from the outer level and normal velocity. A
+wave the coarse grid carries comes in; a wave the fine grid makes, such as the
+reflection from its own coast, leaves.
+
+To nest a grid in a coarser one, sample the coarse level and velocity at the
+fine grid's faces every few seconds from wet coarse cells only, and interpolate
+in time. A dry cell's `level` is its bed: interpolating it with the sea next to
+it puts water on the hill. Where no coarse cell is wet, return a level below the
+bed, and the side is dry.
+
+```python
+# rows[k] holds level, u and v at the fine grid's west faces at times[k],
+# shape (3, fine rows).
+def west(t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    level, u, v = (
+        np.array([np.interp(t, times, c) for c in rows[:, i].T]) for i in range(3)
+    )
+    return level, u, v
+
+
+fine = Flood(fine_grid, surface, sides=(Nest(west), Nest(east), ...))
+```
+
+Do not nest through held levels. A held level sends every wave from inside back
+upside down, so each fine box keeps its own coast's reflections and the error
+grows at each level. On Okushiri, `Nest` sides pass the parent's maximum level
+into each child grid with a mean difference below 0.2 m along every side.
 
 `run(t)` advances to time `t` in seconds, with the largest stable steps. These
 read the state:
@@ -111,6 +158,21 @@ H/d 0.0185 match within 10% at every time. The breaking case H/d 0.3 peaks 35%
 high at t/τ 20: with no dispersion, the wave steepens and breaks early, and the
 solver shows the breaking only as a bore.
 
+BP7 is the 1:400 tank model of the Monai valley on Okushiri (Matsuyama and
+Tanaka 2001). The measured wave enters as a held level at the west side; the
+other sides are the tank walls. At dx 1.4 cm, the tank's own grid, and n = 0.01:
+
+| Gauge        |    Tank |   Model | Error |
+| ------------ | ------: | ------: | ----: |
+| ch5, peak    | 3.69 cm | 3.40 cm |   −8% |
+| ch7, peak    | 3.90 cm | 3.83 cm |   −2% |
+| ch9, peak    | 4.54 cm | 4.24 cm |   −7% |
+| Monai run-up | 8.75 cm | 8.17 cm |   −7% |
+
+Each peak arrives within 0.2 s of the tank's. At dx 2.8 cm the gauges stay
+within 9%, but run-up drops to 6.3 cm, 28% low: the valley is then only a few
+cells wide. The test runs the 1.4 cm grid.
+
 BP6 is the conical island of Briggs et al. (1995), a 7.2 m cone in a 32 cm
 basin. At dx 2.5 cm and n = 0.01:
 
@@ -126,13 +188,48 @@ There the two halves of the wave wrap around the cone and meet. Liu et al.
 shallow-water equations leave out. The errors stay inside the field tolerance,
 not the laboratory one, so BP6 is no test.
 
+### Field
+
+BP9 is the 1993 Hokkaido Nansei-oki tsunami on Okushiri. The HNO1993 uplift
+raises the bed at t = 0. An 8" grid with open sides runs one hour, and the
+nested grids run inside it: the 3" island grid for 40 minutes, then the 1" grids
+of Aonae and the Monai valley and the 0.2" Monai grid for 25 minutes each.
+Manning n = 0.025.
+
+The benchmark's own description warns against reading it point by point. The
+grids are badly aligned with each other and with the field points, and the tide
+gauge records were digitized from a figure. Its objectives are qualitative, and
+the points bear that out. On the 3" grid the Inaho points lie in 40 m of water,
+and the east coast points lie a kilometre inland on 100 m hills. On the 1" Aonae
+grid the town's points lie on high ground north of the spit, which the model
+floods end to end. Of 168 run-up points, 95 have no wet cell within two cells. A
+point-by-point score measures the coordinates, not the model.
+
+| Objective                             |   Field |   Model | Error |
+| ------------------------------------- | ------: | ------: | ----: |
+| Monai valley run-up, 0.2" grid        |  31.7 m |  20.0 m |  −37% |
+| Aonae spit                            | flooded | flooded |       |
+| Aonae lighthouse cliff (Tsuji)        |  12.4 m |  15.6 m |  +26% |
+| Esashi gauge, maximum                 |  0.93 m |  2.04 m | +119% |
+| Iwanai gauge, maximum                 |  1.40 m |  1.71 m |  +22% |
+| Tsuji places within 20%, 500 m radius |         | 4 of 17 |       |
+
+GeoClaw, the NTHMP reference, scores 14 of its 19 coastal regions within 20%,
+with gauge errors of 99% at Esashi and 59% at Iwanai (NTHMP 2012). The gauges
+here err by about as much, high at both. Monai is the real gap: 20 m on the 0.2"
+grid, 14 m on the 1" grid, so the valley run-up still grows with resolution, as
+BP7 does between 2.8 and 1.4 cm. Run-up against Tsuji's place heights falls
+short where the place lies more than 500 m from any wetted land, which is a
+coordinate problem for at least Inaho, Aonae town and the east coast.
+
 ## Limits
 
 - No dispersion. Short waves, the lee of islands and the shape of a breaking
   front need a Boussinesq model.
 - No curvature or Coriolis terms. Use the leapfrog for the ocean.
-- One uniform grid. Refinement around a port means a smaller domain, with the
-  ocean model's levels at its open sides.
+- One uniform grid per run. Refinement is one-way nesting: each finer grid runs
+  after its parent, fed by the parent's sea through `Nest` sides, and never
+  feeds back.
 - Breaking is a bore, not a turbulent front. Run-up of large breaking waves
   comes out about 10% low.
 
@@ -157,6 +254,9 @@ not the laboratory one, so BP6 is no test.
   Runup of solitary waves on a circular island. J. Fluid Mech. 302, 259–285.
 - NTHMP (2012). Proceedings and results of the 2011 NTHMP model benchmarking
   workshop. NOAA Special Report.
+- Matsuyama, M. and Tanaka, H. (2001). An experimental study of the highest
+  run-up height in the 1993 Hokkaido Nansei-oki earthquake tsunami. Proc.
+  International Tsunami Symposium 2001, 879–889.
 - Ritter, A. (1892). Die Fortpflanzung der Wasserwellen. Z. Ver. Deutsch. Ing.
   36, 947–954.
 - Synolakis, C. E. (1987). The runup of solitary waves. J. Fluid Mech. 185,
