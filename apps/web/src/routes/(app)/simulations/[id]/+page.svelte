@@ -163,7 +163,7 @@
   const extent = $derived(gridExtent(data.sim.documents));
 
   // Primitives, so a new `live` object with the same outputs does not fetch again.
-  const forecastBase = $derived(
+  const gridBase = $derived(
     live.status === "completed" && !data.sim.outputsExpiredAt && isForecast(live.outputs)
       ? `/simulations/${data.sim.id}/outputs`
       : null,
@@ -174,16 +174,16 @@
   const wide = new MediaQuery("min-width: 996px");
   const padding = $derived(
     wide.current
-      ? { top: 16, right: records && forecastBase ? 352 : 16, bottom: 16, left: 452 }
+      ? { top: 16, right: records && gridBase ? 352 : 16, bottom: 16, left: 452 }
       : { top: 0, right: 0, bottom: 0, left: 0 },
   );
 
   $effect(() => {
     grids = null;
     gridError = null;
-    if (!forecastBase) return;
+    if (!gridBase) return;
     let current = true;
-    loadGrids(fetch, forecastBase, data.sim.documents).then(
+    loadGrids(fetch, gridBase, data.sim.documents).then(
       (loaded) => current && (grids = loaded),
       (error: Error) => current && (gridError = error.message),
     );
@@ -193,7 +193,7 @@
   // A run from before the timelapse kept no frames, and the layer stays hidden.
   const frames = $derived.by(() => {
     const header = framesHeader(data.sim.documents);
-    const base = forecastBase;
+    const base = gridBase;
     if (!header || !base || !live.outputs.includes("surface_frames")) return null;
     return { header, load: () => loadFrames(fetch, base, header) };
   });
@@ -201,8 +201,9 @@
   const eventLabel = $derived(`Sismo del ${formatInstant(new Date(params.origin))} UTC`);
 
   // A forecast's station records and the travel-time table both give arrivals, from different
-  // methods. Show one source: the forecast when it ran, the travel times otherwise.
-  const expectsForecast = $derived(forecastBase !== null);
+  // methods. Show one source: the forecast's records when it ran, the travel times otherwise. A
+  // DHN run draws the same map grids but keeps no station records.
+  const expectsForecast = $derived(gridBase !== null && data.sim.model === "forecast");
   const firstStation = $derived(
     records?.stations.stations
       .filter((s) => s.arrival !== null)
@@ -223,7 +224,7 @@
 </svelte:head>
 
 <div class="stage">
-  {#if records && forecastBase}
+  {#if records && gridBase}
     <ForecastMap
       {records}
       {grids}
@@ -422,7 +423,7 @@
       <div class="part"><SourceDetails calculation={live.calculation} variant="inset" /></div>
     {/if}
 
-    {#if !(records && forecastBase)}
+    {#if !(records && gridBase)}
       <p class="t-body-sm muted caption">
         {faultCorners ? "En el mapa: epicentro y plano de falla (rectángulo azul punteado)." : "En el mapa: epicentro."}
       </p>

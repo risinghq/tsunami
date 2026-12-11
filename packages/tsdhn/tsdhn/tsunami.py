@@ -224,11 +224,33 @@ class Propagation:
     minutes: np.ndarray
     # Sea level at each gauge, float64, (len(minutes), NG).
     gauges: np.ndarray
+    # Seconds until the sea first moved ARRIVAL_METRES at a gauge sample,
+    # float32, (IA, JA); NaN where it never did.
+    arrival: np.ndarray
+    # The sea surface every FRAME_EVERY gauge samples on every FRAME_STRIDE-th
+    # cell, float32, (frames, IA / FRAME_STRIDE, JA / FRAME_STRIDE).
+    frames: np.ndarray
+    # The second of each frame.
+    frame_seconds: np.ndarray
+    # Cells with sea, (IA, JA).
+    wet: np.ndarray
+
+
+# A wave arrives where the sea first moves this far, as in the forecast.
+ARRIVAL_METRES = np.float32(0.01)
+# The timelapse keeps the forecast's budget: KE steps make 1681 gauge
+# samples, so 113 frames 15 minutes apart of 411 x 343 = 141 000 cells.
+FRAME_EVERY = 15
+FRAME_STRIDE = 6
 
 
 # Bump when the solver changes, so an old checkpoint is not resumed.
-_SOLVER_VERSION = 1
+_SOLVER_VERSION = 2
 _CHECKPOINT_INTERVAL = 2000
+
+
+def _frame_shape() -> tuple[int, int]:
+    return -(-IA // FRAME_STRIDE), -(-JA // FRAME_STRIDE)
 
 
 @dataclass
@@ -244,6 +266,8 @@ class _State:
     n2: np.ndarray
     zmax: np.ndarray
     gauges: list[np.ndarray]
+    arrival: np.ndarray
+    frames: list[np.ndarray]
 
     @classmethod
     def initial(cls, window: Window, uplift: np.ndarray) -> _State:
@@ -253,10 +277,28 @@ class _State:
         # The first Fortran row and column remain outside the interior update.
         z1 = zeros()
         z1[window.slices] = uplift
-        return cls(0, z1, zeros(), zeros(), zeros(), zeros(), zeros(), zeros(), [])
+        arrival = np.full((IA, JA), np.nan, dtype=np.float32)
+        return cls(
+            0, z1, zeros(), zeros(), zeros(), zeros(), zeros(), zeros(), [], arrival, []
+        )
+
+    def sample(self, kk: int, gauge_i: np.ndarray, gauge_j: np.ndarray) -> None:
+        """Record the gauges, maxima, arrivals and frame of step index kk."""
+        z = self.z2
+        if len(self.gauges) % FRAME_EVERY == 0:
+            self.frames.append(z[::FRAME_STRIDE, ::FRAME_STRIDE].copy())
+        self.gauges.append(z[gauge_i, gauge_j].copy())
+        np.maximum(self.zmax, z, out=self.zmax)
+        reached = np.isnan(self.arrival) & (np.abs(z) >= ARRIVAL_METRES)
+        self.arrival[reached] = np.float32(kk) * _DT
 
     def save(self, path: Path) -> None:
         gauges = np.stack(self.gauges) if self.gauges else np.empty((0, NG), np.float32)
+        frames = (
+            np.stack(self.frames)
+            if self.frames
+            else np.empty((0, *_frame_shape()), np.float32)
+        )
         with atomic_write(path) as tmp_path, tmp_path.open("wb") as handle:
             np.savez(
                 handle,
@@ -270,6 +312,8 @@ class _State:
                 n2=self.n2,
                 zmax=self.zmax,
                 gauges=gauges,
+                arrival=self.arrival,
+                frames=frames,
             )
 
     @classmethod
@@ -290,16 +334,22 @@ class _State:
                     n2=data["n2"],
                     zmax=data["zmax"],
                     gauges=list(data["gauges"]),
+                    arrival=data["arrival"],
+                    frames=list(data["frames"]),
                 )
                 gauge_shape = data["gauges"].shape
+                frame_shape = data["frames"].shape
             fields = (state.z1, state.z2, state.m1, state.m2, state.n1, state.n2)
-            for array in (*fields, state.zmax):
+            for array in (*fields, state.zmax, state.arrival):
                 if array.shape != (IA, JA) or array.dtype != np.float32:
                     raise ValueError("checkpoint array shape or dtype mismatch")
             if not 0 <= state.k <= KE:
                 raise ValueError("checkpoint step index out of range")
-            if gauge_shape != (_samples_through(state.k), NG):
+            samples = _samples_through(state.k)
+            if gauge_shape != (samples, NG):
                 raise ValueError("checkpoint gauge rows do not match its step")
+            if frame_shape != (-(-samples // FRAME_EVERY), *_frame_shape()):
+                raise ValueError("checkpoint frames do not match its step")
         except OSError, EOFError, KeyError, ValueError, zipfile.BadZipFile:
             logger.warning("tsunami checkpoint %s is unusable, starting over", path)
             return None
@@ -343,8 +393,7 @@ def propagate(
 
         # The maximum grid is sampled with the gauges, not at every step.
         if kk % KD == 0:
-            s.gauges.append(s.z2[gauge_i, gauge_j].copy())
-            np.maximum(s.zmax, s.z2, out=s.zmax)
+            s.sample(kk, gauge_i, gauge_j)
 
         # Boundary radiation has already read the previous momentum buffers.
         s.z1, s.z2 = s.z2, s.z1
@@ -357,8 +406,13 @@ def propagate(
 
     checkpoint.unlink(missing_ok=True)
     samples = np.arange(len(s.gauges), dtype=np.float64)
+    seconds = samples * KD * float(_DT)
     return Propagation(
         zmax=rounded_float32(s.zmax, 3).astype(np.float32),
-        minutes=samples * KD * float(_DT) / 60.0,
+        minutes=seconds / 60.0,
         gauges=rounded_float32(np.stack(s.gauges), 3),
+        arrival=s.arrival,
+        frames=np.stack(s.frames),
+        frame_seconds=seconds[::FRAME_EVERY],
+        wet=h > 0.0,
     )

@@ -88,6 +88,12 @@ def test_simulation_produces_expected_outputs(golden: Golden) -> None:
         "max_height_map",
         "arrival_time_map",
         "mareogram",
+        "max_height_grid",
+        "max_height_grid_header",
+        "arrival_time_grid",
+        "arrival_time_grid_header",
+        "surface_frames",
+        "surface_frames_header",
     }
 
 

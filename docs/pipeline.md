@@ -8,15 +8,15 @@ memory.
 
 ## Stage map
 
-| Stage            | Takes                                            | Gives                               | Files written                                         |
-| ---------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------- |
-| `fault_plane`    | The input, mechanism and bathymetry axes         | Fault plane, grid window, mechanism | None                                                  |
-| `uplift`         | Fault plane                                      | Initial sea-surface displacement    | None                                                  |
-| `propagation`    | Displacement, bathymetry and gauge points        | Gauge records and maximum elevation | `zfolder/green.dat`, `zfolder/zmax_a.grd`, checkpoint |
-| `max_height_map` | Maximum elevation, mechanism and stations        | Maximum-height display map          | `maxola.pdf`                                          |
-| `mareogram`      | Gauge records                                    | Corrected station reports           | `mareograma.svg`                                      |
-| `arrival_times`  | Epicentre and the model's `ttt_mundo/cortado.i2` | Arrival-time grid                   | None                                                  |
-| `arrival_map`    | Arrival-time grid, bathymetry and mechanism      | Arrival-time map                    | `ttt.pdf`                                             |
+| Stage            | Takes                                            | Gives                                   | Files written                                                      |
+| ---------------- | ------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------ |
+| `fault_plane`    | The input, mechanism and bathymetry axes         | Fault plane, grid window, mechanism     | None                                                               |
+| `uplift`         | Fault plane                                      | Initial sea-surface displacement        | None                                                               |
+| `propagation`    | Displacement, bathymetry and gauge points        | Gauge records, maxima, arrivals, frames | `zfolder/green.dat`, `zfolder/zmax_a.grd`, `forecast/`, checkpoint |
+| `max_height_map` | Maximum elevation, mechanism and stations        | Maximum-height display map              | `maxola.pdf`                                                       |
+| `mareogram`      | Gauge records                                    | Corrected station reports               | `mareograma.svg`                                                   |
+| `arrival_times`  | Epicentre and the model's `ttt_mundo/cortado.i2` | Arrival-time grid                       | None                                                               |
+| `arrival_map`    | Arrival-time grid, bathymetry and mechanism      | Arrival-time map                        | `ttt.pdf`                                                          |
 
 The worker reports these names as the job's `step`. The output files keep the
 names DHN researchers know from the old pipeline.
@@ -24,6 +24,14 @@ names DHN researchers know from the old pipeline.
 The map stages also leave the grids and map specs they draw from
 (`maxola.map.json`, `ttt.map.json`) beside their PDFs. Every stage reads the
 model directory in place; nothing from the model is copied or linked into a run.
+
+The `propagation` stage also writes the web map's grids in `forecast/`, named as
+the forecast model names them ([below](#forecast-model)): the maximum height,
+the arrival time and the frames, on the solver's own 4′ cells. The arrival is
+the first sample at which the sea moves 1 cm, as in the forecast; it is not the
+travel time that `ttt.pdf` draws. The frames are every 15th gauge sample, 15
+minutes apart, on every 6th cell. A legacy job writes no `station_records` or
+`tides`; `mareograma.svg` covers the stations.
 
 ## Forecast model
 
@@ -51,8 +59,6 @@ Pacific crop of ETOPO 2022 at 1' ([Deploy](deploy.md#forecast-bathymetry)).
 A forecast job writes no PDF or SVG; the web app draws the grids itself. The two
 `.u16` grids and the frames go to object storage; the headers, station records
 and tides are a few kilobytes and stay in the job row ([Jobs](jobs.md#run)).
-Jobs that ran before the frames existed have none, and their map offers no
-timelapse.
 
 ## Rounding between stages
 
