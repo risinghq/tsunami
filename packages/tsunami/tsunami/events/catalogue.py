@@ -18,6 +18,18 @@ USGS = "https://earthquake.usgs.gov/product/finite-fault"
 
 
 @dataclass(frozen=True)
+class Coast:
+    """The stretch of coast the nonlinear run floods at 15 arc-seconds.
+
+    box is (west, east, south, north) in degrees and holds the harbours and
+    survey marks the run is scored on.
+    """
+
+    box: tuple[float, float, float, float]
+    hours: float
+
+
+@dataclass(frozen=True)
 class Event:
     """An earthquake, the domain its tsunami is run on and its records.
 
@@ -45,6 +57,7 @@ class Event:
     hours: float
     records: dict[str, str]
     rigidity: float = RIGIDITY
+    coast: Coast | None = None
 
 
 EVENTS = {
@@ -66,6 +79,7 @@ EVENTS = {
             domain=(-88.0, -69.0, -24.0, -8.0),
             hours=4.0,
             records={"D32401 BPR, W-SW OF ARICA, CHILE": "dart:32401"},
+            coast=Coast(box=(-78.5, -75.0, -15.6, -11.7), hours=3.0),
         ),
         # Jimenez et al. (2023), JDR 18(8) 825: Mw 8.1 and the 330/17/90
         # plane of their joint inversion. The USGS lists Ms 7.6.
@@ -129,6 +143,7 @@ EVENTS = {
                 "COQUIMBO": "ioc:coqu",
                 "CALLAO LA PUNTA": "ioc:call",
             },
+            coast=Coast(box=(-75.0, -71.5, -38.8, -32.5), hours=4.0),
         ),
         Event(
             name="iquique2014",
@@ -154,6 +169,7 @@ EVENTS = {
                 "MATARANI": "ioc:mata",
                 "CALLAO LA PUNTA": "ioc:call",
             },
+            coast=Coast(box=(-72.0, -69.9, -21.5, -18.2), hours=3.0),
         ),
         Event(
             name="illapel2015",
