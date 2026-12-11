@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCoordinates, formatDate, formatWhen } from "./format";
+import { formatCoordinates, formatDate, formatHeight, formatWhen } from "./format";
 
 describe("formatting", () => {
+  it("writes sea levels in mm below 1 cm, cm below 1 m, then m", () => {
+    expect([0.003, 0.0096, 0.42, 1.234].map(formatHeight)).toEqual([
+      "3 mm",
+      "1 cm",
+      "42 cm",
+      "1.23 m",
+    ]);
+  });
+
   it("writes coordinates with hemispheres", () => {
     expect(formatCoordinates(-20.5, -70.5)).toBe("20.5°S 70.5°O");
     expect(formatCoordinates(10, 140.25)).toBe("10.0°N 140.3°E");
