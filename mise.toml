@@ -61,7 +61,13 @@ run = "uv run mypy"
 [tasks."test:py"]
 description = "Run the Python tests that need no services and record coverage data"
 env = { NUMBA_DISABLE_JIT = "1" }
-run = "uv run pytest -n auto -m 'not integration and not golden' --cov --cov-report="
+run = "uv run pytest -n auto -m 'not integration and not golden and not jit' --cov --cov-report="
+
+# Solver benchmarks run for minutes as pure Python, so they run compiled and
+# record no coverage.
+[tasks."test:jit"]
+description = "Run the solver benchmarks with compiled Numba kernels"
+run = "uv run pytest -m jit"
 
 [tasks."test:integration"]
 description = "Run the database-backed tests on a disposable database; pass -- --coverage to record coverage"
@@ -98,7 +104,7 @@ run = [
 
 [tasks.check]
 description = "Run every check that needs no services; the entry for CI and for a contributor before a push"
-depends = ["lint", "typecheck:py", "test:py", "build:py", "check:web", "check:client"]
+depends = ["lint", "typecheck:py", "test:py", "test:jit", "build:py", "check:web", "check:client"]
 
 [tasks."coverage:merge"]
 description = "Combine the recorded Python coverage data into reports"

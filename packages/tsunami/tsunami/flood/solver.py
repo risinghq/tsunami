@@ -1,0 +1,303 @@
+"""Nonlinear shallow water with wetting and drying, for inundation and run-up.
+
+The leapfrog in tsunami.propagation carries a wave across the ocean, where
+the sea is deep and the wave small next to it. On land the depth goes to
+zero, the wave is as large as the depth, and the front is a moving shoreline.
+This solver is built for that. It is a cell-centred finite volume scheme:
+
+- the hydrostatic reconstruction of Chen and Noelle (2017), which keeps
+  still water still on any bed and every depth positive, with Audusse et al.
+  (2004) as the alternative;
+- HLL fluxes with Toro's dry-bed wave speeds;
+- second order in space from minmod slopes of depth, level and velocity,
+  and in time from the SSP Runge-Kutta of order two;
+- Manning friction as an implicit split step;
+- velocity desingularised near dry cells as Kurganov and Petrova (2007) do.
+
+docs/flood.md gives the equations, the papers and the benchmarks it passes.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+import numpy as np
+
+from tsunami.flood import kernel
+from tsunami.source.geo import EARTH_RADIUS, Array
+
+type Side = Literal["wall", "open"]
+type Scheme = Literal["chen-noelle", "audusse"]
+
+G = 9.81
+_PAD = kernel.GHOST
+
+
+@dataclass(frozen=True)
+class Grid:
+    """Bed elevation at cell centres, positive up, row 0 at the south.
+
+    On a Cartesian grid dx, dy, x0 and y0 are metres. On a spherical one they
+    are degrees of longitude and latitude, and x0, y0 is the centre of cell
+    [0, 0].
+    """
+
+    z: Array
+    dx: float
+    dy: float
+    x0: float = 0.0
+    y0: float = 0.0
+    spherical: bool = False
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        ny, nx = self.z.shape
+        return ny, nx
+
+    def x(self) -> Array:
+        return self.x0 + self.dx * np.arange(self.shape[1], dtype=np.float64)
+
+    def y(self) -> Array:
+        return self.y0 + self.dy * np.arange(self.shape[0], dtype=np.float64)
+
+
+@dataclass(frozen=True)
+class _Metrics:
+    """Per padded row: x-face length, y-face lengths, area, cell width."""
+
+    side: Array
+    south: Array
+    north: Array
+    area: Array
+    width: Array
+    height: float
+
+
+def _metrics(grid: Grid) -> _Metrics:
+    rows = grid.shape[0] + 2 * _PAD
+    if not grid.spherical:
+        ones = np.ones(rows)
+        return _Metrics(
+            side=grid.dy * ones,
+            south=grid.dx * ones,
+            north=grid.dx * ones,
+            area=grid.dx * grid.dy * ones,
+            width=grid.dx * ones,
+            height=grid.dy,
+        )
+    lam = np.radians(grid.dx)
+    phi = np.radians(grid.dy)
+    lat = np.radians(grid.y0 + grid.dy * (np.arange(rows) - _PAD))
+    south = EARTH_RADIUS * np.cos(lat - phi / 2) * lam
+    north = EARTH_RADIUS * np.cos(lat + phi / 2) * lam
+    area = EARTH_RADIUS**2 * lam * (np.sin(lat + phi / 2) - np.sin(lat - phi / 2))
+    return _Metrics(
+        side=EARTH_RADIUS * phi * np.ones(rows),
+        south=south,
+        north=north,
+        area=area,
+        width=EARTH_RADIUS * np.cos(lat) * lam,
+        height=EARTH_RADIUS * phi,
+    )
+
+
+def _sides(sides: Side | Sequence[Side]) -> np.ndarray:
+    kinds = [sides] * 4 if isinstance(sides, str) else list(sides)
+    if len(kinds) != 4:
+        raise ValueError("sides are west, east, south and north")
+    codes = {"wall": kernel.WALL, "open": kernel.OPEN}
+    return np.array([codes[k] for k in kinds], dtype=np.int64)
+
+
+def _pad_bed(z: Array, sides: np.ndarray) -> Array:
+    """The bed in the ghost cells: mirrored at a wall, flat past an open side."""
+    out = np.pad(z, _PAD, mode="edge")
+    n = _PAD
+    if sides[0] == kernel.WALL:
+        out[:, :n] = out[:, 2 * n - 1 : n - 1 : -1]
+    if sides[1] == kernel.WALL:
+        out[:, -n:] = out[:, -n - 1 : -2 * n - 1 : -1]
+    if sides[2] == kernel.WALL:
+        out[:n, :] = out[2 * n - 1 : n - 1 : -1, :]
+    if sides[3] == kernel.WALL:
+        out[-n:, :] = out[-n - 1 : -2 * n - 1 : -1, :]
+    return np.ascontiguousarray(out)
+
+
+class Flood:
+    """The state of one flood run and the step that moves it.
+
+    surface is the water level, a field or one still level; the depth is the
+    part of it above the bed. u and v are the initial velocities. manning is
+    the roughness n in s/m^(1/3), one value or a field. sides are west, east,
+    south and north. eps bounds the velocity of a film thinner than it, and
+    a cell under dry metres holds no discharge. A cell counts as wet for
+    the maxima when deeper than wet metres.
+    """
+
+    def __init__(
+        self,
+        grid: Grid,
+        surface: float | Array,
+        *,
+        u: float | Array = 0.0,
+        v: float | Array = 0.0,
+        manning: float | Array = 0.0,
+        sides: Side | Sequence[Side] = "open",
+        scheme: Scheme = "chen-noelle",
+        g: float = G,
+        cfl: float = 0.45,
+        eps: float = 1e-3,
+        dry: float = 1e-6,
+        wet: float = 1e-3,
+    ) -> None:
+        self.grid = grid
+        self._sides = _sides(sides)
+        self._metrics = _metrics(grid)
+        self._cn = scheme == "chen-noelle"
+        self._g = g
+        self._cfl = cfl
+        self._eps = eps
+        self._dry = dry
+        self._wet = wet
+        ny, nx = grid.shape
+        shape = (ny + 2 * _PAD, nx + 2 * _PAD)
+        inner = (slice(_PAD, -_PAD), slice(_PAD, -_PAD))
+        self._inner = inner
+        self._z = _pad_bed(np.asarray(grid.z, dtype=np.float64), self._sides)
+        depth = np.maximum(np.broadcast_to(surface, grid.shape) - grid.z, 0.0)
+        depth = np.where(depth > dry, depth, 0.0)
+        self._h = np.zeros(shape)
+        self._h[inner] = depth
+        self._qx = np.zeros(shape)
+        self._qx[inner] = depth * np.broadcast_to(u, grid.shape)
+        self._qy = np.zeros(shape)
+        self._qy[inner] = depth * np.broadcast_to(v, grid.shape)
+        self._n = np.zeros(shape)
+        self._n[inner] = np.broadcast_to(manning, grid.shape)
+        self._w = np.zeros(shape)
+        self._u = np.zeros(shape)
+        self._v = np.zeros(shape)
+        self._fx = np.zeros((4, *shape))
+        self._fy = np.zeros((4, *shape))
+        self._dh = np.zeros(shape)
+        self._dqx = np.zeros(shape)
+        self._dqy = np.zeros(shape)
+        self._prepare()
+        self._hmax = self._h.copy()
+        self._wmax = np.where(self._h > wet, self._w, -np.inf)
+        self.t = 0.0
+        self.steps = 0
+
+    def _prepare(self) -> None:
+        """Levels, ghost cells and velocities of the current state."""
+        kernel.levels(self._h, self._z, self._w)
+        kernel.boundaries(self._h, self._w, self._qx, self._qy, self._z, self._sides)
+        kernel.velocities(self._h, self._qx, self._qy, self._eps, self._u, self._v)
+
+    def _rates(self) -> None:
+        m = self._metrics
+        kernel.x_faces(self._h, self._w, self._u, self._v, self._g, self._cn, self._fx)
+        kernel.y_faces(self._h, self._w, self._u, self._v, self._g, self._cn, self._fy)
+        kernel.rates(
+            self._h,
+            self._w,
+            self._fx,
+            self._fy,
+            m.side,
+            m.south,
+            m.north,
+            m.area,
+            self._g,
+            self._dh,
+            self._dqx,
+            self._dqy,
+        )
+
+    def stable_step(self) -> float:
+        """The largest time step the CFL condition allows now."""
+        m = self._metrics
+        top = kernel.speed_limit(self._h, self._u, self._v, m.width, m.height, self._g)
+        return self._cfl / top if top > 0.0 else np.inf
+
+    def step(self, limit: float = np.inf) -> float:
+        """Advance one step of at most limit seconds; return its length."""
+        dt = min(self.stable_step(), limit)
+        if not np.isfinite(dt):
+            raise ValueError("no water on the grid and no step limit")
+        h0 = self._h.copy()
+        qx0 = self._qx.copy()
+        qy0 = self._qy.copy()
+        for keep in (0.0, 0.5):
+            self._rates()
+            kernel.combine(
+                self._h,
+                self._qx,
+                self._qy,
+                h0,
+                qx0,
+                qy0,
+                self._dh,
+                self._dqx,
+                self._dqy,
+                dt,
+                keep,
+                self._dry,
+            )
+            self._prepare()
+        kernel.friction(
+            self._h,
+            self._qx,
+            self._qy,
+            self._u,
+            self._v,
+            self._n,
+            dt,
+            self._g,
+            self._dry,
+        )
+        kernel.velocities(self._h, self._qx, self._qy, self._eps, self._u, self._v)
+        kernel.track(self._h, self._w, self._wet, self._hmax, self._wmax)
+        self.t += dt
+        self.steps += 1
+        return dt
+
+    def run(self, until: float) -> None:
+        """Step until time until, landing on it exactly."""
+        while self.t < until:
+            self.step(until - self.t)
+        self.t = max(self.t, until)
+
+    @property
+    def depth(self) -> Array:
+        return self._h[self._inner].copy()
+
+    @property
+    def discharge(self) -> tuple[Array, Array]:
+        return self._qx[self._inner].copy(), self._qy[self._inner].copy()
+
+    @property
+    def surface(self) -> Array:
+        """Water level, NaN where the cell is dry."""
+        h = self._h[self._inner]
+        return np.where(h > self._wet, self._w[self._inner], np.nan)
+
+    @property
+    def level(self) -> Array:
+        """Water level where wet and bed elevation where dry."""
+        return self._w[self._inner].copy()
+
+    @property
+    def max_depth(self) -> Array:
+        return self._hmax[self._inner].copy()
+
+    @property
+    def max_surface(self) -> Array:
+        """Highest level each cell held while wet, NaN where it never was."""
+        top = self._wmax[self._inner]
+        return np.where(np.isfinite(top), top, np.nan)
+
+    def volume(self) -> float:
+        """Water volume in cubic metres, or grid units on a Cartesian grid."""
+        area = self._metrics.area[_PAD:-_PAD, None]
+        return float((self._h[self._inner] * area).sum())

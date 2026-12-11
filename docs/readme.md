@@ -28,6 +28,8 @@
     IGP's accelerometers record, and the routes that serve the maps.
 16. [Forecasts](forecasts.md): the tsunami forecast that runs on its own for
     each large offshore earthquake USGS lists.
+17. [Flood](flood.md): our own nonlinear solver for inundation and run-up, its
+    papers and the NTHMP benchmarks it passes.
 
 The root [README](../readme.md) covers installation and a first run.
 [Contributing](../.github/contributing.md) covers the contributor workflow.

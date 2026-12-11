@@ -1,0 +1,168 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from tsunami.flood import Flood, G, Grid, Scheme
+
+DATA = Path(__file__).parent / "data"
+
+
+def _strip(z: np.ndarray, rows: int = 3) -> np.ndarray:
+    return np.tile(z, (rows, 1))
+
+
+@pytest.mark.parametrize("scheme", ["chen-noelle", "audusse"])
+@pytest.mark.parametrize("spherical", [False, True])
+def test_still_water_stays_still_over_a_rough_partly_dry_bed(
+    scheme: Scheme, spherical: bool
+) -> None:
+    rng = np.random.default_rng(7)
+    ny, nx = 30, 40
+    y, x = np.mgrid[0:ny, 0:nx]
+    z = -20.0 + 0.9 * x + 3.0 * np.sin(y / 2.0) + rng.normal(0.0, 2.0, (ny, nx))
+    step = 0.01 if spherical else 1000.0
+    # A dry corner cell at sea level holding 1e-300 m, the residue a wet-dry
+    # front leaves: Manning's h**(4/3) underflows to zero there.
+    z[0, -1] = 0.0
+    surface = np.maximum(0.0, z)
+    surface[0, -1] = 1e-300
+    grid = Grid(z, step, step, x0=-76.0, y0=-60.0, spherical=spherical)
+    flood = Flood(grid, surface, manning=0.025, sides="wall", scheme=scheme)
+    before = flood.volume()
+    flood.run(600.0)
+    qx, qy = flood.discharge
+    assert np.abs(qx).max() < 1e-10
+    assert np.abs(qy).max() < 1e-10
+    assert np.abs(flood.level - np.maximum(0.0, z)).max() < 1e-10
+    assert flood.volume() == pytest.approx(before, rel=1e-13)
+
+
+@pytest.mark.jit
+def test_dam_break_onto_a_dry_bed_matches_ritter() -> None:
+    dx, h0, t = 0.01, 1.0, 0.4
+    x = np.arange(-4.0, 4.0, dx) + dx / 2
+    z = np.zeros_like(x)
+    flood = Flood(
+        Grid(_strip(z), dx, dx, x0=x[0]),
+        _strip(np.where(x < 0.0, h0, 0.0)),
+        sides="wall",
+        eps=1e-6,
+        dry=1e-10,
+    )
+    before = flood.volume()
+    flood.run(t)
+    c0 = np.sqrt(G * h0)
+    exact = np.clip((2.0 * c0 - x / t) / 3.0, 0.0, c0) ** 2 / G
+    exact[x < -c0 * t] = h0
+    depth = flood.depth[1]
+    assert np.abs(depth - exact).sum() * dx / (3.0 * c0 * t * h0) < 0.01
+    edge = 0.01 * h0
+    front = x[depth > edge].max()
+    assert front == pytest.approx(t * (2.0 * c0 - 3.0 * np.sqrt(G * edge)), rel=0.03)
+    assert flood.volume() == pytest.approx(before, rel=1e-12)
+
+
+@pytest.mark.jit
+def test_planar_surface_sloshes_in_a_parabolic_bowl_like_thacker() -> None:
+    # Thacker (1981): over z = h0 (x²/a² - 1) a tilted plane stays a plane,
+    # w = S cos(ωt) x + a² S² sin²(ωt) / (4 h0), ω = √(2 g h0) / a.
+    a, h0, tilt, dx = 1.0, 0.1, 0.05, 0.005
+    x = np.arange(-2.0, 2.0, dx) + dx / 2
+    z = h0 * (x**2 / a**2 - 1.0)
+    flood = Flood(
+        Grid(_strip(z), dx, dx, x0=x[0]),
+        _strip(np.maximum(tilt * x, z)),
+        sides="wall",
+        eps=1e-6,
+        dry=1e-10,
+        wet=1e-6,
+    )
+    omega = np.sqrt(2.0 * G * h0) / a
+    for t in np.array([0.25, 0.5, 1.0]) * 2.0 * np.pi / omega:
+        flood.run(t)
+        plane = tilt * np.cos(omega * t) * x + (a * tilt * np.sin(omega * t)) ** 2 / (
+            4 * h0
+        )
+        exact = np.maximum(plane - z, 0.0)
+        error = np.abs(flood.depth[1] - exact).sum() / exact.sum()
+        assert error < 0.03, f"t={t:.2f}s depth error {error:.3f}"
+
+
+def _bp1_profiles() -> np.ndarray:
+    lines = (DATA / "bp1_profiles.txt").read_text().splitlines()[5:]
+    rows = [[c for c in line.split("\t") if c] for line in lines]
+    return np.array([[float(c) for c in row] for row in rows if len(row) == 9])
+
+
+COT = 19.85
+
+
+def _beach(height: float, d: float, manning: float = 0.0) -> tuple[Flood, np.ndarray]:
+    """A solitary wave of height/d heading for the 1:19.85 beach of NTHMP BP1 and BP4.
+
+    Returns the model and the cell centres in units of d, with the shoreline at 0.
+    """
+    dx = 0.05
+    gamma = np.sqrt(3.0 * height / 4.0)
+    start = COT + np.arccosh(np.sqrt(20.0)) / gamma
+    x = np.arange(-12.0, start + 25.0, dx) + dx / 2
+    z = np.where(x < COT, -x / COT, -1.0) * d
+    eta = height / np.cosh(gamma * (x - start)) ** 2 * d
+    flood = Flood(
+        Grid(_strip(z), dx * d, dx * d, x0=x[0] * d),
+        _strip(np.maximum(eta, z)),
+        u=_strip(-np.sqrt(G / d) * eta),
+        manning=manning,
+        sides=("wall", "open", "wall", "wall"),
+        eps=1e-5 * d,
+        dry=1e-8 * d,
+        wet=1e-5 * d,
+    )
+    return flood, x
+
+
+def _runup(flood: Flood, d: float) -> float:
+    """Highest bed, over d, that held more than a millimetre per metre of depth."""
+    z = flood.level[1] - np.nan_to_num(flood.depth[1])
+    return float(np.max(np.where(flood.max_depth[1] > 1e-3 * d, z, 0.0)) / d)
+
+
+@pytest.mark.jit
+def test_solitary_wave_on_a_simple_beach_matches_nthmp_bp1() -> None:
+    # NTHMP benchmark 1 (Synolakis 1987): H/d = 0.019 on a 1:19.85 slope.
+    # The tolerance is the NTHMP one for analytic cases, 5% of the peak.
+    height = 0.019
+    flood, x = _beach(height, 1.0)
+    tau = np.sqrt(1.0 / G)
+    profiles = _bp1_profiles()
+    for k, t in enumerate([35, 40, 45, 50, 55, 60, 65, 70]):
+        flood.run(t * tau)
+        known = ~np.isnan(profiles[:, k + 1])
+        exact = profiles[known, k + 1]
+        surface = np.interp(profiles[known, 0], x, flood.level[1])
+        peak = np.abs(exact).max()
+        assert abs(surface.max() - exact.max()) / peak < 0.05, f"t/tau={t}"
+    analytic = 2.831 * np.sqrt(COT) * height**1.25
+    assert _runup(flood, 1.0) == pytest.approx(analytic, rel=0.05)
+
+
+@pytest.mark.jit
+@pytest.mark.parametrize(
+    ("height", "runup", "depth_cm"),
+    [
+        pytest.param(0.018, 0.075, 29.8, id="non-breaking"),
+        pytest.param(0.038, 0.146, 29.86, id="near-breaking"),
+        pytest.param(0.188, 0.425, 30.93, id="breaking"),
+    ],
+)
+def test_solitary_wave_runup_matches_the_nthmp_bp4_lab_cases(
+    height: float, runup: float, depth_cm: float
+) -> None:
+    # Rows of Lab_runup.txt (Synolakis 1987) in NTHMP benchmark 4. The
+    # tolerance is the NTHMP one for laboratory cases, 10%. Manning 0.01 is
+    # smooth concrete; breaking needs friction to lose energy at the front.
+    d = depth_cm / 100.0
+    flood, _ = _beach(height, d, manning=0.01)
+    flood.run(80.0 * np.sqrt(d / G))
+    assert _runup(flood, d) == pytest.approx(runup, rel=0.10)

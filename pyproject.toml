@@ -79,6 +79,7 @@ known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt", "tsunami"]
 # Numba kernels: one fused prange loop per step, and numba compiles no
 # keyword-only arguments.
 "packages/tsunami/tsunami/kernels/cpu.py" = ["C901", "FBT001"]
+"packages/tsunami/tsunami/flood/kernel.py" = ["FBT001"]
 "packages/tsdhn-ttt/tsdhn_ttt/solver.py" = ["C901"]
 # S603 is suppressed: every subprocess call uses arguments from
 # validated floats, local Path objects, or frozen dataclass fields.
@@ -155,4 +156,5 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
     "golden: runs a full legacy simulation and checks its outputs; see mise run test:golden",
     "integration: uses disposable databases on the mise-managed PostgreSQL cluster; see mise run test:integration",
+    "jit: a solver benchmark that needs compiled Numba kernels to finish in seconds; see mise run test:jit",
 ]
