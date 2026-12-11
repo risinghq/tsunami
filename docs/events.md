@@ -1,16 +1,23 @@
 # Worked events
 
-`python -m tsunami.events` runs four Chilean and Peruvian earthquakes from two
-sources each, and Pisco from a third. It compares every run with the NCEI
-tsunami database and with the waveforms that DART buoys and IOC tide gauges
-recorded. The events live in `tsunami/events/catalogue.py`.
+`python -m tsunami.events` runs six Chilean and Peruvian earthquakes from every
+source each one has. It compares every run with the NCEI tsunami database and
+with the waveforms that DART buoys and IOC tide gauges recorded. The events live
+in `tsunami/events/catalogue.py`.
 
-| Event       | Mw  | Domain (lon, lat) | Hours | Waveforms                               |
-| ----------- | --- | ----------------- | ----: | --------------------------------------- |
-| pisco2007   | 8.0 | 88-69 W, 24-8 S   |     4 | DART 32401                              |
-| maule2010   | 8.8 | 90-69 W, 42-10 S  |     5 | DART 32412, Talcahuano, Valparaíso, ... |
-| iquique2014 | 8.2 | 80-69 W, 28-15 S  |     3 | DART 32401, 32402, Pisagua, Iquique,... |
-| illapel2015 | 8.3 | 80-69 W, 38-24 S  |     3 | DART 32402, Coquimbo, Valparaíso, ...   |
+| Event        | Mw  | Domain (lon, lat) | Hours | Waveforms                               |
+| ------------ | --- | ----------------- | ----: | --------------------------------------- |
+| lima1974     | 8.1 | 84-74 W, 18-8 S   |     3 | none                                    |
+| chimbote1996 | 7.5 | 86-76 W, 14-5 S   |     3 | none                                    |
+| pisco2007    | 8.0 | 88-69 W, 24-8 S   |     4 | DART 32401                              |
+| maule2010    | 8.8 | 90-69 W, 42-10 S  |     5 | DART 32412, Talcahuano, Valparaíso, ... |
+| iquique2014  | 8.2 | 80-69 W, 28-11 S  |     3 | DART 32401, 32402, Pisagua, Callao, ... |
+| illapel2015  | 8.3 | 80-69 W, 38-24 S  |     3 | DART 32402, Coquimbo, Valparaíso, ...   |
+
+No digital record of the 1974 or 1996 tsunami survives in the IOC archive, and
+the IOC holds no Peruvian gauge for Pisco in 2007. Those events are scored on
+the arrival times and heights that NCEI lists for Peruvian harbours, read from
+the marigrams of the time.
 
 ## Run
 
@@ -18,22 +25,31 @@ recorded. The events live in `tsunami/events/catalogue.py`.
 python -m tsunami.events --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc
 ```
 
-With no event names it runs all four. `--source` limits the sources, and
-`--step` sets the grid in arc-minutes (1 by default). Downloads go to `--cache`,
-one folder per event, and are reused: the USGS finite-fault file, the NCEI
-readings and each record. Each run writes `--out/EVENT-SOURCE.json` and prints a
-markdown table.
+With no event names it runs all six. `--source` limits the sources, and `--step`
+sets the grid in arc-minutes (1 by default). Downloads go to `--cache`, one
+folder per event, and are reused: the USGS finite-fault file, the NCEI readings
+and each record. Each run writes `--out/EVENT-SOURCE.json` and prints a markdown
+table.
 
 The sources are:
 
-- `usgs`: the USGS finite-fault inversion published for the event.
+- `usgs`: the USGS finite-fault inversion published for the event. Lima and
+  Chimbote predate them.
 - `rectangle`: the single fault the legacy `tsdhn` pipeline uses. Its size and
   slip come from the magnitude through the Papazachos et al. (2004) relations,
   centred on the hypocentre with the event's catalogued strike, dip and rake.
+  The slip assumes 40 GPa rigidity, or the event's own: Chimbote's is 20 GPa.
 - `bodywave`: a slip inversion of teleseismic P waves by
   [bodywave](https://github.com/risinghq/bodywave), for events whose inversion
   ships in `tsunami/events/bodywave/`. Pisco's is the 60-cell inversion of
   bodywave's own worked event: Mw 8.11 and 5.9 m peak slip.
+- `jimenez`: the slip models César Jiménez and coauthors published for the three
+  Peruvian events, in `tsunami/events/jimenez/`. Each table is transcribed from
+  its paper and cites it: Pisco from tsunami waveforms (Jiménez et al. 2014),
+  Lima from tsunami and geodetic data jointly (Jiménez et al. 2023), Chimbote
+  from tsunami waveforms (Jiménez, Calvo and Tavera 2015). Their rows place each
+  subfault by the corner where its top edge starts, the convention of the DHN's
+  `def_oka.f`, and `tsunami.source.read_corners` reads them.
 
 ## Comparison
 
@@ -49,8 +65,9 @@ lag, the correlation and the RMS misfit at that lag.
 
 ## Results
 
-These runs used ETOPO 2022 at 1 arc-minute. Heights are in centimetres and the
-lag is in minutes, positive when the model is late.
+These runs used ETOPO 2022 at 1 arc-minute, cut from
+`model/bathy/pacific-etopo-60s.nc`. Heights are in centimetres and the lag is in
+minutes, positive when the model is late.
 
 | Event, gauge        | Record peak | USGS peak | USGS lag | USGS r | Rectangle peak | Rectangle r |
 | ------------------- | ----------: | --------: | -------: | -----: | -------------: | ----------: |
@@ -58,15 +75,17 @@ lag is in minutes, positive when the model is late.
 | Maule, DART 32412   |          25 |        17 |       -3 |   0.87 |             15 |        0.75 |
 | Maule, Callao       |         -82 |        59 |       -3 |   0.86 |            -56 |        0.86 |
 | Maule, Talcahuano   |         183 |      -645 |       -8 |   0.90 |          -1067 |        0.74 |
-| Iquique, DART 32401 |          25 |        10 |       10 |   0.56 |             36 |        0.75 |
+| Iquique, DART 32401 |          25 |        10 |       10 |   0.55 |             36 |        0.75 |
 | Iquique, DART 32402 |           4 |         5 |       -1 |   0.63 |              6 |        0.48 |
 | Iquique, Pisagua    |         220 |       162 |       -6 |   0.43 |            319 |        0.40 |
+| Iquique, Matarani   |         -64 |        33 |       -6 |   0.25 |            -56 |        0.41 |
+| Iquique, Callao     |         -17 |       -12 |        1 |   0.52 |             14 |        0.61 |
 | Illapel, DART 32402 |          13 |        12 |       -3 |   0.66 |             11 |        0.55 |
 | Illapel, Talcahuano |         -83 |        82 |       -7 |   0.90 |            119 |        0.85 |
 | Illapel, Coquimbo   |         475 |       345 |        3 |   0.65 |            316 |        0.21 |
 
 The USGS model fits the DART buoys better than the rectangle at four of the five
-buoys. Its correlations run from 0.56 to 0.87, and its lags stay within three
+buoys. Its correlations run from 0.55 to 0.87, and its lags stay within three
 minutes except at DART 32401 in 2014, the buoy nearest the Iquique rupture. It
 is the one buoy where the rectangle fits better, at 0.75. The USGS peaks fall
 short of the records at every buoy but one, by 10 to 60%.
@@ -124,3 +143,71 @@ by a few minutes at these distances, not 100. `tsunami.phase.delay` applies the
 compressibility and elastic part of that correction to a model series. A
 30-minute wave after three hours over 4 km of ocean comes about 1.5 minutes
 later.
+
+### Peru
+
+Jiménez's Pisco source fits the harbours better than the USGS model and the buoy
+less well. At DART 32401 it peaks at 6 cm against 8 cm recorded and correlates
+at 0.65 at a 4-minute lead, between the USGS model's 0.79 and the rectangle's
+0.59. Against NCEI's harbour heights it is the closest of the four sources:
+
+| Pisco 2007 gauge | NCEI | USGS | Rectangle | bodywave | Jiménez |
+| ---------------- | ---: | ---: | --------: | -------: | ------: |
+| Callao           |  108 |   65 |        61 |       30 |      77 |
+| San Juan         |   67 |   61 |        39 |       80 |      95 |
+| Arica            |   36 |   23 |        17 |       17 |      36 |
+| Iquique          |   15 |    7 |         6 |        3 |       9 |
+| Antofagasta      |   16 |   10 |         5 |        5 |      10 |
+
+Its eight subfaults carry 24.8 m of slip over 45 km squares, 2.0e21 N m at 40
+GPa, the USGS model's moment.
+
+Lima 1974 and Chimbote 1996 cannot be scored at 1 arc-minute. Their gauges stand
+in the source's near field, in cells a few metres deep:
+
+| Event, gauge        | NCEI height | Rectangle | Jiménez | Observed arrival | Model arrival |
+| ------------------- | ----------: | --------: | ------: | ---------------: | ------------: |
+| Lima, Callao        |          92 |       272 |     319 |               26 |         10-12 |
+| Chimbote, Chimbote  |         110 |       177 |     211 |               75 |         26-38 |
+| Chimbote, Salaverry |          70 |        81 |     222 |               90 |         43-47 |
+
+The observed arrivals are NCEI's for Chimbote and Jiménez's papers' for the
+others. Callao's cell is 3.4 m deep, where the linear equations amplify the wave
+three times past the record. Salaverry's nearest sea cell is 6.8 km from the
+gauge. Jiménez's own runs, on nested grids, give 133 cm at Callao at 32 minutes
+and Salaverry at 83 minutes. These events are the test for the nested harbour
+grids, not for the source.
+
+IOC's sea level archive holds no Peruvian record of 1974, 1996 or 2007. For
+Iquique 2014 it holds Callao and Matarani, now in the table above. Both sources
+time Callao within two minutes after two hours of travel.
+
+### Rigidity
+
+Rigidity changes only the rectangle, whose slip is the moment over rigidity and
+area. In the linear equations every height scales with the slip, so the
+waveforms keep their shape and correlation. The fit then picks a rigidity per
+event, 40 GPa times the median of the recorded over the modelled heights:
+
+| Event         | NCEI gauges | Best rigidity (GPa) | From the DARTs (GPa) |
+| ------------- | ----------: | ------------------: | -------------------: |
+| Lima 1974     |           1 |                  14 |                      |
+| Chimbote 1996 |           3 |                  17 |                      |
+| Pisco 2007    |           6 |                  79 |                  110 |
+| Maule 2010    |          13 |                  26 |                   67 |
+| Iquique 2014  |          15 |                  27 |               26, 27 |
+| Illapel 2015  |          18 |                  43 |                   46 |
+
+The values spread over a factor of eight, and Maule's gauges and buoy disagree
+by a factor of 2.5. No rigidity fixes the rectangle. Its error is where the slip
+sits, and a slip model fixes that. The default stays at 40 GPa. Chimbote keeps
+20 GPa, the value Jiménez used for a slow, shallow rupture under sediment. Bilek
+and Lay (1999) find rigidity falling sharply at shallow depth near the trench.
+
+### Coriolis
+
+The model leaves out the Coriolis force. Its effect grows with the Coriolis
+parameter times the wave period, which is 0.06 for a 20-minute wave at 20 S. A
+run of Iquique 2014 with the force added to the momentum equations moved no
+gauge's correlation by more than 0.02 and no peak by more than 1.2 cm, for both
+the USGS model and the rectangle. The model keeps leaving it out.

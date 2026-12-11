@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsunami.source import read_bodywave, read_fsp
+from tsunami.source import read_bodywave, read_corners, read_fsp
 from tsunami.source.geo import offsets
 
 DATA = Path(__file__).parent / "data"
@@ -82,3 +82,53 @@ def test_bodywave_places_each_cell_on_the_fault_plane() -> None:
     assert {(s.length, s.width, s.strike, s.dip) for s in subfaults} == {
         (30e3, 30e3, 309.0, 21.0)
     }
+
+
+def test_corner_tables_centre_each_rectangle_from_its_top_edge(
+    tmp_path: Path,
+) -> None:
+    # def_oka's convention: a row gives the corner where the top edge starts,
+    # the fault runs L along strike and W down dip, to the right of strike.
+    path = tmp_path / "corners.csv"
+    path.write_text(
+        "# a cited source\n"
+        "lon,lat,top_depth_km,length_km,width_km,strike,dip,rake,slip_m\n"
+        "-77.0,-12.0,2,20,10,0,90,90,1.5\n"
+        "-77.0,-12.0,5,40,20,90,30,60,3.0\n"
+    )
+    vertical, dipping = read_corners(path)
+
+    cases = [
+        # Strike north, vertical: the centre is half the length north.
+        ("vertical", vertical, 0.0, 10e3, 2e3 + 5e3),
+        # Strike east, dipping 30: half the length east, then down dip south.
+        (
+            "dipping",
+            dipping,
+            20e3,
+            -10e3 * math.cos(math.radians(30)),
+            5e3 + 10e3 * math.sin(math.radians(30)),
+        ),
+    ]
+    for name, subfault, east, north, depth in cases:
+        got_east, got_north = offsets(
+            np.array([subfault.lon]), np.array([subfault.lat]), -77.0, -12.0
+        )
+        assert (got_east[0], got_north[0]) == pytest.approx((east, north), abs=5.0), (
+            name
+        )
+        assert subfault.depth == pytest.approx(depth), name
+    assert (dipping.length, dipping.width, dipping.slip, dipping.rake) == (
+        40e3,
+        20e3,
+        3.0,
+        60.0,
+    )
+
+
+def test_corner_tables_refuse_other_columns(tmp_path: Path) -> None:
+    path = tmp_path / "corners.csv"
+    path.write_text("lon,lat,depth_km\n-77,-12,5\n")
+
+    with pytest.raises(ValueError, match="needs the header"):
+        read_corners(path)

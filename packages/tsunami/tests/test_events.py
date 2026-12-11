@@ -40,6 +40,7 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
 
     assert sorted(p.name for p in out.iterdir()) == [
         "pisco2007-bodywave.json",
+        "pisco2007-jimenez.json",
         "pisco2007-rectangle.json",
         "pisco2007-usgs.json",
     ]
@@ -67,6 +68,9 @@ def test_an_event_runs_from_cached_inputs_to_a_report(
     # bodywave's Pisco plane: 10 cells along strike by 6 down dip.
     bodywave = json.loads((out / "pisco2007-bodywave.json").read_text())
     assert bodywave["subfaults"] == 60
+    # Jimenez et al. (2014): eight 45 km squares.
+    jimenez = json.loads((out / "pisco2007-jimenez.json").read_text())
+    assert jimenez["subfaults"] == 8
     printed = capsys.readouterr().out
     assert "## Pisco, Peru, 2007 (Mw 8.0), usgs" in printed
     assert "| D32401 BPR, W-SW OF ARICA, CHILE | dart | 4000 | 60 |" in printed
@@ -94,9 +98,16 @@ def test_a_gauge_records_the_sea_from_its_level_at_the_origin(
     assert all(s.model_arrival > 0.0 for s in outcome.stations)
 
 
-def test_bodywave_runs_only_where_an_inversion_ships() -> None:
-    assert sources(EVENTS["pisco2007"]) == ("usgs", "rectangle", "bodywave")
+def test_an_event_runs_from_the_sources_whose_model_it_has() -> None:
+    assert sources(EVENTS["pisco2007"]) == (
+        "usgs",
+        "rectangle",
+        "bodywave",
+        "jimenez",
+    )
     assert sources(EVENTS["maule2010"]) == ("usgs", "rectangle")
+    # 1974 predates USGS finite faults.
+    assert sources(EVENTS["lima1974"]) == ("rectangle", "jimenez")
 
 
 def test_an_unknown_event_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
