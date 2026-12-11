@@ -70,13 +70,16 @@ function steps({ west, east, south, north, width, height }: Bounds) {
 
 /**
  * The grid's outer edges as an image's corners, clockwise from the north-west.
- * Longitudes are moved to start in -180..180 and grow eastward from there, so
- * a grid across the antimeridian runs past 180, which MapLibre accepts.
+ * The image's centre is moved into -180..180 and its edges may run past
+ * either side: MapLibre draws an image source on the tile under its centre,
+ * so a centre outside the world draws nothing. A Pacific grid from 128 to 292
+ * becomes -232..-68.
  */
 export function gridCorners(header: Bounds): [Point, Point, Point, Point] {
   const { dx, dy } = steps(header);
-  const west = wrap(header.west - dx / 2);
-  const east = west + (header.east - header.west) + dx;
+  const span = header.east - header.west + dx;
+  const west = wrap(header.west - dx / 2 + span / 2) - span / 2;
+  const east = west + span;
   const north = header.north + dy / 2;
   const south = header.south - dy / 2;
   return [
