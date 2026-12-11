@@ -2,10 +2,10 @@ import math
 
 import numpy as np
 
-from tsunami.source.geo import offsets
+from tsunami.source.geo import displace, offsets
 from tsunami.source.plane import plane
 from tsunami.source.scaling import RIGIDITY
-from tsunami.stochastic import karhunen_loeve
+from tsunami.stochastic import _separations, karhunen_loeve
 
 # A 300 km by 100 km thrust dipping 15 degrees north-east of a trench
 # striking 330, in 20 km by 10 km cells.
@@ -67,3 +67,17 @@ def test_log_slip_correlates_farther_along_strike_than_down_dip() -> None:
     assert along > down + 0.05
     assert down > 0.5
     assert along < 0.85
+
+
+def test_down_dip_distance_follows_a_fault_that_steepens_with_depth() -> None:
+    # Five 10 km rows at 10 degrees, then five at 30 degrees from the bottom
+    # edge of the first, as a slab or a USGS finite fault bends.
+    shallow = plane(-77.0, -14.0, 5e3, 0.0, 10.0, 90.0, 20e3, 10e3, 1, 5)
+    edge = displace(-77.0, -14.0, 50e3 * math.cos(math.radians(10.0)), 0.0)
+    top = 5e3 + 50e3 * math.sin(math.radians(10.0))
+    deep = plane(*edge, top, 0.0, 30.0, 90.0, 20e3, 10e3, 1, 5)
+    along, down = _separations(shallow + deep)
+    # Centres of the first and last rows lie 90 km apart down the fault.
+    np.testing.assert_allclose(down[0, -1], 90e3, rtol=0.02)
+    np.testing.assert_allclose(np.diag(down, 1), 10e3, rtol=0.02)
+    assert along.max() < 0.05 * down.max()
