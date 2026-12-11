@@ -219,6 +219,14 @@ def test_propagate_mini_end_to_end(
         ),
         atol=0.001,
     )
+    # A cell has arrived at the first sample its sea moves 1 cm; the rest
+    # never did.
+    assert waves.arrival[2, 2] == 0.0
+    assert waves.arrival[1, 2] == 6.0
+    np.testing.assert_array_equal(np.isnan(waves.arrival), waves.zmax < 0.01)
+    assert waves.frames.shape == (1, 1, 1)
+    np.testing.assert_array_equal(waves.frame_seconds, [0.0])
+    assert waves.wet.all()
 
 
 def test_propagate_resumes_from_checkpoint_after_interruption(
@@ -255,6 +263,8 @@ def test_propagate_resumes_from_checkpoint_after_interruption(
     np.testing.assert_array_equal(resumed.zmax, reference.zmax)
     np.testing.assert_array_equal(resumed.minutes, reference.minutes)
     np.testing.assert_array_equal(resumed.gauges, reference.gauges)
+    np.testing.assert_array_equal(resumed.arrival, reference.arrival)
+    np.testing.assert_array_equal(resumed.frames, reference.frames)
     assert not checkpoint.exists()
     assert not (tmp_path / "reference.npz").exists()
 
@@ -266,8 +276,21 @@ def _state(
         return np.zeros(shape, dtype=np.float32)
 
     gauges = [np.zeros(2, dtype=np.float32) for _ in range(rows)]
+    arrival = np.full(shape, np.nan, dtype=np.float32)
+    frame = np.zeros(tsunami_module._frame_shape(), dtype=np.float32)
+    frames = [frame] * -(-rows // tsunami_module.FRAME_EVERY)
     return tsunami_module._State(
-        k, zeros(), zeros(), zeros(), zeros(), zeros(), zeros(), zeros(), gauges
+        k,
+        zeros(),
+        zeros(),
+        zeros(),
+        zeros(),
+        zeros(),
+        zeros(),
+        zeros(),
+        gauges,
+        arrival,
+        frames,
     )
 
 

@@ -61,7 +61,7 @@
 
   const MODEL_CHOICES: { value: Model; title: string; text: string }[] = [
     { value: "forecast", title: "Pronóstico", text: "Listo en unos minutos, con mapas y mareogramas." },
-    { value: "legacy", title: "DHN", text: "El procedimiento de la DHN. Tarda unos 15 minutos y entrega mapas en PDF." },
+    { value: "legacy", title: "DHN", text: "El procedimiento de la DHN. Tarda unos 15 minutos y suma los informes en PDF." },
   ];
 
   const ERROR_ORDER = [

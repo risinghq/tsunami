@@ -3,7 +3,6 @@ import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { isForecast } from "#lib/forecast.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import { MODELS, type Model } from "#lib/schema/model.js";
 import { computeJob, type ComputeJob } from "#lib/server/db/compute.js";
@@ -238,7 +237,7 @@ async function file(db: SimulationDatabase, pathname: string): Promise<Response>
   const names = (found?.outputs ?? []).map((output) => output.name);
   const output =
     input !== null && names.includes(name)
-      ? filesFor(isForecast(names) ? "forecast" : "legacy", input)[name]
+      ? filesFor(names.includes("station_records") ? "forecast" : "legacy", input)[name]
       : undefined;
   if (output === undefined) return json({ detail: "Not found" }, 404);
   return new Response(output.body, {

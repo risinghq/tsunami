@@ -214,7 +214,7 @@ describe("compute stub", () => {
   });
 
   it("serves no file for an output the job does not have", async () => {
-    const response = await stub.file(`${FILES_PREFIX}${COMPLETED}/max_height_grid`);
+    const response = await stub.file(`${FILES_PREFIX}${COMPLETED}/station_records`);
     expect(response.status).toBe(404);
   });
 

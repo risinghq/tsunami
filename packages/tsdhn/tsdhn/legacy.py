@@ -8,18 +8,33 @@ pipeline's exactly (docs/science.md).
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
+
 from tsdhn.deform import uplift
 from tsdhn.domain import EarthquakeInput
 from tsdhn.fault_plane import Hypocentre, fault_plane
 from tsdhn.fixed_width import write_gauges, write_max_heights
+from tsdhn.forecast import FORECAST_DIR
 from tsdhn.render.arrival_map import draw_arrival_map
 from tsdhn.render.mareogram import plot_mareogram
-from tsdhn.render.max_height_map import draw_max_height_map
+from tsdhn.render.max_height_map import (
+    CELL_DEGREES,
+    SOUTH_EDGE,
+    WEST_EDGE,
+    draw_max_height_map,
+)
 from tsdhn.render.meca import meca_spec
-from tsdhn.tsunami import propagate
+from tsdhn.tsunami import FRAME_STRIDE, Propagation, propagate
 from tsdhn_ttt import read_bathymetry, travel_times
+from tsunami import gridfile
 
-__all__ = ["CHECKPOINT", "STAGES", "WORLD_BATHYMETRY", "run_legacy"]
+__all__ = [
+    "CHECKPOINT",
+    "STAGES",
+    "WORLD_BATHYMETRY",
+    "run_legacy",
+    "write_map_layers",
+]
 
 STAGES = (
     "fault_plane",
@@ -65,6 +80,7 @@ def run_legacy(
     (work_dir / SOLVER_DIR).mkdir(exist_ok=True)
     write_gauges(work_dir / SOLVER_DIR / "green.dat", waves.minutes, waves.gauges)
     write_max_heights(work_dir / SOLVER_DIR / "zmax_a.grd", waves.zmax)
+    write_map_layers(work_dir / FORECAST_DIR, waves)
 
     on_stage("max_height_map")
     draw_max_height_map(work_dir, waves.zmax, meca)
@@ -78,3 +94,35 @@ def run_legacy(
 
     on_stage("arrival_map")
     draw_arrival_map(work_dir, bathymetry, arrival.hours, meca)
+
+
+def write_map_layers(folder: Path, waves: Propagation) -> None:
+    """Write the grids the web map draws, as the forecast writes them.
+
+    The maximum height and the arrival time are on the solver's cells, NaN on
+    land; the arrival is the solver's first 1 cm of sea, not the TTT hours
+    `ttt.pdf` draws. `frames.i8` is the timelapse of the sea surface.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    ia, ja = waves.zmax.shape
+    lon = (WEST_EDGE + (np.arange(ia) + 0.5) * CELL_DEGREES).astype(np.float64)
+    lat = (SOUTH_EDGE + (np.arange(ja) + 0.5) * CELL_DEGREES).astype(np.float64)
+    land = ~waves.wet.T
+    for name, values, unit in (
+        ("zmax", waves.zmax, "m"),
+        ("arrival", waves.arrival, "s"),
+    ):
+        grid = values.T.astype(np.float64)
+        grid[land] = np.nan
+        gridfile.write(folder / name, lon, lat, grid, unit)
+    stride = FRAME_STRIDE
+    frames = waves.frames.transpose(0, 2, 1).astype(np.float64)
+    frames[:, land[::stride, ::stride]] = np.nan
+    gridfile.write_frames(
+        folder / "frames",
+        lon[::stride],
+        lat[::stride],
+        waves.frame_seconds.astype(np.float64),
+        frames,
+        "m",
+    )

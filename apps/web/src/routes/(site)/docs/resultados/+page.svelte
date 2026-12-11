@@ -14,9 +14,8 @@
   mismo que usa el panel Estimado antes de enviar. Por eso los dos pueden diferir en algunos minutos.
 </p>
 
-<h2>Modelo Pronóstico</h2>
-<h3>Mapa</h3>
-<p>Cambie de capa con los botones sobre el mapa.</p>
+<h2>Mapa</h2>
+<p>Los dos modelos dibujan el mismo mapa. Cambie de capa con los botones sobre el mapa.</p>
 <ul>
   <li>
     <strong>Altura</strong>: la mayor altura que alcanza el mar en cada punto durante la simulación, en metros. Los
@@ -25,12 +24,16 @@
   <li><strong>Arribo</strong>: cuánto tarda la ola en llegar a cada punto del océano.</li>
   <li>
     <strong>Evolución</strong>: el mar cada pocos minutos, desde el sismo hasta el final de la simulación. Rojo es el mar
-    sobre su nivel y azul, bajo él. Use el botón para reproducir o pausar y la barra para ir a un momento. Solo la
-    tienen las simulaciones creadas desde diciembre de 2026.
+    sobre su nivel y azul, bajo él. Use el botón para reproducir o pausar y la barra para ir a un momento.
   </li>
 </ul>
 <p>Toque el mar o pase el puntero sobre él para leer el valor de un punto. El punto azul marca el epicentro.</p>
+<p>
+  El modelo DHN calcula sobre celdas de unos 7 km y el Pronóstico sobre celdas de 1,8 km, así que el mapa DHN se ve
+  más grueso cerca de la costa.
+</p>
 
+<h2>Modelo Pronóstico</h2>
 <h3>Estaciones</h3>
 <p>
   Muestra la altura del mar en un puerto a lo largo del tiempo. Elija el puerto en la lista. La curva dice cuándo llega
@@ -39,7 +42,7 @@
 </p>
 
 <h2>Modelo DHN</h2>
-<p>Entrega los documentos del procedimiento de la DHN para descargar:</p>
+<p>Además del mapa, entrega los documentos del procedimiento de la DHN para descargar:</p>
 <table>
   <thead><tr><th>Archivo</th><th>Formato</th></tr></thead>
   <tbody>

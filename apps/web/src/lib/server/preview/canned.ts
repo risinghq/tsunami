@@ -82,8 +82,11 @@ const OUTPUTS: Record<string, CannedFile> = {
 /** The files a finished job of this model and input leaves, by output name. */
 export function filesFor(model: Model, input: EarthquakeInput): Record<string, CannedFile> {
   const common = Object.fromEntries(COMMON.map((name) => [name, OUTPUTS[name]]));
-  if (model === "forecast") return { ...common, ...forecastFiles(input) };
-  return { ...common, ...Object.fromEntries(MAPS.map((name) => [name, OUTPUTS[name]])) };
+  const forecast = forecastFiles(input);
+  if (model === "forecast") return { ...common, ...forecast };
+  // A DHN run draws the same map grids and keeps no station records or tides.
+  const { station_records: _records, tides: _tides, ...grids } = forecast;
+  return { ...common, ...grids, ...Object.fromEntries(MAPS.map((name) => [name, OUTPUTS[name]])) };
 }
 
 /** The outputs the job row keeps in its `documents` column, as the engine's catalogue marks them. */

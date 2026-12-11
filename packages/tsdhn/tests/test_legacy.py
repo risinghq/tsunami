@@ -4,6 +4,7 @@ The fault plane, uplift and bathymetry run for real on the model directory.
 The solvers and the renderers are replaced: the golden test runs them.
 """
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from tsdhn.domain import EarthquakeInput
 from tsdhn.legacy import SOLVER_DIR, STAGES, run_legacy
 from tsdhn.tsunami import Propagation
 from tsdhn_ttt import TravelTimes
+from tsunami import gridfile
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 ALASKA_1964 = EarthquakeInput(
@@ -26,6 +28,10 @@ WAVES = Propagation(
     zmax=np.array([[0.0, 1.25], [2.5, 0.0]], dtype=np.float32),
     minutes=np.array([1.0, 2.0]),
     gauges=np.array([[0.1, -0.2], [0.3, 0.4]]),
+    arrival=np.array([[np.nan, 120.0], [60.0, np.nan]], dtype=np.float32),
+    frames=np.array([[[0.5]]], dtype=np.float32),
+    frame_seconds=np.array([60.0]),
+    wet=np.array([[True, True], [False, True]]),
 )
 
 
@@ -92,3 +98,16 @@ def test_each_stage_is_announced_before_it_runs(
         "    1.0  0.100 -0.200\n    2.0  0.300  0.400\n"
     )
     assert (solver / "zmax_a.grd").read_text() == "   0.000   1.250\n   2.500   0.000\n"
+    # The web map layers: rows north to south, columns west to east, land and
+    # never-reached sea as no data.
+    layers = tmp_path / "forecast"
+    zmax = np.frombuffer((layers / "zmax.u16").read_bytes(), "<u2").reshape(2, 2)
+    zmax_scale = json.loads((layers / "zmax.json").read_text())["scale"]
+    assert zmax[0, 0] == round(1.25 / zmax_scale)
+    assert zmax[1, 1] == gridfile.NODATA
+    assert zmax[0, 1] == 0
+    arrival = np.frombuffer((layers / "arrival.u16").read_bytes(), "<u2")
+    assert (arrival.reshape(2, 2) == gridfile.NODATA).sum() == 3
+    frames = json.loads((layers / "frames.json").read_text())
+    assert (frames["count"], frames["time"], frames["width"]) == (1, [60.0], 1)
+    assert (layers / "frames.i8").read_bytes() == bytes([127])
