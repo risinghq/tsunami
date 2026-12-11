@@ -15,8 +15,10 @@ import {
   valueAt,
 } from "./forecast-grid";
 import {
+  frameTop,
   frameValueAt,
   paintFrame,
+  topMetres,
   parseFrames,
   parseFramesHeader,
   SURFACE_RAMP,
@@ -156,6 +158,15 @@ describe("frames", () => {
     expect(pixel(pixels, 0)).toEqual([...SURFACE_RAMP.stops[5], 230]);
     expect(pixel(pixels, 2)[2]).toBeGreaterThan(pixel(pixels, 2)[0]);
     expect([1, 3].map((i) => pixel(pixels, i)[3])).toEqual([0, 0]);
+  });
+
+  it("colours a late frame of small waves against its own top", () => {
+    const late = parseFrames(header!, new Int8Array([10, -128, -10, 0, 127, -128, -64, 0]).buffer);
+    expect(frameTop(late, 0)).toBe(10);
+    expect(topMetres(late.header, 10)).toBeCloseTo(4 * (10 / 127) ** 2);
+    const pixels = paintFrame(late, 0, mercatorRows(late.header), new Uint8ClampedArray(16));
+    expect(pixel(pixels, 0)).toEqual([...SURFACE_RAMP.stops[5], 230]);
+    expect(pixel(pixels, 2)).toEqual([...SURFACE_RAMP.stops[0], 230]);
   });
 });
 

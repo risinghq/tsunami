@@ -82,16 +82,46 @@ export const SURFACE_RAMP: Ramp = {
 const SURFACE_LUT = Array.from({ length: 256 }, (_, i) => colorAt(SURFACE_RAMP, i / 255));
 
 /**
- * RGBA pixels for one frame, placed for Web Mercator like `paintGrid`. A byte maps straight onto
- * the ramp, since the file already spreads its bytes by the square root. Cells fade in from clear
- * as the sea leaves rest, so the calm sea and land show the basemap.
+ * The byte at the 99th percentile of one frame's moving sea, at least 2. The wave loses height as
+ * it spreads, so a scale shared by all frames leaves the late ones near zero; each frame is
+ * coloured against its own top instead, and the legend says what that top is in metres.
+ */
+export function frameTop({ header, values }: Frames, frame: number): number {
+  const size = header.width * header.height;
+  const counts = new Uint32Array(128);
+  let moving = 0;
+  for (let i = frame * size; i < (frame + 1) * size; i++) {
+    const raw = values[i];
+    if (raw === header.nodata || raw === 0) continue;
+    counts[Math.abs(raw)]++;
+    moving++;
+  }
+  let seen = 0;
+  for (let byte = 1; byte < 128; byte++) {
+    seen += counts[byte];
+    if (seen >= moving * 0.99) return Math.max(byte, 2);
+  }
+  return 2;
+}
+
+/** The metres a frame's top byte stands for. */
+export function topMetres(header: FramesHeader, top: number): number {
+  return header.scale * (top / 127) ** 2;
+}
+
+/**
+ * RGBA pixels for one frame, placed for Web Mercator like `paintGrid`. Heights map linearly onto
+ * the ramp between minus and plus the frame's top, and cells fade in from clear over the first
+ * 15% of it, so the calm sea and land show the basemap.
  */
 export function paintFrame(
-  { header, values }: Frames,
+  surface: Frames,
   frame: number,
   rows: Uint32Array,
   out: Uint8ClampedArray<ArrayBuffer>,
+  top = frameTop(surface, frame),
 ): Uint8ClampedArray<ArrayBuffer> {
+  const { header, values } = surface;
   const { width, height } = header;
   const start = frame * width * height;
   out.fill(0);
@@ -100,13 +130,13 @@ export function paintFrame(
     for (let col = 0; col < width; col++) {
       const raw = values[from + col];
       if (raw === header.nodata || raw === 0) continue;
-      const [r, g, b] = SURFACE_LUT[Math.round(((raw + 127) / 254) * 255)];
+      const share = Math.min(1, (raw / top) ** 2);
+      const [r, g, b] = SURFACE_LUT[Math.round(((1 + Math.sign(raw) * share) / 2) * 255)];
       const p = (row * width + col) * 4;
       out[p] = r;
       out[p + 1] = g;
       out[p + 2] = b;
-      // Full colour from about 6% of the frames' largest wave; the square root puts that at 32.
-      out[p + 3] = Math.min(230, Math.abs(raw) * 8);
+      out[p + 3] = Math.min(230, (share / 0.15) * 230);
     }
   }
   return out;

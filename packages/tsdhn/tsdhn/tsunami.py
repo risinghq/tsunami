@@ -236,8 +236,9 @@ class Propagation:
     wet: np.ndarray
 
 
-# A wave arrives where the sea first moves this far, as in the forecast.
-ARRIVAL_METRES = np.float32(0.01)
+# The arrival map marks the wave front where the sea first moves this far,
+# as the forecast's FRONT does.
+ARRIVAL_METRES = np.float32(0.001)
 # The timelapse keeps the forecast's budget: KE steps make 1681 gauge
 # samples, so 113 frames 15 minutes apart of 411 x 343 = 141 000 cells.
 FRAME_EVERY = 15

@@ -219,11 +219,16 @@ def test_propagate_mini_end_to_end(
         ),
         atol=0.001,
     )
-    # A cell has arrived at the first sample its sea moves 1 cm; the rest
+    # A cell has arrived at the first sample its sea moves 1 mm; the rest
     # never did.
     assert waves.arrival[2, 2] == 0.0
     assert waves.arrival[1, 2] == 6.0
-    np.testing.assert_array_equal(np.isnan(waves.arrival), waves.zmax < 0.01)
+    assert waves.arrival[1, 1] == 6.0
+    # zmax is rounded to the millimetre, so [4, 2] shows 0.001 below it.
+    arrived = np.zeros((6, 5), dtype=bool)
+    arrived[1:4, 1:4] = True
+    arrived[3, 3] = False
+    np.testing.assert_array_equal(~np.isnan(waves.arrival), arrived)
     assert waves.frames.shape == (1, 1, 1)
     np.testing.assert_array_equal(waves.frame_seconds, [0.0])
     assert waves.wet.all()

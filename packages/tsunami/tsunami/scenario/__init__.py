@@ -62,6 +62,12 @@ FRAMES = 120
 FRAME_SECONDS = 300.0
 FRAME_CELLS = 150_000
 
+# The arrival map marks the wave front where the sea first moves 1 mm. A
+# station's arrival keeps the forecast's threshold, which a tide gauge can
+# resolve; at 1 cm the map breaks into patches far from the source, where
+# the front is lower than a centimetre between rays of the radiation pattern.
+FRONT = 0.001
+
 
 @dataclass(frozen=True)
 class Scenario:
@@ -96,9 +102,10 @@ class Forecast:
     """The maximum height and arrival time on the grid and the station records.
 
     zmax is in metres and arrival in seconds after the origin, both NaN on land
-    and arrival also where no wave passed the threshold. records holds one
-    column per placement, the sea level relative to its level at the origin.
-    A wave arrives where the sea first moves threshold metres. frames holds
+    and arrival also where no wave passed FRONT. records holds one column
+    per placement, the sea level relative to its level at the origin. A
+    wave arrives at a station when its record first moves threshold metres,
+    and on the grid when the sea first moves FRONT metres. frames holds
     the sea surface in metres at frame_time, on every frame_stride-th row
     and column of the grid, NaN on land.
     """
@@ -218,7 +225,7 @@ def forecast(
         run_seconds,
         placed,
         interval=interval,
-        threshold=threshold,
+        threshold=FRONT,
         dtype=np.float32,
         frame_every=frame_every,
         frame_stride=stride,
