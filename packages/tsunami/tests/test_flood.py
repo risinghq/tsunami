@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsunami.flood import Flood, G, Grid, Nest, Scheme, Sea, Side
+from tsunami.flood import Flood, G, Grid, Nest, Scheme, Side
 
 DATA = Path(__file__).parent / "data"
 
@@ -194,10 +194,11 @@ def test_a_level_side_fills_to_its_level_and_lets_a_wave_out(held: int) -> None:
     assert np.abs(flood.level).max() < 0.03 * hump.max()
 
 
-@pytest.mark.jit
-def test_a_nested_box_passes_the_outer_wave_through_untouched() -> None:
-    # A small long wave crosses a box fed on both sides by the analytic outer
-    # sea. Inside, it must match that sea; after it, the box must be still.
+@pytest.mark.parametrize("north", [False, True], ids=["eastward", "northward"])
+def test_a_nested_box_passes_the_outer_wave_through_untouched(north: bool) -> None:
+    # A small long wave enters a box through a side fed by the analytic outer
+    # sea and leaves through an open side into still water. Inside, it must
+    # match that sea; after it, the box must be still.
     dx, n, d, a = 1.0, 100, 1.0, 0.005
     c = np.sqrt(G * d)
     x = np.arange(n) * dx + dx / 2
@@ -208,13 +209,16 @@ def test_a_nested_box_passes_the_outer_wave_through_untouched() -> None:
     def wave(at: float | np.ndarray, t: float) -> np.ndarray:
         return np.asarray(a * np.exp(-(((at + lead - c * t) / width) ** 2)))
 
-    def sea(at: float) -> Sea:
-        return lambda t: (wave(at, t), c / d * wave(at, t), 0.0)
+    def sea(t: float) -> tuple[np.ndarray, float | np.ndarray, float | np.ndarray]:
+        level, flow = wave(0.0, t), c / d * wave(0.0, t)
+        return (level, 0.0, flow) if north else (level, flow, 0.0)
 
-    sides: list[Side] = [Nest(sea(0.0)), Nest(sea(n * dx)), "wall", "wall"]
-    flood = Flood(Grid(z, dx, dx), 0.0, sides=sides)
+    ends: list[Side] = [Nest(sea), "open"]
+    sides: list[Side] = ["wall", "wall", *ends] if north else [*ends, "wall", "wall"]
+    flood = Flood(Grid(z.T if north else z, dx, dx), 0.0, sides=sides)
     flood.run((n / 2 + lead) / c)
-    assert np.abs(flood.level[1] - wave(x, flood.t)).max() < 0.06 * a
+    line = flood.level[:, 1] if north else flood.level[1]
+    assert np.abs(line - wave(x, flood.t)).max() < 0.06 * a
     flood.run((n + 3 * lead) / c)
     assert np.abs(flood.level).max() < 0.01 * a
 
