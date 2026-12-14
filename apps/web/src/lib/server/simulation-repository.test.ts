@@ -1,14 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import { type components, createTsdhnClient } from "@tsdhn/api-client";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import * as schema from "./db/schema";
+import { openTestDatabase } from "../../../test/d1.ts";
+import { user } from "./db/schema";
 import { createSimulationRepository } from "./simulation-repository";
 
-const databaseUrl = process.env.DATABASE_URL;
 const INPUT = { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" };
 
 /** The jobs the compute service answers with, by simulation ID. */
@@ -28,15 +26,18 @@ async function compute(...args: Parameters<typeof fetch>): Promise<Response> {
 }
 
 describe("simulation repository", () => {
-  let client: ReturnType<typeof postgres>;
+  let database: Awaited<ReturnType<typeof openTestDatabase>>;
   let repository: ReturnType<typeof createSimulationRepository>;
 
-  beforeAll(() => {
-    if (databaseUrl === undefined || databaseUrl === "") {
-      throw new Error("DATABASE_URL is not set; run `mise run test:integration`");
-    }
-    client = postgres(databaseUrl, { max: 2 });
-    repository = createSimulationRepository(drizzle(client, { schema }), () =>
+  async function addUser(): Promise<string> {
+    const id = randomUUID();
+    await database.db.insert(user).values({ id, name: "Ana", email: `${id}@example.test` });
+    return id;
+  }
+
+  beforeAll(async () => {
+    database = await openTestDatabase();
+    repository = createSimulationRepository(database.db, () =>
       createTsdhnClient({
         baseUrl: "http://compute.test",
         computeApiToken: "token",
@@ -51,20 +52,14 @@ describe("simulation repository", () => {
   });
 
   afterAll(async () => {
-    await client.end();
+    await database.close();
   });
 
   it("keeps simulation reads scoped to the owning user", async () => {
-    const ownerId = randomUUID();
-    const otherUserId = randomUUID();
+    const ownerId = await addUser();
+    const otherUserId = await addUser();
     const ownerSimulationId = randomUUID();
     const otherSimulationId = randomUUID();
-
-    await client`
-      INSERT INTO "user" ("id", "name", "email")
-      VALUES (${ownerId}, 'Owner', ${`${ownerId}@example.test`}),
-             (${otherUserId}, 'Other', ${`${otherUserId}@example.test`})
-    `;
 
     await repository.createSimulation({
       id: ownerSimulationId,
@@ -93,12 +88,8 @@ describe("simulation repository", () => {
   });
 
   it("shows each simulation with its own job, and fails when compute does not answer", async () => {
-    const userId = randomUUID();
+    const userId = await addUser();
     const [running, unsubmitted] = [randomUUID(), randomUUID()];
-    await client`
-      INSERT INTO "user" ("id", "name", "email")
-      VALUES (${userId}, 'Reader', ${`${userId}@example.test`})
-    `;
     const row = { userId, params: INPUT, model: "forecast" } as const;
     await repository.createSimulation({ id: running, ...row });
     await repository.createSimulation({ id: unsubmitted, ...row });
@@ -132,13 +123,8 @@ describe("simulation repository", () => {
   });
 
   it("records and clears submission failures", async () => {
-    const userId = randomUUID();
+    const userId = await addUser();
     const simulationId = randomUUID();
-
-    await client`
-      INSERT INTO "user" ("id", "name", "email")
-      VALUES (${userId}, 'Submitter', ${`${userId}@example.test`})
-    `;
     await repository.createSimulation({
       id: simulationId,
       userId,

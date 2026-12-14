@@ -5,7 +5,6 @@ import { signInProblems, type Problems } from "#lib/auth-form.js";
 import { safeRedirectPath } from "#lib/redirect.js";
 import { auth, socialProviders } from "#lib/server/auth.js";
 import { formText } from "#lib/server/form-text.js";
-import { mailConfigured } from "#lib/server/mailer.js";
 import { signInErrorMessage } from "#lib/sign-in-error.js";
 
 import type { Actions, PageServerLoad } from "./$types";
@@ -15,7 +14,6 @@ export const load: PageServerLoad = ({ locals, url }) => {
   return {
     providers: socialProviders,
     providerError: signInErrorMessage(url.searchParams.get("error")),
-    recovery: mailConfigured,
     passwordChanged: url.searchParams.has("reset"),
   };
 };

@@ -9,7 +9,7 @@ import type { RequestHandler } from "./$types";
 // The estimate is the landing page's tool, so visitors may ask for one too,
 // within a per-address limit.
 export const POST: RequestHandler = async ({ request, locals, fetch, getClientAddress }) => {
-  if (!locals.user && !allowVisitorEstimate(getClientAddress())) {
+  if (!locals.user && !(await allowVisitorEstimate(getClientAddress()))) {
     error(429, "Demasiadas consultas. Espere un minuto.");
   }
 

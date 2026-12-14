@@ -1,18 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { createRateLimiter } from "./rate-limit";
+import { openTestDatabase } from "../../../test/d1.ts";
 
-describe("rate limiter", () => {
-  it("allows the limit per key within a window and refuses the next call", () => {
-    let at = 0;
-    const allow = createRateLimiter({ limit: 2, windowMs: 1000, now: () => at });
+vi.mock("cloudflare:workers", () => ({ env: {} }));
 
-    expect([allow("a"), allow("a"), allow("a")]).toEqual([true, true, false]);
-    expect(allow("b")).toBe(true);
+import { allowResetMail } from "./rate-limit";
 
-    at = 999;
-    expect(allow("a")).toBe(false);
-    at = 1000;
-    expect(allow("a")).toBe(true);
+const { db, close } = await openTestDatabase();
+afterAll(close);
+
+describe("recovery mail limit", () => {
+  it("allows three mails an hour to an address and refuses the fourth", async () => {
+    const start = Date.parse("2026-12-14T12:00:00Z");
+    const ask = (email: string, minutes: number) =>
+      allowResetMail(db, email, new Date(start + minutes * 60_000));
+
+    const atOnce = await Promise.all([0, 0, 0, 0].map((minutes) => ask("a@b.pe", minutes)));
+    expect(atOnce.filter(Boolean)).toHaveLength(3);
+    expect(await ask("c@d.pe", 0)).toBe(true);
+
+    expect(await ask("a@b.pe", 59)).toBe(false);
+    expect(await ask("a@b.pe", 60)).toBe(true);
   });
 });

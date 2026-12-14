@@ -1,20 +1,18 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { parseFrame } from "#lib/job-stream.js";
 import { previewSchema } from "#lib/schema/compute.js";
 
-import { SEEDED } from "./database.js";
+import { SEEDED } from "./seeded.js";
 
 const WEB_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const hasBun = spawnSync("bun", ["--version"]).status === 0;
 
 function env(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const { DATABASE_URL: _database, NODE_ENV: _node, ...rest } = process.env;
+  const { NODE_ENV: _node, ...rest } = process.env;
   return { ...rest, ...extra };
 }
 
@@ -60,45 +58,6 @@ describe.skipIf(!hasBun)("preview mode refuses to start", () => {
     expect(code).toBe(1);
     expect(output).toMatch(/NODE_ENV=production/u);
   });
-
-  it("with a DATABASE_URL set", async () => {
-    const { code, output } = await exited(
-      launch(await freePort(), { DATABASE_URL: "postgres://app@db.example/tsdhn" }),
-    );
-    expect(code).toBe(1);
-    expect(output).toMatch(/DATABASE_URL/u);
-  });
-});
-
-describe.skipIf(!hasBun)("preview mode in a checkout with a .env file", () => {
-  const dotenv = join(WEB_ROOT, ".env.local");
-  const saved = existsSync(dotenv) ? readFileSync(dotenv) : null;
-  let server: ChildProcess | null = null;
-
-  beforeAll(() => {
-    writeFileSync(dotenv, "DATABASE_URL=postgres://app:secret@127.0.0.1:1/tsdhn\n");
-  });
-
-  afterAll(async () => {
-    if (saved === null) rmSync(dotenv, { force: true });
-    else writeFileSync(dotenv, saved);
-    if (server === null) return;
-    const done = exited(server);
-    server.kill("SIGTERM");
-    await done;
-  });
-
-  it("ignores the file's DATABASE_URL and serves /login", async () => {
-    const port = await freePort();
-    server = launch(port);
-    await vi.waitFor(
-      async () => {
-        const response = await fetch(`http://127.0.0.1:${port}/login`, { redirect: "manual" });
-        expect(response.status).toBe(200);
-      },
-      { timeout: 90_000, interval: 500 },
-    );
-  }, 120_000);
 });
 
 describe.skipIf(!hasBun)("preview mode served", () => {
@@ -204,10 +163,10 @@ describe.skipIf(!hasBun)("preview mode served", () => {
       signal: AbortSignal.timeout(10_000),
     });
     expect(response.status).toBe(200);
-    const reader = response.body!.getReader();
-    const { value } = await reader.read();
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    const { value = "" } = await reader.read();
     await reader.cancel();
-    const frame = parseFrame(new TextDecoder().decode(value).replace(/^data: /u, ""));
+    const frame = parseFrame(value.replace(/^data: /u, ""));
     expect(frame).toMatchObject({ status: "running", step: "propagation", step_index: 3 });
   });
 

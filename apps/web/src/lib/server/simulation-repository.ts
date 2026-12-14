@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { Job, TsdhnClient } from "@tsdhn/api-client";
 import { and, desc, eq } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import * as schema from "#lib/server/db/schema.js";
 import { type NewSimulation, simulation } from "#lib/server/db/schema.js";
@@ -11,11 +11,9 @@ import { type SimulationDetails, toSimulationDetails } from "#lib/server/simulat
 /** One simulation with the small outputs its page renders; the list leaves them out. */
 export type SimulationPage = SimulationDetails & { documents: ForecastDocuments };
 
-export type SimulationDatabase = PgDatabase<PgQueryResultHKT, typeof schema>;
+export type SimulationDatabase = DrizzleD1Database<typeof schema>;
 
 export type SimulationRepository = ReturnType<typeof createSimulationRepository>;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 const COMPUTE_UNAVAILABLE = "El servicio de cálculo no responde.";
 
@@ -72,8 +70,6 @@ export function createSimulationRepository(
     },
 
     async getSimulation(userId: string, id: string): Promise<SimulationPage | undefined> {
-      // The id column is a UUID and Postgres rejects any other text with an error.
-      if (!UUID.test(id)) return undefined;
       const rows = await database
         .select()
         .from(simulation)

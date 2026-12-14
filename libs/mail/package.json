@@ -9,10 +9,12 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "dependencies": {
-    "mjml": "^5.4.1"
+  "scripts": {
+    "render": "bun scripts/render.ts",
+    "test": "bun scripts/render.ts --check"
   },
   "devDependencies": {
-    "@types/mjml": "^5.4.2"
+    "@types/mjml": "^5.4.2",
+    "mjml": "^5.4.1"
   }
 }

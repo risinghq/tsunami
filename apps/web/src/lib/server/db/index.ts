@@ -1,19 +1,18 @@
-import { DATABASE_URL, TSDHN_PREVIEW } from "$app/env/private";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-
-import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
+import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
 
 import * as schema from "./schema";
 
-async function connect(): Promise<SimulationDatabase> {
-  if (TSDHN_PREVIEW === "1") {
-    const { createPreviewDatabase } = await import("#lib/server/preview/database.js");
-    return createPreviewDatabase();
-  }
-  const url = DATABASE_URL?.trim() ?? "";
-  if (url === "") throw new Error("DATABASE_URL is not set");
-  return drizzle(postgres(url, { max: 10, infer: true }), { schema });
+/**
+ * `env` cannot be read while SvelteKit analyses the build, so the binding is
+ * looked up on each query and not when this module loads.
+ */
+class LazyDatabase implements D1Database {
+  prepare = (query: string) => env.DB.prepare(query);
+  batch = <T>(statements: D1PreparedStatement[]) => env.DB.batch<T>(statements);
+  exec = (query: string) => env.DB.exec(query);
+  withSession = (constraint?: string) => env.DB.withSession(constraint);
+  dump = () => Promise.reject(new Error("D1 no longer supports dump()"));
 }
 
-export const db = await connect();
+export const db = drizzle(new LazyDatabase(), { schema });

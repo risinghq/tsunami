@@ -2,7 +2,6 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { describe, expect, it, vi } from "vitest";
 
 import type { auth as Auth } from "#lib/server/auth.js";
-import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
 import { DEMO_USER } from "./canned.js";
 import { createPreviewHandle } from "./hook.js";
@@ -17,9 +16,8 @@ function fakeAuth(session: unknown) {
 async function visit(path: string, auth: typeof Auth) {
   const handle = createPreviewHandle({
     auth,
-    // These paths never reach the compute stub, so it needs no database.
-    db: null as unknown as SimulationDatabase,
     computeApiToken: "token",
+    prepareDatabase: () => Promise.resolve(),
   });
   const event = {
     url: new URL(`http://preview.test${path}`),

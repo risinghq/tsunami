@@ -10,9 +10,8 @@ vi.mock("$app/env/private", () => ({
   GOOGLE_CLIENT_SECRET: "google-secret",
   GITHUB_CLIENT_ID: "github-id",
   GITHUB_CLIENT_SECRET: undefined,
-  SMTP_URL: undefined,
-  MAIL_FROM: undefined,
 }));
+vi.mock("#lib/server/mailer.js", () => ({ sendMail: vi.fn() }));
 vi.mock("$app/server", () => ({ getRequestEvent: vi.fn() }));
 vi.mock("#lib/server/db/index.js", () => ({ db: {} }));
 

@@ -1,33 +1,12 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1788069469697,
-      "tag": "0000_fair_eternals",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1796369988451,
-      "tag": "0001_simulation_model",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796480857810,
-      "tag": "0002_simulation_model_required",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1796485468214,
-      "tag": "0003_event_origin",
+      "version": "6",
+      "when": 1797276281443,
+      "tag": "0000_initial",
       "breakpoints": true
     }
   ]

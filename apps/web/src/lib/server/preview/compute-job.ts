@@ -1,9 +1,8 @@
 import type { Calculation, Job, TravelTimes } from "@tsdhn/api-client";
-import { integer, jsonb, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import type { ForecastDocuments } from "#lib/forecast.js";
-
-const computeSchema = pgSchema("compute");
+import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { Model } from "#lib/schema/model.js";
 
 export type StoredOutput = {
   name: string;
@@ -13,38 +12,55 @@ export type StoredOutput = {
   content_type: string;
 };
 
-export const computeJob = computeSchema.table("jobs", {
-  id: uuid("id").primaryKey(),
-  simulationId: uuid("simulation_id").notNull().unique(),
-  status: text("status").notNull(),
-  details: text("details"),
-  step: text("step"),
-  stepIndex: integer("step_index"),
-  totalSteps: integer("total_steps"),
-  calculation: jsonb("calculation").$type<Calculation>(),
-  travelTimes: jsonb("travel_times").$type<TravelTimes>(),
-  outputs: jsonb("outputs").$type<StoredOutput[]>(),
-  documents: jsonb("documents").$type<ForecastDocuments>().notNull().default({}),
-  error: text("error"),
-  startedAt: timestamp("started_at", { withTimezone: true }),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
-  outputsExpiredAt: timestamp("outputs_expired_at", { withTimezone: true }),
-});
+export interface ComputeJob {
+  simulationId: string;
+  input: EarthquakeInput;
+  model: Model;
+  createdAt: Date;
+  status: "queued" | "running" | "completed" | "failed";
+  step: string | null;
+  stepIndex: number | null;
+  totalSteps: number | null;
+  calculation: Calculation | null;
+  travelTimes: TravelTimes | null;
+  outputs: StoredOutput[];
+  documents: ForecastDocuments;
+  error: string | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+}
 
-export type ComputeJob = typeof computeJob.$inferSelect;
+export function queuedJob(
+  submission: Pick<ComputeJob, "simulationId" | "input" | "model" | "createdAt">,
+): ComputeJob {
+  return {
+    ...submission,
+    status: "queued",
+    step: null,
+    stepIndex: null,
+    totalSteps: null,
+    calculation: null,
+    travelTimes: null,
+    outputs: [],
+    documents: {},
+    error: null,
+    startedAt: null,
+    finishedAt: null,
+  };
+}
 
 /** A job as one frame of its progress stream. */
 export function frameOf(job: ComputeJob) {
   return {
     status: job.status,
-    details: job.details,
+    details: null,
     step: job.step,
     step_index: job.stepIndex,
     total_steps: job.totalSteps,
     calculation: job.calculation,
     travel_times: job.travelTimes,
     error: job.error,
-    outputs: (job.outputs ?? []).map((output) => output.name),
+    outputs: job.outputs.map((output) => output.name),
   };
 }
 
@@ -55,6 +71,6 @@ export function statusOf(job: ComputeJob): Job {
     ...frameOf(job),
     started_at: job.startedAt?.toISOString() ?? null,
     finished_at: job.finishedAt?.toISOString() ?? null,
-    outputs_expired_at: job.outputsExpiredAt?.toISOString() ?? null,
+    outputs_expired_at: null,
   };
 }
