@@ -4,7 +4,7 @@ import { bindings, defineConfig } from "cf/config";
 export default defineConfig(({ mode }) => ({
   worker: {
     name: "tsunami",
-    domains: ["tsunami-next.rising.sh"],
+    domains: ["tsunami.rising.sh"],
     workersDev: false,
     compatibilityDate: "2026-10-01",
     observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => ({
       COMPUTE_API_TOKEN: bindings.secret(),
       // Development takes both from its environment.
       ...(mode === "production" && {
-        ORIGIN: bindings.text("https://tsunami-next.rising.sh"),
+        ORIGIN: bindings.text("https://tsunami.rising.sh"),
         COMPUTE_API_URL: bindings.text("http://api:8000"),
       }),
     },
