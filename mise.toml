@@ -104,7 +104,6 @@ run = [
   "bun --filter '*' typecheck",
   "bun --filter '*' test",
   "bun --filter web build",
-  "bun --filter edge build",
 ]
 
 [tasks.check]
@@ -194,28 +193,23 @@ description = "Create .env with generated local secrets"
 run = "scripts/env-init.sh .env"
 
 [tasks.dev]
-description = "Start the local stack and wait until the web app and API answer"
+description = "Start the local compute stack and wait until the API answers"
 run = "scripts/dev.sh"
 
-[tasks."dev:api"]
-description = "Start the local stack without the web app"
-run = """
-. scripts/dev-engine.sh
-docker compose up -d --build
-"""
-
+# The API's token comes from .env. The other values are fixed for a local run.
 [tasks."dev:web"]
-description = "Start the local stack with the web app"
-run = """
-. scripts/dev-engine.sh
-docker compose --profile web up -d --build
-"""
+description = "Serve the web app against the local compute stack at http://localhost:5173"
+env = { _ = { file = ".env" } }
+run = [
+  "bun --filter web db:migrate:local",
+  "ORIGIN=http://localhost:5173 COMPUTE_API_URL=http://localhost:8000 BETTER_AUTH_SECRET=local-development-only bun --filter web dev",
+]
 
 [tasks."dev:down"]
 description = "Stop the local stack"
 run = """
 . scripts/dev-engine.sh
-docker compose --profile web down
+docker compose down
 """
 
 [tasks."dev:status"]
@@ -226,7 +220,7 @@ run = "scripts/dev-status.sh"
 description = "Follow the local stack logs"
 run = """
 . scripts/dev-engine.sh
-docker compose --profile web logs -f
+docker compose logs -f
 """
 
 [tasks.doctor]
@@ -299,13 +293,11 @@ rm -rf "$PWD/.data/postgres"
 """
 
 [tasks."db:migrate"]
-description = "Apply compute, queue, and web migrations to local PostgreSQL"
+description = "Apply compute and queue migrations to local PostgreSQL"
 depends = ["db:start"]
 env = { _ = { file = ".env" } }
 run = [
   "uv run tsdhn-compute-migrate",
   "uv run pgjob --database-url \"${COMPUTE_DATABASE_URL:-postgresql://tsdhn:tsdhn@127.0.0.1:${TSDHN_PG_PORT:-5432}/tsdhn}\" --schema \"${COMPUTE_QUEUE_SCHEMA:-task_queue}\" migrate",
   "uv run tsdhn-queue-grants",
-  "DATABASE_URL=\"${COMPUTE_DATABASE_URL:-postgresql://tsdhn:tsdhn@127.0.0.1:${TSDHN_PG_PORT:-5432}/tsdhn}\" bun --filter web db:migrate",
-  "uv run tsdhn-web-grants",
 ]

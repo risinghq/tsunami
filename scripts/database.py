@@ -103,12 +103,6 @@ def main() -> None:
     create.add_argument("--base-url", required=True)
     create.add_argument("--name", required=True)
 
-    url = subparsers.add_parser("url")
-    url.add_argument("--base-url", required=True)
-    url.add_argument("--name", required=True)
-    url.add_argument("--user", required=True)
-    url.add_argument("--password", required=True)
-
     drop = subparsers.add_parser("drop")
     drop.add_argument("--base-url", required=True)
     drop.add_argument("--name", required=True)
@@ -117,15 +111,6 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "create":
         print(create_database(args.base_url, args.name).database_url)
-    elif args.command == "url":
-        print(
-            database_target(
-                args.base_url,
-                args.name,
-                user=args.user,
-                password=args.password,
-            ).database_url
-        )
     else:
         drop_database(args.base_url, args.name)
         for role in args.role:

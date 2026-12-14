@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 . scripts/dev-engine.sh
-docker compose --profile web ps -a
-for container in $(docker compose --profile web ps -aq); do
+docker compose ps -a
+for container in $(docker compose ps -aq); do
     name=$(docker inspect --format '{{.Name}}' "$container")
     state=$(docker inspect --format '{{.State.Status}}' "$container")
     health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "$container")

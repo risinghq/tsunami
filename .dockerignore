@@ -15,7 +15,6 @@ htmlcov
 .codegraph
 **/__pycache__
 *.log
-apps/web/bun.lock
 # The image reads only the model's data files. The Fortran sources and build
 # scripts serve the parity suite, and api.Dockerfile adds the forecast
 # bathymetry from its release.

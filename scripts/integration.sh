@@ -5,8 +5,6 @@ set -euo pipefail
 pg_port="${TSDHN_PG_PORT:-5432}"
 base_url="postgresql://tsdhn:tsdhn@127.0.0.1:${pg_port}/tsdhn"
 database_name="tsdhn_integration_$(date +%s)_$$"
-app_role="${database_name}_role"
-app_password="tsdhn-web-test-password"
 data_dir="$PWD/.data/postgres"
 server_started=0
 database_created=0
@@ -31,7 +29,6 @@ cleanup() {
         uv run python -m scripts.database drop \
             --base-url "$base_url" \
             --name "$database_name" \
-            --role "$app_role" \
             --role "$producer_role" \
             --role "$worker_role" \
             --role "$purger_role" >/dev/null || status=$?
@@ -66,18 +63,8 @@ admin_url="$(
         --name "$database_name"
 )"
 database_created=1
-app_url="$(
-    uv run python -m scripts.database url \
-        --base-url "$admin_url" \
-        --name "$database_name" \
-        --user "$app_role" \
-        --password "$app_password"
-)"
 
-COMPUTE_DATABASE_URL="$admin_url" \
-APP_DB_ROLE="$app_role" \
-APP_DB_PASSWORD="$app_password" \
-uv run tsdhn-compute-migrate
+COMPUTE_DATABASE_URL="$admin_url" uv run tsdhn-compute-migrate
 
 uv run pgjob --database-url "$admin_url" --schema "$queue_schema" migrate
 
@@ -92,19 +79,8 @@ COMPUTE_PURGER_ROLE="$purger_role" \
 COMPUTE_PURGER_PASSWORD="$queue_password" \
 uv run tsdhn-queue-grants
 
-# Schema changes run with the database-owner connection. The app role below
-# is intentionally limited to runtime DML and compute-state reads.
-DATABASE_URL="$admin_url" bun --filter web db:migrate
-
-COMPUTE_DATABASE_URL="$admin_url" \
-APP_DB_ROLE="$app_role" \
-uv run tsdhn-web-grants
-
 if [[ "$coverage" == "1" ]]; then
     uv run coverage run -m pytest -m integration packages/api/tests
 else
     uv run pytest -m integration packages/api/tests
 fi
-
-DATABASE_URL="$app_url" \
-    bun --filter web test:integration
