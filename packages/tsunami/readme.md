@@ -278,7 +278,10 @@ The output is data for an interactive map, not a picture:
   marks land. The square root spends the bytes on the small waves far from the
   source rather than on the metres over it.
 - `stations.json`: the sample times and, for each station, its cell, its record
-  from its level at the origin, its arrival and its peak.
+  from its level at the origin, its arrival and its peak. From Mw 8.5, `range`
+  holds its lowest and highest peak over the rupture sizes of Papazachos et al.
+  (2004) and Strasser et al. (2010), at the cost of a second propagation; below
+  that it is null. Everything else comes from the Papazachos rupture.
 
 For the 2007 Pisco earthquake the forecast runs 4.6 hours on a 1' grid of 1.9
 million cells in a minute on one core. It gives Callao 0.89 m at 22 minutes,

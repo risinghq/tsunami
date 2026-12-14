@@ -5,11 +5,30 @@ export function formatCoordinates(lat: number, lon: number): string {
   return `${Math.abs(lat).toFixed(1)}°${ns} ${Math.abs(lon).toFixed(1)}°${ew}`;
 }
 
-/** A sea level in centimetres below a metre, as tide gauges give it, and millimetres below 1 cm. */
+type HeightUnit = "mm" | "cm" | "m";
+
+/** Centimetres below a metre, as tide gauges give a sea level, and millimetres below 1 cm. */
+function heightUnit(metres: number): HeightUnit {
+  if (Math.abs(metres) < 0.0095) return "mm";
+  return Math.abs(metres) < 1 ? "cm" : "m";
+}
+
+function heightIn(unit: HeightUnit, metres: number): string {
+  if (unit === "m") return metres.toFixed(2);
+  return `${Math.round(metres * (unit === "cm" ? 100 : 1000))}`;
+}
+
 export function formatHeight(metres: number): string {
-  if (Math.abs(metres) < 0.0095) return `${Math.round(metres * 1000)} mm`;
-  if (Math.abs(metres) < 1) return `${Math.round(metres * 100)} cm`;
-  return `${metres.toFixed(2)} m`;
+  const unit = heightUnit(metres);
+  return `${heightIn(unit, metres)} ${unit}`;
+}
+
+/** "42–88 cm" or "0.80–1.20 m", in the unit of the higher one, or one height when both read the same. */
+export function formatHeightRange(low: number, high: number): string {
+  const unit = heightUnit(high);
+  const from = heightIn(unit, low);
+  const to = heightIn(unit, high);
+  return from === to ? `${to} ${unit}` : `${from}–${to} ${unit}`;
 }
 
 export function formatMagnitude(mw: number): string {

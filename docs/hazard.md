@@ -184,14 +184,15 @@ grid.
 | Illapel 2015 | 32402 |        0.130 |         0.116 |  0.097 |  0.109 |  0.131 |                  89 |
 
 The KL median lands on the USGS slip's peak, so the expansion keeps the moment
-where USGS put it. The buoys do not: four of five records lie above the 90th
-percentile, and the fifth below the 10th. The spread from slip shape alone, the
-10th to 90th percentile within 25% of the median, is narrower than the gap
-between the USGS models and the sea. That gap lies in the source model or in the
-1′ propagation, and this check cannot tell which: the USGS models fit seismic
-waves, not the sea. Spreading the same moment over the whole USGS grid instead
-of its rupture lowers the KL median by 20% to 50%, so the rupture area matters
-as much as the pattern inside it.
+where USGS put it. The buoys do not: three of five records lie above every slip
+drawn and one below every slip. Only Illapel falls between the 10th and 90th
+percentiles, at the 89th. The spread from slip shape alone, the 10th to 90th
+percentile within 25% of the median, is narrower than the gap between the USGS
+models and the sea. That gap lies in the source model or in the 1′ propagation,
+and this check cannot tell which: the USGS models fit seismic waves, not the
+sea. Spreading the same moment over the whole USGS grid instead of its rupture
+lowers the KL median by 20% to 50%, so the rupture area matters as much as the
+pattern inside it.
 
 For the hazard this means the KL tail is a lower bound. A real Mw 8.8 can sit
 above the 95th percentile of the slips drawn for it.
@@ -225,8 +226,11 @@ gives the highest peaks and Strasser, the widest, the lowest. Davila's Table 2
 sits between them.
 
 A spread that size is larger than what separates uniform from stochastic slip in
-the median, so a forecast for Mw 8.5 and above shows the range across these
-laws, not the Papazachos value alone.
+the median. So from Mw 8.5 the site's forecast runs both ends, Papazachos and
+Strasser, and gives each station's height as a range. The maps, the records and
+the levels with tide come from Papazachos, the high end, which errs on the safe
+side for a warning. For a Mw 9.0 off Lima on the 1' grid, the range is 6.1 to
+11.9 m at Callao and 0.7 to 1.2 m at Arica.
 
 The coefficients, log₁₀ of km against Mw:
 

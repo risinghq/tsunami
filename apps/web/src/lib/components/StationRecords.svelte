@@ -3,6 +3,7 @@
   import { formatHeight, formatInstant } from "#lib/format.js";
   import {
     chartAmplitude,
+    formatPeak,
     seriesPath,
     type StationRecord,
     type StationRecords,
@@ -96,7 +97,7 @@
           <button type="button" onclick={() => (chosen = s.name)}>{s.name}</button>
         </th>
         <td class="num">{s.arrival === null ? "No llega" : formatDuration(s.arrival / 60)}</td>
-        <td class="num">{formatHeight(s.peak)}</td>
+        <td class="num">{formatPeak(s)}</td>
         {#if tides}
           <td class="num at-arrival">{sLevel?.arrival == null ? "—" : formatHeight(sLevel.arrival)}</td>
           <td class="num">{sLevel ? formatHeight(sLevel.highest) : "—"}</td>
@@ -110,6 +111,12 @@
     Alturas sobre el nivel medio del mar. {basis === "predicted"
       ? `Marea prevista para el sismo del ${formatInstant(new Date(tides.origin))} UTC.`
       : "Pleamar media de cada mareógrafo, para planificar sin la hora del sismo."}
+  </p>
+{/if}
+{#if stations.some((s) => s.range)}
+  <p class="t-body-sm muted note">
+    En sismos tan grandes, la altura cambia con el tamaño de la ruptura, que aún no se conoce. El rango sale de dos
+    tamaños publicados para esta magnitud. El mapa, el mareograma y el nivel máximo usan la ruptura más pequeña, con más deslizamiento.
   </p>
 {/if}
 {#if records.skipped.length > 0}

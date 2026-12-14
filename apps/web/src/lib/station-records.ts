@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { formatHeight, formatHeightRange } from "./format";
+
 /** The sea level the forecast recorded at each station, from `stations.json`. */
 export interface StationRecord {
   name: string;
@@ -11,6 +13,8 @@ export interface StationRecord {
   arrival: number | null;
   /** Highest sea level, in metres. */
   peak: number;
+  /** Lowest and highest peak over two rupture sizes, from Mw 8.5; null below it. */
+  range: [number, number] | null;
   /** Sea level in metres at each time. */
   series: number[];
 }
@@ -21,6 +25,11 @@ export interface StationRecords {
   stations: StationRecord[];
   /** Stations with no sea cell near enough to record them. */
   skipped: string[];
+}
+
+/** A station's highest sea level, as a range where the rupture size changes it. */
+export function formatPeak({ peak, range }: Pick<StationRecord, "peak" | "range">): string {
+  return range ? formatHeightRange(...range) : formatHeight(peak);
 }
 
 const point = { lon: z.number(), lat: z.number() };
@@ -34,6 +43,8 @@ const stationRecordsSchema = z.object({
       cell: z.object({ ...point, depth: z.number(), distance: z.number() }),
       arrival: z.number().nullable(),
       peak: z.number(),
+      // Forecasts stored before the range existed have none.
+      range: z.tuple([z.number(), z.number()]).nullable().default(null),
       series: z.array(z.number()),
     }),
   ),
