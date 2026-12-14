@@ -6,8 +6,6 @@ __all__ = [
     "ALLOWED_ORIGINS",
     "API_HOST",
     "API_PORT",
-    "APP_DB_PASSWORD",
-    "APP_DB_ROLE",
     "COMPUTE_DATABASE_URL",
     "COMPUTE_PRODUCER_PASSWORD",
     "COMPUTE_PRODUCER_ROLE",
@@ -131,9 +129,6 @@ def worker_pool_size() -> tuple[int, int]:
     max_size = max(DB_POOL_MAX_SIZE, 2 * WORKER_CONCURRENCY + 4)
     return min(DB_POOL_MIN_SIZE, max_size), max_size
 
-
-APP_DB_ROLE = os.environ.get("APP_DB_ROLE", "tsdhn_app")
-APP_DB_PASSWORD = os.environ.get("APP_DB_PASSWORD", "")
 
 # COMPUTE_DATABASE_URL names the schema owner: the role that runs migrations
 # and owns both `compute` and the queue schema. Runtime processes use these

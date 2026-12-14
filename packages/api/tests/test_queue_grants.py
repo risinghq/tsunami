@@ -31,31 +31,17 @@ async def test_compute_queue_must_match_pgjob_queue_name_validation(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("field", "value", "conflict"),
-    [
-        ("COMPUTE_PRODUCER_ROLE", "web-role", "APP_DB_ROLE"),
-        ("COMPUTE_WORKER_ROLE", "db-owner", "COMPUTE_DATABASE_URL username"),
-    ],
-)
-async def test_queue_role_names_cannot_overwrite_protected_roles(
+async def test_queue_role_names_cannot_overwrite_the_database_owner(
     monkeypatch: pytest.MonkeyPatch,
-    field: str,
-    value: str,
-    conflict: str,
 ) -> None:
     monkeypatch.setattr(queue_grants, "COMPUTE_PRODUCER_ROLE", "producer-role")
-    monkeypatch.setattr(queue_grants, "COMPUTE_WORKER_ROLE", "worker-role")
+    monkeypatch.setattr(queue_grants, "COMPUTE_WORKER_ROLE", "db-owner")
     monkeypatch.setattr(queue_grants, "COMPUTE_PURGER_ROLE", "purger-role")
-    monkeypatch.setattr(queue_grants, field, value)
-    if conflict == "APP_DB_ROLE":
-        monkeypatch.setattr(queue_grants, "APP_DB_ROLE", value)
-    else:
-        monkeypatch.setattr(
-            queue_grants,
-            "COMPUTE_DATABASE_URL",
-            "postgresql://db-owner:secret@localhost:5432/tsdhn",
-        )
+    monkeypatch.setattr(
+        queue_grants,
+        "COMPUTE_DATABASE_URL",
+        "postgresql://db-owner:secret@localhost:5432/tsdhn",
+    )
 
-    with pytest.raises(ValueError, match=conflict):
+    with pytest.raises(ValueError, match=r"COMPUTE_WORKER_ROLE=.*username"):
         await queue_grants.provision_queue_roles(cast(Any, object()))

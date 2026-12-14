@@ -20,7 +20,7 @@ KEEP_DUMPS=20
 # pull-deploy reads this status as "retry on the next run".
 BUSY=75
 REGISTRY=ghcr.io/risinghq
-IMAGES=(api web backup)
+IMAGES=(api backup)
 COSIGN=ghcr.io/sigstore/cosign/cosign:v2.4.3@sha256:c77247c92f4dfea851c70555738226498393e34e2f9ca83cb959e51c230e4ad7
 # The release workflow signs keylessly as itself, on master or a version tag.
 SIGNER='^https://github\.com/risinghq/tsunami/\.github/workflows/release\.yml@refs/(heads/master|tags/v[0-9.]+)$'
@@ -78,12 +78,11 @@ schema_digest() {
 }
 
 check_site() {
-	local port origin
-	port=$(env_value TSDHN_WEB_PORT)
+	local origin
 	origin=$(env_value ORIGIN)
-	curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null \
-		"http://127.0.0.1:${port:-3000}/health"
-	curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "$origin/login"
+	# The Worker builds this page from the API, so it fails when the tunnel,
+	# the API or the database does.
+	curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "$origin/quakes"
 	echo "$origin answers"
 }
 

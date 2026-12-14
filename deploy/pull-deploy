@@ -4,7 +4,7 @@
 #
 # The registry is the release record: the release workflow tags a master
 # commit's images `sha-<short>` only after its compose smoke passed, and it
-# promotes backup last, so a commit whose backup tag exists has all three.
+# promotes backup last, so a commit whose backup tag exists has both.
 # The host only makes outbound requests; nothing outside it starts a deploy.
 set -euo pipefail
 

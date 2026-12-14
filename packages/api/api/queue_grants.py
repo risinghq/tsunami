@@ -13,7 +13,6 @@ from pgjob.roles import Capability, provision_role, revoke_role
 
 from api.core.lifecycle import JOB_ID_RE, JOB_RETENTION, TERMINAL_STATUSES
 from api.core.settings import (
-    APP_DB_ROLE,
     COMPUTE_DATABASE_URL,
     COMPUTE_PRODUCER_PASSWORD,
     COMPUTE_PRODUCER_ROLE,
@@ -133,8 +132,7 @@ async def _grant_compute_access(
 ) -> None:
     """Give one role its `compute` table privileges, and only those.
 
-    The revoke comes first so a rerun repairs a role widened by hand, as
-    `migrate.provision_web_role` does for the web role.
+    The revoke comes first so a rerun repairs a role widened by hand.
     """
     await _revoke_compute_tables(connection, role.name)
     await _ddl(connection, "REVOKE CREATE ON SCHEMA compute FROM %I", role.name)
@@ -363,17 +361,13 @@ def _validate_role_names(roles: tuple[QueueRole, ...]) -> None:
             "COMPUTE_PRODUCER_ROLE, COMPUTE_WORKER_ROLE, and "
             "COMPUTE_PURGER_ROLE must be pairwise distinct"
         )
-    protected = (
-        ("APP_DB_ROLE", APP_DB_ROLE),
-        ("COMPUTE_DATABASE_URL username", urlsplit(COMPUTE_DATABASE_URL).username),
-    )
+    owner = urlsplit(COMPUTE_DATABASE_URL).username
     for env_var, role in zip(role_env_vars, roles, strict=True):
-        for protected_name, protected_value in protected:
-            if protected_value and role.name == protected_value:
-                raise ValueError(
-                    f"{env_var}={role.name!r} collides with "
-                    f"{protected_name}={protected_value!r}"
-                )
+        if role.name == owner:
+            raise ValueError(
+                f"{env_var}={role.name!r} collides with the "
+                "COMPUTE_DATABASE_URL username"
+            )
 
 
 def _validate_compute_queue() -> None:
