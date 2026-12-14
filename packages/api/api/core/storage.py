@@ -17,6 +17,7 @@ from api.core.settings import (
     OUTPUT_URL_TTL,
     S3_ACCESS_KEY,
     S3_BUCKET,
+    S3_DOWNLOAD_ENDPOINT,
     S3_ENDPOINT,
     S3_REGION,
     S3_SECRET_KEY,
@@ -48,18 +49,9 @@ class OutputStore:
     def __init__(self) -> None:
         self.bucket = S3_BUCKET
         self.endpoint = S3_ENDPOINT
-        self._client = S3Client(
-            S3_ENDPOINT,
-            access_key=S3_ACCESS_KEY,
-            secret_key=S3_SECRET_KEY,
-            secure=S3_SECURE,
-            # A fixed region makes presigning local arithmetic. Without one the
-            # client asks the endpoint for the bucket region first.
-            region=S3_REGION,
-            http_client=urllib3.PoolManager(
-                timeout=urllib3.Timeout(connect=2.0, read=2.0),
-                retries=False,
-            ),
+        self._client = _s3_client(S3_ENDPOINT)
+        self._download_signer = (
+            _s3_client(S3_DOWNLOAD_ENDPOINT) if S3_DOWNLOAD_ENDPOINT else self._client
         )
 
     def _bucket_exists(self) -> bool:
@@ -270,7 +262,7 @@ class OutputStore:
         if cache_control is not None:
             response_headers["response-cache-control"] = cache_control
         try:
-            return self._client.presigned_get_object(
+            return self._download_signer.presigned_get_object(
                 bucket_name=self.bucket,
                 object_name=object_name,
                 expires=_SIGNING_WINDOW + timedelta(seconds=OUTPUT_URL_TTL),
@@ -279,6 +271,22 @@ class OutputStore:
             )
         except _UNREACHABLE as e:
             raise TransientInfraError("presigning output URL failed") from e
+
+
+def _s3_client(endpoint: str) -> S3Client:
+    return S3Client(
+        endpoint,
+        access_key=S3_ACCESS_KEY,
+        secret_key=S3_SECRET_KEY,
+        secure=S3_SECURE,
+        # A fixed region makes presigning local arithmetic. Without one the
+        # client asks the endpoint for the bucket region first.
+        region=S3_REGION,
+        http_client=urllib3.PoolManager(
+            timeout=urllib3.Timeout(connect=2.0, read=2.0),
+            retries=False,
+        ),
+    )
 
 
 def quake_key(number: int, name: str) -> str:

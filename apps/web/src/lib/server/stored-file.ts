@@ -16,10 +16,10 @@ export interface DownloadOptions {
  * `refusals` becomes that error; any other non-redirect is a gateway error.
  *
  * A browser goes to an https store (R2) itself, so the bytes never pass
- * through this host; the store serves grids and JSON gzipped and allows this
+ * through this server; the store serves grids and JSON gzipped and allows this
  * site's origin. The API's Cache-Control is kept, since the signed URL
- * outlives it. A bundled store signs plain http URLs on the compose network,
- * which no browser can reach, so this host relays those.
+ * outlives it. The bundled store of local development signs plain http URLs
+ * and allows no other origin, so this server relays those.
  */
 export async function downloadStoredFile(
   fetch: typeof globalThis.fetch,

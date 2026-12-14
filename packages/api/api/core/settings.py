@@ -31,6 +31,7 @@ __all__ = [
     "RETENTION_ENABLED",
     "S3_ACCESS_KEY",
     "S3_BUCKET",
+    "S3_DOWNLOAD_ENDPOINT",
     "S3_ENDPOINT",
     "S3_REGION",
     "S3_SECRET_KEY",
@@ -170,6 +171,9 @@ def role_database_url(role: str, password: str) -> str:
 
 
 S3_ENDPOINT = os.environ.get("TSDHN_S3_ENDPOINT", "localhost:9000")
+# The address download links name when their reader reaches the store at another
+# one than this process does. Empty means the same.
+S3_DOWNLOAD_ENDPOINT = os.environ.get("TSDHN_S3_DOWNLOAD_ENDPOINT", "")
 S3_ACCESS_KEY = os.environ.get("TSDHN_S3_ACCESS_KEY", "tsdhn-local")
 S3_SECRET_KEY = os.environ.get("TSDHN_S3_SECRET_KEY", "tsdhn-local-secret")
 S3_BUCKET = os.environ.get("TSDHN_S3_BUCKET", "tsdhn-results")

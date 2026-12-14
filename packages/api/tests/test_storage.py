@@ -77,7 +77,7 @@ def test_upload_simulation_result_wraps_storage_failure(tmp_path: Path) -> None:
 def test_presigned_url_wraps_storage_failure() -> None:
     store = OutputStore.__new__(OutputStore)
     store.bucket = "tsdhn-results"
-    store._client = _RaisingPresignClient()  # type: ignore[assignment]
+    store._download_signer = _RaisingPresignClient()  # type: ignore[assignment]
 
     with pytest.raises(TransientInfraError, match="presigning output URL failed"):
         store.presigned_url("simulations/job-1/result.pdf", filename="result.pdf")
@@ -172,7 +172,7 @@ def test_a_download_url_is_the_same_all_hour() -> None:
     store = OutputStore.__new__(OutputStore)
     store.bucket = "tsdhn-results"
     client = _RecordingStorageClient()
-    store._client = client  # type: ignore[assignment]
+    store._download_signer = client  # type: ignore[assignment]
 
     signed: list[dict[str, Any]] = []
     for minute in (5, 55):
@@ -197,7 +197,7 @@ def test_presigned_url_names_the_download_filename() -> None:
     store = OutputStore.__new__(OutputStore)
     store.bucket = "tsdhn-results"
     client = _RecordingStorageClient()
-    store._client = client  # type: ignore[assignment]
+    store._download_signer = client  # type: ignore[assignment]
 
     url = store.presigned_url("simulations/job-1/result.pdf", filename="result.pdf")
 
@@ -247,6 +247,22 @@ def test_the_download_url_for_an_r2_endpoint_is_https_and_signed_for_auto(
     assert parts.path == "/tsdhn-results/simulations/job-1/outputs/map.pdf"
     assert query["X-Amz-Credential"][0].endswith("/auto/s3/aws4_request")
     assert query["response-content-disposition"] == ['attachment; filename="map.pdf"']
+
+
+def test_download_links_name_the_download_endpoint_and_uploads_the_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("api.core.storage.S3_ENDPOINT", "storage:9000")
+    monkeypatch.setattr("api.core.storage.S3_DOWNLOAD_ENDPOINT", "localhost:9000")
+    store = OutputStore()
+
+    download = store.presigned_url("simulations/job-1/map.pdf", filename="map.pdf")
+    upload = store.presigned_upload_url(
+        "simulations/job-1/map.pdf", ttl=timedelta(hours=1)
+    )
+
+    assert urlsplit(download).netloc == "localhost:9000"
+    assert urlsplit(upload).netloc == "storage:9000"
 
 
 class _BucketLookupClient:
