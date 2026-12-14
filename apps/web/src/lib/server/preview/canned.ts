@@ -2,8 +2,8 @@ import type { components } from "@tsdhn/api-client";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
-import type { StoredOutput } from "#lib/server/db/compute.js";
 
+import type { StoredOutput } from "./compute-job.js";
 import { forecastFiles } from "./forecast-files.js";
 import { haversineKm, PORTS, WAVE_KM_PER_HOUR } from "./ports.js";
 

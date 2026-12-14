@@ -98,6 +98,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query Jobs
+         * @description Read many jobs at once. A POST, because a URL cannot hold hundreds of ids.
+         */
+        post: operations["query_jobs_api_v1_jobs_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{simulation_id}": {
         parameters: {
             query?: never;
@@ -887,6 +907,61 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * JobDetail
+         * @description One job with its small JSON outputs, by output name.
+         */
+        JobDetail: {
+            /** Simulation Id */
+            simulation_id: string;
+            /** Status */
+            status: string;
+            /** Details */
+            details?: string | null;
+            /** Step */
+            step?: string | null;
+            /** Step Index */
+            step_index?: number | null;
+            /** Total Steps */
+            total_steps?: number | null;
+            calculation?: components["schemas"]["CalculationResponse"] | null;
+            travel_times?: components["schemas"]["TsunamiTravelResponse"] | null;
+            /** Error */
+            error?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Outputs
+             * @default []
+             */
+            outputs: string[];
+            /** Outputs Expired At */
+            outputs_expired_at?: string | null;
+            /**
+             * Documents
+             * @default {}
+             */
+            documents: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * JobList
+         * @description The jobs a query found. An id with no job is absent.
+         */
+        JobList: {
+            /** Jobs */
+            jobs: components["schemas"]["JobStatusResponse"][];
+        };
+        /** JobQuery */
+        JobQuery: {
+            /** Simulation Ids */
+            simulation_ids: string[];
+        };
         /** JobRequest */
         JobRequest: {
             /**
@@ -1393,6 +1468,41 @@ export interface operations {
             };
         };
     };
+    query_jobs_api_v1_jobs_query_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_job_api_v1_jobs__simulation_id__get: {
         parameters: {
             query?: never;
@@ -1412,7 +1522,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobStatusResponse"];
+                    "application/json": components["schemas"]["JobDetail"];
                 };
             };
             /** @description Validation Error */

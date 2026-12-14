@@ -188,6 +188,19 @@ async def test_job_lookup_rejects_invalid_and_unknown_simulation_ids(
 
 
 @pytest.mark.asyncio
+async def test_job_list_holds_the_requested_jobs_and_leaves_out_unknown_ones(
+    queue: Queue,
+) -> None:
+    wanted = {(await _create_job())[0] for _ in range(2)}
+    await _create_job()
+
+    jobs = await repository.list_job_statuses([*map(uuid.UUID, wanted), uuid.uuid4()])
+
+    assert {job["simulation_id"] for job in jobs} == wanted
+    assert {job["status"] for job in jobs} == {"queued"}
+
+
+@pytest.mark.asyncio
 async def test_outputs_are_empty_before_completion_and_unknown_jobs_are_rejected(
     queue: Queue,
 ) -> None:

@@ -74,9 +74,6 @@ bun --filter web db:generate
 bun --filter web db:migrate
 ```
 
-`src/lib/server/db/compute.ts` describes the columns read from `compute.jobs`.
-It is not part of the web migration schema.
-
 ## Server modules
 
 [Architecture](../../docs/architecture.md#where-the-code-is) lists the modules

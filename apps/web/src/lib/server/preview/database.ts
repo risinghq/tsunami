@@ -5,7 +5,6 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
-import { computeJob } from "#lib/server/db/compute.js";
 import * as schema from "#lib/server/db/schema.js";
 import type { NewSimulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
@@ -18,11 +17,12 @@ import {
   storedOutputs,
   travelTimesFor,
 } from "./canned.js";
+import { computeJob } from "./compute-job.js";
 import { jobInput } from "./job-input.js";
 
 const MIGRATIONS = new URL("../../../../drizzle", import.meta.url).pathname;
 
-// The compute service owns this table in a real stack; the web app only reads it.
+// The compute service owns these tables in a real stack; here the compute stub does.
 const COMPUTE_JOBS = `
   CREATE SCHEMA compute;
   CREATE TABLE compute.jobs (

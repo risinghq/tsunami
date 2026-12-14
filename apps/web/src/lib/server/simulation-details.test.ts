@@ -1,113 +1,65 @@
+import type { Job } from "@tsdhn/api-client";
 import { describe, expect, it } from "vitest";
 
-import { type SimulationDetailsRow, toSimulationDetails } from "./simulation-details";
+import type { Simulation } from "./db/schema";
+import { toSimulationDetails } from "./simulation-details";
 
-const BASE: SimulationDetailsRow = {
-  id: "sim-1",
+const SIMULATION: Simulation = {
+  id: "00000000-0000-4000-8000-000000000001",
   userId: "user-1",
   params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
   model: "forecast",
   createdAt: new Date("2026-01-01T00:00:00Z"),
   submissionError: null,
-  computeStatus: null,
-  details: null,
-  step: null,
-  stepIndex: null,
-  totalSteps: null,
-  calculation: null,
-  travelTimes: null,
-  computeError: null,
-  outputs: null,
-  startedAt: null,
-  finishedAt: null,
-  outputsExpiredAt: null,
 };
 
+const STALE = { ...SIMULATION, submissionError: "stale submission error" };
+
+const job = (values: Partial<Job>): Job => ({
+  simulation_id: SIMULATION.id,
+  status: "running",
+  outputs: [],
+  ...values,
+});
+
 describe("toSimulationDetails", () => {
-  it("reports submitting before a compute row exists", () => {
-    const details = toSimulationDetails(BASE);
-
-    expect(details.status).toBe("submitting");
-  });
-
-  it("reports submission_failed when submission failed before a compute row exists", () => {
-    const details = toSimulationDetails({
-      ...BASE,
-      submissionError: "compute service unreachable",
-    });
-
-    expect(details.status).toBe("submission_failed");
-    expect(details.error).toBe("compute service unreachable");
-  });
-
-  it("prefers the live compute status once a compute row exists", () => {
-    const details = toSimulationDetails({
-      ...BASE,
-      submissionError: "stale submission error",
-      computeStatus: "running",
-    });
-
-    expect(details.status).toBe("running");
-  });
-
-  it("prefers the compute error over an earlier submission error", () => {
-    const details = toSimulationDetails({
-      ...BASE,
-      submissionError: "stale submission error",
-      computeStatus: "failed",
-      computeError: "worker crashed",
-    });
-
-    expect(details.error).toBe("worker crashed");
-  });
-
-  it("uses the submission error when there is no compute row", () => {
-    const details = toSimulationDetails({
-      ...BASE,
-      submissionError: "submission failed",
-    });
-
-    expect(details.error).toBe("submission failed");
-  });
-
-  it("maps stored outputs to names used by download links", () => {
-    const details = toSimulationDetails({
-      ...BASE,
-      outputs: [
-        {
-          name: "max_height_map",
-          key: "sim-1/max_height_map.pdf",
-          filename: "max_height_map.pdf",
-          content_type: "application/pdf",
-        },
-        {
-          name: "mareogram",
-          key: "sim-1/mareogram.svg",
-          filename: "mareogram.svg",
-          content_type: "image/svg+xml",
-        },
-      ],
-    });
-
-    expect(details.outputs).toEqual(["max_height_map", "mareogram"]);
-  });
-
-  it("reports when retention deleted the files", () => {
-    const expiredAt = new Date("2026-10-01T00:00:00Z");
-    const details = toSimulationDetails({
-      ...BASE,
-      computeStatus: "completed",
+  it("reports submitting before a job exists", () => {
+    expect(toSimulationDetails(SIMULATION, undefined)).toMatchObject({
+      status: "submitting",
+      error: null,
       outputs: [],
-      outputsExpiredAt: expiredAt,
     });
-
-    expect(details.status).toBe("completed");
-    expect(details.outputsExpiredAt).toEqual(expiredAt);
   });
 
-  it("defaults outputs to an empty list when the compute row has none", () => {
-    const details = toSimulationDetails({ ...BASE, outputs: null });
+  it("reports a submission that failed before a job exists", () => {
+    const simulation = { ...SIMULATION, submissionError: "compute service unreachable" };
 
-    expect(details.outputs).toEqual([]);
+    expect(toSimulationDetails(simulation, undefined)).toMatchObject({
+      status: "submission_failed",
+      error: "compute service unreachable",
+    });
+  });
+
+  it("prefers the job's status and error over an earlier submission error", () => {
+    const failed = job({ status: "failed", error: "worker crashed" });
+
+    expect(toSimulationDetails(STALE, failed)).toMatchObject({
+      status: "failed",
+      error: "worker crashed",
+    });
+  });
+
+  it("reads the job's times as dates", () => {
+    const expired = job({
+      status: "completed",
+      started_at: "2026-01-01T00:01:00Z",
+      outputs_expired_at: "2026-10-01T00:00:00Z",
+    });
+
+    expect(toSimulationDetails(SIMULATION, expired)).toMatchObject({
+      startedAt: new Date("2026-01-01T00:01:00Z"),
+      finishedAt: null,
+      outputsExpiredAt: new Date("2026-10-01T00:00:00Z"),
+    });
   });
 });

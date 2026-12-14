@@ -1,9 +1,10 @@
 import type { components } from "@tsdhn/api-client";
 import { desc, eq } from "drizzle-orm";
 
-import { computeJob, type ComputeJob } from "#lib/server/db/compute.js";
 import { simulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
+
+import { computeJob, type ComputeJob } from "./compute-job.js";
 
 type Overview = components["schemas"]["AdminOverview"];
 

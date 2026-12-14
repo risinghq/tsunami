@@ -41,6 +41,7 @@ __all__ = [
     "get_outputs",
     "is_database_connected",
     "list_abandoned_work_dirs",
+    "list_job_statuses",
     "list_jobs_with_expired_outputs",
     "mark_outputs_expired",
     "mark_started",
@@ -89,6 +90,9 @@ def _sql(template: str) -> str:
 
 SELECT_BY_SIMULATION_ID = _sql(
     "SELECT {columns} FROM compute.jobs WHERE simulation_id = $1"
+)
+SELECT_BY_SIMULATION_IDS = _sql(
+    "SELECT {columns} FROM compute.jobs WHERE simulation_id = ANY($1::uuid[])"
 )
 SELECT_BY_ID = _sql("SELECT {columns} FROM compute.jobs WHERE id = $1")
 
@@ -222,6 +226,20 @@ async def get_job_status(simulation_id: str) -> dict[str, Any]:
     if row is None:
         raise ValueError("Invalid or unknown job ID")
     return status_from_row(row)
+
+
+async def list_job_statuses(simulation_ids: list[uuid.UUID]) -> list[dict[str, Any]]:
+    """The status of each known job, with its simulation id, in no set order."""
+    async with acquire() as conn:
+        rows = [
+            _decode(record)
+            for record in await conn.fetch(SELECT_BY_SIMULATION_IDS, simulation_ids)
+        ]
+    return [
+        {"simulation_id": str(row["simulation_id"]), **status_from_row(row)}
+        for row in rows
+        if row is not None
+    ]
 
 
 async def get_outputs(simulation_id: str) -> list[StoredOutput]:

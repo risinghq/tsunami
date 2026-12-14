@@ -167,7 +167,7 @@ def test_version(client: TestClient) -> None:
     assert response.json() == {"name": "tsdhn-api", "version": __version__}
 
 
-def test_get_job_returns_repository_status(
+def test_get_job_returns_its_status_and_documents(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
@@ -184,6 +184,8 @@ def test_get_job_returns_repository_status(
             }
         ),
     )
+    documents: dict[str, object] = {"station_records": {"stations": []}}
+    monkeypatch.setattr(repository, "get_documents", _async(documents))
 
     response = client.get(f"/api/v1/jobs/{SIMULATION_ID}", headers=_auth())
 
@@ -191,6 +193,7 @@ def test_get_job_returns_repository_status(
     assert response.json()["simulation_id"] == SIMULATION_ID
     assert response.json()["status"] == "running"
     assert response.json()["step_index"] == 3
+    assert response.json()["documents"] == documents
 
 
 def test_get_job_maps_unknown_job_to_not_found(
@@ -208,6 +211,21 @@ def test_get_job_maps_unknown_job_to_not_found(
     response = client.get(f"/api/v1/jobs/{SIMULATION_ID}", headers=_auth())
 
     assert response.status_code == 404
+
+
+def test_a_job_query_needs_the_token_and_returns_the_jobs_it_found(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = {"simulation_id": SIMULATION_ID, "status": "completed", "outputs": ["map"]}
+    monkeypatch.setattr(repository, "list_job_statuses", _async([found]))
+    query = {"simulation_ids": [SIMULATION_ID, "f3b5e5f6-6a43-4c3c-9d0e-0a1b2c3d4e5f"]}
+
+    assert client.post("/api/v1/jobs/query", json=query).status_code == 401
+    response = client.post("/api/v1/jobs/query", headers=_auth(), json=query)
+
+    assert response.status_code == 200
+    [job] = response.json()["jobs"]
+    assert found.items() <= job.items()
 
 
 def test_calculations_rejects_missing_token(client: TestClient) -> None:
