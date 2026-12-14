@@ -16,7 +16,7 @@ Edge route (see [Deploy](deploy.md#cloudflare-edge-route))
   v
 SvelteKit web app
   |-- users, sessions, and simulations in public
-  |-- reads current jobs from compute.jobs
+  |-- asks the compute API for jobs
   |
   v
 FastAPI compute service
@@ -67,7 +67,7 @@ The web app owns:
 - `simulation_id`, user ID, submitted parameters, and creation time;
 - failures that happen while submitting a simulation to the compute service;
 - authentication, ownership checks, and user-facing responses;
-- joining the simulation with current compute state for display.
+- joining the simulation with its job from the compute API for display.
 
 It does not store compute progress, queue state, the internal compute job ID, or
 output storage keys.
@@ -127,8 +127,8 @@ contract above:
 
 Two writers own `compute.jobs`, one after the other. The database module creates
 the table and seeds the six demo jobs before the server accepts a request. From
-the first request on, the stub is the only writer. The rest of the web app only
-reads the table.
+the first request on, the stub is the only writer. The rest of the web app reads
+jobs through the stub.
 
 The stub keeps the rules of [Jobs](jobs.md#states):
 

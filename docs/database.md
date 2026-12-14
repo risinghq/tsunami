@@ -19,10 +19,9 @@ submission_error
 created_at
 ```
 
-The web runtime role reads and writes the web tables and reads `compute.jobs`.
-It cannot change compute jobs, read queue tables or run schema changes. The
-table definition in `apps/web/src/lib/server/db/compute.ts` is used for reads
-only and is excluded from web migrations.
+The web app reads and writes only these tables and asks the compute API for
+jobs. Its runtime role can also read `compute.jobs`. It cannot change compute
+jobs, read queue tables or run schema changes.
 
 ## Compute tables
 

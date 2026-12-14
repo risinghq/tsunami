@@ -27,6 +27,9 @@ from api.schemas import (
     ForecastSummary,
     HealthStatus,
     JobCreated,
+    JobDetail,
+    JobList,
+    JobQuery,
     JobRequest,
     JobStatusResponse,
     OutputList,
@@ -155,10 +158,20 @@ async def create_job(req: JobRequest) -> JobCreated:
     )
 
 
-@router.get("/jobs/{simulation_id}", response_model=JobStatusResponse)
-async def get_job(simulation_id: str) -> JobStatusResponse:
+@router.post("/jobs/query", response_model=JobList)
+async def query_jobs(query: JobQuery) -> JobList:
+    """Read many jobs at once. A POST, because a URL cannot hold hundreds of ids."""
+    jobs = await repository.list_job_statuses(query.simulation_ids)
+    return JobList(jobs=[JobStatusResponse(**job) for job in jobs])
+
+
+@router.get("/jobs/{simulation_id}", response_model=JobDetail)
+async def get_job(simulation_id: str) -> JobDetail:
+    # Documents are read last: a completed job's documents never change, so a
+    # job seen completed always arrives with them.
     job_status = await _job_status(simulation_id)
-    return JobStatusResponse(simulation_id=simulation_id, **job_status)
+    documents = await repository.get_documents(simulation_id)
+    return JobDetail(simulation_id=simulation_id, **job_status, documents=documents)
 
 
 async def _outputs_or_error(simulation_id: str) -> list[repository.StoredOutput]:

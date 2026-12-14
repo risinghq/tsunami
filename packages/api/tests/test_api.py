@@ -167,7 +167,7 @@ def test_version(client: TestClient) -> None:
     assert response.json() == {"name": "tsdhn-api", "version": __version__}
 
 
-def test_get_job_returns_repository_status(
+def test_get_job_returns_its_status_and_documents(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
@@ -184,6 +184,8 @@ def test_get_job_returns_repository_status(
             }
         ),
     )
+    documents: dict[str, object] = {"station_records": {"stations": []}}
+    monkeypatch.setattr(repository, "get_documents", _async(documents))
 
     response = client.get(f"/api/v1/jobs/{SIMULATION_ID}", headers=_auth())
 
@@ -191,6 +193,7 @@ def test_get_job_returns_repository_status(
     assert response.json()["simulation_id"] == SIMULATION_ID
     assert response.json()["status"] == "running"
     assert response.json()["step_index"] == 3
+    assert response.json()["documents"] == documents
 
 
 def test_get_job_maps_unknown_job_to_not_found(

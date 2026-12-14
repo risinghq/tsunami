@@ -1,4 +1,4 @@
-import type { Quake, QuakeDetail } from "@tsdhn/api-client";
+import type { components, Job, Quake, QuakeDetail } from "@tsdhn/api-client";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -8,13 +8,15 @@ import { valueAt } from "#lib/forecast-grid.js";
 import { type JobFrame, parseFrame } from "#lib/job-stream.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
 import { previewSchema } from "#lib/schema/compute.js";
-import { computeJob } from "#lib/server/db/compute.js";
 import { simulation } from "#lib/server/db/schema.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
+import { computeJob } from "./compute-job.js";
 import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
 import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
 import { createPreviewDatabase } from "./database.js";
+
+type JobDetail = components["schemas"]["JobDetail"];
 
 const TOKEN = "stub-token";
 const COMPLETED = "00000000-0000-4000-8000-000000000001";
@@ -65,29 +67,13 @@ describe("compute stub", () => {
   });
 
   it("estimates a source from the magnitude", async () => {
-    const small = await call("/api/v1/calculations", {
-      method: "POST",
-      body: JSON.stringify({
-        Mw: 7.2,
-        h: 20,
-        lat0: -12,
-        lon0: -78,
-        origin: "2026-10-10T12:00:00Z",
-      }),
-    });
-    const large = await call("/api/v1/calculations", {
-      method: "POST",
-      body: JSON.stringify({
-        Mw: 8.8,
-        h: 20,
-        lat0: -12,
-        lon0: -78,
-        origin: "2026-10-10T12:00:00Z",
-      }),
-    });
-    const [a, b] = (await Promise.all([small.json(), large.json()])).map((body) =>
-      previewSchema.parse(body),
-    );
+    const estimate = async (Mw: number) => {
+      const input = { Mw, h: 20, lat0: -12, lon0: -78, origin: "2026-10-10T12:00:00Z" };
+      const body = JSON.stringify(input);
+      const response = await call("/api/v1/calculations", { method: "POST", body });
+      return previewSchema.parse(await response.json());
+    };
+    const [a, b] = await Promise.all([estimate(7.2), estimate(8.8)]);
     expect(b.calculation.length).toBeGreaterThan(a.calculation.length);
     expect(Object.keys(b.travel_times.arrival_times)).toContain("Callao");
   });
@@ -213,12 +199,28 @@ describe("compute stub", () => {
     expect(records.tides?.origin).toBe(input.origin);
   });
 
+  it("answers a job with its documents, and a query with the jobs it knows", async () => {
+    const forecast = "00000000-0000-4000-8000-000000000007";
+    const job = (await (await call(`/api/v1/jobs/${forecast}`)).json()) as JobDetail;
+    expect(job).toMatchObject({ simulation_id: forecast, status: "completed" });
+    expect(job.documents).toHaveProperty("station_records");
+
+    const unsubmitted = "00000000-0000-4000-8000-000000000005";
+    const response = await call("/api/v1/jobs/query", {
+      method: "POST",
+      body: JSON.stringify({ simulation_ids: [forecast, unsubmitted] }),
+    });
+    const { jobs } = (await response.json()) as { jobs: Job[] };
+    expect(jobs.map((found) => found.simulation_id)).toEqual([forecast]);
+  });
+
   it("serves no file for an output the job does not have", async () => {
     const response = await stub.file(`${FILES_PREFIX}${COMPLETED}/station_records`);
     expect(response.status).toBe(404);
   });
 
   it("answers 404 for an unknown job and an unknown output", async () => {
+    expect((await call(`/api/v1/jobs/${crypto.randomUUID()}`)).status).toBe(404);
     expect((await call(`/api/v1/jobs/${crypto.randomUUID()}/events`)).status).toBe(404);
     expect((await call(`/api/v1/jobs/${COMPLETED}/outputs/nothing`)).status).toBe(404);
   });

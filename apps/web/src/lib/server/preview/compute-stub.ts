@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import { MODELS, type Model } from "#lib/schema/model.js";
-import { computeJob, type ComputeJob } from "#lib/server/db/compute.js";
 import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
 import { previewOverview } from "./admin-overview.js";
@@ -17,6 +16,7 @@ import {
   storedOutputs,
   travelTimesFor,
 } from "./canned.js";
+import { computeJob, type ComputeJob, frameOf, statusOf } from "./compute-job.js";
 import { jobInput } from "./job-input.js";
 import { createForecastPreview } from "./forecast-events.js";
 import { createQuakePreview } from "./quake-routes.js";
@@ -51,6 +51,8 @@ const submissionSchema = z.object({
   model: z.enum(MODELS).default("legacy"),
 });
 
+const querySchema = z.object({ simulation_ids: z.array(z.uuid()) });
+
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 async function bodyOf(request: Request): Promise<unknown> {
@@ -59,20 +61,6 @@ async function bodyOf(request: Request): Promise<unknown> {
   } catch {
     return null;
   }
-}
-
-function frameOf(job: ComputeJob) {
-  return {
-    status: job.status,
-    details: job.details,
-    step: job.step,
-    step_index: job.stepIndex,
-    total_steps: job.totalSteps,
-    calculation: job.calculation,
-    travel_times: job.travelTimes,
-    error: job.error,
-    outputs: (job.outputs ?? []).map((output) => output.name),
-  };
 }
 
 const UNFINISHED = ["queued", "running"];
@@ -213,14 +201,26 @@ async function submit(db: SimulationDatabase, stepMs: number, request: Request):
   return json({ simulation_id: simulationId, status: (await jobOf(db, simulationId))?.status });
 }
 
-/** The job's event stream, or a redirect to one of its outputs when `name` is given. */
+async function query(db: SimulationDatabase, request: Request): Promise<Response> {
+  const parsed = querySchema.safeParse(await bodyOf(request));
+  if (!parsed.success) return json({ detail: "simulation_ids must be UUIDs" }, 422);
+  const jobs = await db
+    .select()
+    .from(computeJob)
+    .where(inArray(computeJob.simulationId, parsed.data.simulation_ids));
+  return json({ jobs: jobs.map(statusOf) });
+}
+
+/** The job itself, its event stream, or a redirect to the output `name`. */
 async function jobRoute(
   db: SimulationDatabase,
   simulationId: string,
+  resource: string | undefined,
   name: string | undefined,
 ): Promise<Response> {
   const found = await jobOf(db, simulationId);
   if (found === null) return json({ detail: "Job not found" }, 404);
+  if (resource === undefined) return json({ ...statusOf(found), documents: found.documents });
   if (name === undefined) return events(db, simulationId);
   if (found.outputs?.some((output) => output.name === name) !== true) {
     return json({ detail: "Output not found" }, 404);
@@ -262,9 +262,10 @@ export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
 
     if (path === "/api/v1/calculations" && request.method === "POST") return calculate(request);
     if (path === "/api/v1/jobs" && request.method === "POST") return submit(db, stepMs, request);
+    if (path === "/api/v1/jobs/query" && request.method === "POST") return query(db, request);
 
-    const job = /^\/api\/v1\/jobs\/([^/]+)\/(events|outputs\/([^/]+))$/u.exec(path);
-    if (job !== null && request.method === "GET") return jobRoute(db, job[1], job[3]);
+    const job = /^\/api\/v1\/jobs\/([^/]+)(?:\/(events|outputs\/([^/]+)))?$/u.exec(path);
+    if (job !== null && request.method === "GET") return jobRoute(db, job[1], job[2], job[3]);
 
     if (request.method === "GET" && path === "/api/v1/admin/overview") {
       return previewOverview(db).then((overview) => json(overview));

@@ -30,6 +30,9 @@ __all__ = [
     "HealthStatus",
     "HeartbeatResponse",
     "JobCreated",
+    "JobDetail",
+    "JobList",
+    "JobQuery",
     "JobRequest",
     "JobStatusResponse",
     "LeaseHeld",
@@ -94,6 +97,22 @@ class JobStatusResponse(BaseModel):
     # Set once retention has deleted the files. The job and its arrival times
     # stay readable.
     outputs_expired_at: str | None = None
+
+
+class JobDetail(JobStatusResponse):
+    """One job with its small JSON outputs, by output name."""
+
+    documents: dict[str, Any] = {}
+
+
+class JobQuery(BaseModel):
+    simulation_ids: list[UUID]
+
+
+class JobList(BaseModel):
+    """The jobs a query found. An id with no job is absent."""
+
+    jobs: list[JobStatusResponse]
 
 
 class StoredOutput(BaseModel):

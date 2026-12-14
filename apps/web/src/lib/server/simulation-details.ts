@@ -1,8 +1,7 @@
-import type { Calculation, TravelTimes } from "@tsdhn/api-client";
+import type { Calculation, Job, TravelTimes } from "@tsdhn/api-client";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
-import type { ComputeJob } from "#lib/server/db/compute.js";
 import type { Simulation } from "#lib/server/db/schema.js";
 
 export type SimulationDetails = {
@@ -27,41 +26,29 @@ export type SimulationDetails = {
   outputsExpiredAt: Date | null;
 };
 
-type Nullable<T> = { [K in keyof T]: T[K] | null };
+function dateOf(value: string | null | undefined): Date | null {
+  return value === null || value === undefined ? null : new Date(value);
+}
 
-type JobColumns = Nullable<
-  Pick<
-    ComputeJob,
-    | "details"
-    | "step"
-    | "stepIndex"
-    | "totalSteps"
-    | "calculation"
-    | "travelTimes"
-    | "outputs"
-    | "startedAt"
-    | "finishedAt"
-    | "outputsExpiredAt"
-  >
->;
-
-/** A simulation left-joined to its compute job, which may not exist yet. */
-export type SimulationDetailsRow = Pick<
-  Simulation,
-  "id" | "userId" | "params" | "model" | "createdAt" | "submissionError"
-> &
-  JobColumns & {
-    computeStatus: ComputeJob["status"] | null;
-    computeError: ComputeJob["error"];
-  };
-
-export function toSimulationDetails(row: SimulationDetailsRow): SimulationDetails {
-  const { computeStatus, computeError, submissionError, outputs, ...rest } = row;
+/** A simulation with its compute job, which does not exist until the submission succeeds. */
+export function toSimulationDetails(
+  simulation: Simulation,
+  job: Job | undefined,
+): SimulationDetails {
+  const { submissionError } = simulation;
   return {
-    ...rest,
-    submissionError,
-    status: computeStatus ?? (submissionError === null ? "submitting" : "submission_failed"),
-    error: computeError ?? submissionError,
-    outputs: (outputs ?? []).map((output) => output.name),
+    ...simulation,
+    status: job?.status ?? (submissionError === null ? "submitting" : "submission_failed"),
+    details: job?.details ?? null,
+    step: job?.step ?? null,
+    stepIndex: job?.step_index ?? null,
+    totalSteps: job?.total_steps ?? null,
+    calculation: job?.calculation ?? null,
+    travelTimes: job?.travel_times ?? null,
+    error: job?.error ?? submissionError,
+    outputs: job?.outputs ?? [],
+    startedAt: dateOf(job?.started_at),
+    finishedAt: dateOf(job?.finished_at),
+    outputsExpiredAt: dateOf(job?.outputs_expired_at),
   };
 }
