@@ -82,11 +82,12 @@ The run directory defaults to `jobs/<timestamp>`.
 
 ## Services
 
-Start the compute API, the worker, PostgreSQL, object storage and the web app as
-containers:
+Start the compute API, the worker, PostgreSQL and object storage as containers,
+then serve the web app against them:
 
 ```sh
 mise run dev
+mise run dev:web
 ```
 
 [Deploy](docs/deploy.md) covers the configuration, the addresses and how to stop

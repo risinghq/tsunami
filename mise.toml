@@ -205,6 +205,14 @@ run = [
   "ORIGIN=http://localhost:5173 COMPUTE_API_URL=http://localhost:8000 BETTER_AUTH_SECRET=local-development-only bun --filter web dev",
 ]
 
+[tasks."web:deploy"]
+description = "Migrate the production D1 database, then build and deploy the web Worker"
+run = [
+  "bun --filter web db:migrate:remote",
+  "bun --filter web build",
+  "bun --filter web deploy:worker",
+]
+
 [tasks."dev:down"]
 description = "Stop the local stack"
 run = """

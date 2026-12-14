@@ -11,21 +11,22 @@ read [Database](database.md). For running the services, read
 Browser
   |
   v
-Edge route (see [Deploy](deploy.md#cloudflare-edge-route))
-  |
-  v
-SvelteKit web app
-  |-- users, sessions, and simulations in public
+SvelteKit web app, a Cloudflare Worker
+  |-- users, sessions, and simulations in D1
   |-- asks the compute API for jobs
   |
   v
-FastAPI compute service
-  |-- compute.jobs and the pgjob task_queue schema
+Cloudflare Tunnel
+  |
+  v
+FastAPI compute service, on the main host
+  |-- compute.jobs and the pgjob task_queue schema in PostgreSQL
   |-- worker -> tsdhn engine -> object storage
   |-- quakes -> IGP's ACELDAT -> shaking maps -> object storage
 ```
 
-Production has two host roles. The main host runs the web app, the compute API,
+The web app runs on Cloudflare ([Deploy](deploy.md#web-worker)). The compute
+service runs on hosts with two roles. The main host runs the compute API,
 PostgreSQL, the backup, the tunnel and the [quakes](quakes.md) service, and it
 runs a worker. A worker host runs only a worker. It enrolls once with a code
 from `/admin`, then takes jobs and reports results over the site's HTTPS worker
@@ -43,7 +44,7 @@ and no browser code in the web app calls the compute API.
 ```text
 .github/                  Contributing guide and workflows
 apps/web/                 SvelteKit web app
-deploy/                   Container images, edge Worker and production Compose files
+deploy/                   Container images and production Compose files
 docs/                     Project manual
 libs/api-client/          Generated TypeScript client
 model/                    Model inputs and Fortran reference programs
@@ -116,19 +117,16 @@ stages. [Science](science.md) records its numerical rules.
 
 ### Preview mode
 
-`bun --filter web serve:preview` replaces both Postgres and the compute service
-so the web app runs on one machine. The web process then holds both sides of the
-contract above:
+`bun --filter web serve:preview` runs the web app without the compute service.
+The web process then holds both sides of the contract above:
 
-- an in-memory database holds the web tables and `compute.jobs`;
+- an in-memory D1 database holds the web tables;
 - a compute stub, served by the web process under `/_preview/compute`, stands in
-  for the compute API;
+  for the compute API and keeps its jobs in memory;
 - one demo user is signed in.
 
-Two writers own `compute.jobs`, one after the other. The database module creates
-the table and seeds the six demo jobs before the server accepts a request. From
-the first request on, the stub is the only writer. The rest of the web app reads
-jobs through the stub.
+The stub starts with the demo jobs and is their only writer. The rest of the web
+app reads jobs through it.
 
 The stub keeps the rules of [Jobs](jobs.md#states):
 
@@ -168,7 +166,7 @@ which check reads which.
 | Service | Signal               | Healthy                           | Unhealthy                                      |
 | ------- | -------------------- | --------------------------------- | ---------------------------------------------- |
 | API     | `GET /api/v1/health` | 200, database and storage answer  | 503, the body names the dependency that failed |
-| Web     | `GET /health`        | 200, the database answers         | 503                                            |
+| Web     | `GET /health`        | 200, D1 answers                   | 503                                            |
 | Worker  | heartbeat file mtime | Fresh: touched less than 60 s ago | Absent or stale                                |
 | Quakes  | heartbeat file mtime | Touched within a poll plus 20 min | Absent or stale: a poll is stuck               |
 | Backup  | last-backup file     | Touched less than two intervals   | Absent or stale                                |
@@ -233,7 +231,6 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | Worker process                         | `packages/api/api/worker.py`            |
 | Compute schema migrations              | `packages/api/api/migrate.py`           |
 | Queue roles                            | `packages/api/api/queue_grants.py`      |
-| Web role grants                        | `packages/api/api/web_grants.py`        |
 | Output uploads and download URLs       | `packages/api/api/core/storage.py`      |
 | Quake poll and maps                    | `packages/api/api/quakes.py`            |
 

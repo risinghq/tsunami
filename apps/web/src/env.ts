@@ -9,7 +9,7 @@ const schema = (fallback: string) =>
   building || previewing ? z.string().default(fallback) : z.string();
 
 export const variables = defineEnvVars({
-  ORIGIN: { schema: schema("http://localhost:3000") },
+  ORIGIN: { schema: schema("http://localhost:5173") },
   BETTER_AUTH_SECRET: { schema: schema("tsdhn-build-secret") },
   COMPUTE_API_URL: { schema: schema("http://localhost:8000") },
   COMPUTE_API_TOKEN: { schema: schema("tsdhn-build-token") },

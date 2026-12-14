@@ -18,6 +18,8 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply 1d4fde90-7e5a-4627-96de-f52e59bbdc50 --local --dir drizzle",
+    "db:migrate:remote": "cf --profile risinghq d1 migrations apply 1d4fde90-7e5a-4627-96de-f52e59bbdc50 --dir drizzle",
+    "deploy:worker": "cf --profile risinghq deploy --prebuilt",
     "auth:schema": "auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes"
   },
   "dependencies": {

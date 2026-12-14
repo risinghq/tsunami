@@ -1,15 +1,13 @@
 # Database
 
-The web app and the compute service can share one PostgreSQL server. Separate
-schemas and roles keep their writes independent.
-
-The database owner runs migrations and owns every schema and table. Runtime
-services connect with restricted roles.
+The web app keeps its tables in Cloudflare D1. The compute service keeps its
+tables in PostgreSQL. Neither reads the other's database.
 
 ## Web tables
 
-The web app creates and writes its own tables in `public`. The simulation table
-holds:
+The D1 database holds users, sessions, accounts, verification records and
+simulations. `apps/web/drizzle` holds its migrations
+([Web readme](../apps/web/readme.md#database)). The simulation table holds:
 
 ```text
 id
@@ -19,11 +17,12 @@ submission_error
 created_at
 ```
 
-The web app reads and writes only these tables and asks the compute API for
-jobs. Its runtime role can also read `compute.jobs`. It cannot change compute
-jobs, read queue tables or run schema changes.
+The web app asks the compute API for the jobs of these simulations.
 
 ## Compute tables
+
+The database owner runs migrations and owns every schema and table. Runtime
+services connect with restricted roles.
 
 The compute service creates and writes `compute.jobs` and the `task_queue`
 schema that pgjob owns. `compute.jobs.simulation_id` links a compute job to the
@@ -80,6 +79,3 @@ falls back to the owner URL, which only migrations and provisioning use.
 Each runtime role is `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOBYPASSRLS`,
 `NOREPLICATION` and `NOINHERIT`, with no inherited role membership. Provisioning
 is repeatable. Running it again removes any grant or membership added by hand.
-
-The web role is provisioned by `tsdhn-compute-migrate` and `tsdhn-web-grants`.
-`mise run db:migrate` and the Compose stack run both. See [Deploy](deploy.md).
