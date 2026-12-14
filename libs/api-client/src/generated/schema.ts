@@ -64,23 +64,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/calculations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Calculation */
-        post: operations["create_calculation_api_v1_calculations_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/jobs": {
         parameters: {
             query?: never;
@@ -598,14 +581,6 @@ export interface components {
             step?: string | null;
             /** Started At */
             started_at?: string | null;
-        };
-        /**
-         * CalculationPreview
-         * @description Preview data returned before committing to a queued simulation.
-         */
-        CalculationPreview: {
-            calculation: components["schemas"]["CalculationResponse"];
-            travel_times: components["schemas"]["TsunamiTravelResponse"];
         };
         /** CalculationResponse */
         CalculationResponse: {
@@ -1385,41 +1360,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOverview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_calculation_api_v1_calculations_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EarthquakeInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalculationPreview"];
                 };
             };
             /** @description Validation Error */

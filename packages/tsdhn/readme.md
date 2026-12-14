@@ -46,7 +46,7 @@ PDF, so `tidemap render` can redraw it as SVG or PNG.
 `tsdhn/data/tides.json` holds the tide constants of each station's IOC gauge.
 `tsdhn tides fit --start YYYY-MM-DD` downloads `--days` of record (365 by
 default) into `--cache`, fits each gauge and rewrites the file. Run it again
-when a gauge is added to `tsdhn/data/stations.yml` or a year of new record is
+when a gauge is added to `tsdhn/data/stations.json` or a year of new record is
 available. [Science](../../docs/science.md#tide-at-the-stations) describes the
 fit.
 

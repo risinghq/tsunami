@@ -17,7 +17,6 @@ __all__ = [
     "AdminQueue",
     "AdminWorker",
     "AdminWorkerJob",
-    "CalculationPreview",
     "ClaimRequest",
     "ClaimedJob",
     "CompletionReport",
@@ -52,13 +51,6 @@ __all__ = [
     "WorkerEnrollRequest",
     "WorkerIdentity",
 ]
-
-
-class CalculationPreview(BaseModel):
-    """Preview data returned before committing to a queued simulation."""
-
-    calculation: CalculationResponse
-    travel_times: TsunamiTravelResponse
 
 
 class JobRequest(BaseModel):

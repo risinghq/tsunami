@@ -1,4 +1,4 @@
-import type { Calculation, components, TravelTimes } from "@tsdhn/api-client";
+import type { Calculation, TravelTimes } from "@tsdhn/api-client";
 import { z } from "zod";
 
 export const calculationSchema = z.object({
@@ -23,4 +23,7 @@ export const travelTimesSchema = z.object({
 export const previewSchema = z.object({
   calculation: calculationSchema,
   travel_times: travelTimesSchema,
-}) satisfies z.ZodType<components["schemas"]["CalculationPreview"]>;
+});
+
+/** What the estimate tells about an earthquake before a simulation runs. */
+export type Preview = z.infer<typeof previewSchema>;

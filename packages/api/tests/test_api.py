@@ -228,21 +228,6 @@ def test_a_job_query_needs_the_token_and_returns_the_jobs_it_found(
     assert found.items() <= job.items()
 
 
-def test_calculations_rejects_missing_token(client: TestClient) -> None:
-    response = client.post("/api/v1/calculations", json=SAMPLE)
-    assert response.status_code == 401
-
-
-def test_calculations_returns_preview(client: TestClient) -> None:
-    response = client.post("/api/v1/calculations", headers=_auth(), json=SAMPLE)
-    assert response.status_code == 200
-    body = response.json()
-    assert set(body) == {"calculation", "travel_times"}
-    assert body["calculation"]["length"] > 0
-    assert body["calculation"]["width"] > 0
-    assert body["travel_times"]["arrival_times"]
-
-
 def test_jobs_rejects_missing_token(client: TestClient) -> None:
     response = client.post(
         "/api/v1/jobs",

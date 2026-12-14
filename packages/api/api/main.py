@@ -24,7 +24,7 @@ from api.core.settings import (
 from api.core.tasks import register_tasks
 from api.remote_job_routes import lease_lost
 from api.remote_job_routes import router as remote_job_router
-from api.routes import get_calculator, ops_router, router
+from api.routes import ops_router, router
 from api.worker_routes import admin_router, worker_router
 
 # `basicConfig` logs to stderr, which container runtimes collect.
@@ -37,7 +37,6 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    get_calculator()
     min_size, max_size = api_pool_size()
     pool = await db.open_pool(
         min_size=min_size,
