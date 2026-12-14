@@ -109,65 +109,6 @@
         }
       }
     },
-    "/api/v1/calculations": {
-      "post": {
-        "tags": [
-          "jobs"
-        ],
-        "summary": "Create Calculation",
-        "operationId": "create_calculation_api_v1_calculations_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EarthquakeInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalculationPreview"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/jobs": {
       "post": {
         "tags": [
@@ -1868,23 +1809,6 @@
         ],
         "title": "AdminWorkerJob",
         "description": "A compute job a worker holds a lease on now."
-      },
-      "CalculationPreview": {
-        "properties": {
-          "calculation": {
-            "$ref": "#/components/schemas/CalculationResponse"
-          },
-          "travel_times": {
-            "$ref": "#/components/schemas/TsunamiTravelResponse"
-          }
-        },
-        "type": "object",
-        "required": [
-          "calculation",
-          "travel_times"
-        ],
-        "title": "CalculationPreview",
-        "description": "Preview data returned before committing to a queued simulation."
       },
       "CalculationResponse": {
         "properties": {

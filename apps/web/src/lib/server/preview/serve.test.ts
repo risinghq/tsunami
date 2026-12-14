@@ -179,7 +179,7 @@ describe.skipIf(!hasBun)("preview mode served", () => {
     expect(file.headers.get("content-type")).toBe("application/pdf");
   });
 
-  it("estimates through the stub and queues a submitted simulation", async () => {
+  it("estimates an earthquake and queues a submitted simulation", async () => {
     const values = {
       magnitude: 8.2,
       depth: 20,

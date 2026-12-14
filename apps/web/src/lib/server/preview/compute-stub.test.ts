@@ -6,7 +6,6 @@ import { loadGrids, readRecords } from "#lib/forecast.js";
 import { valueAt } from "#lib/forecast-grid.js";
 import { type JobFrame, parseFrame } from "#lib/job-stream.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
-import { previewSchema } from "#lib/schema/compute.js";
 
 import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
 import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
@@ -53,20 +52,8 @@ const statusSchema = z.object({ status: z.string() });
 
 describe("compute stub", () => {
   it("rejects a request without the token", async () => {
-    const response = await call("/api/v1/calculations", { method: "POST", body: "{}" }, "wrong");
+    const response = await call("/api/v1/jobs", { method: "POST", body: "{}" }, "wrong");
     expect(response.status).toBe(401);
-  });
-
-  it("estimates a source from the magnitude", async () => {
-    const estimate = async (Mw: number) => {
-      const input = { Mw, h: 20, lat0: -12, lon0: -78, origin: "2026-10-10T12:00:00Z" };
-      const body = JSON.stringify(input);
-      const response = await call("/api/v1/calculations", { method: "POST", body });
-      return previewSchema.parse(await response.json());
-    };
-    const [a, b] = await Promise.all([estimate(7.2), estimate(8.8)]);
-    expect(b.calculation.length).toBeGreaterThan(a.calculation.length);
-    expect(Object.keys(b.travel_times.arrival_times)).toContain("Callao");
   });
 
   it("queues a submitted simulation, then completes it with every output", async () => {

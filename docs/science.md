@@ -39,19 +39,35 @@ relations between seismic fault parameters and moment magnitude of earthquakes",
 Bulletin of the Geological Society of Greece 36, 1482-1489. The citation in the
 code is the comment `Papazachos 2004` at `model/fault_plane.f90:40`. The
 relations are implemented in `rupture_dimensions` in
-`packages/tsdhn/tsdhn/calculator.py`, and the fault-plane stage and the preview
-both call it. The comments name the authors and year only. The full reference
-above is supplied here. `average_slip` in the same file solves the moment
-magnitude relation for slip.
+`packages/tsdhn/tsdhn/calculator.py`, and the fault-plane stage and the
+calculator both call it. The comments name the authors and year only. The full
+reference above is supplied here. `average_slip` in the same file solves the
+moment magnitude relation for slip.
+
+## The estimate runs in two languages
+
+`TsunamiCalculator` estimates the source and the arrival times for a simulation.
+The web app makes the same estimate in TypeScript, in
+`apps/web/src/lib/server/estimate/`, so a visitor gets it without the engine.
+Both read the same model files and the same `tsdhn/data/stations.json`.
+
+`packages/tsdhn/tests/data/estimates.json` holds reference earthquakes and their
+estimates. A test in each language checks its own code against that file, so a
+change to one that the other does not follow fails. After an intended change to
+the rules, change both and rewrite the file:
+
+```sh
+uv run python packages/tsdhn/tests/test_estimates.py
+```
 
 ## Coordinate frames
 
 Public inputs use `-180..180` longitude. The bathymetry axis and fault-plane
-inputs use `0..360`. The fault-plane stage and the calculator preview both pick
-the focal mechanism with `nearest_focal_mechanism`. It converts the epicenter
-and the mechanism records to `0..360` and takes the longitude difference around
-the circle, so the preview shows the strike and dip the run uses on either side
-of the antimeridian and of the Greenwich meridian. The fault-plane stage also
+inputs use `0..360`. The fault-plane stage and the calculator both pick the
+focal mechanism with `nearest_focal_mechanism`. It converts the epicenter and
+the mechanism records to `0..360` and takes the longitude difference around the
+circle, so the estimate shows the strike and dip the run uses on either side of
+the antimeridian and of the Greenwich meridian. The fault-plane stage also
 converts the epicenter to `0..360` before it searches the bathymetry axes.
 
 ## Geodesy constants
@@ -133,7 +149,7 @@ quantization.
 
 ## Arrival-time estimates
 
-The CLI's port arrival times are separate from the propagation solver. The
+The estimated port arrival times are separate from the propagation solver. The
 `TsunamiCalculator._calculate_travel_time` method in
 `packages/tsdhn/tsdhn/calculator.py` applies these current rules:
 

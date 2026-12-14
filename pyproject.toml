@@ -35,7 +35,6 @@ dev = [
     "tsunami",
     "ruff>=0.17.4",
     "mypy>=2.4.1",
-    "types-PyYAML>=6.0.12.20261103",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1.post1",
     "pytest-xdist>=3.8.0",

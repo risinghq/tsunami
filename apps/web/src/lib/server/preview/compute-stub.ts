@@ -128,15 +128,6 @@ function events(job: ComputeJob): Response {
   return new Response(stream, { headers: { "content-type": "text/event-stream" } });
 }
 
-async function calculate(request: Request): Promise<Response> {
-  const input = inputSchema.safeParse(await bodyOf(request));
-  if (!input.success) return json({ detail: "Mw, h, lat0 and lon0 are required" }, 422);
-  return json({
-    calculation: calculationFor(input.data),
-    travel_times: travelTimesFor(input.data),
-  });
-}
-
 /** Apply each stage of a new job after its pause, as a worker would. */
 function run(job: ComputeJob, stepMs: number): void {
   stagesOf(job).forEach((stage, index) => {
@@ -226,7 +217,6 @@ export function createComputeStub({ token, jobs: initial = [], stepMs = 2500 }: 
     const path = new URL(request.url).pathname.slice(COMPUTE_STUB_PREFIX.length);
 
     if (request.method === "POST") {
-      if (path === "/api/v1/calculations") return calculate(request);
       if (path === "/api/v1/jobs") return submit(jobs, stepMs, request);
       if (path === "/api/v1/jobs/query") return query(jobs, request);
     }

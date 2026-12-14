@@ -4,7 +4,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from functools import lru_cache, partial
+from functools import partial
 from typing import Any
 
 import anyio
@@ -21,7 +21,6 @@ from api.core.storage import forecast_key, output_store, quake_key
 from api.core.tasks import enqueue_simulation
 from api.schemas import (
     AdminOverview,
-    CalculationPreview,
     ForecastDetail,
     ForecastList,
     ForecastSummary,
@@ -40,8 +39,7 @@ from api.schemas import (
     VersionInfo,
 )
 from api.security import require_compute_api_token
-from tsdhn.calculator import TsunamiCalculator
-from tsdhn.domain import EarthquakeInput, JobStatus
+from tsdhn.domain import JobStatus
 from tsdhn.engine import SPECS_BY_NAME
 
 logger = logging.getLogger(__name__)
@@ -50,12 +48,6 @@ _TERMINAL = {JobStatus.COMPLETED.value, JobStatus.FAILED.value}
 
 # Proxies may close an idle SSE connection without a keepalive.
 _KEEPALIVE_SECONDS = 20.0
-
-
-@lru_cache(maxsize=1)
-def get_calculator() -> TsunamiCalculator:
-    """Process-wide calculator. Model data loads once."""
-    return TsunamiCalculator()
 
 
 ops_router = APIRouter(prefix="/api/v1", tags=["ops"])
@@ -113,18 +105,6 @@ async def admin_overview() -> AdminOverview:
 @ops_router.get("/version", response_model=VersionInfo)
 async def version() -> VersionInfo:
     return VersionInfo(name="tsdhn-api", version=__version__)
-
-
-@router.post("/calculations", response_model=CalculationPreview)
-async def create_calculation(data: EarthquakeInput) -> CalculationPreview:
-    calculator = get_calculator()
-
-    def compute() -> CalculationPreview:
-        calculation = calculator.calculate_earthquake_parameters(data)
-        travel_times = calculator.calculate_tsunami_travel_times(data)
-        return CalculationPreview(calculation=calculation, travel_times=travel_times)
-
-    return await anyio.to_thread.run_sync(compute)
 
 
 @router.post(

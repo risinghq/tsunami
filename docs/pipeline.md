@@ -41,7 +41,7 @@ instead of the table above. It runs the `tsunami` package's forecast
 `calculation.json` gives: the magnitude, epicentre and depth of the input, the
 strike and dip of the mechanism, and a rake of 90°, since the large earthquakes
 of the Peruvian margin are thrusts and the mechanism file gives no rake. The
-stations are those of `tsdhn/data/stations.yml`, which the travel times also
+stations are those of `tsdhn/data/stations.json`, which the travel times also
 use. The bathymetry is `bathy/pacific-etopo-60s.nc` in the model directory, a
 Pacific crop of ETOPO 2022 at 1' ([Deploy](deploy.md#forecast-bathymetry)).
 

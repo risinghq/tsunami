@@ -1,13 +1,9 @@
-import type { components } from "@tsdhn/api-client";
-
 import {
   type EarthquakeForm,
   type EarthquakeInput,
   toEarthquakeInput,
 } from "#lib/schema/earthquake.js";
-import { previewSchema } from "#lib/schema/compute.js";
-
-type Preview = components["schemas"]["CalculationPreview"];
+import { type Preview, previewSchema } from "#lib/schema/compute.js";
 
 /** A response together with the event it was computed for. */
 export interface Result {

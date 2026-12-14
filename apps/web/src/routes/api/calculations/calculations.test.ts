@@ -1,12 +1,11 @@
 import { isHttpError } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ limit: vi.fn(), post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ limit: vi.fn(), estimate: vi.fn() }));
 
 vi.mock("cloudflare:workers", () => ({ env: { ESTIMATE_LIMIT: { limit: mocks.limit } } }));
-vi.mock("#lib/server/compute-api.js", () => ({
-  computeClient: () => ({ POST: mocks.post }),
-}));
+// It reads the model's files through SvelteKit; estimate.test.ts covers its answers.
+vi.mock("#lib/server/estimate/index.js", () => ({ estimate: mocks.estimate }));
 
 import { POST } from "./+server";
 
@@ -25,7 +24,6 @@ function call(body: unknown, user: unknown = { id: "user-1" }, address = "192.0.
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
     locals: { user },
-    fetch: vi.fn(),
     getClientAddress: () => address,
   } as never);
 }
@@ -41,32 +39,35 @@ async function statusOf(run: ReturnType<typeof call>) {
 }
 
 describe("estimate endpoint", () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.estimate.mockResolvedValue({ calculation: {}, travel_times: {} });
+  });
 
-  it("turns the form's UTC date and time into the compute service's day and clock fields", async () => {
-    mocks.post.mockResolvedValue({ data: { calculation: {}, travel_times: {} } });
-
+  it("estimates the form's earthquake, with its date and time read as UTC", async () => {
     const response = await call(VALID);
 
     expect(response.status).toBe(200);
-    expect(mocks.post).toHaveBeenCalledWith("/api/v1/calculations", {
-      body: { Mw: 8.1, h: 20, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T14:30:00Z" },
+    expect(mocks.estimate).toHaveBeenCalledWith({
+      Mw: 8.1,
+      h: 20,
+      lat0: -12.1,
+      lon0: -77.2,
+      origin: "2026-10-09T14:30:00Z",
     });
   });
 
-  it("refuses a source outside the model domain before asking the compute service", async () => {
+  it("refuses a source outside the model domain", async () => {
     expect(await statusOf(call({ ...VALID, longitude: 10 }))).toBe(400);
-    expect(mocks.post).not.toHaveBeenCalled();
   });
 
-  it("refuses a timestamp that names no real moment before asking the compute service", async () => {
+  it("refuses a timestamp that names no real moment", async () => {
     const statuses = await Promise.all(
       ["2026-99-99T99:99", "2026-02-31T10:00"].map((datetime) =>
         statusOf(call({ ...VALID, datetime })),
       ),
     );
     expect(statuses).toEqual([400, 400]);
-    expect(mocks.post).not.toHaveBeenCalled();
   });
 
   it("refuses a body that is not JSON", async () => {
@@ -74,7 +75,6 @@ describe("estimate endpoint", () => {
   });
 
   it("limits visitors by address, and members not at all", async () => {
-    mocks.post.mockResolvedValue({ data: { calculation: {}, travel_times: {} } });
     mocks.limit.mockImplementation(({ key }: { key: string }) =>
       Promise.resolve({ success: key !== "198.51.100.7" }),
     );
@@ -82,11 +82,5 @@ describe("estimate endpoint", () => {
     expect((await call(VALID, null, "198.51.100.8")).status).toBe(200);
     expect(await statusOf(call(VALID, null, "198.51.100.7"))).toBe(429);
     expect((await call(VALID, { id: "user-1" }, "198.51.100.7")).status).toBe(200);
-  });
-
-  it("reports a gateway error when the compute service fails", async () => {
-    mocks.post.mockResolvedValue({ error: { detail: "boom" } });
-
-    expect(await statusOf(call(VALID))).toBe(502);
   });
 });

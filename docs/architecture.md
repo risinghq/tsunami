@@ -239,6 +239,7 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | Behavior                              | Code                                               |
 | ------------------------------------- | -------------------------------------------------- |
 | Compute API client for the web server | `apps/web/src/lib/server/compute-api.ts`           |
+| Estimate of a source and its arrivals | `apps/web/src/lib/server/estimate/`                |
 | Submission and retry                  | `apps/web/src/lib/server/submit-simulation.ts`     |
 | Simulation queries                    | `apps/web/src/lib/server/simulation-repository.ts` |
 | Join of simulation and compute state  | `apps/web/src/lib/server/simulation-details.ts`    |
