@@ -1,11 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
-import { MODELS, type Model } from "#lib/schema/model.js";
-import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
+import { MODELS } from "#lib/schema/model.js";
 
 import { previewOverview } from "./admin-overview.js";
 import {
@@ -16,8 +14,7 @@ import {
   storedOutputs,
   travelTimesFor,
 } from "./canned.js";
-import { computeJob, type ComputeJob, frameOf, statusOf } from "./compute-job.js";
-import { jobInput } from "./job-input.js";
+import { type ComputeJob, frameOf, queuedJob, statusOf } from "./compute-job.js";
 import { createForecastPreview } from "./forecast-events.js";
 import { createQuakePreview } from "./quake-routes.js";
 import { createRemoteWorkersPreview } from "./remote-workers.js";
@@ -31,11 +28,14 @@ const DEEPEST_SOURCE_KM = 300;
 const FAILING_STEP = 3;
 
 interface Options {
-  db: SimulationDatabase;
   token: string;
+  /** The jobs the service starts with. */
+  jobs?: ComputeJob[];
   /** Pause between the stages of a submitted simulation. */
   stepMs?: number;
 }
+
+type Jobs = Map<string, ComputeJob>;
 
 const inputSchema = z.object({
   Mw: z.number(),
@@ -63,49 +63,27 @@ async function bodyOf(request: Request): Promise<unknown> {
   }
 }
 
-const UNFINISHED = ["queued", "running"];
-const FINISHED = new Set(["completed", "failed"]);
+const isFinished = (job: ComputeJob) => job.status === "completed" || job.status === "failed";
 
-async function jobOf(db: SimulationDatabase, simulationId: string): Promise<ComputeJob | null> {
-  const rows = await db.select().from(computeJob).where(eq(computeJob.simulationId, simulationId));
-  return rows.at(0) ?? null;
-}
-
-async function inputOf(db: SimulationDatabase, simulationId: string) {
-  const rows = await db.select().from(jobInput).where(eq(jobInput.simulationId, simulationId));
-  return rows.at(0)?.input ?? null;
-}
-
-/** Write a stage only while the job is unfinished, so a finished job never changes again. */
-async function update(
-  db: SimulationDatabase,
-  simulationId: string,
-  values: Partial<ComputeJob>,
-): Promise<void> {
-  await db
-    .update(computeJob)
-    .set(values)
-    .where(and(eq(computeJob.simulationId, simulationId), inArray(computeJob.status, UNFINISHED)));
-}
-
-/** The writes a job goes through, from start to its last status. */
-function stagesOf(input: EarthquakeInput, model: Model): (() => Partial<ComputeJob>)[] {
+/** The changes a job goes through, from start to its last status. */
+function stagesOf({ input, model }: ComputeJob): (() => Partial<ComputeJob>)[] {
   const calculation = calculationFor(input);
   const travelTimes = travelTimesFor(input);
   const tooDeep = input.h > DEEPEST_SOURCE_KM;
   const steps = tooDeep ? STEPS[model].slice(0, FAILING_STEP) : STEPS[model];
-  const last = tooDeep
-    ? () => ({
-        status: "failed",
-        error: `RuntimeError: the source at ${input.h} km is deeper than ${DEEPEST_SOURCE_KM} km and makes no tsunami (preview failure)`,
-        finishedAt: new Date(),
-      })
-    : () => ({
-        status: "completed",
-        outputs: storedOutputs(model, input),
-        documents: documentsFor(model, input),
-        finishedAt: new Date(),
-      });
+  const last = (): Partial<ComputeJob> =>
+    tooDeep
+      ? {
+          status: "failed",
+          error: `RuntimeError: the source at ${input.h} km is deeper than ${DEEPEST_SOURCE_KM} km and makes no tsunami (preview failure)`,
+          finishedAt: new Date(),
+        }
+      : {
+          status: "completed",
+          outputs: storedOutputs(model, input),
+          documents: documentsFor(model, input),
+          finishedAt: new Date(),
+        };
   return [
     () => ({ status: "running", startedAt: new Date() }),
     ...steps.map((step, index) => () => ({
@@ -120,17 +98,14 @@ function stagesOf(input: EarthquakeInput, model: Model): (() => Partial<ComputeJ
 }
 
 /** Stream frames until the job finishes. */
-function events(db: SimulationDatabase, simulationId: string): Response {
+function events(job: ComputeJob): Response {
   const encoder = new TextEncoder();
   let timer: ReturnType<typeof setInterval> | undefined;
-  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       let last = "";
       let ticks = 0;
-      const poll = async () => {
-        const job = await jobOf(db, simulationId);
-        if (closed || job === null) return;
+      const poll = () => {
         const data = JSON.stringify(frameOf(job));
         if (data !== last) {
           last = data;
@@ -138,17 +113,15 @@ function events(db: SimulationDatabase, simulationId: string): Response {
         } else if (++ticks % 15 === 0) {
           controller.enqueue(encoder.encode(": keepalive\n\n"));
         }
-        if (FINISHED.has(job.status)) {
-          closed = true;
+        if (isFinished(job)) {
           clearInterval(timer);
           controller.close();
         }
       };
-      timer = setInterval(() => void poll(), 1000);
-      void poll();
+      timer = setInterval(poll, 1000);
+      poll();
     },
     cancel() {
-      closed = true;
       clearInterval(timer);
     },
   });
@@ -164,82 +137,66 @@ async function calculate(request: Request): Promise<Response> {
   });
 }
 
-/** Write each stage of a new job after its pause, as a worker would. */
-function run(
-  db: SimulationDatabase,
-  stepMs: number,
-  simulationId: string,
-  input: EarthquakeInput,
-  model: Model,
-): void {
-  stagesOf(input, model).forEach((stage, index) => {
-    const timer = setTimeout(() => void update(db, simulationId, stage()), (index + 1) * stepMs);
-    timer.unref();
+/** Apply each stage of a new job after its pause, as a worker would. */
+function run(job: ComputeJob, stepMs: number): void {
+  stagesOf(job).forEach((stage, index) => {
+    const apply = () => {
+      Object.assign(job, stage());
+    };
+    setTimeout(apply, (index + 1) * stepMs).unref();
   });
 }
 
-async function submit(db: SimulationDatabase, stepMs: number, request: Request): Promise<Response> {
+async function submit(jobs: Jobs, stepMs: number, request: Request): Promise<Response> {
   const parsed = submissionSchema.safeParse(await bodyOf(request));
   if (!parsed.success) return json({ detail: "simulation_id and input are required" }, 422);
   const { simulation_id: simulationId, input, model } = parsed.data;
-  const created = await db.transaction(async (tx) => {
-    const inserted = await tx
-      .insert(computeJob)
-      .values({ id: crypto.randomUUID(), simulationId, status: "queued" })
-      .onConflictDoNothing()
-      .returning({ id: computeJob.id });
-    if (inserted.length > 0) await tx.insert(jobInput).values({ simulationId, input });
-    return inserted.length > 0;
-  });
-  if (created) {
-    run(db, stepMs, simulationId, input, model);
-    return json({ simulation_id: simulationId, status: "queued" }, 201);
+  const existing = jobs.get(simulationId);
+  if (existing === undefined) {
+    const job = queuedJob({ simulationId, input, model, createdAt: new Date() });
+    jobs.set(simulationId, job);
+    run(job, stepMs);
+    return json({ simulation_id: simulationId, status: job.status }, 201);
   }
-  if (!isDeepStrictEqual(await inputOf(db, simulationId), input)) {
+  if (!isDeepStrictEqual(existing.input, input)) {
     return json({ detail: "Job id already exists with different input" }, 400);
   }
-  return json({ simulation_id: simulationId, status: (await jobOf(db, simulationId))?.status });
+  return json({ simulation_id: simulationId, status: existing.status });
 }
 
-async function query(db: SimulationDatabase, request: Request): Promise<Response> {
+async function query(jobs: Jobs, request: Request): Promise<Response> {
   const parsed = querySchema.safeParse(await bodyOf(request));
   if (!parsed.success) return json({ detail: "simulation_ids must be UUIDs" }, 422);
-  const jobs = await db
-    .select()
-    .from(computeJob)
-    .where(inArray(computeJob.simulationId, parsed.data.simulation_ids));
-  return json({ jobs: jobs.map(statusOf) });
+  const wanted = new Set(parsed.data.simulation_ids);
+  return json({
+    jobs: [...jobs.values()].filter((job) => wanted.has(job.simulationId)).map(statusOf),
+  });
 }
 
 /** The job itself, its event stream, or a redirect to the output `name`. */
-async function jobRoute(
-  db: SimulationDatabase,
-  simulationId: string,
+function jobRoute(
+  job: ComputeJob | undefined,
   resource: string | undefined,
   name: string | undefined,
-): Promise<Response> {
-  const found = await jobOf(db, simulationId);
-  if (found === null) return json({ detail: "Job not found" }, 404);
-  if (resource === undefined) return json({ ...statusOf(found), documents: found.documents });
-  if (name === undefined) return events(db, simulationId);
-  if (found.outputs?.some((output) => output.name === name) !== true) {
+): Response {
+  if (job === undefined) return json({ detail: "Job not found" }, 404);
+  if (resource === undefined) return json({ ...statusOf(job), documents: job.documents });
+  if (name === undefined) return events(job);
+  if (!job.outputs.some((output) => output.name === name)) {
     return json({ detail: "Output not found" }, 404);
   }
-  const location = `${FILES_PREFIX}${simulationId}/${name}`;
+  const location = `${FILES_PREFIX}${job.simulationId}/${name}`;
   return new Response(null, { status: 307, headers: { location } });
 }
 
 /** A job's file, made again from its input, as the stub keeps no files. */
-async function file(db: SimulationDatabase, pathname: string): Promise<Response> {
+function file(jobs: Jobs, pathname: string): Response {
   const [simulationId, name] = pathname.slice(FILES_PREFIX.length).split("/");
-  const found = await jobOf(db, simulationId).catch(() => null);
-  const input = found === null ? null : await inputOf(db, simulationId);
-  const names = (found?.outputs ?? []).map((output) => output.name);
-  const output =
-    input !== null && names.includes(name)
-      ? filesFor(names.includes("station_records") ? "forecast" : "legacy", input)[name]
-      : undefined;
-  if (output === undefined) return json({ detail: "Not found" }, 404);
+  const job = jobs.get(simulationId);
+  if (job?.outputs.some((stored) => stored.name === name) !== true) {
+    return json({ detail: "Not found" }, 404);
+  }
+  const output = filesFor(job.model, job.input)[name];
   return new Response(output.body, {
     headers: {
       "content-type": output.content_type,
@@ -248,40 +205,40 @@ async function file(db: SimulationDatabase, pathname: string): Promise<Response>
   });
 }
 
-/** Implements the compute API against the preview database. */
-export function createComputeStub({ db, token, stepMs = 2500 }: Options) {
+/** Implements the compute API on jobs held in memory. */
+export function createComputeStub({ token, jobs: initial = [], stepMs = 2500 }: Options) {
+  const jobs: Jobs = new Map(initial.map((job) => [job.simulationId, job]));
   const quakes = createQuakePreview();
   const forecasts = createForecastPreview();
   const remoteWorkers = createRemoteWorkersPreview();
 
-  function handle(request: Request): Promise<Response> {
+  function read(path: string): Response | undefined {
+    const job = /^\/api\/v1\/jobs\/([^/]+)(?:\/(events|outputs\/([^/]+)))?$/u.exec(path);
+    if (job !== null) return jobRoute(jobs.get(job[1]), job[2], job[3]);
+    if (path === "/api/v1/admin/overview") return json(previewOverview(jobs.values()));
+    return quakes.api(path) ?? forecasts.api(path);
+  }
+
+  async function handle(request: Request): Promise<Response> {
     if (request.headers.get("authorization") !== `Bearer ${token}`) {
-      return Promise.resolve(json({ detail: "Invalid or missing token" }, 401));
+      return json({ detail: "Invalid or missing token" }, 401);
     }
     const path = new URL(request.url).pathname.slice(COMPUTE_STUB_PREFIX.length);
 
-    if (path === "/api/v1/calculations" && request.method === "POST") return calculate(request);
-    if (path === "/api/v1/jobs" && request.method === "POST") return submit(db, stepMs, request);
-    if (path === "/api/v1/jobs/query" && request.method === "POST") return query(db, request);
-
-    const job = /^\/api\/v1\/jobs\/([^/]+)(?:\/(events|outputs\/([^/]+)))?$/u.exec(path);
-    if (job !== null && request.method === "GET") return jobRoute(db, job[1], job[2], job[3]);
-
-    if (request.method === "GET" && path === "/api/v1/admin/overview") {
-      return previewOverview(db).then((overview) => json(overview));
+    if (request.method === "POST") {
+      if (path === "/api/v1/calculations") return calculate(request);
+      if (path === "/api/v1/jobs") return submit(jobs, stepMs, request);
+      if (path === "/api/v1/jobs/query") return query(jobs, request);
     }
-    const quake = request.method === "GET" ? quakes.api(path) : undefined;
-    if (quake !== undefined) return Promise.resolve(quake);
-    const forecast = request.method === "GET" ? forecasts.api(path) : undefined;
-    if (forecast !== undefined) return Promise.resolve(forecast);
+    const answer = request.method === "GET" ? read(path) : undefined;
     return (
-      remoteWorkers.route(path, request) ?? Promise.resolve(json({ detail: "Not found" }, 404))
+      answer ?? (await remoteWorkers.route(path, request)) ?? json({ detail: "Not found" }, 404)
     );
   }
 
   return {
     handle,
-    file: (pathname: string) => file(db, pathname),
+    file: (pathname: string) => file(jobs, pathname),
     quakeFile: quakes.file,
     forecastFile: forecasts.file,
   };

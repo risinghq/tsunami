@@ -102,8 +102,6 @@ services:
       COMPUTE_DATABASE_URL: postgresql://tsdhn:${POSTGRES_PASSWORD}@postgres:5432/tsdhn
       COMPUTE_QUEUE: ${COMPUTE_QUEUE:-simulations}
       COMPUTE_QUEUE_SCHEMA: ${COMPUTE_QUEUE_SCHEMA:-task_queue}
-      APP_DB_ROLE: ${APP_DB_ROLE:-tsdhn_app}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in the env file}
       COMPUTE_PRODUCER_ROLE: ${COMPUTE_PRODUCER_ROLE:-tsdhn_producer}
       COMPUTE_PRODUCER_PASSWORD: ${COMPUTE_PRODUCER_PASSWORD:?set COMPUTE_PRODUCER_PASSWORD in the env file}
       COMPUTE_WORKER_ROLE: ${COMPUTE_WORKER_ROLE:-tsdhn_worker}
@@ -132,8 +130,8 @@ services:
       COMPUTE_RUNTIME_DATABASE_URL: postgresql://postgres:5432/tsdhn
       COMPUTE_QUEUE: ${COMPUTE_QUEUE:-simulations}
       COMPUTE_QUEUE_SCHEMA: ${COMPUTE_QUEUE_SCHEMA:-task_queue}
-      # The web app downloads each output from storage and streams it to the
-      # browser, so download URLs use the web app's reachable endpoint.
+      # Download URLs name this endpoint, so the web Worker and browsers must
+      # reach it: the bundled storage serves neither.
       TSDHN_S3_ENDPOINT: ${TSDHN_S3_ENDPOINT:-storage:9000}
       TSDHN_S3_SECURE: ${TSDHN_S3_SECURE:-false}
       TSDHN_S3_REGION: ${TSDHN_S3_REGION:-us-east-1}
@@ -236,81 +234,13 @@ services:
       retries: 2
       start_period: 5m
 
-  web-migrate:
-    image: ${WEB_IMAGE:?set WEB_IMAGE in images.env}
-    depends_on:
-      compute-migrate:
-        condition: service_completed_successfully
-    environment:
-      DATABASE_URL: postgresql://tsdhn:${POSTGRES_PASSWORD}@postgres:5432/tsdhn
-    command: ["bun", "run", "db:migrate"]
-    restart: "no"
-    networks: [backend]
-    logging: *logging
-
-  web-grants:
-    image: ${API_IMAGE}
-    depends_on:
-      web-migrate:
-        condition: service_completed_successfully
-    environment:
-      COMPUTE_DATABASE_URL: postgresql://tsdhn:${POSTGRES_PASSWORD}@postgres:5432/tsdhn
-      APP_DB_ROLE: ${APP_DB_ROLE:-tsdhn_app}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
-    command: ["tsdhn-web-grants"]
-    restart: "no"
-    networks: [backend]
-    logging: *logging
-
-  web:
-    image: ${WEB_IMAGE}
-    restart: unless-stopped
-    depends_on:
-      web-grants:
-        condition: service_completed_successfully
-      api:
-        condition: service_healthy
-    environment:
-      COMPUTE_API_URL: http://api:8000
-      COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN}
-      DATABASE_URL: postgresql://${APP_DB_ROLE:-tsdhn_app}:${APP_DB_PASSWORD}@postgres:5432/tsdhn
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in the env file}
-      ORIGIN: ${ORIGIN:?set ORIGIN in the env file}
-      # Every request arrives through cloudflared; the visitor's address is in
-      # this header, which the estimate's rate limit keys on.
-      ADDRESS_HEADER: cf-connecting-ip
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
-      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
-      SMTP_URL: ${SMTP_URL:-}
-      MAIL_FROM: ${MAIL_FROM:-}
-      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
-    # Loopback only, for checks from this host. Cloudflared reaches web over
-    # the edge network.
-    ports:
-      - "127.0.0.1:${TSDHN_WEB_PORT:-3000}:3000"
-    networks: [backend, edge]
-    logging: *logging
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 4
-      start_period: 20s
-
+  # The web Worker reaches the API through this tunnel, as `http://api:8000`.
   cloudflared:
     image: docker.io/cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
     depends_on:
-      web:
+      api:
         condition: service_healthy
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in the env file}

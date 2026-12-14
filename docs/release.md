@@ -1,17 +1,19 @@
 # Release
 
 The `Release` workflow, [`release.yml`](../.github/workflows/release.yml),
-builds the wheels, the model bundle and the three container images. It publishes
+builds the wheels, the model bundle and the two container images. It publishes
 them when you push a tag that matches `v*.*.*`. A push to master that changes
 more than documentation builds the images and tags them `sha-<short commit>`;
 the production host deploys them ([Deploys](deploy.md#deploys)).
 
 ## What a release ships
 
-- The `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` images on GHCR, tagged with
-  the version.
+- The `tsdhn-api` and `tsdhn-backup` images on GHCR, tagged with the version.
 - A GitHub release with the model bundle, which `tsdhn assets install`
   downloads, and the `tsdhn-ttt` wheel and sdist.
+
+The web app is a Cloudflare Worker and deploys apart from a release
+([Deploy](deploy.md#web-worker)).
 
 Nothing goes to PyPI. `tsdhn` and `tsdhn-api` depend on the workspace packages
 `tsunami` and `tsdhn-ttt`, so a wheel of either installs only from a checkout.
@@ -21,9 +23,9 @@ Nothing goes to PyPI. `tsdhn` and `tsdhn-api` depend on the workspace packages
 
 1. Set the version in every package with `uv version <version> --project DIR`
    (the workspace root and each directory under `packages/`) and
-   `npm pkg set version=<version>` in `apps/web`, `libs/api-client` and
-   `deploy/edge`. Run `uv lock` and `mise run gen:client`: the API reports its
-   package version in the OpenAPI schema.
+   `npm pkg set version=<version>` in `apps/web` and `libs/api-client`. Run
+   `uv lock` and `mise run gen:client`: the API reports its package version in
+   the OpenAPI schema.
 2. Make the first line of `.github/release-notes.md` read
    `tsdhn <version> is out.` The rest of the file is the release body.
 3. Merge the change. The workflow runs on the pull request first (see
@@ -56,12 +58,12 @@ notes, which makes it a release pull request. The list of inputs is
 | `changes`            | Which jobs this run needs.                                 |
 | `build-sdist-wheels` | Every package builds. The notes match the package version. |
 | `build-model-assets` | The model bundle builds.                                   |
-| `build-app-images`   | The API, web and backup images build.                      |
+| `build-app-images`   | The API and backup images build.                           |
 | `compose-smoke`      | The candidate images start and pass the smoke test.        |
 | `promote-images`     | Every candidate image exists in the registry.              |
 | `release-notes`      | The notes file and the model bundle are present.           |
 
-A push to master runs `changes`, the three image jobs and `promote-images`.
+A push to master runs `changes`, the image jobs and `promote-images`.
 `promote-images` tags the tested candidates `sha-<short commit>` and signs them
 with cosign; the production host finds that tag and deploys the commit. A push
 that changes only documentation runs none of them.

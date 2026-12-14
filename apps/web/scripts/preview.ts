@@ -15,16 +15,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   process.exit(1);
 }
 
-// The package script disables Bun's `.env` loading. These checks inspect the
-// caller's shell environment, so a DATABASE_URL here is the caller's value.
 if (process.env.NODE_ENV === "production") {
   console.error("Preview mode refuses to run with NODE_ENV=production.");
-  process.exit(1);
-}
-if ((process.env.DATABASE_URL?.trim() ?? "") !== "") {
-  console.error(
-    "Preview mode refuses to run with DATABASE_URL set; it uses its own embedded database.",
-  );
   process.exit(1);
 }
 

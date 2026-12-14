@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
+const mocks = vi.hoisted(() => ({ run: vi.fn() }));
 
-vi.mock("#lib/server/db/index.js", () => ({ db: { execute: mocks.execute } }));
+vi.mock("#lib/server/db/index.js", () => ({ db: { run: mocks.run } }));
 import { GET } from "./+server";
 
 describe("health route", () => {
@@ -11,7 +11,7 @@ describe("health route", () => {
   });
 
   it("reports healthy when the database answers", async () => {
-    mocks.execute.mockResolvedValue([{ "?column?": 1 }]);
+    mocks.run.mockResolvedValue({ success: true });
 
     const response = await GET({} as never);
 
@@ -20,7 +20,7 @@ describe("health route", () => {
   });
 
   it("answers 503 when the database does not", async () => {
-    mocks.execute.mockRejectedValue(new Error("connection refused"));
+    mocks.run.mockRejectedValue(new Error("D1_ERROR"));
 
     const response = await GET({} as never);
 

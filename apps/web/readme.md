@@ -1,35 +1,39 @@
 # TSDHN web
 
-`apps/web` is the SvelteKit web app. It provides authentication, simulation
-history, the input form, progress pages, and output downloads.
+`apps/web` is the SvelteKit web app, which runs as a Cloudflare Worker. It
+provides authentication, simulation history, the input form, progress pages, and
+output downloads.
 
 The browser talks to SvelteKit. Server code calls the FastAPI compute service
 with `COMPUTE_API_URL` and `COMPUTE_API_TOKEN`. See
 [Architecture](../../docs/architecture.md) for data ownership and
-[Deploy](../../docs/deploy.md) for the local stack.
+[Deploy](../../docs/deploy.md#web-worker) for production.
 
 ## Development
 
-From the repository root:
+From the repository root, start the compute stack in containers, then serve the
+web app against it at `http://localhost:5173`:
 
 ```sh
 mise run install
-bun --filter web dev
+mise run dev
+mise run dev:web
+```
+
+Check the web app alone with:
+
+```sh
 bun --filter web typecheck
 bun --filter web build
 bun --filter web test
 ```
 
-The Vitest suite is service-free. Database-backed tests use:
-
-```sh
-mise run test:integration
-```
+The tests need no services. Those that read the database run it in memory.
 
 ## Preview
 
-`bun --filter web serve:preview` serves the app without Postgres, the compute
-service or a login step:
+`bun --filter web serve:preview` serves the app without the compute service or a
+login step:
 
 ```sh
 bun --filter web serve:preview
@@ -51,12 +55,10 @@ Downloads return small canned files. The data resets on every start.
 
 The map tiles load from the internet, so the map needs a network connection.
 
-The preview ignores `.env` files, so a checkout with a `DATABASE_URL` in
-`apps/web/.env` starts normally. It passes the app only a few shell variables
+The preview ignores `.env` files and passes the app only a few shell variables
 such as `PATH` and `HOME`. It refuses to start when your shell sets
-`NODE_ENV=production` or `DATABASE_URL`.
-[Architecture](../../docs/architecture.md#preview-mode) describes how it
-replaces the database and the compute service.
+`NODE_ENV=production`. [Architecture](../../docs/architecture.md#preview-mode)
+describes how it replaces the database and the compute service.
 
 ## Database
 
@@ -67,12 +69,16 @@ generated with:
 bun --filter web auth:schema
 ```
 
-Generate and apply web migrations with a database administrator connection:
+Generate a migration from the schema and apply it to the local D1 database:
 
 ```sh
 bun --filter web db:generate
-bun --filter web db:migrate
+bun --filter web db:migrate:local
 ```
+
+The local database is in `apps/web/.cloudflare/state`. `mise run dev:web`
+applies its migrations at start, and `mise run web:deploy` applies them in
+production.
 
 ## Server modules
 

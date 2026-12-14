@@ -86,6 +86,7 @@ def store(bucket: Bucket) -> OutputStore:
     store = OutputStore.__new__(OutputStore)
     store.bucket = "tsdhn-results"
     store._client = bucket  # type: ignore[assignment]
+    store._download_signer = bucket  # type: ignore[assignment]
     return store
 
 

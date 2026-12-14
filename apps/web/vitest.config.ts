@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-    // PGlite's WASM boot and a spawned preview server take ~2s idle and over
+    // Starting workerd for a D1 and the preview server take ~2s idle and over
     // 15s while `mise run check` runs every suite at once.
     hookTimeout: 60_000,
     testTimeout: 60_000,
@@ -15,10 +15,10 @@ export default defineConfig({
       exclude: [
         "src/**/*.test.ts",
         "src/lib/server/db/auth.schema.ts",
-        // Database-backed routes are covered by integration tests.
+        // serve.test.ts runs these in the preview server's own process.
         "src/lib/server/db/index.ts",
+        "src/lib/server/preview/database.ts",
         "src/hooks.server.ts",
-        "src/lib/server/simulation-repository.ts",
       ],
     },
   },

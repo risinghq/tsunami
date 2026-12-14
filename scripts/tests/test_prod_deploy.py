@@ -161,9 +161,7 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
     git(tmp_path, "clone", "-q", str(origin), str(root / "repo"))
     git(root / "repo", "checkout", "-q", "--detach", shas[0])
     (root / "images.env").write_text("API_IMAGE=old\n")
-    (tmp_path / "prod.env").write_text(
-        "ORIGIN=https://example.org\nTSDHN_WEB_PORT=3000\n"
-    )
+    (tmp_path / "prod.env").write_text("ORIGIN=https://example.org\n")
     (tmp_path / "schema.sql").write_text("CREATE TABLE jobs;\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -204,16 +202,12 @@ def test_deploy_pins_the_promoted_images_and_moves_the_clone(
     assert result.returncode == 0, result.stderr
     assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
     pins = (root / "images.env").read_text().splitlines()
-    assert [line.split("=")[0] for line in pins] == [
-        "API_IMAGE",
-        "WEB_IMAGE",
-        "BACKUP_IMAGE",
-    ]
+    assert [line.split("=")[0] for line in pins] == ["API_IMAGE", "BACKUP_IMAGE"]
     assert pins[0].startswith("API_IMAGE=ghcr.io/risinghq/tsdhn-api@sha256:")
     assert (root / "images.env.previous").read_text() == "API_IMAGE=old\n"
     assert (root / "backups" / f"tsdhn-prod-pre-{shas[1][:7]}.dump").exists()
     log = Path(env["DOCKER_LOG"]).read_text()
-    assert f"pull --quiet ghcr.io/risinghq/tsdhn-web:sha-{shas[1][:7]}" in log
+    assert f"pull --quiet ghcr.io/risinghq/tsdhn-api:sha-{shas[1][:7]}" in log
 
 
 def test_deploy_restores_the_previous_release_when_the_site_fails(

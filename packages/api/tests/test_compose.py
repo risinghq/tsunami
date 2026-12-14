@@ -16,20 +16,16 @@ pytestmark = pytest.mark.skipif(
 
 MAIN_ENV = {
     "API_IMAGE": "ghcr.io/example/tsdhn-api:v1",
-    "WEB_IMAGE": "ghcr.io/example/tsdhn-web:v1",
     "BACKUP_IMAGE": "ghcr.io/example/tsdhn-backup:v1",
     "BACKUP_REPOSITORY": "s3:https://backup.example.org/bucket",
     "BACKUP_PASSWORD": "x",
     "BACKUP_S3_ACCESS_KEY": "x",
     "BACKUP_S3_SECRET_KEY": "x",
     "POSTGRES_PASSWORD": "x",
-    "APP_DB_PASSWORD": "x",
     "COMPUTE_API_TOKEN": "x",
     "COMPUTE_PRODUCER_PASSWORD": "x",
     "COMPUTE_WORKER_PASSWORD": "x",
     "COMPUTE_PURGER_PASSWORD": "x",
-    "BETTER_AUTH_SECRET": "x",
-    "ORIGIN": "https://example.org",
     "TUNNEL_TOKEN": "x",
     "TSDHN_S3_ACCESS_KEY": "access",
     "TSDHN_S3_SECRET_KEY": "secret",
@@ -86,19 +82,14 @@ def test_an_external_store_removes_the_bundled_storage_and_every_wait_for_it(
 @pytest.mark.parametrize(
     "overlays", [(), ("compose.external-storage.yml",)], ids=["bundled", "external"]
 )
-def test_only_web_publishes_a_port_and_only_on_loopback(
+def test_the_production_stack_publishes_no_port(
     tmp_path: Path, overlays: tuple[str, ...]
 ) -> None:
     env = {**MAIN_ENV, "TSDHN_S3_ENDPOINT": "acct.r2.cloudflarestorage.com"}
 
     services = _services(tmp_path, env, "compose.prod.yml", *overlays)
 
-    published = {
-        name: [p["host_ip"] for p in service["ports"]]
-        for name, service in services.items()
-        if service.get("ports")
-    }
-    assert published == {"web": ["127.0.0.1"]}
+    assert [name for name, service in services.items() if service.get("ports")] == []
 
 
 def test_a_change_to_the_client_rules_recreates_postgres(tmp_path: Path) -> None:

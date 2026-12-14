@@ -11,7 +11,6 @@ vi.mock("#lib/server/auth.js", () => ({
   auth: { api: { signInEmail: vi.fn(), signUpEmail: vi.fn() } },
   socialProviders: ["google", "github"],
 }));
-vi.mock("#lib/server/mailer.js", () => ({ mailConfigured: false }));
 
 function landing(run: () => unknown): Promise<string> {
   return Promise.resolve()
@@ -82,7 +81,6 @@ describe("what a signed-out visitor sees on the sign-in pages", () => {
     expect(loginLoad(signedOut("/login?error=account_not_linked") as never)).toEqual({
       providers: ["google", "github"],
       providerError: signInErrorMessage("account_not_linked"),
-      recovery: false,
       passwordChanged: false,
     });
     expect(signupLoad(signedOut("/signup") as never)).toEqual({ providers: ["google", "github"] });

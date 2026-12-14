@@ -35,13 +35,11 @@ write_files:
         printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
       fi
 
-      for image in "$API_IMAGE" "$WEB_IMAGE"; do
-        case "$image" in
-          *@sha256:*) ;;
-          *) echo "GHCR image is not digest-pinned: $image" >&2; exit 1 ;;
-        esac
-        docker pull "$image"
-      done
+      case "$API_IMAGE" in
+        *@sha256:*) ;;
+        *) echo "GHCR image is not digest-pinned: $API_IMAGE" >&2; exit 1 ;;
+      esac
+      docker pull "$API_IMAGE"
 
       docker compose -f "$compose_file" config --quiet
       mapfile -t services < <(docker compose -f "$compose_file" config --services | grep -vx backup)

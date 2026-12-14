@@ -27,12 +27,6 @@ IMAGE_INPUTS = (
     # `COPY packages` and `uv sync --frozen`: the dependencies and entry points.
     "packages/*/pyproject.toml",
     "model/*",
-    # The web image reads these manifests and its adapter configuration.
-    "package.json",
-    "bun.lock",
-    "apps/web/package.json",
-    "apps/web/vite.config.ts",
-    "libs/api-client/package.json",
     "scripts/e2e/*",
     # The smoke posts jobs to the API; the generated contract changes with
     # every change to the request or response schema.

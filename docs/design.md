@@ -364,8 +364,6 @@ The stories the screens must keep working:
   leads to `/forgot-password`, which always answers "Revise su correo". The link
   in the mail opens `/reset-password`; an expired or used link says so and
   offers a new one. A new password ends every session and returns to sign-in.
-  All of it is hidden, and the routes answer 404, until `SMTP_URL` and
-  `MAIL_FROM` are set.
 - **Quake.** The IGP report and shaking map, open to everyone. "Simular tsunami"
   opens `/new` with the report's values when the quake is in range.
 - **Simulations.** `PageHeader`, then one row per simulation: magnitude and

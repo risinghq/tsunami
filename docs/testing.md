@@ -97,7 +97,7 @@ pull request.
 | `CodeQL`, `Dependency audit` (both)                 | Security | any                        |
 | `Build sdist + wheels`                              | Release  | any pull request           |
 | `Build model asset bundle`, `Create GitHub release` | Release  | any pull request           |
-| `Build candidate Docker` (three), `Compose smoke`   | Release  | an image input             |
+| `Build candidate Docker` (two), `Compose smoke`     | Release  | an image input             |
 | `Promote Docker images`                             | Release  | an image input             |
 | `Deploy to production`                              | Release  | a push to master, not docs |
 
@@ -108,13 +108,11 @@ notes file and the model bundle exist.
 
 An image input is a path the image Dockerfiles `COPY` or a file the compose
 smoke runs. `mise run check` already builds and tests the source under
-`packages/`, `apps/web/` and `libs/`, so a change there does not rebuild the
-images. The manifests do: `pyproject.toml`, `uv.lock`, `package.json`,
-`bun.lock`, `packages/*/pyproject.toml`, `apps/web/package.json`,
-`apps/web/vite.config.ts` and `libs/api-client/package.json`. So do `deploy/`,
-the compose files, the Dockerfiles, `model/`, `scripts/e2e/`, `release.yml` and
-`.github/release-notes.md`. [Release](release.md#image-build-cache) explains the
-build cache.
+`packages/`, so a change there does not rebuild the images. The manifests do:
+`pyproject.toml`, `uv.lock` and `packages/*/pyproject.toml`. So do
+`libs/api-client/openapi.json`, `deploy/`, the compose files, `.dockerignore`,
+`model/`, `scripts/e2e/`, `release.yml` and `.github/release-notes.md`.
+[Release](release.md#image-build-cache) explains the build cache.
 
 ## Choose evidence for a change
 

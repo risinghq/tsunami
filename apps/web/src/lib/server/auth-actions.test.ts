@@ -1,9 +1,9 @@
-import { fail, isHttpError, isRedirect } from "@sveltejs/kit";
+import { fail, isRedirect } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  mailConfigured: true,
+  allowResetMail: vi.fn(),
   signInEmail: vi.fn(),
   signUpEmail: vi.fn(),
   requestPasswordReset: vi.fn(),
@@ -21,16 +21,10 @@ vi.mock("#lib/server/auth.js", () => ({
     },
   },
 }));
-vi.mock("#lib/server/mailer.js", () => ({
-  get mailConfigured() {
-    return mocks.mailConfigured;
-  },
-}));
+vi.mock("#lib/server/db/index.js", () => ({ db: {} }));
+vi.mock("#lib/server/rate-limit.js", () => ({ allowResetMail: mocks.allowResetMail }));
 
-import {
-  actions as forgotActions,
-  load as forgotLoad,
-} from "../../routes/forgot-password/+page.server";
+import { actions as forgotActions } from "../../routes/forgot-password/+page.server";
 import { actions as loginActions } from "../../routes/login/+page.server";
 import {
   actions as resetActions,
@@ -60,7 +54,6 @@ async function thrown(run: () => unknown): Promise<unknown> {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.mailConfigured = true;
 });
 
 describe("sign in", () => {
@@ -109,16 +102,6 @@ describe("sign up", () => {
 });
 
 describe("forgot password", () => {
-  it("does not exist while the deployment cannot send mail", async () => {
-    mocks.mailConfigured = false;
-    const fromLoad = await thrown(() => forgotLoad({} as never));
-    const fromAction = await thrown(() =>
-      forgotActions.default(post("/forgot-password", { email: "a@b.pe" })),
-    );
-    expect(isHttpError(fromLoad) && fromLoad.status).toBe(404);
-    expect(isHttpError(fromAction) && fromAction.status).toBe(404);
-  });
-
   it("asks for a complete email", async () => {
     expect(await forgotActions.default(post("/forgot-password", { email: "ana" }))).toEqual(
       fail(400, {
@@ -131,17 +114,18 @@ describe("forgot password", () => {
 
   it("gives the same answer for an unknown address and past the hourly limit", async () => {
     mocks.requestPasswordReset.mockRejectedValueOnce(refused("USER_NOT_FOUND"));
+    mocks.allowResetMail.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const ask = () => forgotActions.default(post("/forgot-password", { email: "limit@b.pe" }));
+    const ask = () => forgotActions.default(post("/forgot-password", { email: "Ana@b.pe" }));
 
-    const answers = await Promise.all([ask(), ask(), ask(), ask()]);
+    const answers = [await ask(), await ask()];
 
-    expect(answers).toEqual(
-      Array.from({ length: 4 }, () => ({ email: "limit@b.pe", problems: {}, sent: "limit@b.pe" })),
-    );
-    expect(mocks.requestPasswordReset).toHaveBeenCalledTimes(3);
+    const sent = { email: "Ana@b.pe", problems: {}, sent: "Ana@b.pe" };
+    expect(answers).toEqual([sent, sent]);
+    expect(mocks.allowResetMail).toHaveBeenCalledWith(expect.anything(), "ana@b.pe");
+    expect(mocks.requestPasswordReset).toHaveBeenCalledOnce();
     expect(mocks.requestPasswordReset).toHaveBeenCalledWith({
-      body: { email: "limit@b.pe", redirectTo: "/reset-password" },
+      body: { email: "Ana@b.pe", redirectTo: "/reset-password" },
     });
     errorLog.mockRestore();
   });

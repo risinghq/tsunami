@@ -6,7 +6,7 @@ import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
   try {
-    await db.execute(sql`select 1`);
+    await db.run(sql`select 1`);
   } catch {
     return Response.json({ status: "degraded", database_connected: false }, { status: 503 });
   }

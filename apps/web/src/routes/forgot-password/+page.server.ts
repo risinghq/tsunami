@@ -1,21 +1,16 @@
-import { error, fail } from "@sveltejs/kit";
+import { fail } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 
 import { emailProblems, type Problems } from "#lib/auth-form.js";
 import { auth } from "#lib/server/auth.js";
+import { db } from "#lib/server/db/index.js";
 import { formText } from "#lib/server/form-text.js";
-import { mailConfigured } from "#lib/server/mailer.js";
 import { allowResetMail } from "#lib/server/rate-limit.js";
 
-import type { Actions, PageServerLoad } from "./$types";
-
-export const load: PageServerLoad = () => {
-  if (!mailConfigured) error(404, "No encontrado");
-};
+import type { Actions } from "./$types";
 
 export const actions: Actions = {
   default: async ({ request }) => {
-    if (!mailConfigured) error(404, "No encontrado");
     const email = formText(await request.formData(), "email").trim();
 
     const problems = emailProblems(email);
@@ -23,7 +18,7 @@ export const actions: Actions = {
 
     // The answer is the same whether or not the address has an account, and
     // whether or not the limit held the mail back.
-    if (allowResetMail(email.toLowerCase())) {
+    if (await allowResetMail(db, email.toLowerCase())) {
       try {
         await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
       } catch (e) {

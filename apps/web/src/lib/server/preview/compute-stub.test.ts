@@ -1,6 +1,5 @@
 import type { components, Job, Quake, QuakeDetail } from "@tsdhn/api-client";
-import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { loadGrids, readRecords } from "#lib/forecast.js";
@@ -8,26 +7,18 @@ import { valueAt } from "#lib/forecast-grid.js";
 import { type JobFrame, parseFrame } from "#lib/job-stream.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
 import { previewSchema } from "#lib/schema/compute.js";
-import { simulation } from "#lib/server/db/schema.js";
-import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
-import { computeJob } from "./compute-job.js";
 import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
 import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
-import { createPreviewDatabase } from "./database.js";
+import { seededJobs } from "./seeded.js";
 
 type JobDetail = components["schemas"]["JobDetail"];
 
 const TOKEN = "stub-token";
 const COMPLETED = "00000000-0000-4000-8000-000000000001";
 
-let db: SimulationDatabase;
-let stub: ReturnType<typeof createComputeStub>;
-
-beforeAll(async () => {
-  db = await createPreviewDatabase();
-  stub = createComputeStub({ db, token: TOKEN, stepMs: 2 });
-});
+const NOW = Date.now();
+const stub = createComputeStub({ token: TOKEN, jobs: seededJobs(NOW), stepMs: 2 });
 
 function call(path: string, init: RequestInit = {}, token = TOKEN): Promise<Response> {
   return stub.handle(
@@ -121,10 +112,7 @@ describe("compute stub", () => {
   });
 
   it("leaves a finished seeded simulation as it is when it is submitted again", async () => {
-    const [{ params }] = await db
-      .select({ params: simulation.params })
-      .from(simulation)
-      .where(eq(simulation.id, COMPLETED));
+    const params = seededJobs(NOW).find((job) => job.simulationId === COMPLETED)?.input;
     const again = await call("/api/v1/jobs", {
       method: "POST",
       body: JSON.stringify({ simulation_id: COMPLETED, input: params }),
@@ -161,7 +149,7 @@ describe("compute stub", () => {
     const location = response.headers.get("location") ?? "";
     expect(location).toBe(`${FILES_PREFIX}${COMPLETED}/max_height_map`);
 
-    const file = await stub.file(location);
+    const file = stub.file(location);
     expect(file.headers.get("content-type")).toBe("application/pdf");
     expect((await file.text()).startsWith("%PDF-")).toBe(true);
   });
@@ -185,10 +173,8 @@ describe("compute stub", () => {
     const stubFetch = (url: string | URL | Request) =>
       follow(url instanceof Request ? url.url : url.toString());
     const base = `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/jobs/${simulation_id}/outputs`;
-    const [{ documents }] = await db
-      .select({ documents: computeJob.documents })
-      .from(computeJob)
-      .where(eq(computeJob.simulationId, simulation_id));
+    const job = await call(`/api/v1/jobs/${simulation_id}`);
+    const { documents } = (await job.json()) as JobDetail;
     const grids = await loadGrids(stubFetch, base, documents);
     const records = readRecords(documents);
     const { header } = grids.height;
@@ -214,8 +200,8 @@ describe("compute stub", () => {
     expect(jobs.map((found) => found.simulation_id)).toEqual([forecast]);
   });
 
-  it("serves no file for an output the job does not have", async () => {
-    const response = await stub.file(`${FILES_PREFIX}${COMPLETED}/station_records`);
+  it("serves no file for an output the job does not have", () => {
+    const response = stub.file(`${FILES_PREFIX}${COMPLETED}/station_records`);
     expect(response.status).toBe(404);
   });
 

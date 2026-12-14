@@ -51,9 +51,7 @@
       {/snippet}
     </Field>
 
-    {#if data.recovery}
-      <a href="/forgot-password" class="t-body-sm forgot">¿Olvidó su contraseña?</a>
-    {/if}
+    <a href="/forgot-password" class="t-body-sm forgot">¿Olvidó su contraseña?</a>
   </AuthForm>
 
   {#snippet footer()}

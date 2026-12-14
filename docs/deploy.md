@@ -1,16 +1,16 @@
 # Deploy
 
-The repository includes two Docker Compose stacks for the API, the worker,
-PostgreSQL, RustFS and the web app: a local stack for development
+The web app is a Cloudflare Worker. The API, the worker, PostgreSQL and RustFS
+run in Docker Compose: a local stack for development
 ([`docker-compose.yml`](../docker-compose.yml)) and a production stack
 ([`deploy/compose.prod.yml`](../deploy/compose.prod.yml)). Named volumes hold
 PostgreSQL data, object storage data and worker workspaces. Both stacks pin the
 same RustFS image version.
 
 [Local stack](#local-stack) covers development. [Production](#production) covers
-the stack that runs behind a Cloudflare Tunnel.
-[Add a worker host](#add-a-worker-host) covers more machines that run
-simulations.
+the stack that runs behind a Cloudflare Tunnel, and [Web Worker](#web-worker)
+the site in front of it. [Add a worker host](#add-a-worker-host) covers more
+machines that run simulations.
 
 ## Settings
 
@@ -25,7 +25,6 @@ apply when a variable is unset.
 | `COMPUTE_QUEUE`, `COMPUTE_QUEUE_SCHEMA`                             | `simulations`, `task_queue`                      | Queue name and the schema pgjob owns                                                          |
 | `COMPUTE_PRODUCER_ROLE`, `_WORKER_ROLE`, `_PURGER_ROLE`             | `tsdhn_producer`, `tsdhn_worker`, `tsdhn_purger` | Runtime role names                                                                            |
 | `COMPUTE_PRODUCER_PASSWORD`, `_WORKER_PASSWORD`, `_PURGER_PASSWORD` | none (required)                                  | Runtime role passwords                                                                        |
-| `APP_DB_ROLE`, `APP_DB_PASSWORD`                                    | `tsdhn_app`, none                                | Web runtime role                                                                              |
 | `TSDHN_DB_POOL_MIN_SIZE`, `TSDHN_DB_POOL_MAX_SIZE`                  | `0`, `10`                                        | Connection pool bounds                                                                        |
 | `TSDHN_JOBS_DIR`                                                    | `jobs`                                           | Directory that holds one workspace per simulation                                             |
 | `TSDHN_WORKER_CONCURRENCY`                                          | `1`                                              | Simulations a worker runs at once                                                             |
@@ -42,7 +41,8 @@ apply when a variable is unset.
 | `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll                            |
 | `TSDHN_COMPUTE_URL`                                                 | empty, required by the quakes service            | Compute API the quakes service stores [maps](quakes.md) and [forecasts](forecasts.md) through |
 | `TSDHN_LOG_LEVEL`                                                   | `INFO`                                           | Log level                                                                                     |
-| `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API uploads to and signs download URLs for                                     |
+| `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API and the worker use, and the one upload URLs name                           |
+| `TSDHN_S3_DOWNLOAD_ENDPOINT`                                        | `TSDHN_S3_ENDPOINT`                              | S3 address download URLs name, when their reader reaches the store at another one             |
 | `TSDHN_S3_ACCESS_KEY`, `TSDHN_S3_SECRET_KEY`                        | `tsdhn-local`, `tsdhn-local-secret`              | S3 credentials                                                                                |
 | `TSDHN_S3_BUCKET`, `TSDHN_S3_SECURE`                                | `tsdhn-results`, `false`                         | Bucket name and TLS                                                                           |
 | `TSDHN_S3_REGION`                                                   | `us-east-1`                                      | Region that signs download URLs; `auto` for Cloudflare R2                                     |
@@ -60,9 +60,11 @@ the output retention has deleted a job's files.
 
 Downloads follow the signed URL the API returns. For an https store such as
 [Cloudflare R2](#object-storage-on-r2), the web app redirects the browser to it,
-and the bucket needs the CORS rule in that section. For the bundled RustFS
-(`storage:9000`, plain http) the web app fetches the file and relays it, so
-`TSDHN_S3_ENDPOINT` must name an address the web app reaches.
+and the bucket needs the CORS rule in that section. For the RustFS of the local
+stack (plain http) the development server fetches the file and relays it, so
+`TSDHN_S3_DOWNLOAD_ENDPOINT` names the port the stack publishes. The deployed
+Worker reaches the API and nothing else on the host, so production needs an
+https store.
 
 ## Local stack
 
@@ -77,34 +79,38 @@ Create the local environment before you start the stack (also done by `dev`):
 mise run init:env
 ```
 
-`env-init` refuses to overwrite an existing `.env`, generates the ten required
-secrets and writes the file with mode 600: the compute API token, the Better
-Auth secret, the PostgreSQL password, the web role password, the three
-queue-role passwords, the two object storage keys and the backup password. The
-local stack ignores the PostgreSQL password and uses a fixed one, and does not
-run backups. See [Database](database.md#compute-roles) for the roles.
+`env-init` refuses to overwrite an existing `.env`, generates the eight required
+secrets and writes the file with mode 600: the compute API token, the PostgreSQL
+password, the three queue-role passwords, the two object storage keys and the
+backup password. The local stack ignores the PostgreSQL password and uses a
+fixed one, and does not run backups. See [Database](database.md#compute-roles)
+for the roles.
 
 The example uses queue `simulations` in schema `task_queue`. Compose sets the
 runtime database endpoint and the S3 endpoints for its containers itself.
 
 ### Start
 
-Install the pinned tools, then start the complete local stack:
+Install the pinned tools, start the local stack, then run the web app against
+it:
 
 ```sh
 mise install
 mise run dev
+mise run dev:web
 ```
 
 `dev` creates `.env` when it is missing, checks the Podman socket, builds local
 images, starts every service in detached mode, applies migrations and waits for
-the API and web health checks. It prints the addresses when they are ready. Open
-`/signup` to create a local account with an email and a password of at least 8
-characters. Local accounts do not need email verification.
+the API's health check. It prints the addresses when they are ready. `dev:web`
+applies the web migrations to a local D1 database and runs the development
+server until you stop it. Open `/signup` to create a local account with an email
+and a password of at least 8 characters. Local accounts do not need email
+verification.
 
 | Address                          | Service                 |
 | -------------------------------- | ----------------------- |
-| <http://localhost:3000>          | Web app                 |
+| <http://localhost:5173>          | Web app (`dev:web`)     |
 | <http://localhost:8000/api-docs> | Compute API, OpenAPI UI |
 | <http://localhost:9001>          | RustFS storage console  |
 
@@ -131,54 +137,54 @@ Stop the containers and keep the named volumes:
 mise run dev:down
 ```
 
-`dev:down` keeps the named volumes. The database and storage are disposable, so
-wipe the containers, network and volumes when resetting the stack. The command
-uses the same engine socket setup as the mise tasks:
+`dev:down` keeps the named volumes. The databases and storage are disposable, so
+wipe the containers, network and volumes when resetting the stack, and the web
+app's local D1 with them. The command uses the same engine socket setup as the
+mise tasks:
 
 ```sh
-. scripts/dev-engine.sh && docker compose --profile web down -v
+. scripts/dev-engine.sh && docker compose down -v
+rm -rf apps/web/.cloudflare/state
 ```
 
 ## Production
 
 [`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs the stack on one
-host: the main host. It builds nothing: it pulls the API, web and backup images
-you name. The Cloudflare Tunnel carries the web route to the Worker. The only
-traffic that leaves the host besides the tunnel is the daily backup to an
-S3-compatible bucket ([Backup and restore](#backup-and-restore)) and the traffic
-to an external object store. [Add a worker host](#add-a-worker-host) runs
-simulations on more machines.
+host: the main host. It builds nothing: it pulls the API and backup images you
+name. The Cloudflare Tunnel connects the API to the [web Worker](#web-worker).
+The only traffic that leaves the host besides the tunnel is the daily backup to
+an S3-compatible bucket ([Backup and restore](#backup-and-restore)), the quakes
+service's polls and the traffic to the object store.
+[Add a worker host](#add-a-worker-host) runs simulations on more machines.
 
 ### Networks and ports
 
-| Network   | Members                                                         | Reach                                                           |
-| --------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
-| `backend` | PostgreSQL, storage, API, worker, quakes, one-shot jobs and web | Internal: no route to the internet                              |
-| `edge`    | web, API and `cloudflared`                                      | Outbound to Cloudflare                                          |
-| `offsite` | API, worker, quakes, `backup` and `restore`                     | Outbound to object storage, ACELDAT, USGS and the backup bucket |
+| Network   | Members                                                    | Reach                                                           |
+| --------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `backend` | PostgreSQL, storage, API, worker, quakes and one-shot jobs | Internal: no route to the internet                              |
+| `edge`    | API and `cloudflared`                                      | Outbound to Cloudflare                                          |
+| `offsite` | API, worker, quakes, `backup` and `restore`                | Outbound to object storage, ACELDAT, USGS and the backup bucket |
 
-Members of `backend` reach each other and nothing else. Web and the API also
-join `edge`, so `cloudflared` reaches those two and no other service. The tunnel
-has no public hostname: a Worker reaches them only through a Workers VPC
+Members of `backend` reach each other and nothing else. The API also joins
+`edge`, so `cloudflared` reaches it and no other service. The tunnel has no
+public hostname: the web Worker reaches the API only through a Workers VPC
 service, and the API still asks for its token. The API and the worker join
 `offsite` to reach an external object store, and the quakes service joins it to
 reach IGP's ACELDAT and the USGS event feed as well. The backup services join
 `backend` to read PostgreSQL and storage and `offsite` to reach the bucket.
 
-Only web publishes a port, on `127.0.0.1:${TSDHN_WEB_PORT}` for checks from the
-host. PostgreSQL, storage and the API publish nothing, and the RustFS console is
-off. Worker hosts reach the API through web. Web proxies the progress stream,
-the output downloads and the worker routes, so the API and storage need no
-public address.
+No service publishes a port, and the RustFS console is off. Check the API from
+the host with `tsdhn-prod exec api curl`. The web Worker proxies the progress
+stream and the routes worker hosts call, so the API needs no public address.
 
 ### Images
 
-The release workflow publishes `tsdhn-api`, `tsdhn-web` and `tsdhn-backup` to
-GHCR. Each master build is tagged `sha-<short commit>`. The packages are public,
-so a host pulls them without a login.
+The release workflow publishes `tsdhn-api` and `tsdhn-backup` to GHCR. Each
+master build is tagged `sha-<short commit>`. The packages are public, so a host
+pulls them without a login.
 
-`API_IMAGE`, `WEB_IMAGE` and `BACKUP_IMAGE` are full image references with no
-default. They live in `/srv/tsdhn/images.env`, not in the env file:
+`API_IMAGE` and `BACKUP_IMAGE` are full image references with no default. They
+live in `/srv/tsdhn/images.env`, not in the env file:
 [`deploy/deploy.sh`](../deploy/deploy.sh) writes them, pinned by digest, for the
 commit it deploys. Print the digest of a tag:
 
@@ -209,7 +215,7 @@ user changes. The clone's `HEAD` is the commit that runs.
 | ----------------------- | ---------------------------------------------- | -------------------------------------- |
 | `/etc/tsdhn/prod.env`   | Settings and secrets                           | `root:tsdhn-deploy`, 640               |
 | `/srv/tsdhn/repo`       | Clone of the repository at the deployed commit | `tsdhn-deploy`                         |
-| `/srv/tsdhn/images.env` | The three image references, pinned by digest   | `tsdhn-deploy`, written by `deploy.sh` |
+| `/srv/tsdhn/images.env` | The two image references, pinned by digest     | `tsdhn-deploy`, written by `deploy.sh` |
 | `/srv/tsdhn/backups`    | Database dumps taken before each deploy        | `tsdhn-deploy`, 700                    |
 
 `tsdhn-deploy` is in the `docker` group, which is root on the host in all but
@@ -250,19 +256,59 @@ Edit these values in the production section and above it:
 | ------------------------- | ------------------------------------------------------------------ |
 | `ORIGIN`                  | `https://tsunami.rising.sh`                                        |
 | `TUNNEL_TOKEN`            | Token of the Cloudflare tunnel                                     |
-| `TSDHN_WEB_PORT`          | Loopback port for host checks, `3000` by default                   |
 | `TSDHN_COMPOSE_OVERLAYS`  | Overlays in `deploy/`: `external-storage`                          |
 | `BACKUP_REPOSITORY`       | restic repository on the bucket, `s3:https://HOST/BUCKET[/PREFIX]` |
 | `BACKUP_S3_ACCESS_KEY`    | Access key of the bucket, not of the storage service               |
 | `BACKUP_S3_SECRET_KEY`    | Secret key of the bucket                                           |
 | `BACKUP_INTERVAL_SECONDS` | Seconds between backups, `86400` by default                        |
-| `GOOGLE_CLIENT_ID`        | Optional. Google OAuth web client for sign-in                      |
-| `GOOGLE_CLIENT_SECRET`    | Secret of that client                                              |
-| `GITHUB_CLIENT_ID`        | Optional. GitHub OAuth App for sign-in                             |
-| `GITHUB_CLIENT_SECRET`    | Secret of that app                                                 |
-| `SMTP_URL`                | Optional. SMTP server for password recovery mail, as a URL         |
-| `MAIL_FROM`               | Sender of that mail; recovery is offered only when both are set    |
-| `ADMIN_EMAILS`            | Optional. Comma-separated emails that may open `/admin`            |
+
+The deploy checks the site at `ORIGIN`, and the env of a
+[worker host](#prepare-the-worker-env) names it.
+
+`env-init` generates `BACKUP_PASSWORD`, which encrypts every backup.
+[Backup and restore](#backup-and-restore) says how to keep it. The worker reads
+`TSDHN_OUTPUT_RETENTION_DAYS` from the same file ([Settings](#settings)).
+
+### Web Worker
+
+The site is the `tsunami` Worker, built from `apps/web`. It renders the pages,
+keeps users, sessions and simulation records in D1, and asks the compute API for
+everything else:
+
+```text
+browser -> tsunami Worker -> tsdhn-api VPC service -> tsdhn tunnel -> api:8000
+```
+
+The tunnel has no public hostname. `cloudflared` joins the `edge` network, where
+`api` resolves, and the VPC service reaches that container through it.
+
+[`apps/web/cloudflare.config.ts`](../apps/web/cloudflare.config.ts) declares the
+domain and the bindings: the D1 database `tsunami`, the VPC service, the mail
+sender and the rate limit of the estimate. Both the address and `ORIGIN` are in
+that file. The Worker compares `ORIGIN` with the `Origin` header of every form
+post and refuses a post from any other host.
+
+These are secrets of the Worker:
+
+| Secret                                     | Value                                                   |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `COMPUTE_API_TOKEN`                        | The same token as in `prod.env`                         |
+| `BETTER_AUTH_SECRET`                       | Signs the sessions; a new value signs everyone out      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Google OAuth web client for sign-in           |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional. GitHub OAuth App for sign-in                  |
+| `ADMIN_EMAILS`                             | Optional. Comma-separated emails that may open `/admin` |
+
+Deploy from a checkout of master with the `risinghq` cf profile. The task
+applies the database migrations, then builds and deploys:
+
+```sh
+mise run web:deploy
+```
+
+To set secrets, deploy the same build again with a file of `NAME=value` lines:
+`bun --filter web deploy:worker --secrets-file FILE`. The Worker and the stack
+deploy apart, so a change to the API that the running Worker cannot read is made
+in two releases.
 
 A sign-in provider appears only when both of its values are set. Register
 `https://tsunami.rising.sh/api/auth/callback/google` and `.../callback/github`
@@ -276,46 +322,12 @@ reports the email unverified does not join.
 signed-in user whose email is in `ADMIN_EMAILS` and is verified, so an admin
 signs in with Google or GitHub. Anyone else gets a 404.
 
-`env-init` generates `BACKUP_PASSWORD`, which encrypts every backup.
-[Backup and restore](#backup-and-restore) says how to keep it. The worker reads
-`TSDHN_OUTPUT_RETENTION_DAYS` from the same file ([Settings](#settings)).
-
-### Cloudflare edge route
-
-The public route is the `tsdhn` Worker, the `tsdhn-web` Workers VPC service and
-the `tsdhn` tunnel. From the web container outward, the route is:
-
-```text
-web:3000 -> tsdhn tunnel -> tsdhn-web VPC service -> tsdhn Worker
-```
-
-Requests enter that route in the opposite direction. The tunnel has no public
-hostname. `cloudflared` joins the `edge` network, where `web` resolves, and the
-VPC service reaches that container through the tunnel.
-
-The Worker source and its VPC binding live in
-[`deploy/edge/src/index.ts`](../deploy/edge/src/index.ts) and
-[`deploy/edge/cloudflare.config.ts`](../deploy/edge/cloudflare.config.ts).
-Deploy it from that directory with the `risinghq` cf profile. The account API
-token cannot configure the VPC binding, so a plain `bunx cf deploy` fails:
-
-```sh
-cd deploy/edge
-bunx cf --profile risinghq deploy
-```
-
-The Worker answers only on its custom domain, `tsunami.rising.sh`; its
-workers.dev address is off. It keeps the public host and forwards the request to
-the VPC binding over HTTP. A VPC service that accepts only HTTP refuses an HTTPS
-URL, so the Worker changes the forwarded URL's scheme to `http:` and sets
-`x-forwarded-proto: https` for the web app. `ORIGIN` must be
-`https://tsunami.rising.sh`: the web app compares it with the `Origin` header of
-every form post and refuses a post from any other host.
+Password recovery mail goes through Cloudflare Email Sending, from the one
+address the `EMAIL` binding allows.
 
 The progress stream stays open for up to `TSDHN_SSE_MAX_DURATION_SECONDS`
-(1800). Inside the stack nothing closes it early: the API sends a `: keepalive`
-comment every 20 seconds and web relays the stream with
-`Content-Type: text/event-stream`.
+(1800). The API sends a `: keepalive` comment every 20 seconds, and the Worker
+relays the stream with `Content-Type: text/event-stream`.
 
 Cloudflare can still end a long-lived connection. Its documentation says that
 stopping `cloudflared`, which an update or a configuration change does, drops
@@ -335,28 +347,15 @@ tsdhn-prod ps
 ```
 
 `up` waits for each dependency: PostgreSQL and the bundled storage are healthy,
-the migrations and role grants have completed, the API is healthy, then web,
-then `cloudflared`. After a change to the env file, apply it with
-`tsdhn-prod up -d`. Stop the stack and keep its volumes:
+the migrations have completed, the API is healthy, then `cloudflared`. After a
+change to the env file, apply it with `tsdhn-prod up -d`. Stop the stack and
+keep its volumes:
 
 ```sh
 tsdhn-prod down
 ```
 
 Add `-v` to delete the volumes too.
-
-Check the site from the host through the loopback port. Web derives its own
-origin from the `Host` header and treats requests as `https`, so a form post
-over plain HTTP needs an `Origin` header with the `https` scheme:
-
-```sh
-curl -fsS http://127.0.0.1:3000/health
-curl -sS -H 'Origin: https://127.0.0.1:3000' --data-urlencode name=you \
-  --data-urlencode email=you@example.org --data-urlencode password=change-me-now \
-  http://127.0.0.1:3000/signup
-```
-
-Through the tunnel the browser sends the public origin, which matches.
 
 ### Deploys
 
@@ -374,7 +373,7 @@ tsdhn-deploy.timer -> pull-deploy
 
 The registry is the release record. The release workflow tags a master commit's
 images `sha-<short commit>` only after they passed the compose smoke, and it
-promotes `tsdhn-backup` last, so a commit whose backup tag exists has all three
+promotes `tsdhn-backup` last, so a commit whose backup tag exists has both
 images ([Release](release.md#dry-run)). A commit that changes only documentation
 builds no images and is never deployed; the next released commit carries it.
 
@@ -382,7 +381,7 @@ builds no images and is never deployed; the next released commit carries it.
 [host layout](#host-layout). It refuses a commit that is not on master, does
 nothing for a commit older than the clone's `HEAD`, and then:
 
-1. pulls the three `sha-<short>` images, reads their digests and checks with
+1. pulls the two `sha-<short>` images, reads their digests and checks with
    cosign that the release workflow on master signed each digest for this
    commit;
 2. dumps the database to `/srv/tsdhn/backups/tsdhn-prod-pre-<short>.dump` and
@@ -390,7 +389,8 @@ nothing for a commit older than the clone's `HEAD`, and then:
 3. copies `images.env` to `images.env.previous`;
 4. checks out the commit, writes the digests to `images.env` and runs
    `up -d --wait --remove-orphans`;
-5. checks `/health` on the loopback port and `$ORIGIN/login` through the tunnel.
+5. reads `$ORIGIN/quakes`, a public page that answers 200 only when the Worker
+   got its data through the tunnel, the API and the database.
 
 A failure in step 4 or 5 restores the previous `images.env` and checkout and
 starts the stack again, if the schema is the one from before step 4. Migrations
@@ -445,7 +445,6 @@ that rolled back once its cause is fixed, delete `/srv/tsdhn/failed`.
 | `api`         | `GET /api/v1/health` returns 200                              |
 | `worker`      | Heartbeat file touched less than 60 seconds ago               |
 | `quakes`      | Heartbeat file touched within a poll interval plus 20 minutes |
-| `web`         | `GET /health` returns 200                                     |
 | `cloudflared` | `cloudflared tunnel ready` reports a connection to Cloudflare |
 | `backup`      | Last successful backup less than two intervals ago            |
 
@@ -457,9 +456,11 @@ within seconds. On a new host it has one hour to finish its first backup.
 ### Object storage on R2
 
 Outputs go to the bundled RustFS unless you name an external S3-compatible
-store. [Cloudflare R2](https://developers.cloudflare.com/r2/) is the store to
-use with worker hosts: they upload to it directly through signed URLs, and
-downloads cost no egress fee.
+store. The site needs one: the [web Worker](#web-worker) cannot reach RustFS, so
+downloads work only from a public https store.
+[Cloudflare R2](https://developers.cloudflare.com/r2/) is the store to use:
+worker hosts upload to it directly through signed URLs, and downloads cost no
+egress fee.
 
 1. In the Cloudflare dashboard, open **Storage & databases > R2 > Overview**.
    Create a bucket named `tsdhn-results`.
@@ -540,13 +541,13 @@ bucket does not hold.
 
 ### Add a worker host
 
-One main host runs web, the API, PostgreSQL, the backup and the tunnel. Any
-number of worker hosts run only the worker, at the institutions that lend the
-compute. A worker host pulls the API image that the main host runs, takes jobs
-over the site's HTTPS worker routes and uploads outputs to URLs the API signs.
-It holds no database or bucket credential, opens no port and needs no private
-network: only outbound HTTPS to the site and to the object store. It keeps no
-data that the stack needs.
+One main host runs the API, PostgreSQL, the backup and the tunnel. Any number of
+worker hosts run only the worker, at the institutions that lend the compute. A
+worker host pulls the API image that the main host runs, takes jobs over the
+site's HTTPS worker routes and uploads outputs to URLs the API signs. It holds
+no database or bucket credential, opens no port and needs no private network:
+only outbound HTTPS to the site and to the object store. It keeps no data that
+the stack needs.
 
 The signal to add a host is the age of the oldest queued job. Read it on the
 main host:
@@ -674,8 +675,8 @@ To bring the host back, issue a new code: a revoked token never works again.
 The `backup` service runs [`tsdhn-backup`](../deploy/backup/tsdhn-backup) from
 the `BACKUP_IMAGE`. Every `BACKUP_INTERVAL_SECONDS` (a day) it:
 
-1. dumps the whole `tsdhn` database with `pg_dump`: the web users, sessions and
-   simulations, `compute.jobs` and the queue;
+1. dumps the whole `tsdhn` database with `pg_dump`: `compute.jobs`, the quakes,
+   the forecasts and the queue;
 2. mirrors the storage bucket, the output files, into its staging volume;
 3. writes both to a [restic](https://restic.net) repository in
    `BACKUP_REPOSITORY`, an S3-compatible bucket you own and that is not on this
@@ -713,8 +714,12 @@ Without it the backups cannot be read, and losing the host would lose both.
 The backup leaves out the `jobs-data` volume, which holds the work directories
 and checkpoints of running jobs, so a restored stack cannot resume a job that
 was running. It also leaves out `/etc/tsdhn/prod.env`, the tunnel and the
-images. A file that the [output retention](jobs.md#output-retention) deleted
-stays in the older snapshots until they rotate out, about three months.
+images. The users, sessions and simulation records are in the Worker's D1
+database, which
+[Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+restores to any minute of the last 30 days. A file that the
+[output retention](jobs.md#output-retention) deleted stays in the older
+snapshots until they rotate out, about three months.
 
 List the snapshots:
 
@@ -735,9 +740,9 @@ the bucket that the snapshot does not contain.
 
 To rebuild a lost host, install Docker, set up the [host layout](#host-layout),
 copy `prod.env` back to `/etc/tsdhn/prod.env` and write `/srv/tsdhn/images.env`
-with the three `*_IMAGE` lines of the release to restore. Then start only the
-two stores (leave out `storage` for an external bucket). Starting the whole
-stack first would let `backup` write an empty snapshot:
+with the two `*_IMAGE` lines of the release to restore. Then start only the two
+stores (leave out `storage` for an external bucket). Starting the whole stack
+first would let `backup` write an empty snapshot:
 
 ```sh
 tsdhn-prod pull
@@ -748,12 +753,11 @@ tsdhn-prod up -d
 
 The restore takes the latest snapshot. Name another with
 `restore restore SNAPSHOT_ID`. The last command starts the rest of the stack.
-`compute-migrate` creates the queue roles and their grants again, and
-`web-grants` does the same for the web role, because the dump carries neither
-owners nor policies. Each restored job then reads as it did: status, parameters,
-arrival times and the output files. A snapshot taken before the output retention
-deleted a job's files restores those files, and the worker's next hourly pass
-deletes them again.
+`compute-migrate` creates the queue roles and their grants again, because the
+dump carries neither owners nor policies. Each restored job then reads as it
+did: status, parameters, arrival times and the output files. A snapshot taken
+before the output retention deleted a job's files restores those files, and the
+worker's next hourly pass deletes them again.
 
 ### Recovery test
 
@@ -806,10 +810,8 @@ upload, which retries instead of failing the job.
 
 ### Reference run
 
-One simulation through web on an 8-CPU, 30 GB host, with `ORIGIN` and the
-loopback port set for a local check and a placeholder `TUNNEL_TOKEN`: Mw 8.0,
-depth 25 km, latitude -12, longitude -77.5, 2026-10-16 12:00 UTC. Sign-up,
-submission, the progress stream and every download went through the web port.
+One legacy simulation on an 8-CPU, 30 GB host: Mw 8.0, depth 25 km, latitude
+-12, longitude -77.5, 2026-10-16 12:00 UTC.
 
 | Measure                                 | Value                                             |
 | --------------------------------------- | ------------------------------------------------- |
@@ -817,7 +819,6 @@ submission, the progress stream and every download went through the web port.
 | Queued to finished                      | 12 min 40 s (the worker started 2 s after submit) |
 | Peak memory, worker                     | 554 MiB (`docker stats`), 809 MiB cgroup peak     |
 | Peak memory, API, storage, PostgreSQL   | 141, 189 and 91 MiB                               |
-| Peak memory, web                        | 42 MiB                                            |
 | Outputs                                 | 8 files, 1,862,755 bytes                          |
 
 | Output              | Type | Bytes     |
@@ -830,7 +831,3 @@ submission, the progress stream and every download went through the web port.
 | `travel_times_csv`  | CSV  | 689       |
 | `runtime`           | JSON | 408       |
 | `input`             | JSON | 96        |
-
-A job queued with the worker stopped held its stream open through web for 1800
-seconds. The API then closed it cleanly: 90 keepalive comments, 20 seconds
-apart, and no gap longer than that.

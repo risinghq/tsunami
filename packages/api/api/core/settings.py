@@ -6,8 +6,6 @@ __all__ = [
     "ALLOWED_ORIGINS",
     "API_HOST",
     "API_PORT",
-    "APP_DB_PASSWORD",
-    "APP_DB_ROLE",
     "COMPUTE_DATABASE_URL",
     "COMPUTE_PRODUCER_PASSWORD",
     "COMPUTE_PRODUCER_ROLE",
@@ -33,6 +31,7 @@ __all__ = [
     "RETENTION_ENABLED",
     "S3_ACCESS_KEY",
     "S3_BUCKET",
+    "S3_DOWNLOAD_ENDPOINT",
     "S3_ENDPOINT",
     "S3_REGION",
     "S3_SECRET_KEY",
@@ -132,9 +131,6 @@ def worker_pool_size() -> tuple[int, int]:
     return min(DB_POOL_MIN_SIZE, max_size), max_size
 
 
-APP_DB_ROLE = os.environ.get("APP_DB_ROLE", "tsdhn_app")
-APP_DB_PASSWORD = os.environ.get("APP_DB_PASSWORD", "")
-
 # COMPUTE_DATABASE_URL names the schema owner: the role that runs migrations
 # and owns both `compute` and the queue schema. Runtime processes use these
 # roles instead, each provisioned with only the grants its process needs.
@@ -175,6 +171,9 @@ def role_database_url(role: str, password: str) -> str:
 
 
 S3_ENDPOINT = os.environ.get("TSDHN_S3_ENDPOINT", "localhost:9000")
+# The address download links name when their reader reaches the store at another
+# one than this process does. Empty means the same.
+S3_DOWNLOAD_ENDPOINT = os.environ.get("TSDHN_S3_DOWNLOAD_ENDPOINT", "")
 S3_ACCESS_KEY = os.environ.get("TSDHN_S3_ACCESS_KEY", "tsdhn-local")
 S3_SECRET_KEY = os.environ.get("TSDHN_S3_SECRET_KEY", "tsdhn-local-secret")
 S3_BUCKET = os.environ.get("TSDHN_S3_BUCKET", "tsdhn-results")

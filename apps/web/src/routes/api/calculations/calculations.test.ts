@@ -1,8 +1,9 @@
 import { isHttpError } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ limit: vi.fn(), post: vi.fn() }));
 
+vi.mock("cloudflare:workers", () => ({ env: { ESTIMATE_LIMIT: { limit: mocks.limit } } }));
 vi.mock("#lib/server/compute-api.js", () => ({
   computeClient: () => ({ POST: mocks.post }),
 }));
@@ -72,15 +73,14 @@ describe("estimate endpoint", () => {
     expect(await statusOf(call("not json"))).toBe(400);
   });
 
-  it("answers a visitor up to the per-address limit, and members past it", async () => {
+  it("limits visitors by address, and members not at all", async () => {
     mocks.post.mockResolvedValue({ data: { calculation: {}, travel_times: {} } });
-
-    const first = await Promise.all(
-      Array.from({ length: 60 }, () => Promise.resolve(call(VALID, null, "198.51.100.7"))),
+    mocks.limit.mockImplementation(({ key }: { key: string }) =>
+      Promise.resolve({ success: key !== "198.51.100.7" }),
     );
-    expect(first.every((response) => response.status === 200)).toBe(true);
-    expect(await statusOf(call(VALID, null, "198.51.100.7"))).toBe(429);
+
     expect((await call(VALID, null, "198.51.100.8")).status).toBe(200);
+    expect(await statusOf(call(VALID, null, "198.51.100.7"))).toBe(429);
     expect((await call(VALID, { id: "user-1" }, "198.51.100.7")).status).toBe(200);
   });
 

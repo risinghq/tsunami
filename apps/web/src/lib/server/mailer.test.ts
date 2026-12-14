@@ -1,65 +1,35 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ sendMail: vi.fn(), createTransport: vi.fn() }));
-vi.mock("nodemailer", () => ({ createTransport: mocks.createTransport }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), waitUntil: vi.fn() }));
+vi.mock("cloudflare:workers", () => ({
+  env: { EMAIL: { send: mocks.send } },
+  waitUntil: mocks.waitUntil,
+}));
+
+import { sendMail } from "./mailer";
 
 const TO = "ana@dhn.pe";
 const MAIL = { subject: "Asunto", html: "<p>Texto</p>", text: "Texto" };
 
-function mailer(env: { SMTP_URL?: string; MAIL_FROM?: string }) {
-  vi.resetModules();
-  vi.doMock("$app/env/private", () => env);
-  mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
-  return import("./mailer");
-}
-
-afterEach(() => vi.clearAllMocks());
+beforeEach(() => vi.resetAllMocks());
 
 describe("mailer", () => {
-  it("sends from MAIL_FROM through SMTP_URL", async () => {
-    mocks.sendMail.mockResolvedValue({});
-    const { mailConfigured, sendMail } = await mailer({
-      SMTP_URL: "smtps://user:pass@smtp.example",
-      MAIL_FROM: "Tsunami <no-reply@example>",
+  it("sends from the project's address and keeps the Worker alive until it is sent", () => {
+    mocks.send.mockResolvedValue({ messageId: "m1" });
+    sendMail(TO, MAIL);
+    expect(mocks.send).toHaveBeenCalledWith({
+      from: { email: "no-reply@rising.sh", name: "Tsunami" },
+      to: TO,
+      ...MAIL,
     });
-    sendMail(TO, Promise.resolve(MAIL));
-    expect(mailConfigured).toBe(true);
-    expect(mocks.createTransport).toHaveBeenCalledWith("smtps://user:pass@smtp.example");
-    await vi.waitFor(() => {
-      expect(mocks.sendMail).toHaveBeenCalledWith({
-        from: "Tsunami <no-reply@example>",
-        to: TO,
-        ...MAIL,
-      });
-    });
+    expect(mocks.waitUntil).toHaveBeenCalledWith(expect.any(Promise));
   });
 
-  it.each([
-    [
-      "the send",
-      () => Promise.resolve(MAIL),
-      () => mocks.sendMail.mockRejectedValue(new Error("refused")),
-    ],
-    ["the render", () => Promise.reject(new Error("bad template")), () => {}],
-  ])("logs a failed %s instead of throwing", async (_, content, arrange) => {
+  it("logs a failed send instead of throwing", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    arrange();
-    const { sendMail } = await mailer({ SMTP_URL: "smtp://smtp.example", MAIL_FROM: "a@example" });
-    sendMail(TO, content());
-    await vi.waitFor(() => {
-      expect(log).toHaveBeenCalledWith("mail: send failed", expect.any(Error));
-    });
-  });
-
-  it("is off and sends nothing without settings", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { mailConfigured, sendMail } = await mailer({
-      SMTP_URL: undefined,
-      MAIL_FROM: undefined,
-    });
-    sendMail(TO, Promise.resolve(MAIL));
-    expect(mailConfigured).toBe(false);
-    expect(mocks.createTransport).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledOnce();
+    mocks.send.mockRejectedValue(new Error("refused"));
+    sendMail(TO, MAIL);
+    await expect(mocks.waitUntil.mock.calls[0][0]).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith("mail: send failed", expect.any(Error));
   });
 });

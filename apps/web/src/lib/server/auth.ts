@@ -31,7 +31,7 @@ export const auth = betterAuth({
   baseURL:
     TSDHN_PREVIEW === "1" ? { allowedHosts: ["*"], protocol: "http", fallback: ORIGIN } : ORIGIN,
   secret: BETTER_AUTH_SECRET,
-  database: drizzleAdapter(db, { provider: "pg" }),
+  database: drizzleAdapter(db, { provider: "sqlite" }),
   emailAndPassword: {
     enabled: true,
     sendResetPassword: ({ user, url }) => {
