@@ -1,8 +1,14 @@
-import type { QuakeForecast } from "@tsdhn/api-client";
+import type { QuakeForecast, QuakeForecastDetail } from "@tsdhn/api-client";
 
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 
-import { calculationFor, type CannedFile, filesFor, travelTimesFor } from "./canned.js";
+import {
+  calculationFor,
+  type CannedFile,
+  documentsFor,
+  filesFor,
+  travelTimesFor,
+} from "./canned.js";
 
 /** The automatic forecasts the preview lists: one done, one running, one failed. */
 
@@ -58,6 +64,7 @@ const EVENTS: Event[] = [
 
 export interface PreviewForecast {
   summary: QuakeForecast;
+  documents: Record<string, unknown>;
   files: Record<string, CannedFile>;
 }
 
@@ -92,6 +99,7 @@ function previewForecast(event: Event, now: number): PreviewForecast {
       error: event.status === "failed" ? "the solver diverged (preview failure)" : null,
       updated_at: new Date(now).toISOString(),
     },
+    documents: done ? documentsFor("forecast", input) : {},
     files,
   };
 }
@@ -108,7 +116,10 @@ function forecastRoute(
 ): Response {
   const found = forecasts.find((forecast) => forecast.summary.event === event);
   if (found === undefined) return json({ detail: `No forecast of event ${event}` }, 404);
-  if (name === undefined) return json(found.summary);
+  if (name === undefined) {
+    const detail: QuakeForecastDetail = { ...found.summary, documents: found.documents };
+    return json(detail);
+  }
   if (!(name in found.files)) return json({ detail: "File not found" }, 404);
   const location = `${FORECAST_FILES_PREFIX}${event}/${encodeURIComponent(name)}`;
   return new Response(null, { status: 307, headers: { location } });

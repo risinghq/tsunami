@@ -1,7 +1,7 @@
-import type { QuakeForecast } from "@tsdhn/api-client";
+import type { QuakeForecast, QuakeForecastDetail } from "@tsdhn/api-client";
 import { describe, expect, it } from "vitest";
 
-import { isForecast } from "#lib/forecast.js";
+import { isForecast, readRecords } from "#lib/forecast.js";
 
 import { createForecastPreview, FORECAST_FILES_PREFIX } from "./forecast-events.js";
 
@@ -34,8 +34,9 @@ describe("preview forecasts", () => {
   });
 
   it("serves every file a completed forecast names", async () => {
-    const forecast = (await call("/api/v1/forecasts/pv0000pr01").json()) as QuakeForecast;
+    const forecast = (await call("/api/v1/forecasts/pv0000pr01").json()) as QuakeForecastDetail;
     expect(isForecast(forecast.files)).toBe(true);
+    expect(readRecords(forecast.documents ?? {}).stations).toBeDefined();
     const statuses = forecast.files.map(
       (name) => follow(`/api/v1/forecasts/pv0000pr01/files/${encodeURIComponent(name)}`).status,
     );

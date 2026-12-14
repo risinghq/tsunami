@@ -207,10 +207,10 @@
 <style>
   .layout {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .main {
-    min-width: 0;
     order: 1;
   }
 
