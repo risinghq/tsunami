@@ -145,15 +145,26 @@ levels, for three Manning coefficients:
   does not close the gap: n = 0.015, smoother than any city, adds 5% area and no
   reach.
 
-The gap opens before the wave reaches land. At the nearshore cells of the south,
-the 95th-percentile water level is 6.4 to 6.7 m in our runs against GeoClaw's
-8.0 m, about 17% lower. Both lower the coast by the same amount, 1.17 m in ours
-and 1.1 m in GeoClaw's, so the source and the uplift agree. The wave loses
-height crossing the shelf. Both schemes are of second order, but ours limits its
-slopes with minmod, the most dissipative limiter, where GeoClaw uses the MC
-limiter. Minmod clips a crest a few cells wide, which is what a near-field wave
-is on the 1′ and 15″ levels. That is the likely cause; a run with the MC limiter
-is the test.
+Part of the gap opens before the wave reaches land. Both solvers lower the coast
+by about the same amount, 1.17 m in ours and 1.1 m in GeoClaw's, so the source
+and the uplift agree. Both schemes are of second order, but ours limits its
+slopes with minmod, the most dissipative limiter, and GeoClaw uses the MC
+limiter. Running our solver with MC slopes, at n = 0.025, tests that difference.
+The level is the 95th percentile at the nearshore cells of the south:
+
+| Solver       | Nearshore level (m) | Flooded (km²) | Deepest (m) | Reach (km) |
+| ------------ | ------------------: | ------------: | ----------: | ---------: |
+| GeoClaw      |                 8.0 |          11.4 |        12.1 |        2.3 |
+| ours, minmod |                 6.7 |           7.4 |        10.3 |        1.3 |
+| ours, MC     |                 7.7 |           8.1 |        11.3 |        1.3 |
+
+- **The limiter explains most of the height lost on the shelf.** MC recovers 1.0
+  of the 1.3 m missing near the shore, and half of the missing depth.
+- **It does not explain the land.** MC adds 10% of area and almost no reach, so
+  ours still floods 29% less than GeoClaw. The cause of the rest is not known.
+
+The solver keeps minmod, because MC overshoots the Monai valley run-up by 14%
+and the benchmark allows 10% ([Flood solver](flood.md#benchmarks)).
 
 Mas et al. (2014) cannot be rerun: their paper does not publish its slip, so
 this comparison with GeoClaw stands in for it.

@@ -171,7 +171,7 @@
         </Disclosure>
       </section>
     {/if}
-    <QuakeSource />
+    <div class="others"><QuakeSource /></div>
   </div>
 
   <div class="mapcol">
@@ -187,10 +187,10 @@
 <style>
   .layout {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .main {
-    min-width: 0;
     order: 1;
   }
 

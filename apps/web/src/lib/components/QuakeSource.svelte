@@ -13,8 +13,7 @@
 
 <style>
   .source {
-    padding: 24px 16px;
-    border-top: 1px solid var(--border-faint);
+    padding-block: 24px;
     color: var(--ink-alpha-64);
   }
 

@@ -105,7 +105,7 @@
       </nav>
     {/if}
   {/if}
-  <QuakeSource />
+  <div class="gutter"><QuakeSource /></div>
 </div>
 
 <style>
