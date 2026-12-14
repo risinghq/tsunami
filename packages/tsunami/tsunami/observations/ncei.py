@@ -24,6 +24,21 @@ class Kind(IntEnum):
     DART = 3
 
 
+# The typeMeasurementId of the post-tsunami survey's water and run-up heights,
+# from the service's descriptors/tsunami/runup/measurement-types.
+SURVEY = (4, 5)
+
+
+@dataclass(frozen=True)
+class Mark:
+    """One post-tsunami survey height in metres above the sea at the time."""
+
+    name: str
+    lon: float
+    lat: float
+    height: float
+
+
 @dataclass(frozen=True)
 class Reading:
     """One gauge's reading of an event, NaT or NaN where the database has none."""
@@ -58,6 +73,23 @@ def read_readings(path: Path) -> list[Reading]:
     items = json.loads(path.read_text())["items"]
     kinds = {k.value for k in Kind}
     return [_reading(item) for item in items if item.get("typeMeasurementId") in kinds]
+
+
+def read_survey(path: Path) -> list[Mark]:
+    """Read the survey's water and run-up heights from a runups response."""
+    items = json.loads(path.read_text())["items"]
+    return [
+        Mark(
+            name=item["locationName"],
+            lon=float(item["longitude"]),
+            lat=float(item["latitude"]),
+            height=float(item["runupHt"]),
+        )
+        for item in items
+        if item.get("typeMeasurementId") in SURVEY
+        and item.get("runupHt") is not None
+        and item.get("longitude") is not None
+    ]
 
 
 def _reading(item: dict[str, Any]) -> Reading:

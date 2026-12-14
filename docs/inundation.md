@@ -1,9 +1,9 @@
 # Inundation
 
-`python -m tsunami.inundation` floods Chorrillos with GeoClaw for one rupture of
-each magnitude and compares the result with Davila et al. (2025). The hazard's
-sea-surface heights stop at a 1′ cell offshore ([Hazard](hazard.md)). This page
-carries the wave onto land.
+`python -m tsunami.inundation` floods Chorrillos with GeoClaw, or with our own
+solver, for one rupture of each magnitude and compares the result with Davila et
+al. (2025). The hazard's sea-surface heights stop at a 1′ cell offshore
+([Hazard](hazard.md)). This page carries the wave onto land.
 
 ## Run
 
@@ -29,6 +29,22 @@ prints the flooded area, the deepest water on land and how far inland the water
 reached, as JSON. `--box W E S N` measures only that part of the run.
 
 A run of 2.5 hours takes about 2 hours on a four-core desk.
+
+`flood` runs the same scenario with our own solver ([Flood](flood.md)) instead
+of GeoClaw, and prints the same JSON as `report`. It takes the `setup` inputs
+except `--out`, plus `--manning N`. With `--out DIR` it also saves its maxima
+there, and `report DIR` then measures them like a GeoClaw run.
+
+```sh
+python -m tsunami.inundation flood --etopo60 ETOPO_2022_v1_60s_N90W180_bed.nc \
+  --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
+  --dem Copernicus_DSM_COG_10_S13_00_W077_00_DEM.tif \
+        Copernicus_DSM_COG_10_S13_00_W078_00_DEM.tif \
+  --greens zone-60s.greens --mw 8.8 --out runs/mw88-ours
+python -m tsunami.inundation report runs/mw88-ours --box -77.07 -76.95 -12.25 -12.18
+```
+
+A `flood` run of 2.5 hours takes about 36 minutes on twenty threads.
 
 ## Grids
 
@@ -108,6 +124,40 @@ moves it into patches, so the largest slip grows while the average stays 7.7 m.
 
 On poseidon, four threads, the three runs took 73, 66 and 56 minutes.
 
+### Our solver against GeoClaw
+
+`flood` on the Mw 8.8 uniform rupture with GLO-30 land, on GeoClaw's four
+levels, for three Manning coefficients:
+
+| Solver  | Manning n | Flooded (km²) | Deepest (m) | Reach (km) |
+| ------- | --------: | ------------: | ----------: | ---------: |
+| GeoClaw |     0.025 |          11.4 |        12.1 |        2.3 |
+| ours    |     0.015 |           7.8 |        10.6 |        1.3 |
+| ours    |     0.025 |           7.4 |        10.3 |        1.3 |
+| ours    |     0.060 |           5.9 |         8.4 |        1.0 |
+
+- **The deepest water is in the same place**, the foot of the Costa Verde at
+  77.03 W, 12.14 S, in every run.
+- **Friction acts as Androsov et al. (2024) found for Lima.** Raising n from
+  0.015 to 0.06 shrinks their flooded area by 27%, from 30.0 to 21.9 km², and
+  ours by 25%.
+- **Ours floods about a third less and reaches about half as far.** Friction
+  does not close the gap: n = 0.015, smoother than any city, adds 5% area and no
+  reach.
+
+The gap opens before the wave reaches land. At the nearshore cells of the south,
+the 95th-percentile water level is 6.4 to 6.7 m in our runs against GeoClaw's
+8.0 m, about 17% lower. Both lower the coast by the same amount, 1.17 m in ours
+and 1.1 m in GeoClaw's, so the source and the uplift agree. The wave loses
+height crossing the shelf. Both schemes are of second order, but ours limits its
+slopes with minmod, the most dissipative limiter, where GeoClaw uses the MC
+limiter. Minmod clips a crest a few cells wide, which is what a near-field wave
+is on the 1′ and 15″ levels. That is the likely cause; a run with the MC limiter
+is the test.
+
+Mas et al. (2014) cannot be rerun: their paper does not publish its slip, so
+this comparison with GeoClaw stands in for it.
+
 ## Against Davila et al. (2025)
 
 Davila et al. flood Chorrillos with TUNAMI-N2 on grids nested down to 15 m. The
@@ -133,12 +183,18 @@ does not validate either one.
 - No ground survey checks either terrain model in the box. DeltaDTM lowers the
   city by little, so either GLO-30 was already near street level or DeltaDTM
   leaves many buildings in.
-- Friction is one Manning coefficient, 0.025, on land and sea.
+- Friction is one Manning coefficient on land and sea: 0.025 in every GeoClaw
+  run, and three values in ours.
 - The rupture is instantaneous.
 - Between 40 and 47 flooded cells lie on the edge of the box, so the flood
   continues a little past it.
 
 ## References
+
+Androsov, A., Harig, S., Zamora, N., Knauer, K. and Rakowsky, N. (2024).
+Nonlinear processes in tsunami simulations for the Peruvian coast with focus on
+Lima and Callao. Nat. Hazards Earth Syst. Sci., 24, 1635-1656.
+doi:10.5194/nhess-24-1635-2024.
 
 Pronk, M., Hooijer, A., Eilander, D., Haag, A., de Jong, T., Vousdoukas, M.,
 Vernimmen, R., Ledoux, H. and Eleveld, M. (2024). DeltaDTM: a global coastal

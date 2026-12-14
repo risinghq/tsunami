@@ -110,19 +110,34 @@ def karhunen_loeve(
 def _separations(faults: list[Subfault]) -> tuple[Array, Array]:
     """Distances between subfault centres along strike and down dip (eq. 20).
 
-    The down-dip distance follows from the difference in depth and the dip.
-    The rest of the distance between centres lies along strike.
+    The down-dip distance is measured along the fault, so a fault whose dip
+    steepens with depth, as a slab or a USGS finite fault does, counts each
+    stretch at its own dip. The rest of the distance between centres lies
+    along strike.
     """
     lon = np.array([f.lon for f in faults])
     lat = np.array([f.lat for f in faults])
     depth = np.array([f.depth for f in faults])
-    sin_dip = np.sin(np.radians([f.dip for f in faults]))
+    position = _down_dip(depth, np.radians([f.dip for f in faults]))
     east, north = offsets(lon, lat, float(lon[0]), float(lat[0]))
     total = np.sqrt(
         (east[:, None] - east[None, :]) ** 2
         + (north[:, None] - north[None, :]) ** 2
         + (depth[:, None] - depth[None, :]) ** 2
     )
-    down = np.abs(depth[:, None] - depth[None, :]) / sin_dip[:, None]
+    down = np.abs(position[:, None] - position[None, :])
     along = np.sqrt(np.maximum(total**2 - down**2, 0.0))
     return along, down
+
+
+def _down_dip(depth: Array, dip: Array) -> Array:
+    """Each centre's distance down the fault from the shallowest one.
+
+    Between consecutive depths the fault rises at the mean of their dips.
+    """
+    order = np.argsort(depth, kind="stable")
+    rise = np.diff(depth[order])
+    slope = np.sin(0.5 * (dip[order][1:] + dip[order][:-1]))
+    position = np.empty_like(depth)
+    position[order] = np.concatenate([[0.0], np.cumsum(rise / slope)])
+    return position

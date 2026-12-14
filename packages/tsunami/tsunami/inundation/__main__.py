@@ -2,7 +2,8 @@
 
 `setup` writes a run directory for the uniform-slip scenario of one
 magnitude that the zone's Green's functions give the highest peak at a port.
-`report` reads the run's fgmax output back and prints the flooding.
+`report` reads the run's fgmax output back and prints the flooding. `flood`
+runs the same scenario with our own solver and prints its flooding.
 """
 
 import argparse
@@ -14,14 +15,16 @@ from pathlib import Path
 import numpy as np
 
 from tsunami.domain import Grid, read_elevation
-from tsunami.greens import Greens, read_greens
+from tsunami.flood import Feed, Flood, Side, cascade
+from tsunami.flood import Grid as Bed
+from tsunami.greens import Greens
 from tsunami.hazard.__main__ import DOMAIN
-from tsunami.hazard.zone import Scenario, scenarios, zone
-from tsunami.initial import seafloor
+from tsunami.hazard.zone import Scenario, read_zone_greens, scenarios, zone
+from tsunami.initial import seafloor, surface
 from tsunami.inundation.fgmax import Maxima, flooding, read_fgmax
 from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.run import Box, Layout, Region, write_run
-from tsunami.inundation.topography import merge, mosaic
+from tsunami.inundation.topography import bilinear, merge, mosaic
 from tsunami.source import Subfault
 from tsunami.source.scaling import RIGIDITY
 from tsunami.stochastic import karhunen_loeve
@@ -49,37 +52,60 @@ PAD = 0.1
 REALIZATIONS = 1000
 SEED = 2024
 
+# Seconds between the samples one level passes to the next in `flood`.
+SAMPLE = 5.0
+
+# Where flood --out saves our solver's maxima in a run directory.
+MAXIMA = "maxima.npz"
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m tsunami.inundation")
     commands = parser.add_subparsers(dest="command", required=True)
-    setup = commands.add_parser("setup", help="write a run directory")
-    setup.add_argument("--etopo60", type=Path, required=True)
-    setup.add_argument("--etopo15", type=Path, required=True)
-    setup.add_argument("--dem", type=Path, nargs="+", required=True)
-    setup.add_argument(
-        "--terrain", type=Path, nargs="+", help="bare-earth tiles on the DEM's cells"
-    )
-    setup.add_argument("--greens", type=Path, required=True)
-    setup.add_argument("--port", default="Chorrillos")
-    setup.add_argument("--mw", type=float, required=True)
-    setup.add_argument(
-        "--percentile",
-        type=float,
-        help="take the random slip at this percentile of the port's peaks",
-    )
-    setup.add_argument("--box", type=float, nargs=4, default=CHORRILLOS)
-    setup.add_argument("--hours", type=float, default=2.5)
+    setup = commands.add_parser("setup", help="write a GeoClaw run directory")
+    _scenario_arguments(setup)
     setup.add_argument("--start", type=float, default=600.0, help="seconds")
     setup.add_argument("--out", type=Path, required=True)
+    flood = commands.add_parser(
+        "flood", help="run the scenario with our own solver and print its flooding"
+    )
+    _scenario_arguments(flood)
+    flood.add_argument("--manning", type=float, default=0.025)
+    flood.add_argument(
+        "--out", type=Path, help="also save the maxima here, for report to read"
+    )
     report = commands.add_parser("report", help="print a finished run's flooding")
     report.add_argument("run", type=Path)
     report.add_argument("--box", type=float, nargs=4, help="measure only this part")
     args = parser.parse_args(argv)
-    if args.command == "setup":
-        _setup(args)
-    else:
-        _report(args.run, Box(*args.box) if args.box else None)
+    try:
+        if args.command == "setup":
+            _setup(args)
+        elif args.command == "flood":
+            _flood(args)
+        else:
+            _report(args.run, Box(*args.box) if args.box else None)
+    except ValueError as error:
+        parser.error(str(error))
+
+
+def _scenario_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--etopo60", type=Path, required=True)
+    parser.add_argument("--etopo15", type=Path, required=True)
+    parser.add_argument("--dem", type=Path, nargs="+", required=True)
+    parser.add_argument(
+        "--terrain", type=Path, nargs="+", help="bare-earth tiles on the DEM's cells"
+    )
+    parser.add_argument("--greens", type=Path, required=True)
+    parser.add_argument("--port", default="Chorrillos")
+    parser.add_argument("--mw", type=float, required=True)
+    parser.add_argument(
+        "--percentile",
+        type=float,
+        help="take the random slip at this percentile of the port's peaks",
+    )
+    parser.add_argument("--box", type=float, nargs=4, default=CHORRILLOS)
+    parser.add_argument("--hours", type=float, default=2.5)
 
 
 def worst(greens: Greens, port: str, mw: float) -> tuple[Scenario, float]:
@@ -129,8 +155,8 @@ def rough(
     return chosen, float(peaks[at])
 
 
-def _setup(args: argparse.Namespace) -> None:
-    greens = read_greens(args.greens)
+def _scenario(args: argparse.Namespace) -> tuple[Scenario, list[Subfault], float]:
+    greens = read_zone_greens(args.greens)
     scenario, peak = worst(greens, args.port, args.mw)
     every = zone()
     faults = [
@@ -138,6 +164,24 @@ def _setup(args: argparse.Namespace) -> None:
     ]
     if args.percentile is not None:
         faults, peak = rough(greens, args.port, scenario, faults, args.percentile)
+    return scenario, faults, peak
+
+
+def _describe(
+    scenario: Scenario, faults: Sequence[Subfault], peak: float
+) -> dict[str, object]:
+    return {
+        "mw": scenario.size.mw,
+        "first": scenario.first,
+        "row": scenario.row,
+        "slip": scenario.size.slip,
+        "largest_slip": round(max(f.slip for f in faults), 3),
+        "peak": round(peak, 3),
+    }
+
+
+def _setup(args: argparse.Namespace) -> None:
+    scenario, faults, peak = _scenario(args)
     domain, box = Box(*DOMAIN), Box(*args.box)
     near = _grow(box, APPROACH)
     # A degree past the domain, so GeoClaw's coarsest topography covers it.
@@ -165,19 +209,103 @@ def _setup(args: argparse.Namespace) -> None:
     write_run(
         args.out, layout, [coarse, approach, fine], (window.lon, window.lat, uplift)
     )
+    print(json.dumps({**_describe(scenario, faults, peak), "run": str(args.out)}))
+
+
+def _flood(args: argparse.Namespace) -> None:
+    """Run the scenario with our own solver on GeoClaw's levels, nested one way.
+
+    Each level is a fixed grid over the region GeoClaw lets that level
+    refine, and starts from the same sea surface. The outer one has open
+    sides; each other is fed by the level around it.
+    """
+    scenario, faults, peak = _scenario(args)
+    domain, box = Box(*DOMAIN), Box(*args.box)
+    coarse = read_elevation(args.etopo60, *dataclasses.astuple(_grow(domain, 1.0)))
+    window, lift = seafloor(coarse, faults)
+    uplift = Grid(lon=window.lon, lat=window.lat, depth=lift)
+    sea = Grid(lon=coarse.lon, lat=coarse.lat, depth=surface(coarse, faults))
+    approach = read_elevation(args.etopo15, *dataclasses.astuple(_grow(box, APPROACH)))
+    fine = _fine(
+        args.dem, args.terrain, _grow(box, PAD * (box.east - box.west)), approach
+    )
+    levels = [
+        read_elevation(args.etopo60, *dataclasses.astuple(domain)),
+        approach,
+        _bay(_grow(box, BAY), approach, fine),
+        fine,
+    ]
+    runs: list[Flood] = []
+    feeds: list[Feed] = []
+    for level in levels:
+        elevation = -level.depth
+        bed = elevation + bilinear(uplift, level.lon[None, :], level.lat[:, None])
+        start = bilinear(sea, level.lon[None, :], level.lat[:, None])
+        grid = Bed(
+            bed,
+            level.dlon,
+            level.dlat,
+            float(level.lon[0]),
+            float(level.lat[0]),
+            spherical=True,
+        )
+        if runs:
+            feeds.append(Feed(runs[-1], grid))
+        sides: Sequence[Side] = feeds[-1].sides() if feeds else ["open"] * 4
+        runs.append(
+            Flood(
+                grid,
+                np.where(elevation < 0.0, start, bed),
+                manning=args.manning,
+                sides=sides,
+            )
+        )
+    cascade(runs, feeds, args.hours * 3600.0, SAMPLE)
+
+    lat, lon = np.meshgrid(fine.lat, fine.lon, indexing="ij")
+    inner = runs[-1]
+    maxima = Maxima(
+        lon=lon.ravel(),
+        lat=lat.ravel(),
+        bed=inner.grid.z.ravel(),
+        depth=inner.max_depth.ravel(),
+        arrival=np.full(lon.size, np.nan),
+    )
+    if args.out is not None:
+        args.out.mkdir(parents=True, exist_ok=True)
+        np.savez(args.out / "uplift.npz", lon=window.lon, lat=window.lat, up=lift)
+        np.savez(
+            args.out / MAXIMA,
+            **dataclasses.asdict(maxima),
+            surface=inner.max_surface.ravel(),
+        )
+    found = flooding(_within(maxima, box), uplift)
     print(
         json.dumps(
             {
-                "mw": scenario.size.mw,
-                "first": scenario.first,
-                "row": scenario.row,
-                "slip": scenario.size.slip,
-                "largest_slip": round(max(f.slip for f in faults), 3),
-                "peak": round(peak, 3),
-                "run": str(args.out),
-            }
+                **_describe(scenario, faults, peak),
+                "manning": args.manning,
+                "flooding": dataclasses.asdict(found),
+            },
+            indent=2,
         )
     )
+
+
+def _bay(box: Box, approach: Grid, fine: Grid) -> Grid:
+    """The 3" level: the DEM where it reaches, the approach bathymetry beyond."""
+    step = approach.dlon / RATIOS[1]
+    lon = np.arange(box.west + step / 2, box.east, step)
+    lat = np.arange(box.south + step / 2, box.north, step)
+    depth = bilinear(approach, lon[None, :], lat[:, None])
+    inside = (
+        (lon[None, :] >= fine.lon[0])
+        & (lon[None, :] <= fine.lon[-1])
+        & (lat[:, None] >= fine.lat[0])
+        & (lat[:, None] <= fine.lat[-1])
+    )
+    depth = np.where(inside, bilinear(fine, lon[None, :], lat[:, None]), depth)
+    return Grid(lon=lon, lat=lat, depth=depth)
 
 
 def _fine(
@@ -196,10 +324,18 @@ def _grow(box: Box, by: float) -> Box:
 def _report(run: Path, box: Box | None) -> None:
     saved = np.load(run / "uplift.npz")
     uplift = Grid(lon=saved["lon"], lat=saved["lat"], depth=saved["up"])
-    maxima = read_fgmax(run / "fgmax0001.txt")
+    maxima = _read_maxima(run)
     if box is not None:
         maxima = _within(maxima, box)
     print(json.dumps(dataclasses.asdict(flooding(maxima, uplift)), indent=2))
+
+
+def _read_maxima(run: Path) -> Maxima:
+    """Our solver's saved maxima, or else GeoClaw's fgmax output."""
+    if (run / MAXIMA).exists():
+        saved = np.load(run / MAXIMA)
+        return Maxima(**{f.name: saved[f.name] for f in dataclasses.fields(Maxima)})
+    return read_fgmax(run / "fgmax0001.txt")
 
 
 def _within(maxima: Maxima, box: Box) -> Maxima:

@@ -50,24 +50,24 @@ from inside and the incoming one from the outer level and normal velocity. A
 wave the coarse grid carries comes in; a wave the fine grid makes, such as the
 reflection from its own coast, leaves.
 
-To nest a grid in a coarser one, sample the coarse level and velocity at the
-fine grid's faces every few seconds from wet coarse cells only, and interpolate
-in time. A dry cell's `level` is its bed: interpolating it with the sea next to
-it puts water on the hill. Where no coarse cell is wet, return a level below the
-bed, and the side is dry.
+`Feed` and `cascade` nest a run in a coarser one this way:
 
 ```python
-# rows[k] holds level, u and v at the fine grid's west faces at times[k],
-# shape (3, fine rows).
-def west(t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    level, u, v = (
-        np.array([np.interp(t, times, c) for c in rows[:, i].T]) for i in range(3)
-    )
-    return level, u, v
-
-
-fine = Flood(fine_grid, surface, sides=(Nest(west), Nest(east), ...))
+outer = Flood(coarse_grid, coarse_surface, sides="open")
+feed = Feed(outer, fine_grid)
+inner = Flood(fine_grid, fine_surface, sides=feed.sides())
+cascade([outer, inner], [feed], until=9000.0, every=5.0)
 ```
+
+A `Feed` samples the outer run half a fine cell outside each side of the inner
+grid, bilinearly from wet outer cells only, and interpolates in time between its
+records. A dry cell's `level` is its bed: averaging it with the sea next to it
+puts water on the hill. Velocities are weighted by depth. Where no outer cell is
+wet, the side gets a level far below the bed and is dry. The outer grid must
+cover the inner one with a cell to spare. `cascade` advances each run in turn,
+outer first, by `every` seconds, and each feed records after its outer run, so
+the inner run always reads a record at or after its own time. A chain of more
+grids takes one feed per pair.
 
 Do not nest through held levels. A held level sends every wave from inside back
 upside down, so each fine box keeps its own coast's reflections and the error

@@ -76,6 +76,7 @@ known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt", "tsunami"]
 "scripts/**/*.py" = ["T201"]
 "packages/tsunami/tsunami/bench.py" = ["T201"]
 "packages/tsunami/tsunami/events/joint.py" = ["T201"]
+"packages/tsunami/tsunami/events/flood.py" = ["T201"]
 # Numba kernels: one fused prange loop per step, and numba compiles no
 # keyword-only arguments.
 "packages/tsunami/tsunami/kernels/cpu.py" = ["C901", "FBT001"]

@@ -1,12 +1,17 @@
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
+import h5py
+import numpy as np
 import pytest
 from pisco_grid import pisco_ocean
 
 from tsunami.events.__main__ import main
-from tsunami.events.catalogue import EVENTS
+from tsunami.events.catalogue import EVENTS, Coast
+from tsunami.events.flood import RADIUS
+from tsunami.events.flood import main as flood_main
 from tsunami.events.run import run, sources
 
 DATA = Path(__file__).parent / "data"
@@ -114,3 +119,121 @@ def test_an_unknown_event_is_refused(capsys: pytest.CaptureFixture[str]) -> None
     with pytest.raises(SystemExit):
         main(["atlantis", "--bathymetry", "none.nc"])
     assert "unknown events: atlantis" in capsys.readouterr().err
+
+
+def _coast(path: Path, step: float, west: float, east: float) -> Path:
+    """Write an ETOPO-style cut of a straight coast at 76.25 W.
+
+    200 m of sea lie west of it, a plain 40 cm high runs 10 km inland, and a
+    60 m bluff lies beyond. The Pisco rectangle lifts the sea 70 km offshore
+    and sinks this coast 30 cm, so the plain stays dry until the wave comes.
+    """
+    lon = np.arange(west, east, step) + step / 2
+    lat = np.arange(-14.0, -12.8, step) + step / 2
+    elevation = np.select([lon < -76.25, lon < -76.15], [-200.0, 0.4], 60.0)
+    with h5py.File(path, "w") as nc:
+        nc["lon"] = lon
+        nc["lat"] = lat
+        nc["z"] = (elevation * np.ones((lat.size, 1))).astype(np.float32)
+    return path
+
+
+def test_a_coastal_run_scores_its_gauge_and_survey_marks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    box = (-76.7, -76.0, -13.6, -13.2)
+    pisco = replace(EVENTS["pisco2007"], coast=Coast(box=box, hours=0.5), records={})
+    monkeypatch.setitem(EVENTS, "pisco2007", pisco)
+    cache = tmp_path / "observations" / "pisco2007"
+    cache.mkdir(parents=True)
+    day = {"year": 2007, "month": 8, "day": 15}
+    gauge = {**day, "typeMeasurementId": 2, "hour": 23, "minute": 40}
+    survey = {**day, "typeMeasurementId": 4}
+    items = [
+        {
+            **gauge,
+            "locationName": "PISCO GAUGE",
+            "longitude": -76.5,
+            "latitude": -13.4,
+            "arrDay": 15,
+            "arrHour": 23,
+            "arrMin": 50,
+            "runupHt": 1.5,
+        },
+        {
+            **survey,
+            "locationName": "PLAIN",
+            "longitude": -76.24,
+            "latitude": -13.4,
+            "runupHt": 3.0,
+        },
+        {
+            **survey,
+            "locationName": "BLUFF",
+            "longitude": -76.02,
+            "latitude": -13.4,
+            "runupHt": 4.0,
+        },
+        {
+            **survey,
+            "locationName": "UNMEASURED",
+            "longitude": -76.24,
+            "latitude": -13.3,
+            "runupHt": None,
+        },
+        {
+            **survey,
+            "locationName": "OUTSIDE",
+            "longitude": -75.9,
+            "latitude": -13.4,
+            "runupHt": 2.0,
+        },
+    ]
+    (cache / "runups.json").write_text(json.dumps({"items": items}))
+    bathymetry = _coast(tmp_path / "etopo60.nc", 1 / 60, -77.5, -75.2)
+    tile = _coast(tmp_path / "etopo15.nc", 1 / 240, -76.8, -75.9)
+    elsewhere = tmp_path / "elsewhere.nc"
+    with h5py.File(elsewhere, "w") as nc:
+        nc["lon"] = np.arange(-70.0, -69.0, 1 / 240)
+        nc["lat"] = np.arange(-20.0, -19.0, 1 / 240)
+        nc["z"] = np.zeros((240, 240), dtype=np.float32)
+
+    flood_main(
+        [
+            "pisco2007",
+            "--source",
+            "rectangle",
+            "--bathymetry",
+            str(bathymetry),
+            "--etopo15",
+            str(tile),
+            str(elsewhere),
+            "--cache",
+            str(tmp_path / "observations"),
+            "--out",
+            str(tmp_path / "results"),
+        ]
+    )
+
+    out = tmp_path / "results" / "pisco2007-rectangle-flood.json"
+    report = json.loads(out.read_text())
+    (harbour,) = report["harbours"]
+    assert harbour["name"] == "PISCO GAUGE"
+    assert harbour["ncei"] == 1.5
+    assert np.isnan(harbour["record"])
+    assert harbour["model"] > 0.0
+    assert 0.0 < harbour["minutes"] <= 30.0
+    # A mark without a height and one outside the coast are not scored.
+    plain, bluff = report["marks"]
+    assert (plain["name"], plain["on_land"], plain["distance"]) == ("PLAIN", True, 0)
+    assert plain["model"] > 0.0
+    # No flooded land lies near the bluff, so it reads the nearest wet cell.
+    assert (bluff["name"], bluff["on_land"]) == ("BLUFF", False)
+    assert bluff["distance"] > RADIUS
+    ratios = [plain["model"] / 3.0, bluff["model"] / 4.0]
+    assert report["summary"]["marks"] == 2
+    assert report["summary"]["median"] == pytest.approx(np.median(ratios))
+    assert report["summary"]["within"] == 0.0
+    assert "PISCO GAUGE: model" in capsys.readouterr().out

@@ -204,6 +204,57 @@ sits, and a slip model fixes that. The default stays at 40 GPa. Chimbote keeps
 20 GPa, the value Jiménez used for a slow, shallow rupture under sediment. Bilek
 and Lay (1999) find rigidity falling sharply at shallow depth near the trench.
 
+### Coast
+
+`python -m tsunami.events.flood EVENT` carries an event onto land with the
+nonlinear solver in [Flood](flood.md). It runs over ETOPO 2022 at 15
+arc-seconds, about 460 m, inside the box `Coast` names in the catalogue. It
+scores the tide gauges NCEI lists there and the post-tsunami survey marks.
+
+```sh
+python -m tsunami.events.flood pisco2007 --source jimenez \
+    --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc \
+    --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
+              ETOPO_2022_v1_15s_S15W090_surface.nc
+```
+
+The sea starts from the same filtered surface as the linear run, the bed moves
+with the uplift, the friction is Manning 0.025 and every side is open. A gauge
+reads the nearest cell at least 2 m deep. A survey mark takes the highest level
+on land that flooded within 2 km of it, or, where none did, the peak level at
+the nearest wet cell. Heights are in centimetres; a survey ratio is model over
+measured.
+
+| Event, source  | Gauge      | NCEI | Record | Model |
+| -------------- | ---------- | ---: | -----: | ----: |
+| Pisco, USGS    | Callao     |  108 |        |    45 |
+| Pisco, USGS    | San Juan   |   67 |        |    31 |
+| Pisco, Jiménez | Callao     |  108 |        |    48 |
+| Pisco, Jiménez | San Juan   |   67 |        |    30 |
+| Maule, USGS    | Talcahuano |  234 |    183 |   328 |
+| Maule, USGS    | Valparaíso |  129 |    243 |   130 |
+| Iquique, USGS  | Arica      |  201 |    195 |    80 |
+| Iquique, USGS  | Pisagua    |  212 |    221 |   106 |
+| Iquique, USGS  | Patache    |  166 |        |   129 |
+| Iquique, USGS  | Iquique    |  180 |    179 |   151 |
+
+| Event, source  | Marks | Median ratio | Within 1.5 times | Geometric mean |
+| -------------- | ----: | -----------: | ---------------: | -------------: |
+| Pisco, USGS    |    70 |         0.42 |              10% |           0.35 |
+| Pisco, Jiménez |    70 |         0.59 |              40% |           0.59 |
+| Maule, USGS    |    52 |         0.70 |              50% |           0.62 |
+| Iquique, USGS  |    51 |         0.44 |               4% |           0.43 |
+
+The model runs low almost everywhere. The source explains part of it: Jiménez's
+Pisco model lifts the median ratio from 0.42 to 0.59 and the share within 1.5
+times from 10% to 40%. The harbour gauges barely move with the source, which
+points at the grid. A 460 m cell does not resolve a harbour basin or the last
+kilometre of a beach, and most survey marks have no flooded cell within 2 km, so
+they are scored on the sea offshore, before the shoaling that raises the wave at
+the shore. Talcahuano is the exception: its bay rings at the 15" scale and the
+model overshoots. These runs set the bar a nested coastal grid has to clear; the
+Chorrillos run in [Inundation](inundation.md) is the first.
+
 ### Coriolis
 
 The model leaves out the Coriolis force. Its effect grows with the Coriolis

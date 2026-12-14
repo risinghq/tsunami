@@ -7,9 +7,11 @@ from tsunami.observations.ioc import ioc_url, read_ioc
 from tsunami.observations.metrics import Comparison, compare
 from tsunami.observations.ncei import (
     Kind,
+    Mark,
     Reading,
     events_url,
     read_readings,
+    read_survey,
     runups_url,
 )
 from tsunami.observations.series import Series, utc
@@ -17,6 +19,7 @@ from tsunami.observations.series import Series, utc
 __all__ = [
     "Comparison",
     "Kind",
+    "Mark",
     "Reading",
     "Series",
     "compare",
@@ -28,6 +31,7 @@ __all__ = [
     "read_dart",
     "read_ioc",
     "read_readings",
+    "read_survey",
     "runups_url",
     "utc",
 ]
