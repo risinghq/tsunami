@@ -138,6 +138,7 @@ def _coast(path: Path, step: float, west: float, east: float) -> Path:
     return path
 
 
+@pytest.mark.jit
 def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

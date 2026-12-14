@@ -223,6 +223,7 @@ def test_a_nested_box_passes_the_outer_wave_through_untouched(north: bool) -> No
     assert np.abs(flood.level).max() < 0.01 * a
 
 
+@pytest.mark.jit
 def test_a_finer_box_fed_by_an_outer_run_carries_the_same_wave() -> None:
     # A hump spreads in an open basin over a still bed. A box three times
     # finer sits off its centre, fed along all four sides by the basin run.

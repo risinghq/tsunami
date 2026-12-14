@@ -5,14 +5,14 @@ Each suite answers a different question.
 | Command                     | Question                                          | Needs                                                                     |
 | --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------- |
 | `mise run test:py`          | Do the Python units behave as specified?          | nothing                                                                   |
-| `mise run test:jit`         | Does the flood solver pass its benchmarks?        | nothing                                                                   |
+| `mise run test:jit`         | Does the compiled flood solver pass its tests?    | nothing                                                                   |
 | `bun --filter web test`     | Do the web units behave as specified?             | nothing                                                                   |
 | `mise run test:integration` | Do the queue, roles, migrations and backups work? | PostgreSQL, which the task starts; Docker for the backup and expiry tests |
 | `mise run test:golden`      | Did the full pipeline output change?              | the tidemap binary, which `mise run install` installs                     |
 | `mise run test:parity`      | Does Python match the MATLAB and Fortran runs?    | `TSDHN_TOOLS_DIR` for Fortran cases; `ttt_client` for travel-time cases   |
 
-`mise run check` runs lint, typecheck, the unit tests, the solver benchmarks and
-the builds. `mise run check:web` runs the web part alone.
+`mise run check` runs lint, typecheck, the unit tests, the flood solver tests
+and the builds. `mise run check:web` runs the web part alone.
 
 Run one test with:
 
@@ -29,8 +29,10 @@ map tests draw small PDFs with the tidemap binary.
 
 The suite turns off Numba's compiler so coverage can trace the kernels. Tests
 that would then run for minutes carry the `jit` mark and run in
-`mise run test:jit` instead, compiled and without coverage. These are the
-analytic and NTHMP benchmarks in [Flood](flood.md#benchmarks).
+`mise run test:jit` instead, where coverage sees the code around the compiled
+kernels but not inside them. These are the analytic and NTHMP benchmarks in
+[Flood](flood.md#benchmarks), the nested grids and the coastal event run. A new
+kernel branch needs a small test without the mark.
 
 ## Backup and restore test
 

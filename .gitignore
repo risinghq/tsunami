@@ -19,6 +19,7 @@ dist/
 # coverage reports
 .coverage
 .coverage.*
+.coverage-jit*
 coverage
 coverage.xml
 coverage.json

@@ -57,17 +57,22 @@ description = "Type-check Python with mypy"
 run = "uv run mypy"
 
 # Disable Numba JIT so coverage.py can trace the tsunami kernels. The run
-# records .coverage for the diff-coverage tasks.
+# records .coverage for the diff-coverage tasks. Each test worker gets one BLAS
+# thread: with the default of one per core, the workers' threads fight for the
+# cores and small matrix calls take a hundred times longer.
 [tasks."test:py"]
 description = "Run the Python tests that need no services and record coverage data"
-env = { NUMBA_DISABLE_JIT = "1" }
+env = { NUMBA_DISABLE_JIT = "1", OPENBLAS_NUM_THREADS = "1" }
 run = "uv run pytest -n auto -m 'not integration and not golden and not jit' --cov --cov-report="
 
-# Solver benchmarks run for minutes as pure Python, so they run compiled and
-# record no coverage.
+# Tests that run the flood solver on real grids take minutes as pure Python, so
+# they run compiled. Coverage then sees the code around the kernels, not inside
+# them. The data file's name must not start with ".coverage.", or a test:py
+# running beside this task would merge and delete it.
 [tasks."test:jit"]
-description = "Run the solver benchmarks with compiled Numba kernels"
-run = "uv run pytest -m jit"
+description = "Run the flood solver tests with compiled Numba kernels and record coverage data"
+env = { COVERAGE_FILE = ".coverage-jit", OPENBLAS_NUM_THREADS = "1" }
+run = "uv run pytest -m jit --cov --cov-report= --durations=5"
 
 [tasks."test:integration"]
 description = "Run the database-backed tests on a disposable database; pass -- --coverage to record coverage"
@@ -131,6 +136,8 @@ description = "Run the unit and integration tests, then check coverage of the ch
 run = [
   "mise run db:start",
   "mise run test:py",
+  "mise run test:jit",
+  "uv run coverage combine --append .coverage-jit",
   "uv run coverage run --append -m pytest -m integration packages/api/tests",
   "uv run coverage xml",
   "mise run diff-coverage:py",
