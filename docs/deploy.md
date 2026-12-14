@@ -154,15 +154,16 @@ simulations on more machines.
 | Network   | Members                                                         | Reach                                                           |
 | --------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
 | `backend` | PostgreSQL, storage, API, worker, quakes, one-shot jobs and web | Internal: no route to the internet                              |
-| `edge`    | web and `cloudflared`                                           | Outbound to Cloudflare                                          |
+| `edge`    | web, API and `cloudflared`                                      | Outbound to Cloudflare                                          |
 | `offsite` | API, worker, quakes, `backup` and `restore`                     | Outbound to object storage, ACELDAT, USGS and the backup bucket |
 
-Members of `backend` reach each other and nothing else. Only web also joins
-`edge`, so `cloudflared` reaches web and no other service. The API and the
-worker join `offsite` to reach an external object store, and the quakes service
-joins it to reach IGP's ACELDAT and the USGS event feed as well. The backup
-services join `backend` to read PostgreSQL and storage and `offsite` to reach
-the bucket.
+Members of `backend` reach each other and nothing else. Web and the API also
+join `edge`, so `cloudflared` reaches those two and no other service. The tunnel
+has no public hostname: a Worker reaches them only through a Workers VPC
+service, and the API still asks for its token. The API and the worker join
+`offsite` to reach an external object store, and the quakes service joins it to
+reach IGP's ACELDAT and the USGS event feed as well. The backup services join
+`backend` to read PostgreSQL and storage and `offsite` to reach the bucket.
 
 Only web publishes a port, on `127.0.0.1:${TSDHN_WEB_PORT}` for checks from the
 host. PostgreSQL, storage and the API publish nothing, and the RustFS console is
