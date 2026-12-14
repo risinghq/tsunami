@@ -19,7 +19,7 @@ from tsunami.domain import Grid, read_elevation, spacing
 from tsunami.gauges import Gauge, Placement, place
 from tsunami.initial import surface
 from tsunami.propagation import GRAVITY, propagate
-from tsunami.source import scaling_rectangle
+from tsunami.source import scaling_rectangle, strasser
 from tsunami.source.geo import EARTH_RADIUS, Array
 
 __all__ = [
@@ -68,6 +68,11 @@ FRAME_CELLS = 150_000
 # the front is lower than a centimetre between rays of the radiation pattern.
 FRONT = 0.001
 
+# Moment magnitude from which a forecast runs a second rupture size. The
+# published scaling laws give Peruvian coasts heights within 11% of each other
+# at Mw 8.0, and 40 to 80% apart from Mw 8.5 (docs/hazard.md).
+RANGE_FROM = 8.5
+
 
 @dataclass(frozen=True)
 class Scenario:
@@ -107,7 +112,9 @@ class Forecast:
     wave arrives at a station when its record first moves threshold metres,
     and on the grid when the sea first moves FRONT metres. frames holds
     the sea surface in metres at frame_time, on every frame_stride-th row
-    and column of the grid, NaN on land.
+    and column of the grid, NaN on land. ranges holds one row per placement,
+    its lowest and highest peak over the two rupture sizes, and is None below
+    RANGE_FROM; everything else comes from the smaller rupture.
     """
 
     scenario: Scenario
@@ -122,6 +129,7 @@ class Forecast:
     frames: Array
     frame_time: Array
     frame_stride: int
+    ranges: Array | None
 
     def arrivals(self) -> list[float | None]:
         """Return the seconds after the origin of each station's arrival.
@@ -189,20 +197,13 @@ def forecast(
     """Run the scenario's rectangle on a cut of the bathymetry.
 
     Stations more than three cells from the sea at the chosen step are
-    reported in `skipped`. Without `seconds`, the run lasts `duration`.
+    reported in `skipped`. Without `seconds`, the run lasts `duration`. From
+    RANGE_FROM, a second run with the wider rupture of Strasser et al. (2010)
+    gives the stations a range of peaks.
     """
     box = window(scenario, stations, spacing(bathymetry), cells)
     grid = read_elevation(
         bathymetry, box.west, box.east, box.south, box.north, step=box.step
-    )
-    fault = scaling_rectangle(
-        scenario.mw,
-        scenario.lon,
-        scenario.lat,
-        scenario.depth,
-        scenario.strike,
-        scenario.dip,
-        scenario.rake,
     )
     placed, skipped = [], []
     for station in stations:
@@ -219,9 +220,18 @@ def forecast(
         math.ceil(run_seconds / interval / (FRAMES - 1)),
     )
     stride = math.ceil(math.sqrt(grid.depth.size / FRAME_CELLS))
+    rupture = (
+        scenario.mw,
+        scenario.lon,
+        scenario.lat,
+        scenario.depth,
+        scenario.strike,
+        scenario.dip,
+        scenario.rake,
+    )
     result = propagate(
         grid,
-        surface(grid, [fault]),
+        surface(grid, [scaling_rectangle(*rupture)]),
         run_seconds,
         placed,
         interval=interval,
@@ -230,6 +240,21 @@ def forecast(
         frame_every=frame_every,
         frame_stride=stride,
     )
+    # A tide gauge moves with the coast at the origin, so it records the sea
+    # from its level then.
+    records = result.gauges - result.gauges[0]
+    ranges = None
+    if scenario.mw >= RANGE_FROM:
+        wide = propagate(
+            grid,
+            surface(grid, [scaling_rectangle(*rupture, scaling=strasser)]),
+            run_seconds,
+            placed,
+            interval=interval,
+            dtype=np.float32,
+        ).gauges
+        peaks = np.stack([records.max(axis=0), (wide - wide[0]).max(axis=0)], axis=1)
+        ranges = np.sort(peaks, axis=1)
     wet = grid.wet
     return Forecast(
         scenario=scenario,
@@ -237,15 +262,14 @@ def forecast(
         zmax=np.where(wet, result.zmax, np.nan),
         arrival=np.where(wet, result.arrival, np.nan),
         time=result.time,
-        # A tide gauge moves with the coast at the origin, so it records the
-        # sea from its level then.
-        records=result.gauges - result.gauges[0],
+        records=records,
         placements=result.placements,
         skipped=skipped,
         threshold=threshold,
         frames=np.where(wet[::stride, ::stride], result.frames, np.nan),
         frame_time=result.frame_time,
         frame_stride=stride,
+        ranges=ranges,
     )
 
 
@@ -255,8 +279,8 @@ def write(result: Forecast, folder: Path) -> None:
     The grids are in metres and seconds, as tsunami.gridfile writes them, with
     NODATA on land and in cells no wave reached. `frames.i8` holds the
     timelapse of the sea surface, as gridfile.write_frames writes it.
-    `stations.json` holds the
-    sample times and each station's record, arrival and peak.
+    `stations.json` holds the sample times and each station's record, arrival,
+    peak and range of peaks, which is null below RANGE_FROM.
     """
     folder.mkdir(parents=True, exist_ok=True)
     gridfile.write(folder / "zmax", result.grid.lon, result.grid.lat, result.zmax, "m")
@@ -289,6 +313,9 @@ def write(result: Forecast, folder: Path) -> None:
                 },
                 "arrival": arrivals[column],
                 "peak": round(float(record.max()), 3),
+                "range": None
+                if result.ranges is None
+                else [round(float(v), 3) for v in result.ranges[column]],
                 "series": [round(float(v), 3) for v in record],
             }
         )

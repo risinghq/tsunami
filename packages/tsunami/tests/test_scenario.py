@@ -7,7 +7,7 @@ import pytest
 from pisco_grid import pisco_ocean
 
 from tsunami.gauges import Gauge
-from tsunami.scenario import Scenario, duration, window
+from tsunami.scenario import Scenario, duration, forecast, window, write
 from tsunami.scenario.__main__ import main
 
 PISCO = Scenario(mw=8.0, lon=-76.6, lat=-13.4, depth=39e3, strike=324.0, dip=18.0)
@@ -99,6 +99,23 @@ def test_a_forecast_writes_grids_and_station_records(
     assert callao["series"][0] == 0.0
     assert callao["peak"] > 0.05
     assert callao["arrival"] < (arica["arrival"] or float("inf"))
+    # The scaling laws agree at Mw 8.0, so no second rupture runs.
+    assert callao["range"] is None
+
+
+def test_a_great_earthquake_gives_each_station_a_range_of_peaks(
+    tmp_path: Path,
+) -> None:
+    great = Scenario(mw=9.0, lon=-76.6, lat=-13.4, depth=39e3, strike=324, dip=18)
+    # Arica lies beyond both ruptures, so neither lifts its tide gauge.
+    arica = Gauge("Arica", -71.5, -18.5)
+    bathymetry = pisco_ocean(tmp_path / "etopo.nc")
+    write(forecast(great, [arica], bathymetry, seconds=2 * 3600.0), tmp_path)
+
+    station = json.loads((tmp_path / "stations.json").read_text())["stations"][0]
+    low, high = station["range"]
+    assert 0.0 < low < high
+    assert station["peak"] in (low, high)
 
 
 def test_the_domain_takes_the_finest_step_that_fits_and_the_short_way() -> None:

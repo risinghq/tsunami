@@ -53,7 +53,7 @@ Pacific crop of ETOPO 2022 at 1' ([Deploy](deploy.md#forecast-bathymetry)).
 | `arrival_time_grid_header` | `forecast/arrival.json`  | Bounds, shape and scale of that grid    |
 | `surface_frames`           | `forecast/frames.i8`     | Sea surface every 5 min or more, 8-bit  |
 | `surface_frames_header`    | `forecast/frames.json`   | Bounds, shape, times and scale of those |
-| `station_records`          | `forecast/stations.json` | Each station's record, arrival, peak    |
+| `station_records`          | `forecast/stations.json` | Each station's record, arrival, heights |
 | `tides`                    | `forecast/tides.json`    | Each station's tide and mean high water |
 
 A forecast job writes no PDF or SVG; the web app draws the grids itself. The two

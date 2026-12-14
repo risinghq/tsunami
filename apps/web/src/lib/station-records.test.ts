@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chartAmplitude, parseStationRecords, seriesPath } from "./station-records";
+import { chartAmplitude, formatPeak, parseStationRecords, seriesPath } from "./station-records";
 
 const CALLAO = {
   name: "Callao",
@@ -17,11 +17,16 @@ describe("parseStationRecords", () => {
     const records = parseStationRecords({
       scenario: { mw: 8 },
       time: [0, 60, 120],
-      stations: [CALLAO],
+      stations: [{ ...CALLAO, range: [0.61, 0.88] }],
       skipped: ["Inland"],
     });
-    expect(records.stations[0].peak).toBe(0.88);
+    expect(formatPeak(records.stations[0])).toBe("61–88 cm");
     expect(records.skipped).toEqual(["Inland"]);
+  });
+
+  it("reads a stored forecast from before the range existed", () => {
+    const records = parseStationRecords({ time: [0, 60, 120], stations: [CALLAO] });
+    expect(formatPeak(records.stations[0])).toBe("88 cm");
   });
 
   it("rejects a record whose length differs from the times", () => {

@@ -14,6 +14,11 @@ W  = 10^(0.31·Mw − 0.63)   km
 M0 = 10^(1.5·Mw + 9.1)     N·m
 D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
 <p>
+  Desde Mw 8.5 las relaciones publicadas difieren bastante, y la altura en la costa cambia entre 40 % y 80 % según cuál
+  se use. Por eso el modelo Pronóstico corre también la falla más ancha de Strasser y otros (2010), con menos
+  deslizamiento, y da la altura de cada estación como un rango. Los mapas y los mareogramas salen de la primera falla.
+</p>
+<p>
   El rumbo y el buzamiento se toman del mecanismo focal registrado más cercano al epicentro, en un catálogo del Global
   CMT. El ángulo de deslizamiento es 90°: una falla inversa pura, como las de subducción frente al Perú. En los
   pronósticos automáticos se usa el tensor de momento que publica el USGS cuando existe.

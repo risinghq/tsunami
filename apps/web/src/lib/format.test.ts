@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCoordinates, formatDate, formatHeight, formatWhen } from "./format";
+import {
+  formatCoordinates,
+  formatDate,
+  formatHeight,
+  formatHeightRange,
+  formatWhen,
+} from "./format";
 
 describe("formatting", () => {
   it("writes sea levels in mm below 1 cm, cm below 1 m, then m", () => {
@@ -10,6 +16,14 @@ describe("formatting", () => {
       "42 cm",
       "1.23 m",
     ]);
+  });
+
+  it("writes a range of sea levels with each unit once", () => {
+    expect(formatHeightRange(3.75, 5.08)).toBe("3.75–5.08 m");
+    expect(formatHeightRange(0.42, 0.88)).toBe("42–88 cm");
+    expect(formatHeightRange(0.8, 1.2)).toBe("0.80–1.20 m");
+    expect(formatHeightRange(0.006, 0.02)).toBe("1–2 cm");
+    expect(formatHeightRange(0.421, 0.424)).toBe("42 cm");
   });
 
   it("writes coordinates with hemispheres", () => {

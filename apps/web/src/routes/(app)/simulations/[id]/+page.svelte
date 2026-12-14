@@ -26,11 +26,10 @@
     loadGrids,
     readRecords,
   } from "#lib/forecast.js";
-  import type { StationRecord } from "#lib/station-records.js";
+  import { formatPeak, type StationRecord } from "#lib/station-records.js";
   import {
     formatCoordinates,
     formatDate,
-    formatHeight,
     formatInstant,
     formatMagnitude,
     formatWhen,
@@ -341,7 +340,7 @@
           {#if peakStation}
             <div class="figure">
               <span class="t-body-sm muted">Altura máxima</span>
-              <span class="t-h4 num">{formatHeight(peakStation.peak)}</span>
+              <span class="t-h4 num">{formatPeak(peakStation)}</span>
               <span class="t-body-sm">{peakStation.name}</span>
             </div>
           {/if}
@@ -566,13 +565,14 @@
   }
 
   .figures {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
   }
 
   .figure {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 2px;
     padding: 12px 14px;
@@ -582,6 +582,7 @@
 
   .num {
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .trace {

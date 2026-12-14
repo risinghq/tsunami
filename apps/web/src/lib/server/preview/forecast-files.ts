@@ -100,13 +100,15 @@ function stations(input: EarthquakeInput) {
           height * Math.sin((2 * Math.PI * since) / PERIOD_S) * Math.exp(-since / DECAY_S);
         return Math.round(swing * 1000) / 1000;
       });
+      const peak = Math.max(...series);
       return {
         name,
         lon,
         lat,
         cell: { lon: Math.round((lon - 0.05) * 100) / 100, lat, depth: 20, distance: 5 },
         arrival: Math.round(arrival),
-        peak: Math.max(...series),
+        peak,
+        range: input.Mw >= 8.5 ? [Math.round(peak * 700) / 1000, peak] : null,
         series,
       };
     }),
