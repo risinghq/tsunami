@@ -84,7 +84,7 @@ export const quake = sqliteTable(
 
 /**
  * A machine that runs simulations. It holds a bearer token; only its SHA-256 digest is kept.
- * workers.ts owns the rows.
+ * It claims runs only once `approvedAt` is set. workers.ts owns the rows.
  */
 export const worker = sqliteTable("worker", {
   id: text("id").primaryKey(),
@@ -95,9 +95,14 @@ export const worker = sqliteTable("worker", {
   revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
   lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }),
   lastHost: text("last_host"),
+  ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }),
+  approvedAt: integer("approved_at", { mode: "timestamp_ms" }),
 });
 
-/** A one-use code an admin gave an institution, good for one worker until `expiresAt`. */
+/**
+ * A one-use code, good for one worker until `expiresAt`. An admin's code enrolls an approved
+ * worker; any other account's code enrolls one that waits for an admin.
+ */
 export const enrollment = sqliteTable("enrollment", {
   id: text("id").primaryKey(),
   codeHash: text("code_hash").notNull().unique(),
@@ -105,6 +110,8 @@ export const enrollment = sqliteTable("enrollment", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
   workerId: text("worker_id"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),
+  approved: integer("approved", { mode: "boolean" }).notNull().default(false),
 });
 
 /** The forecasts service's summary of each USGS event it ran; the run is a simulation row. */

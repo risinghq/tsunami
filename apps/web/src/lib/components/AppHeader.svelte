@@ -16,7 +16,10 @@
   ];
 
   // Account pages sit in the avatar menu on every width; the bar keeps places a user visits daily.
-  const accountLinks = $derived(user.admin ? [{ label: "Administración", href: "/admin" }] : []);
+  const accountLinks = $derived([
+    { label: "Aportar un equipo", href: "/machines" },
+    ...(user.admin ? [{ label: "Administración", href: "/admin" }] : []),
+  ]);
 
   const initial = $derived((user.name || user.email).trim().charAt(0).toUpperCase());
 

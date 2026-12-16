@@ -65,6 +65,8 @@ const act = (id: string, action: string, token: string, body: object) =>
     url: new URL(`${ORIGIN}/api/worker/jobs/${id}/${action}`),
   } as never);
 
+const adminPage = () => load({ locals: { user: admin }, url: new URL(`${ORIGIN}/admin`) } as never);
+
 const runRow = async (id: string) =>
   (await db.select().from(simulation).where(eq(simulation.id, id)))[0];
 
@@ -91,6 +93,7 @@ describe("admin page", () => {
     expect(await statusOf(load({ locals: { user } } as never))).toBe(404);
     expect(await statusOf(actions.enroll(form(user, { institution: "IGP" })))).toBe(404);
     expect(await statusOf(actions.revoke(form(user, { worker_id: "any" })))).toBe(404);
+    expect(await statusOf(actions.approve(form(user, { worker_id: "any" })))).toBe(404);
   });
 
   it.each([
@@ -101,10 +104,11 @@ describe("admin page", () => {
     expect(await db.select().from(enrollment)).toEqual([]);
   });
 
-  it("answers not found when revoking an unknown worker", async () => {
-    expect(await actions.revoke(form(admin, { worker_id: "missing" }))).toMatchObject({
-      status: 404,
-    });
+  it.each([
+    ["revoking", actions.revoke],
+    ["approving", actions.approve],
+  ])("answers not found when %s an unknown worker", async (_, action) => {
+    expect(await action(form(admin, { worker_id: "missing" }))).toMatchObject({ status: 404 });
   });
 });
 
@@ -148,7 +152,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     };
     expect((await act("run-1", "progress", token, progress)).status).toBe(204);
     expect(await runRow("run-1")).toMatchObject({ details: "Propagando", stepIndex: 3 });
-    const busy = (await load({ locals: { user: admin } } as never)) as {
+    const busy = (await adminPage()) as {
       overview: { workers: { jobs: unknown[] }[] };
     };
     expect(busy.overview.workers[0]?.jobs).toEqual([
@@ -211,7 +215,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     });
     expect((await act("run-1", "heartbeat", token, lease)).status).toBe(409);
 
-    const page = (await load({ locals: { user: admin } } as never)) as {
+    const page = (await adminPage()) as {
       overview: { workers: unknown[]; recent_jobs: unknown[] };
     };
     expect(page.overview.workers).toEqual([
@@ -245,7 +249,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     expect((await claim(secondToken)).status).toBe(204);
     await enqueue({ id: "run-2", userId: "user-1", params: input, model: "forecast" }, new Date());
 
-    const after = (await load({ locals: { user: admin } } as never)) as {
+    const after = (await adminPage()) as {
       overview: {
         workers: { name: string; online: boolean; revoked_at: string | null }[];
         recent_jobs: { simulation_id: string; worker_name: string | null }[];

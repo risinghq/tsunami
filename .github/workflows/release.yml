@@ -327,15 +327,19 @@ jobs:
 
       # This tag is the release: the simulation host deploys the newest master
       # commit whose tsdhn-api tag exists (deploy/pull-deploy). The tag run
-      # later points the same commit's tag at its own build.
+      # later points the same commit's tag at its own build. Lent workers run
+      # the master tag (apps/web/src/lib/machine-setup.ts), so it moves with
+      # every master build, not only with a release.
       - name: Promote the master build for deploy
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           set -euo pipefail
           for image in $IMAGES; do
               sha_ref="${IMAGE_REGISTRY}/${image}:sha-${GITHUB_SHA::7}"
-              docker buildx imagetools create -t "$sha_ref" "${IMAGE_REGISTRY}/${image}:${CANDIDATE_TAG}"
-              cosign sign --yes "$sha_ref"
+              branch_ref="${IMAGE_REGISTRY}/${image}:${RELEASE_BRANCH_TAG}"
+              docker buildx imagetools create -t "$sha_ref" -t "$branch_ref" \
+                  "${IMAGE_REGISTRY}/${image}:${CANDIDATE_TAG}"
+              cosign sign --yes "$sha_ref" "$branch_ref"
           done
 
   # A pull request that builds no images (no image input changed, or a fork)

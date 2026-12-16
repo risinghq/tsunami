@@ -38,20 +38,26 @@ have no owner and do not show in any researcher's list.
 ### Enroll
 
 A worker trades a one-time enrollment code for a token on its first start. An
-admin creates the code on `/admin`; it starts with `tse_` and lasts seven days.
-`POST /api/worker/enroll` spends the code in the same update that checks it and
-answers 201 with a token that starts with `tsw_`, or 403 for an unknown, used or
-expired code. D1 keeps only the SHA-256 of codes and tokens. The worker keeps
-its token in a credential file readable by its user only. Every later call sends
-it as a bearer token; a revoked token gets 401.
+admin creates the code on `/admin`, and any signed-in user on `/machines`; it
+starts with `tse_` and lasts seven days. A user holds at most 3 unused codes.
+The code records who created it: a worker enrolled with an admin's code is
+approved, and one enrolled with another user's code waits for an admin to
+approve it on `/admin`. The worker's `owner_id` names that user, who can revoke
+it from `/machines`. `POST /api/worker/enroll` spends the code in the same
+update that checks it and answers 201 with a token that starts with `tsw_`, or
+403 for an unknown, used or expired code. D1 keeps only the SHA-256 of codes and
+tokens. The worker keeps its token in a credential file readable by its user
+only. Every later call sends it as a bearer token; a revoked token gets 401.
 
 ### Claim
 
 `POST /api/worker/jobs/claim` holds the request for up to 20 seconds, checking
-every 2 seconds, and answers 204 when nothing is claimable. Each check first
-fails every lapsed lease that has used its three attempts. It then takes the
-oldest `queued` run whose `available_at` has passed, or a `running` run whose
-lease lapsed with attempts left.
+every 2 seconds, and answers 204 when nothing is claimable. A worker that is not
+approved yet waits the 20 seconds and gets 204 without a check, so it idles
+until an admin approves it. Each check first fails every lapsed lease that has
+used its three attempts. It then takes the oldest `queued` run whose
+`available_at` has passed, or a `running` run whose lease lapsed with attempts
+left.
 
 A claim writes a new `lease_token`, raises `attempt` by one, sets the lease to
 expire in 120 seconds and keeps the first `started_at`. The worker gets the run

@@ -354,11 +354,33 @@ under **En cola** as "El más antiguo espera". A simulation takes about 13
 minutes ([Reference run](#reference-run)), so a wait that stays above that means
 every worker is busy: add a host.
 
+### Lend a machine from the site
+
+Any signed-in user can lend a machine from `/machines` (**Aportar un equipo** in
+the account menu). The page asks who lends it and shows a `docker run` command
+that holds a one-time enrollment code. The machine needs Docker on Linux x86_64,
+or Docker Desktop on Windows, and outbound HTTPS. Running the command enrolls
+the machine, keeps its token in the `tsdhn-credential` volume and restarts it
+with Docker.
+
+A machine lent by a user who is not an admin waits for approval. It is listed on
+`/admin` under **Equipos de cálculo** as "Pendiente de aprobación", and it gets
+no run until an admin selects **Aprobar**. An admin's own code enrolls an
+approved machine. A user holds at most 3 unused codes and can remove their
+machines from `/machines` with **Retirar**, which revokes the token.
+
+The command runs the `tsdhn-api:master` image, which every master build moves.
+`/machines` also shows the update command: pull the image, remove the container
+and run it again without the code, since the worker reuses the token in its
+volume.
+
 ### Issue an enrollment code
 
-On `/admin`, under **Trabajadores remotos**, enter the institution that runs the
-host and select **Crear código**. The page shows the code once. It lets one
-worker enroll and expires in 7 days.
+An institution's server runs the worker under Compose instead, as below. On
+`/admin`, under **Equipos de cálculo**, select **Conectar equipo**, enter the
+institution that runs the host and select **Crear comando**. The page shows the
+code inside a `docker run` command, once. The code lets one worker enroll and
+expires in 7 days.
 
 ### Prepare the worker env
 
@@ -415,8 +437,8 @@ of the same release to whoever runs the worker host, with the enrollment code.
    20 seconds for a job, and while it runs one. Compose stops with the name of
    any required value that the env file lacks.
 
-5. On `/admin`, the host is listed under **Trabajadores remotos** with the time
-   it was last seen.
+5. On `/admin`, the host is listed under **Equipos de cálculo** with the time it
+   was last seen.
 
 No worker runs a retention pass: the bucket's lifecycle rule deletes expired
 outputs ([Object storage on R2](#object-storage-on-r2)).

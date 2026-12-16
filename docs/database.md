@@ -14,6 +14,10 @@ declares the tables and `apps/web/drizzle` holds their migrations
 | `forecast`                                   | Each [forecast](forecasts.md)'s summary                                  |
 | `quake`                                      | Each [quake map](quakes.md#storage)'s summary                            |
 
+A `worker` row names the user who lent it and when an admin approved it. An
+`enrollment` row names the user who created the code and whether the worker it
+enrolls starts approved ([Jobs](jobs.md#enroll)).
+
 The `simulation` row is the run's queue entry too. [Jobs](jobs.md) describes its
 states, the lease columns and who may write them.
 
