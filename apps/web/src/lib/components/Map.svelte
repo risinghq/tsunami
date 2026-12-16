@@ -8,25 +8,17 @@
 
   import DotSpinner from "./ui/DotSpinner.svelte";
 
-  export interface Corner {
-    lat: number;
-    lon: number;
-  }
-
-  /** A painted grid and the lon, lat of its NW, NE, SE and SW image corners. */
-  export interface GridImage {
-    image: ImageData;
-    corners: ImageSource["coordinates"];
-  }
+  import type { Corner, GridImage } from "#lib/forecast-grid.js";
 
   let {
-    lat = $bindable(-20.5),
-    lon = $bindable(-70.5),
+    lat = -20.5,
+    lon = -70.5,
     faultCorners = null,
     grid = null,
     extent = null,
     points = [],
     onpointer,
+    onplace,
     interactive = true,
     zoom = 4,
     bleed = false,
@@ -44,6 +36,8 @@
     points?: Corner[];
     /** The point under the pointer, or null when the pointer leaves the map. */
     onpointer?: (point: Corner | null) => void;
+    /** The point the reader placed the epicentre at, by a click or by dragging the marker. */
+    onplace?: (point: Corner) => void;
     /** Click or drag the marker to move the epicenter. */
     interactive?: boolean;
     zoom?: number;
@@ -104,6 +98,8 @@
         target.removeLayer("grid");
         target.removeSource("grid");
       }
+      // The next grid is another run's, so it fits again.
+      fitted = false;
       return;
     }
     if (source) {
@@ -178,14 +174,13 @@
   }
 
   function wireInput(target: MapLibre, pin: Marker) {
+    // The map outlives a page, so the handlers read `interactive` when they fire.
     function moveTo(point: { lng: number; lat: number }) {
-      lon = Number(point.lng.toFixed(2));
-      lat = Number(point.lat.toFixed(2));
+      if (!interactive) return;
+      onplace?.({ lon: Number(point.lng.toFixed(2)), lat: Number(point.lat.toFixed(2)) });
     }
-    if (interactive) {
-      target.on("click", (e) => moveTo(e.lngLat.wrap()));
-      pin.on("dragend", () => moveTo(pin.getLngLat().wrap()));
-    }
+    target.on("click", (e) => moveTo(e.lngLat.wrap()));
+    pin.on("dragend", () => moveTo(pin.getLngLat().wrap()));
     // A touch screen has no hover, so a tap also reads the point.
     for (const event of ["mousemove", "click"] as const) {
       target.on(event, (e) => {
@@ -222,10 +217,17 @@
       addLayers(target, accent);
       ready = true;
     });
-    // Compact attribution opens itself on a wide map; start it folded to its "i".
-    target.once("load", () => {
-      container.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
-    });
+    // Compact attribution opens itself once, when the style's credits first arrive. Fold it to its
+    // "i" in the same task, before a paint, so the open box never shows and then collapses.
+    const fold = () => {
+      const open = container.querySelector(".maplibregl-compact-show");
+      if (!open) return;
+      open.classList.remove("maplibregl-compact-show");
+      target.off("styledata", fold);
+      target.off("sourcedata", fold);
+    };
+    target.on("styledata", fold);
+    target.on("sourcedata", fold);
     const media = scheme();
     const restyle = () => target.setStyle(basemapStyle(), { diff: false });
     media.addEventListener("change", restyle);
@@ -235,15 +237,28 @@
     };
   });
 
-  function recentre() {
+  /** Returns to the framed area or the epicentre; a page that takes over the map calls it at once. */
+  export function recentre(duration = 500) {
     if (!map) return;
     const area = framed();
     if (area) fitGrid(map, area);
-    else if (lon !== null && lat !== null) map.flyTo({ center: [lon, lat], zoom, duration: 500 });
+    else if (lon !== null && lat !== null) map.flyTo({ center: [lon, lat], zoom, padding: { ...padding }, duration });
   }
 
   $effect(() => {
     if (lon !== null && lat !== null) marker?.setLngLat([lon, lat]);
+  });
+
+  $effect(() => {
+    marker?.setDraggable(interactive);
+  });
+
+  // An area that arrives after the map is built is framed inside the current padding.
+  $effect(() => {
+    const area = extent;
+    if (!map || !area) return;
+    map.setPadding(untrack(() => ({ ...padding })));
+    fitGrid(map, area);
   });
 
   $effect(() => {
@@ -294,7 +309,7 @@
       <button type="button" aria-label="Alejar" onclick={() => map?.zoomOut({ duration: 300 })}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
       </button>
-      <button type="button" aria-label="Volver a la vista inicial" onclick={recentre}>
+      <button type="button" aria-label="Volver a la vista inicial" onclick={() => recentre()}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5" /><path d="M8 1v3M8 12v3M1 8h3M12 8h3" /></svg>
       </button>
     </div>

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import Map, { type Corner, type GridImage } from "./Map.svelte";
+  import type { Corner, GridImage } from "#lib/forecast-grid.js";
+
+  import Map from "./Map.svelte";
   import MapLayers from "./MapLayers.svelte";
   import { gridCorners, gridMax, paintGrid, rampGradient, valueAt } from "#lib/forecast-grid.js";
   import {

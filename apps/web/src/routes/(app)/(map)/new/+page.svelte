@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
-  import { MediaQuery } from "svelte/reactivity";
+  import { onDestroy, tick, untrack } from "svelte";
   import { superForm } from "sveltekit-superforms";
   import { zod4Client } from "sveltekit-superforms/adapters";
 
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
-  import Map from "#lib/components/Map.svelte";
+  import type { Corner } from "#lib/forecast-grid.js";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
@@ -15,6 +14,7 @@
   import Field from "#lib/components/ui/Field.svelte";
   import { parseDecimal } from "#lib/decimal.js";
   import { type Estimate, isStale, requestEstimate, shownResult } from "#lib/estimate.js";
+  import { getMapStage } from "#lib/map-stage.svelte.js";
   import { type EarthquakeForm, earthquakeSchema } from "#lib/schema/earthquake.js";
   import type { Model } from "#lib/schema/model.js";
   import { simulationSchema } from "#lib/schema/simulation.js";
@@ -137,11 +137,24 @@
       : null,
   );
 
-  // The panels float over the map only on a wide screen; there the map keeps the epicentre
-  // in the open space between them.
-  const wide = new MediaQuery("min-width: 996px");
-  const padding = $derived(
-    wide.current ? { top: 16, right: 432, bottom: 16, left: 432 } : { top: 0, right: 0, bottom: 0, left: 0 },
+  onDestroy(
+    getMapStage().show({
+      get view() {
+        return {
+          lat: $form.latitude,
+          lon: $form.longitude,
+          faultCorners,
+          interactive: true,
+          zoom: 4,
+          onplace: (point: Corner) => {
+            placeLat(point.lat);
+            placeLon(point.lon);
+          },
+        };
+      },
+      left: config,
+      right: estimatePanel,
+    }),
   );
 
   // A stray Enter in a number field would start a job, so only Ctrl or Cmd with Enter
@@ -159,20 +172,10 @@
   <title>{problems.length ? `Error (${problems.length}): ` : ""}Nueva simulación · Tsunami</title>
 </svelte:head>
 
-<div class="stage">
-  <Map
-    bind:lat={() => $form.latitude, placeLat}
-    bind:lon={() => $form.longitude, placeLon}
-    {faultCorners}
-    {padding}
-    bleed
-    cooperative={!wide.current}
-    class="map"
-  />
-
+{#snippet config()}
   <!-- The handler only reacts to keys pressed inside the form's own inputs. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <form method="POST" use:enhance onkeydown={onKeydown} novalidate class="panel config">
+  <form method="POST" use:enhance onkeydown={onKeydown} novalidate class="config">
     <header class="head">
       <h1 class="t-title-h5">Nueva simulación</h1>
       <p class="t-body-sm muted">Toque el mapa para fijar el epicentro o escriba sus coordenadas.</p>
@@ -228,10 +231,13 @@
       {#if $message}
         <Alert tone="error">{$message}</Alert>
       {/if}
-      <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>    </div>
+      <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>
+    </div>
   </form>
+{/snippet}
 
-  <section aria-labelledby="estimate-title" aria-live="polite" class="panel estimate">
+{#snippet estimatePanel()}
+  <section aria-labelledby="estimate-title" aria-live="polite" class="estimate">
     <header class="estimate-head">
       <h2 id="estimate-title" class="t-label-md">Estimado</h2>
       {#if estimate.state === "loading"}
@@ -273,26 +279,14 @@
       </Alert>
     {/if}
   </section>
-</div>
+{/snippet}
 
 <style>
-  .stage {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .stage :global(.map) {
-    height: 42dvh;
-    flex: none;
-  }
-
-  .panel {
+  .config,
+  .estimate {
     display: flex;
     flex-direction: column;
     gap: 24px;
-    padding: 24px 16px;
-    border-bottom: 1px solid var(--border-faint);
-    background: var(--surface);
   }
 
   .head {
@@ -464,60 +458,16 @@
     }
   }
 
-  @media (min-width: 640px) {
-    .panel {
-      padding-inline: 32px;
-    }
-  }
-
-  /* The map fills the stage and the two panels float over it. */
+  /* The form scrolls inside its card, so the button stays in reach at its foot. The negative
+     margins take the card's padding, so the bar meets the card's edges. */
   @media (min-width: 996px) {
-    .stage {
-      position: relative;
-      height: 100%;
-    }
-
-    .stage :global(.map) {
-      position: absolute;
-      inset: 0;
-      height: auto;
-    }
-
-    .panel {
-      position: absolute;
-      z-index: 2;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding: 24px;
-      border: 0;
-      border-radius: 12px;
-      box-shadow: var(--float-shadow);
-    }
-
-    .config {
-      top: 16px;
-      bottom: 16px;
-      left: 16px;
-      width: 400px;
-      padding-bottom: 0;
-    }
-
-    /* The form scrolls inside the card, so the button stays in reach at its foot. */
     .submit {
       position: sticky;
-      bottom: 0;
-      margin-inline: -24px;
+      bottom: -24px;
+      margin: 0 -24px -24px;
       padding: 16px 24px 20px;
       border-top: 1px solid var(--border-faint);
       background: var(--surface);
-    }
-
-    /* Below the map's zoom buttons, which sit in the top right corner. */
-    .estimate {
-      right: 16px;
-      bottom: 16px;
-      width: 400px;
-      max-height: calc(100% - 152px);
     }
   }
 </style>

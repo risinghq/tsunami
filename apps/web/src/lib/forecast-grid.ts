@@ -29,6 +29,17 @@ export interface Grid {
 
 type Point = [lon: number, lat: number];
 
+export interface Corner {
+  lat: number;
+  lon: number;
+}
+
+/** A painted grid and the lon, lat of its NW, NE, SE and SW image corners. */
+export interface GridImage {
+  image: ImageData;
+  corners: [Point, Point, Point, Point];
+}
+
 const gridHeaderSchema = z.object({
   west: z.number(),
   east: z.number(),

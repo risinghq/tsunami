@@ -9,9 +9,9 @@ import { putForecast } from "#lib/server/forecasts.js";
 import { putQuake } from "#lib/server/quakes.js";
 
 import { load as memberLayoutLoad } from "./(app)/+layout.server";
-import { load as newLoad } from "./(app)/new/+page.server";
+import { load as newLoad } from "./(app)/(map)/new/+page.server";
+import { load as simulationLoad } from "./(app)/(map)/simulations/[id]/+page.server";
 import { load as listLoad } from "./(app)/simulations/+page.server";
-import { load as simulationLoad } from "./(app)/simulations/[id]/+page.server";
 import { load as rootLoad } from "./(site)/+page.server";
 import { load as appLayoutLoad } from "./+layout.server";
 

@@ -6,7 +6,7 @@ import { simulation } from "#lib/server/db/schema.js";
 import { listForecasts } from "#lib/server/forecasts.js";
 
 import { GET as forecastFile } from "../../../routes/(site)/forecasts/[event]/files/[name]/+server";
-import { GET as runFile } from "../../../routes/(app)/simulations/[id]/outputs/[name]/+server";
+import { GET as runFile } from "../../../routes/(app)/(map)/simulations/[id]/outputs/[name]/+server";
 import { DEMO_USER } from "./canned.js";
 import { preparePreview } from "./database.js";
 
