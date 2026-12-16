@@ -206,19 +206,34 @@ describe("a remote worker, from enrollment to revocation", () => {
     expect((await act("run-1", "heartbeat", token, lease)).status).toBe(409);
 
     const page = (await load({ locals: { user: admin } } as never)) as {
-      remote: { workers: unknown[] };
-      overview: { recent_jobs: unknown[] };
+      overview: { workers: unknown[]; recent_jobs: unknown[] };
     };
-    expect(page.remote.workers).toEqual([
-      expect.objectContaining({ worker_id: workerId, institution: "IGP", revoked_at: null }),
+    expect(page.overview.workers).toEqual([
+      expect.objectContaining({
+        worker_id: workerId,
+        name: "node-1",
+        institution: "IGP",
+        online: true,
+        jobs: [],
+      }),
     ]);
     expect(page.overview.recent_jobs).toEqual([
-      expect.objectContaining({ simulation_id: "run-1", status: "completed", worker_id: workerId }),
+      expect.objectContaining({
+        simulation_id: "run-1",
+        status: "completed",
+        worker_name: "node-1",
+      }),
     ]);
 
     expect(await actions.revoke(form(admin, { worker_id: workerId }))).toEqual({
       revoked: workerId,
     });
     expect(await statusOf(claim(token))).toBe(401);
+    const after = (await load({ locals: { user: admin } } as never)) as {
+      overview: { workers: { worker_id: string; online: boolean; revoked_at: string | null }[] };
+    };
+    expect(after.overview.workers).toHaveLength(1);
+    expect(after.overview.workers[0]).toMatchObject({ worker_id: workerId, online: false });
+    expect(after.overview.workers[0]?.revoked_at).not.toBeNull();
   });
 });

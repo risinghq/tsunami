@@ -6,7 +6,6 @@ import {
   adminOverview,
   createEnrollment,
   INSTITUTION_MAX,
-  remoteWorkers,
   revoke,
 } from "#lib/server/jobs/workers.js";
 
@@ -20,8 +19,7 @@ function requireAdmin(user: App.Locals["user"]): void {
 export const load: PageServerLoad = async ({ locals }) => {
   requireAdmin(locals.user);
   const now = new Date();
-  const [overview, remote] = await Promise.all([adminOverview(now), remoteWorkers(now)]);
-  return { overview, remote, loadedAt: now };
+  return { overview: await adminOverview(now), loadedAt: now };
 };
 
 export const actions: Actions = {
@@ -32,7 +30,7 @@ export const actions: Actions = {
     if (institution === "" || institution.length > INSTITUTION_MAX) {
       return fail(400, {
         institution,
-        enrollError: `Escribe el nombre de la institución, hasta ${INSTITUTION_MAX} caracteres.`,
+        enrollError: `Escriba el nombre de la institución, hasta ${INSTITUTION_MAX} caracteres.`,
       });
     }
     return { enrollment: await createEnrollment(institution, new Date()) };
@@ -43,7 +41,7 @@ export const actions: Actions = {
 
     const workerId = formText(await request.formData(), "worker_id");
     if (!(await revoke(workerId, new Date())))
-      return fail(404, { revokeError: "No se pudo revocar." });
+      return fail(404, { revokeError: "No se encontró ese equipo." });
     return { revoked: workerId };
   },
 };
