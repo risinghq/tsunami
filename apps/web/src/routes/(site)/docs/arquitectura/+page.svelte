@@ -37,6 +37,13 @@
   orden en que llegaron. La página muestra «En cola» hasta que un equipo la toma.
 </p>
 
+<h2>Aportar un equipo</h2>
+<p>
+  Cualquier persona con cuenta puede sumar una computadora con Docker. En
+  <a href="/machines">Aportar un equipo</a> crea un comando, lo ejecuta en esa computadora y el equipo aparece en su
+  lista. Un administrador lo aprueba antes de que reciba simulaciones. Puede retirarlo cuando quiera.
+</p>
+
 <h2>Código abierto</h2>
 <p>
   Todo el código, del modelo al sitio, está en

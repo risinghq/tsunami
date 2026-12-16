@@ -1,3 +1,13 @@
+<script lang="ts">
+  import { DOC_SECTIONS } from "#lib/docs.js";
+
+  // The index lists every other page; it is itself the first entry.
+  const guide = DOC_SECTIONS.map((section) => ({
+    title: section.title,
+    pages: section.pages.filter((link) => link.href !== "/docs"),
+  }));
+</script>
+
 <p class="lead">
   Tsunami calcula cuándo llega un tsunami a los puertos del Perú y qué altura alcanza en el Pacífico, a partir de los
   datos de un sismo. Es un proyecto del equipo de investigación de rising.sh.
@@ -31,10 +41,75 @@
   </p>
 </div>
 
-<h2>Por dónde seguir</h2>
-<ul>
-  <li><a href="/docs/primeros-pasos">Primera simulación</a>, paso a paso.</li>
-  <li><a href="/docs/datos-del-sismo">Datos del sismo</a>: qué significa cada campo y de dónde sacarlo.</li>
-  <li><a href="/docs/teoria">El modelo físico</a>: de la falla a la ola.</li>
-  <li><a href="/docs/limites">Límites del cálculo</a>: lo que el modelo no cubre.</li>
-</ul>
+<h2>La guía</h2>
+<div class="hub">
+  {#each guide as section (section.title)}
+    <section>
+      <h3 class="t-mono-xs">{section.title}</h3>
+      <ul class="plain">
+        {#each section.pages as link (link.href)}
+          <li>
+            <a href={link.href}>
+              <span class="t-label-md">{link.title}</span>
+              <span class="t-body-sm muted">{link.summary}</span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/each}
+</div>
+
+<style>
+  /* Columns, not a grid: sections differ in length and a grid row would leave holes beside the short ones. */
+  .hub {
+    margin-top: 16px;
+  }
+
+  .hub section {
+    break-inside: avoid;
+    padding-bottom: 24px;
+  }
+
+  @media (min-width: 640px) {
+    .hub {
+      columns: 2;
+      column-gap: 32px;
+    }
+  }
+
+  .muted {
+    color: var(--ink-alpha-64);
+  }
+
+  /* One element more than the layout's prose rules, which would otherwise win on order. */
+  .hub section h3 {
+    margin: 0 0 4px;
+    color: var(--ink-alpha-64);
+    font-size: 12px;
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+
+  .hub li {
+    margin: 0;
+  }
+
+  .hub li a {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-inline: -10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--ink);
+    text-decoration: none;
+    transition: background-color 150ms var(--ease-disclosure);
+  }
+
+  @media (hover: hover) {
+    .hub li a:hover {
+      background: var(--ink-alpha-4);
+    }
+  }
+</style>
