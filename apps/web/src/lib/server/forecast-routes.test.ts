@@ -99,7 +99,7 @@ describe("the forecasts service publishes a forecast", () => {
       { name: "max_height_map", filename: "maxola.pdf", content_type: "application/pdf" },
     ]);
 
-    await env.FILES.put(`forecasts/${EVENT}/max_height_map`, PDF, {
+    await env.FILES.put(`simulations/${RUN}/outputs/maxola.pdf`, PDF, {
       httpMetadata: { contentType: "application/pdf" },
     });
     const store = (body: unknown) =>
@@ -124,6 +124,11 @@ describe("the forecasts service publishes a forecast", () => {
     });
     expect(new Uint8Array(await map.arrayBuffer())).toEqual(PDF);
     expect(await (await file(EVENT, "input")).json()).toEqual(INPUT);
+
+    await env.FILES.delete(`simulations/${RUN}/outputs/maxola.pdf`);
+    expect((await store(summary())).status, "a repeated summary copies nothing").toBe(204);
+    const kept = await file(EVENT, "max_height_map");
+    expect(new Uint8Array(await kept.arrayBuffer()), "the copy outlives the run").toEqual(PDF);
   });
 
   it.each([

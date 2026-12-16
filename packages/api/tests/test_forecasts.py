@@ -7,11 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import urllib3
 from compute_catalogue import COMPUTE, Answer, Catalogue
-from memory_bucket import Bucket
 
 from api import forecasts
 from api.compute_client import Compute
-from api.core.storage import OutputStore
 from api.usgs import QUERY, Usgs
 
 DATA = Path(__file__).parent / "data"
@@ -30,8 +28,7 @@ class _World:
     A job runs to `outcome` on the first poll that follows it.
     """
 
-    def __init__(self, bucket: Bucket, *, tensor: bool = True) -> None:
-        self.bucket = bucket
+    def __init__(self, *, tensor: bool = True) -> None:
         self.tensor = tensor
         self.outcome = "completed"
         self.refuse: int | None = None
@@ -55,10 +52,6 @@ class _World:
             ]
             return _Answer(200, {"outputs": outputs})
         self.jobs[job] = self.outcome
-        for filename in OUTPUTS.values():
-            self.bucket.objects[f"simulations/{job}/outputs/{filename}"] = (
-                filename.encode()
-            )
         return _Answer(
             200,
             {
@@ -84,17 +77,15 @@ class _World:
         return _Answer(201, {"simulation_id": body["simulation_id"], "status": status})
 
 
-def _poll(world: _World, store: OutputStore) -> int:
+def _poll(world: _World) -> int:
     http: Any = world
-    return forecasts.poll(Usgs(http), Compute(http, COMPUTE, "token"), store, NOW)
+    return forecasts.poll(Usgs(http), Compute(http, COMPUTE, "token"), NOW)
 
 
-def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault(
-    bucket: Bucket, store: OutputStore
-) -> None:
-    world = _World(bucket)
+def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault() -> None:
+    world = _World()
 
-    assert _poll(world, store) == 2
+    assert _poll(world) == 2
 
     # The Tibetan and Panamanian events are on land.
     [body] = world.submitted
@@ -113,32 +104,27 @@ def test_an_oceanic_event_gets_a_forecast_with_the_usgs_fault(
         "completed",
     )
     assert entry["files"] == sorted(OUTPUTS)
-    # Only the grid is copied; the job row keeps the station records.
-    assert bucket.objects[f"forecasts/{EVENT}/max_height_grid"] == b"max_height.f32"
-    assert f"forecasts/{EVENT}/station_records" not in bucket.objects
 
 
-def test_a_finished_forecast_is_left_alone(bucket: Bucket, store: OutputStore) -> None:
-    world = _World(bucket)
-    _poll(world, store)
+def test_a_finished_forecast_is_left_alone() -> None:
+    world = _World()
+    _poll(world)
     listed = world.catalogue.listed("forecasts")
 
-    assert _poll(world, store) == 0
+    assert _poll(world) == 0
     assert len(world.submitted) == 1
     assert world.catalogue.listed("forecasts") == listed
 
 
-def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor(
-    bucket: Bucket, store: OutputStore
-) -> None:
-    world = _World(bucket, tensor=False)
-    _poll(world, store)
+def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor() -> None:
+    world = _World(tensor=False)
+    _poll(world)
     assert world.submitted[0]["input"]["mechanism"] is None
     assert world.catalogue.listed("forecasts")[0]["fault"] == "table"
 
-    assert _poll(world, store) == 0
+    assert _poll(world) == 0
     world.tensor = True
-    _poll(world, store)
+    _poll(world)
 
     assert [body["simulation_id"] for body in world.submitted] == [
         forecasts.simulation_id(EVENT, "table"),
@@ -148,13 +134,11 @@ def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor(
     assert (entry["fault"], entry["status"]) == ("usgs", "completed")
 
 
-def test_a_failed_job_is_listed_with_its_error(
-    bucket: Bucket, store: OutputStore
-) -> None:
-    world = _World(bucket)
+def test_a_failed_job_is_listed_with_its_error() -> None:
+    world = _World()
     world.outcome = "failed"
 
-    _poll(world, store)
+    _poll(world)
 
     [entry] = world.catalogue.listed("forecasts")
     assert (entry["status"], entry["error"], entry["files"]) == (
@@ -162,24 +146,23 @@ def test_a_failed_job_is_listed_with_its_error(
         "diverged",
         [],
     )
-    assert not any(key.startswith("forecasts/us") for key in bucket.objects)
 
 
-def test_a_refused_job_is_listed_as_failed(bucket: Bucket, store: OutputStore) -> None:
-    world = _World(bucket)
+def test_a_refused_job_is_listed_as_failed() -> None:
+    world = _World()
     world.refuse = 422
 
-    _poll(world, store)
+    _poll(world)
 
     [entry] = world.catalogue.listed("forecasts")
     assert entry["status"] == "failed"
     assert "422" in entry["error"]
 
 
-def test_a_compute_outage_ends_the_poll(bucket: Bucket, store: OutputStore) -> None:
-    world = _World(bucket)
+def test_a_compute_outage_ends_the_poll() -> None:
+    world = _World()
     world.refuse = 503
 
     with pytest.raises(urllib3.exceptions.HTTPError, match="503"):
-        _poll(world, store)
+        _poll(world)
     assert world.catalogue.forecasts == {}

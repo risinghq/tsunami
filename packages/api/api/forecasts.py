@@ -7,9 +7,9 @@ plane of USGS's preferred moment tensor; until USGS publishes one the job takes
 the mecfoc table's, and the event runs again once the tensor appears. So an
 event runs at most twice.
 
-A job's outputs expire with retention, so a completed forecast's large files
-are copied to `forecasts/{event}/`. Its summary, with the job's calculation and
-travel times, goes to the compute API, which keeps it in `compute.forecasts`.
+Each change of a forecast's summary goes to the site. The site keeps it, and
+when the summary first reports the job completed it copies the job's large
+files to `forecasts/{event}/`, where they outlive the job's retention.
 """
 
 import logging
@@ -19,11 +19,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from api.compute_client import Compute, ComputeError
-from api.core.storage import OutputStore
 from api.schemas import Fault, ForecastSummary
 from api.usgs import Event, Usgs
 from tsdhn.domain import EarthquakeInput, Mechanism
-from tsdhn.engine import SPECS_BY_NAME
 from tsdhn.forecast import reaches
 
 __all__ = ["MIN_MAGNITUDE", "REVISIT", "poll", "simulation_id"]
@@ -46,7 +44,6 @@ def simulation_id(event: str, fault: str) -> str:
 def poll(
     usgs: Usgs,
     compute: Compute,
-    store: OutputStore,
     now: datetime,
     stopping: Callable[[], bool] = lambda: False,
 ) -> int:
@@ -86,7 +83,7 @@ def poll(
             return changed
         if entry["status"] in FINAL:
             continue
-        followed = _follow(compute, store, entry)
+        followed = _follow(compute, entry)
         if followed != entry:
             publish(followed)
     return changed
@@ -137,10 +134,8 @@ def _queue(
     ).model_dump(mode="json")
 
 
-def _follow(
-    compute: Compute, store: OutputStore, entry: dict[str, Any]
-) -> dict[str, Any]:
-    """Return the entry with its job's progress, copying the files once done."""
+def _follow(compute: Compute, entry: dict[str, Any]) -> dict[str, Any]:
+    """Return the entry with its job's progress."""
     job = entry["simulation_id"]
     try:
         state = compute.job(job)
@@ -154,13 +149,6 @@ def _follow(
         "error": state.get("error"),
     }
     if files:
-        # The job row keeps the other outputs, and never expires.
-        objects = {
-            name: filename
-            for name, filename in files.items()
-            if SPECS_BY_NAME[name].storage == "object"
-        }
-        store.copy_forecast(entry["event"], job, objects)
         update["files"] = sorted(files)
     return _updated(entry, **update)
 

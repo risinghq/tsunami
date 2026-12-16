@@ -68,7 +68,6 @@ export function contentEncoding(contentType: string): "gzip" | null {
 
 /**
  * Where R2 keeps a run's object output, by its file name, which is unique across the specs.
- * packages/api/api/core/storage.py copy_forecast reads the same key.
  */
 export function outputKey(simulationId: string, output: OutputSpec): string {
   return `simulations/${simulationId}/outputs/${output.filename}`;

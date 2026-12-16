@@ -17,8 +17,8 @@ lies inside the forecast domain. Going newest first:
    publishes a moment tensor.
 3. Any other event is left alone.
 
-Then the poll follows every forecast whose run has not finished. It copies a
-completed run's outputs to the forecast and records a failed run's `error`.
+Then the poll follows every forecast whose run has not finished. It records a
+completed run's outputs and a failed run's `error`.
 
 The fault plane comes from USGS's preferred moment tensor (the one with the
 largest `preferredWeight`), using the nodal plane with the smaller dip. Until
@@ -48,9 +48,11 @@ A forecast run's row has no owner, so it appears in no member's list.
 | `forecasts/{event}/{name}` | A copy of each of the completed run's large outputs (grids, PDFs, SVG) |
 
 A run's own outputs under `simulations/` expire after 90 days
-([Jobs](jobs.md#expired-outputs)); the copies do not. The service copies the
-outputs in R2 first, then sends the summary to `PUT /api/forecasts/{event}`, so
-the Worker never lists a missing file. `event` is the USGS event id.
+([Jobs](jobs.md#expired-outputs)); the copies do not. The service sends each
+change of the summary to `PUT /api/forecasts/{event}`, where `event` is the USGS
+event id. The first summary that reports the run completed makes the Worker copy
+the run's large outputs in R2 before it stores the summary, so the Worker never
+lists a file it has not copied. The service holds no storage credentials.
 
 ## API
 

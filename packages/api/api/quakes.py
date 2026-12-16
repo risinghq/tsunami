@@ -38,7 +38,6 @@ from api.core.settings import (
     QUAKE_POLL_SECONDS,
     SITE_URL,
 )
-from api.core.storage import output_store
 from api.schemas import QuakeSummary
 from api.site_client import Site, SiteError
 from api.usgs import Usgs
@@ -298,9 +297,7 @@ def main() -> None:  # pragma: no cover
         if not stop.is_set():
             _attempt(
                 "USGS",
-                lambda: forecasts.poll(
-                    usgs, compute, output_store, datetime.now(UTC), checkpoint
-                ),
+                lambda: forecasts.poll(usgs, compute, datetime.now(UTC), checkpoint),
             )
         _beat()
         stop.wait(QUAKE_POLL_SECONDS)

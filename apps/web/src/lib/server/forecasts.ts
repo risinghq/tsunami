@@ -1,10 +1,11 @@
 import { error } from "@sveltejs/kit";
+import { env } from "cloudflare:workers";
 import { desc, eq } from "drizzle-orm";
 
 import { FORECAST_EVENT, type ForecastDetail, type ForecastSummary } from "#lib/schema/forecast.js";
 import { db } from "#lib/server/db/index.js";
 import { forecast, simulation } from "#lib/server/db/schema.js";
-import { forecastKey } from "#lib/server/jobs/output-specs.js";
+import { forecastKey, outputKey, outputSpec } from "#lib/server/jobs/output-specs.js";
 import { runFile } from "#lib/server/run-files.js";
 
 const NOT_FOUND = "Pronóstico no encontrado";
@@ -21,13 +22,39 @@ export async function listForecasts(): Promise<ForecastSummary[]> {
   return rows.map((row) => row.summary);
 }
 
-/** The forecasts service writes the whole summary each time it learns more about the event. */
+/**
+ * The forecasts service writes the whole summary each time it learns more about the event. The
+ * first summary that reports a run completed copies the run's objects, so they outlive its
+ * retention.
+ */
 export async function putForecast(summary: ForecastSummary): Promise<void> {
+  const stored = await db.query.forecast.findFirst({ where: eq(forecast.event, summary.event) });
+  if (summary.status === "completed" && !sameCompletedRun(stored?.summary, summary)) {
+    await copyRunObjects(summary);
+  }
   const row = { event: summary.event, origin: summary.origin, summary };
   await db
     .insert(forecast)
     .values(row)
     .onConflictDoUpdate({ target: forecast.event, set: { origin: row.origin, summary } });
+}
+
+function sameCompletedRun(stored: ForecastSummary | undefined, summary: ForecastSummary): boolean {
+  return stored?.status === "completed" && stored.simulation_id === summary.simulation_id;
+}
+
+/** Buffered: R2 needs a known length, and a forecast's gzipped objects total a few megabytes. */
+async function copyRunObjects(summary: ForecastSummary): Promise<void> {
+  const copies = summary.files.map(async (name) => {
+    const spec = outputSpec(name);
+    if (spec?.storage !== "object") return;
+    const source = await env.FILES.get(outputKey(summary.simulation_id, spec));
+    if (source === null) return;
+    await env.FILES.put(forecastKey(summary.event, name), await source.arrayBuffer(), {
+      httpMetadata: source.httpMetadata,
+    });
+  });
+  await Promise.all(copies);
 }
 
 async function findForecast(event: string): Promise<ForecastSummary> {
@@ -51,7 +78,7 @@ export async function getForecast(event: string): Promise<ForecastDetail> {
 }
 
 /**
- * One file of a forecast. Its objects are the copies the forecasts service made, which outlive
+ * One file of a forecast. Its objects are the copies putForecast made, which outlive
  * the run's retention; a rerun of the event replaces them, so nothing here is immutable.
  */
 export async function forecastFile(event: string, name: string): Promise<Response> {

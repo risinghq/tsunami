@@ -157,11 +157,11 @@ machines.
 
 ### Networks and ports
 
-| Network   | Members                                                    | Reach                                                                     |
-| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `backend` | PostgreSQL, storage, API, worker, quakes and one-shot jobs | Internal: no route to the internet                                        |
-| `edge`    | API and `cloudflared`                                      | Outbound to Cloudflare                                                    |
-| `offsite` | API, worker, quakes, `backup` and `restore`                | Outbound to the site, object storage, ACELDAT, USGS and the backup bucket |
+| Network   | Members                                            | Reach                                                                     |
+| --------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
+| `backend` | PostgreSQL, storage, API, worker and one-shot jobs | Internal: no route to the internet                                        |
+| `edge`    | API and `cloudflared`                              | Outbound to Cloudflare                                                    |
+| `offsite` | API, worker, quakes, `backup` and `restore`        | Outbound to the site, object storage, ACELDAT, USGS and the backup bucket |
 
 Members of `backend` reach each other and nothing else. The API also joins
 `edge`, so `cloudflared` reaches it and no other service; the tunnel has no
