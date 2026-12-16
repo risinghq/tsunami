@@ -151,6 +151,14 @@ describe("earthquake input", () => {
       ["a station's name", [{ ...point, name: "callao" }], "El nombre callao ya está en uso"],
       ["a repeated name", [point, { ...point, name: "PUNTA HERMOSA" }], "ya está en uso"],
       [
+        "a name repeated under case folding",
+        [
+          { ...point, name: "Straße" },
+          { ...point, name: "STRASSE" },
+        ],
+        "ya está en uso",
+      ],
+      [
         "six points",
         [1, 2, 3, 4, 5, 6].map((n) => ({ ...point, name: `P${n}` })),
         "hasta 5 puntos",
