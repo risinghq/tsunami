@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import type { Calculation, TravelTimes } from "@tsdhn/api-client";
   import { MediaQuery } from "svelte/reactivity";
@@ -34,8 +33,8 @@
     formatMagnitude,
     formatWhen,
   } from "#lib/format.js";
-  import { followJob } from "#lib/job-stream.js";
-  import { canResubmit, isFinished, milestonesOf } from "#lib/simulation-status.js";
+  import { followJob } from "#lib/job-progress.js";
+  import { isFinished, milestonesOf } from "#lib/simulation-status.js";
 
   interface Job {
     status: string;
@@ -49,7 +48,7 @@
     outputs: string[];
   }
 
-  let { data, form } = $props();
+  let { data } = $props();
 
   const params = $derived(data.sim.params);
 
@@ -118,9 +117,9 @@
   $effect(() => {
     const snapshot = fromSnapshot();
     live = snapshot;
-    if (isFinished(snapshot.status) || canResubmit(snapshot.status)) return;
+    if (isFinished(snapshot.status)) return;
 
-    const stop = followJob(`/simulations/${data.sim.id}/events`, {
+    const stop = followJob(`/simulations/${data.sim.id}/status`, {
       onFrame: (frame) => {
         live = {
           status: frame.status,
@@ -270,24 +269,7 @@
       </p>
     </header>
 
-    {#if canResubmit(live.status)}
-      <div class="stack">
-        <Alert tone="error" title="No se envió al servicio de cálculo">
-          La simulación quedó guardada, pero el servicio no la recibió. Puede enviarla de nuevo.
-          {#if live.error}
-            <Disclosure summary="Detalle técnico" variant="inset">
-              <pre class="t-mono-xs trace">{live.error}</pre>
-            </Disclosure>
-          {/if}
-        </Alert>
-        {#if form?.retryError}
-          <Alert tone="error">{form.retryError}</Alert>
-        {/if}
-        <form method="POST" action="?/retry" use:enhance>
-          <Button type="submit">Reintentar envío</Button>
-        </form>
-      </div>
-    {:else if live.status === "failed"}
+    {#if live.status === "failed"}
       <div class="stack">
         <Alert tone="error" title="La simulación falló">
           No se generaron los resultados. Puede intentarlo de nuevo con los mismos datos.

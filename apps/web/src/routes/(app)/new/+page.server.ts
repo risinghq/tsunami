@@ -1,5 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { message, superValidate } from "sveltekit-superforms";
+import { superValidate } from "sveltekit-superforms/server";
 import { zod4 } from "sveltekit-superforms/adapters";
 
 import {
@@ -11,9 +11,8 @@ import {
   toEarthquakeInput,
 } from "#lib/schema/earthquake.js";
 import { type SimulationForm, simulationSchema } from "#lib/schema/simulation.js";
-import { computeClient } from "#lib/server/compute-api.js";
 import { getQuake, quakeNumber } from "#lib/server/quakes.js";
-import { submitSimulation } from "#lib/server/submit-simulation.js";
+import { getSimulation, submitSimulation } from "#lib/server/simulations.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -21,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const from = url.searchParams.get("from");
   const past =
     from !== null && locals.user
-      ? await locals.simulationRepository.getSimulation(locals.user.id, from)
+      ? await getSimulation(locals.user.id, from, new Date())
       : undefined;
   const values: SimulationForm = past
     ? { ...earthquakeFromInput(past.params), model: past.model }
@@ -41,36 +40,19 @@ async function startingEarthquake(params: URLSearchParams): Promise<EarthquakeFo
 }
 
 export const actions: Actions = {
-  default: async ({ request, locals, fetch }) => {
+  default: async ({ request, locals }) => {
     const user = locals.user;
     if (!user) redirect(303, "/login");
 
     const form = await superValidate(request, zod4(simulationSchema));
     if (!form.valid) return fail(400, { form });
 
-    const input = toEarthquakeInput(form.data);
-    const { model } = form.data;
-    const simulationId = crypto.randomUUID();
-
-    await locals.simulationRepository.createSimulation({
-      id: simulationId,
-      userId: user.id,
-      params: input,
-      model,
-    });
-
-    const client = computeClient(fetch);
-    const submission = await submitSimulation(
-      { id: simulationId, params: input, model },
-      client,
-      locals.simulationRepository,
+    const id = await submitSimulation(
+      user.id,
+      toEarthquakeInput(form.data),
+      form.data.model,
+      new Date(),
     );
-    if (!submission.ok) {
-      return message(form, "No se pudo iniciar la simulación. Intente de nuevo en un momento.", {
-        status: 502,
-      });
-    }
-
-    redirect(303, `/simulations/${simulationId}`);
+    redirect(303, `/simulations/${id}`);
   },
 };

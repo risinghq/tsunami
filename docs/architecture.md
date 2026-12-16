@@ -1,9 +1,8 @@
 # Architecture
 
 This page says what each component owns and where its code lives. For how a
-simulation moves between them, read [Jobs](jobs.md). For the tables and roles,
-read [Database](database.md). For running the services, read
-[Deploy](deploy.md).
+simulation moves between them, read [Jobs](jobs.md). For the tables, read
+[Database](database.md). For running the services, read [Deploy](deploy.md).
 
 ## System
 
@@ -12,32 +11,30 @@ Browser
   |
   v
 SvelteKit web app, a Cloudflare Worker
-  |-- users, sessions, and simulations in D1
-  |-- asks the compute API for jobs
+  |-- users, sessions, simulations and their run queue in D1
+  |-- run outputs, forecast copies and quake maps in R2
+  ^
+  |  HTTPS: /api/worker/ (claim, beat, report, upload)
+  |         /api/ (forecasts and quakes, bearer token)
   |
-  v
-Cloudflare Tunnel
-  |
-  v
-FastAPI compute service, on the main host
-  |-- compute.jobs and the pgjob task_queue schema in PostgreSQL
-  |-- worker -> tsdhn engine -> object storage
-  |-- quakes -> IGP's ACELDAT -> shaking maps -> the site's D1 and R2
+Simulation hosts
+  |-- worker -> tsdhn engine -> outputs uploaded through the Worker
+  |-- on the main host: forecasts and quakes services
 ```
 
-The web app runs on Cloudflare ([Deploy](deploy.md#web-worker)). The compute
-service runs on hosts with two roles. The main host runs the compute API,
-PostgreSQL, the backup, the tunnel and the [quakes](quakes.md) service, and it
-runs a worker. A worker host runs only a worker. It enrolls once with a code
-from `/admin`, then takes jobs and reports results over the site's HTTPS worker
-routes and uploads outputs to URLs the API signs. It holds no database or bucket
-credential. Any number of worker hosts can join.
+The web app runs on Cloudflare ([Deploy](deploy.md#web-worker)). It owns every
+durable record. A simulation host runs a worker that enrolls once with a code
+from `/admin`, then claims runs, reports progress and uploads outputs over the
+Worker's `/api/worker/` routes ([Jobs](jobs.md#run)). A host holds no database
+or bucket credential, and any number of hosts can join.
 [Deploy](deploy.md#add-a-worker-host) describes the setup.
 
-The browser talks to the web app. The web app checks the session and handles the
-researcher-facing flow. Its server code calls the compute API at
-`COMPUTE_API_URL` with `COMPUTE_API_TOKEN`. The token never reaches the browser,
-and no browser code in the web app calls the compute API.
+The main host also runs the [forecasts](forecasts.md) and [quakes](quakes.md)
+services. They call the Worker's `/api/` routes with `COMPUTE_API_TOKEN`, which
+never reaches a browser.
+
+`packages/api` still holds the FastAPI compute service and its PostgreSQL queue.
+Production no longer routes any request to them.
 
 ## Repository layout
 
@@ -46,12 +43,12 @@ and no browser code in the web app calls the compute API.
 apps/web/                 SvelteKit web app
 deploy/                   Container images and production Compose files
 docs/                     Project manual
-libs/api-client/          Generated TypeScript client
+libs/api-client/          Generated TypeScript types for calculations
 model/                    Model inputs and Fortran reference programs
 packages/tsdhn/           Simulation engine, its two models and researcher CLI
 packages/tsunami/         Okada sources, propagation, flooding, observations, strong motion, hazard
 packages/tsdhn-ttt/       Travel-time grids from a bathymetry grid
-packages/api/             FastAPI service and worker
+packages/api/             Worker, forecasts and quakes services
 packages/tsdhn-parity/    Comparison with MATLAB and Fortran output
 scripts/                  Parity tools, generation, database, and end-to-end tasks
 docker-compose.yml        Local service stack
@@ -65,97 +62,66 @@ mise.toml                 Project tasks
 The web app owns:
 
 - users, sessions, accounts, and verification records;
-- `simulation_id`, user ID, submitted parameters, and creation time;
-- failures that happen while submitting a simulation to the compute service;
-- authentication, ownership checks, and user-facing responses;
-- joining the simulation with its job from the compute API for display.
+- simulations: owner, submitted parameters, status, progress, results and the
+  names of their output files;
+- the run queue: leases, attempts, retry times and enrolled workers;
+- forecasts and quakes, written through its service routes;
+- authentication, ownership checks, and user-facing responses.
 
-It does not store compute progress, queue state, the internal compute job ID, or
-output storage keys.
+### Worker
 
-### Compute service
+A worker owns its run while it holds the lease:
 
-The compute service owns:
+- the work directory and checkpoints on its host;
+- the engine run and its progress reports;
+- uploading the outputs before it reports the run complete.
 
-- the API used by the web server;
-- `compute.jobs` and the `task_queue` schema that pgjob owns;
-- the internal compute job ID;
-- job progress, retry state and worker heartbeats;
-- simulation work directories and checkpoints;
-- output metadata and uploads to object storage.
-
-It receives a `simulation_id` from the web app. It knows nothing about web
-sessions, users or passwords.
+It knows nothing about users or sessions. A lost lease (409) stops the run.
 
 ### Shared state across hosts
 
-Several workers on several hosts act on the same state. Each row below names the
-state, who may move it and when. [Jobs](jobs.md#invariants) holds the transition
-rules of the compute row.
+Several workers on several hosts act on the same runs. Each row names the state,
+who may move it and when. [Jobs](jobs.md#states) holds the transition rules.
 
-| State                                          | Moved by                                                     | When                                                                                                                                    |
-| ---------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Queue task: `pending`                          | API (enqueue); the queue (lease expired)                     | A job is submitted or retried, or a lease ran out with attempts left.                                                                   |
-| Queue task: `leased`                           | A worker on any host                                         | It claims a `pending` task and renews the lease every beat. One worker holds a lease.                                                   |
-| Queue task: `succeeded`, `failed`, `cancelled` | The worker that holds the lease; the queue                   | The lease fence accepts the attempt. A worker whose attempt lost the job cancels it. The queue fails a task whose last attempt expired. |
-| Queue task row deleted                         | The purger, on the main host only                            | The task is terminal for seven days and its compute job is finished.                                                                    |
-| `compute.jobs` row                             | The worker that holds the lease; any worker's reconciliation | `owner_attempt` fences it. A superseded attempt cannot write.                                                                           |
-| Output objects                                 | The worker that ran the job                                  | It uploads before it marks the job `completed`. Output expiry, on the main host only, deletes them.                                     |
-| Workspace and checkpoints (`jobs-data` volume) | The worker on that host                                      | Under the workspace lock. No other host reads it, so a job that moves starts over.                                                      |
-
-Retention is one task for the whole deployment, not one per host: the main
-host's worker runs the queue purge and the output expiry, and a worker host sets
-`TSDHN_RETENTION_ENABLED=false`. Every worker reconciles the jobs the queue gave
-up on.
+| State                         | Moved by                        | When                                                                                       |
+| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
+| Run `queued`                  | The Worker                      | A run is submitted, or a transient failure or lapsed lease leaves attempts.                |
+| Run `running`, lease          | A worker on any host            | It claims a queued run and renews the lease with each beat. One worker holds a lease.      |
+| Run `completed`, `failed`     | The worker that holds the lease | The lease token matches. A worker whose lease lapsed gets 409 and writes nothing.          |
+| Run failed after its attempts | The Worker, on the next claim   | Its lease lapsed and no attempt is left.                                                   |
+| Output objects                | The worker that holds the lease | It uploads before it reports `completed`. An R2 lifecycle rule deletes them after 90 days. |
+| Workspace and checkpoints     | The worker on that host         | Under the workspace lock. No other host reads it, so a run that moves starts over.         |
 
 ### Simulation engine
 
 The `tsdhn` package owns the scientific calculation, the pipeline order, the run
-directory, checkpoints and output files. It does not depend on web users,
-PostgreSQL jobs, queues or object storage. [Pipeline](pipeline.md) describes its
-stages. [Science](science.md) records its numerical rules.
+directory, checkpoints and output files. It does not depend on web users, queues
+or object storage. [Pipeline](pipeline.md) describes its stages.
+[Science](science.md) records its numerical rules.
 
 ### Preview mode
 
-`bun --filter web serve:preview` runs the web app without the compute service.
-The web process then holds both sides of the contract above:
+`bun --filter web serve:preview` runs the web app on a local D1 database and R2
+bucket that it seeds at every start:
 
-- an in-memory D1 database holds the web tables;
-- a compute stub, served by the web process under `/_preview/compute`, stands in
-  for the compute API and keeps its jobs in memory;
-- one demo user is signed in.
+- six simulations with their output files, forecasts and quake maps;
+- one demo user, signed in on the first request.
 
-The stub starts with the demo jobs and is their only writer. The rest of the web
-app reads jobs through it.
-
-The stub keeps the rules of [Jobs](jobs.md#states):
-
-- A job moves only forward, `queued` to `running` to `completed` or `failed`. A
-  write to a finished job changes nothing.
-- A `simulation_id` runs once. Submitting it again with the same input returns
-  the existing job and starts no second run. Submitting it with different input
-  is rejected with 400.
-- The progress stream ends when its job finishes or its client leaves.
+No worker runs, so a run submitted in the preview stays queued. The launcher,
+`apps/web/scripts/preview.ts`, ignores `.env` files and refuses to start under
+`NODE_ENV=production`.
 
 ### Output storage
 
 The worker uses local disk while a simulation runs. The work directory holds
 intermediate files and the checkpoints that recovery needs. Checkpoints stay on
-the host that wrote them, so a job that moves to another host starts over.
+the host that wrote them, so a run that moves to another host starts over.
 
-Object storage stores the large output files: grids, PDFs, SVG and CSV. The
-small JSON outputs live in the job row instead ([Jobs](jobs.md#run)). It is
-S3-compatible: Cloudflare R2 in production, or the bundled RustFS. Every worker
-uploads to it directly, and the API signs the download URLs against the same
-endpoint. The compute database stores their names, media types, filenames and
-private object keys. Public API responses omit the object keys. The main host
-deletes a job's files after the output retention
-([Jobs](jobs.md#output-retention)); worker hosts run no retention pass.
-
-The production stack copies the database and the stored outputs off the host
-every day. The work directory is not copied, so a restored stack has none of the
-checkpoints of a job that was still running.
-[Deploy](deploy.md#backup-and-restore) describes the backup.
+R2 stores the large output files under `simulations/{id}/outputs/`: grids, PDFs,
+SVG and CSV. Small JSON outputs and the calculation live in the simulation row
+([Jobs](jobs.md#outputs)). The Worker streams downloads from R2 after the
+ownership check. Outputs expire 90 days after the run started
+([Jobs](jobs.md#expired-outputs)).
 
 ### Health signals
 
@@ -163,37 +129,28 @@ Each long-running service tells its supervisor whether it can work. The
 supervisor only reads these signals. [Deploy](deploy.md#health-checks) lists
 which check reads which.
 
-| Service | Signal               | Healthy                           | Unhealthy                                      |
-| ------- | -------------------- | --------------------------------- | ---------------------------------------------- |
-| API     | `GET /api/v1/health` | 200, database and storage answer  | 503, the body names the dependency that failed |
-| Web     | `GET /health`        | 200, D1 answers                   | 503                                            |
-| Worker  | heartbeat file mtime | Fresh: touched less than 60 s ago | Absent or stale                                |
-| Quakes  | heartbeat file mtime | Touched within a poll plus 20 min | Absent or stale: a poll is stuck               |
-| Backup  | last-backup file     | Touched less than two intervals   | Absent or stale                                |
+| Service | Signal               | Healthy                           | Unhealthy                        |
+| ------- | -------------------- | --------------------------------- | -------------------------------- |
+| Web     | `GET /health`        | 200, D1 answers                   | 503                              |
+| Worker  | heartbeat file mtime | Fresh: touched less than 60 s ago | Absent or stale                  |
+| Quakes  | heartbeat file mtime | Touched within a poll plus 20 min | Absent or stale: a poll is stuck |
+| Backup  | last-backup file     | Touched less than two intervals   | Absent or stale                  |
 
-The API body also carries `oldest_queued_age_seconds`, the wait of the job that
-has been claimable longest, `0.0` when none waits. It is a load signal for
-[adding a worker host](deploy.md#add-a-worker-host) and never changes the
-status.
+The worker owns its heartbeat file, named by `TSDHN_WORKER_HEARTBEAT_FILE`. It
+touches the file each time the Worker answers a claim or a lease beat. A claim
+waits at most 20 seconds and a beat runs every 30, so a fresh file means the
+worker runs and reaches the Worker. Its states:
 
-The worker owns its heartbeat file, named by `TSDHN_WORKER_HEARTBEAT_FILE`. Its
-states:
+- **Absent**: no answer since the container's file system was created.
+- **Fresh**: the last answer came less than 60 seconds ago.
+- **Stale**: the last answer is 60 seconds old or more. The Worker is
+  unreachable or the process is stuck. A restarted container keeps the previous
+  file, stale until the first answer.
 
-- **Absent**: the worker has not completed a beat since the container's file
-  system was created. This is the state at the start of a new container.
-- **Fresh**: the last beat ran less than 60 seconds ago. A beat runs every 10
-  seconds and touches the file only after `SELECT 1` on the worker's database
-  pool succeeds, so a fresh file means the worker's event loop runs and the
-  database answers.
-- **Stale**: the last beat is 60 seconds old or more. The event loop is blocked,
-  the database is unreachable, or the process has died. A container restart
-  leaves the previous file in place, and it is stale until the first beat of the
-  new process.
-
-Only the worker process creates or touches the file, and nothing deletes it. The
-60-second limit belongs to the reader, the health check in
-`deploy/compose.prod.yml`, so the worker never decides that it is unhealthy. A
-worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
+Only the worker touches the file, and nothing deletes it. The 60-second limit
+belongs to the health check in `deploy/compose.prod.yml`, so the worker never
+decides that it is unhealthy. A worker started without
+`TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 
 ## Where the code is
 
@@ -216,39 +173,40 @@ worker started without `TSDHN_WORKER_HEARTBEAT_FILE` writes no file.
 | Versioned model installation            | `packages/tsdhn/tsdhn/assets.py`         |
 | Researcher commands                     | `packages/tsdhn/tsdhn/cli/`              |
 
-### Compute service
+### Simulation hosts
 
-| Behavior                               | Code                                    |
-| -------------------------------------- | --------------------------------------- |
-| Compute routes                         | `packages/api/api/routes.py`            |
-| Request and response models            | `packages/api/api/schemas.py`           |
-| API token check                        | `packages/api/api/security.py`          |
-| Job reads and updates                  | `packages/api/api/core/repository.py`   |
-| Queue tasks, workspace lock, retention | `packages/api/api/core/tasks.py`        |
-| Shared pgjob instance                  | `packages/api/api/core/queue.py`        |
-| Terminal statuses, retention, job ID   | `packages/api/api/core/lifecycle.py`    |
-| Start-time check for model data        | `packages/api/api/core/model_assets.py` |
-| Worker process                         | `packages/api/api/worker.py`            |
-| Compute schema migrations              | `packages/api/api/migrate.py`           |
-| Queue roles                            | `packages/api/api/queue_grants.py`      |
-| Output uploads and download URLs       | `packages/api/api/core/storage.py`      |
-| Quake poll and maps                    | `packages/api/api/quakes.py`            |
+| Behavior                                  | Code                                    |
+| ----------------------------------------- | --------------------------------------- |
+| Worker entry point                        | `packages/api/api/worker.py`            |
+| Enroll, claim, beat, report and upload    | `packages/api/api/remote_worker.py`     |
+| Workspace lock and sweep                  | `packages/api/api/core/tasks.py`        |
+| Start-time check for model data           | `packages/api/api/core/model_assets.py` |
+| Automatic forecasts                       | `packages/api/api/forecasts.py`         |
+| Forecasts' client for the Worker's routes | `packages/api/api/compute_client.py`    |
+| Quake poll and maps                       | `packages/api/api/quakes.py`            |
 
-### Web app and client
+### Web app
 
-| Behavior                              | Code                                               |
-| ------------------------------------- | -------------------------------------------------- |
-| Compute API client for the web server | `apps/web/src/lib/server/compute-api.ts`           |
-| Estimate of a source and its arrivals | `apps/web/src/lib/server/estimate/`                |
-| Submission and retry                  | `apps/web/src/lib/server/submit-simulation.ts`     |
-| Simulation queries                    | `apps/web/src/lib/server/simulation-repository.ts` |
-| Join of simulation and compute state  | `apps/web/src/lib/server/simulation-details.ts`    |
-| Output name validation                | `apps/web/src/lib/server/outputs.ts`               |
-| Generated compute client              | `libs/api-client/`                                 |
-| Preview launcher and refusal rules    | `apps/web/scripts/preview.ts`                      |
-| Preview database and seed data        | `apps/web/src/lib/server/preview/database.ts`      |
-| Preview compute API stub              | `apps/web/src/lib/server/preview/compute-stub.ts`  |
-| Preview demo sign-in                  | `apps/web/src/lib/server/preview/hook.ts`          |
+| Behavior                                 | Code                                            |
+| ---------------------------------------- | ----------------------------------------------- |
+| D1 tables                                | `apps/web/src/lib/server/db/schema.ts`          |
+| Submission and simulation queries        | `apps/web/src/lib/server/simulations.ts`        |
+| Run queue: enqueue, claim, lease, finish | `apps/web/src/lib/server/jobs/runs.ts`          |
+| Worker routes                            | `apps/web/src/lib/server/jobs/worker-api.ts`    |
+| Enrollment and worker credentials        | `apps/web/src/lib/server/jobs/workers.ts`       |
+| Service routes for forecasts             | `apps/web/src/lib/server/jobs/service-api.ts`   |
+| Output files a run publishes             | `apps/web/src/lib/server/jobs/output-specs.ts`  |
+| Output downloads from R2                 | `apps/web/src/lib/server/run-files.ts`          |
+| Simulation view for pages                | `apps/web/src/lib/server/simulation-details.ts` |
+| Forecast pages                           | `apps/web/src/lib/server/forecasts.ts`          |
+| Quake storage and feed                   | `apps/web/src/lib/server/quakes.ts`             |
+| Admin check                              | `apps/web/src/lib/server/admin.ts`              |
+| Service token check                      | `apps/web/src/lib/server/service-auth.ts`       |
+| Estimate of a source and its arrivals    | `apps/web/src/lib/server/estimate/`             |
+| Generated calculation types              | `libs/api-client/`                              |
+| Preview launcher and refusal rules       | `apps/web/scripts/preview.ts`                   |
+| Preview seed data                        | `apps/web/src/lib/server/preview/database.ts`   |
+| Preview demo sign-in                     | `apps/web/src/lib/server/preview/hook.ts`       |
 
 ### Parity
 

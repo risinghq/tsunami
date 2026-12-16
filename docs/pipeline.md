@@ -131,8 +131,8 @@ run deletes the checkpoint. Bump `_SOLVER_VERSION` when the meaning or order of
 the saved state changes.
 
 The engine runs the tsunami stage in a workspace that can be reused after a
-worker restart. The compute service's workspace lock and job rules are in
-[Jobs](jobs.md#workspace-lock).
+worker restart. The worker's workspace lock and run rules are in
+[Jobs](jobs.md#workspace).
 
 ## Find the implementation
 

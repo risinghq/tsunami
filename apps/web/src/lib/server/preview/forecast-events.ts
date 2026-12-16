@@ -1,14 +1,8 @@
-import type { QuakeForecast, QuakeForecastDetail } from "@tsdhn/api-client";
+import type { ForecastSummary } from "#lib/schema/forecast.js";
+import { forecastKey } from "#lib/server/jobs/output-specs.js";
 
-import type { EarthquakeInput } from "#lib/schema/earthquake.js";
-
-import {
-  calculationFor,
-  type CannedFile,
-  documentsFor,
-  filesFor,
-  travelTimesFor,
-} from "./canned.js";
+import { calculationFor, travelTimesFor } from "./canned.js";
+import { type SeededObject, type SeededRun, seededRun, type SeededState } from "./seeded.js";
 
 /** The automatic forecasts the preview lists: one done, one running, one failed. */
 
@@ -22,8 +16,8 @@ interface Event {
   depth: number;
   magnitude: number;
   hoursAgo: number;
-  status: "completed" | "running" | "failed";
-  mechanism: QuakeForecast["mechanism"];
+  job: SeededState;
+  mechanism: ForecastSummary["mechanism"];
 }
 
 const EVENTS: Event[] = [
@@ -35,7 +29,7 @@ const EVENTS: Event[] = [
     depth: 30,
     magnitude: 8.1,
     hoursAgo: 5,
-    status: "completed",
+    job: { status: "completed", minutes: 4 },
     mechanism: { strike: 318, dip: 18, rake: 63 },
   },
   {
@@ -46,7 +40,7 @@ const EVENTS: Event[] = [
     depth: 25,
     magnitude: 7.6,
     hoursAgo: 0.2,
-    status: "running",
+    job: { status: "running", stepIndex: 1 },
     mechanism: null,
   },
   {
@@ -57,32 +51,41 @@ const EVENTS: Event[] = [
     depth: 20,
     magnitude: 7.2,
     hoursAgo: 30,
-    status: "failed",
+    job: { status: "failed", error: "Simulation failed at step 'tsunami' (RuntimeError)" },
     mechanism: null,
   },
 ];
 
 export interface PreviewForecast {
-  summary: QuakeForecast;
-  documents: Record<string, unknown>;
-  files: Record<string, CannedFile>;
+  summary: ForecastSummary;
+  run: SeededRun;
+  /** The forecasts service's copies of the run's R2 files, which outlive its retention. */
+  copies: SeededObject[];
 }
 
 function previewForecast(event: Event, now: number): PreviewForecast {
-  const origin = new Date(now - event.hoursAgo * HOUR_MS).toISOString();
-  const input: EarthquakeInput = {
+  const origin = new Date(now - event.hoursAgo * HOUR_MS);
+  const input = {
     Mw: event.magnitude,
     h: event.depth,
     lat0: event.lat,
     lon0: event.lon,
-    origin,
+    origin: origin.toISOString(),
   };
-  const done = event.status === "completed";
-  const files = done ? filesFor("forecast", input) : {};
+  const id = `00000000-0000-5000-8000-${event.event.slice(-12).padStart(12, "0")}`;
+  const run = seededRun({
+    id,
+    userId: null,
+    input,
+    model: "forecast",
+    createdAt: new Date(origin.getTime() + 60_000),
+    job: event.job,
+  });
+  const { job } = event;
   return {
     summary: {
       event: event.event,
-      origin,
+      origin: input.origin,
       lon: event.lon,
       lat: event.lat,
       depth: event.depth,
@@ -91,72 +94,24 @@ function previewForecast(event: Event, now: number): PreviewForecast {
       place: event.place,
       fault: event.mechanism ? "usgs" : "table",
       mechanism: event.mechanism,
-      simulation_id: `00000000-0000-5000-8000-${event.event.slice(-12).padStart(12, "0")}`,
-      status: event.status,
-      calculation: event.status === "failed" ? null : calculationFor(input),
-      travel_times: done ? travelTimesFor(input) : null,
-      files: Object.keys(files).sort(),
-      error: event.status === "failed" ? "the solver diverged (preview failure)" : null,
+      simulation_id: id,
+      status: job.status,
+      calculation: job.status === "failed" ? null : calculationFor(input),
+      travel_times: job.status === "completed" ? travelTimesFor(input) : null,
+      files: (run.row.outputs ?? []).toSorted(),
+      error: job.status === "failed" ? job.error : null,
       updated_at: new Date(now).toISOString(),
     },
-    documents: done ? documentsFor("forecast", input) : {},
-    files,
+    run,
+    copies: run.objects.map(({ name, file }) => ({
+      name,
+      key: forecastKey(event.event, name),
+      file,
+    })),
   };
 }
 
-export const FORECAST_FILES_PREFIX = "/_preview/forecast-files/";
-
-const json = (body: unknown, status = 200) => Response.json(body, { status });
-
-/** A forecast's summary, or a redirect to one of its files when `name` is given. */
-function forecastRoute(
-  forecasts: PreviewForecast[],
-  event: string,
-  name: string | undefined,
-): Response {
-  const found = forecasts.find((forecast) => forecast.summary.event === event);
-  if (found === undefined) return json({ detail: `No forecast of event ${event}` }, 404);
-  if (name === undefined) {
-    const detail: QuakeForecastDetail = { ...found.summary, documents: found.documents };
-    return json(detail);
-  }
-  if (!(name in found.files)) return json({ detail: "File not found" }, 404);
-  const location = `${FORECAST_FILES_PREFIX}${event}/${encodeURIComponent(name)}`;
-  return new Response(null, { status: 307, headers: { location } });
-}
-
-/** Answers a GET under `/api/v1/forecasts`, or `undefined` for any other path. */
-function forecastApi(forecasts: () => PreviewForecast[], path: string): Response | undefined {
-  if (path === "/api/v1/forecasts")
-    return json({ forecasts: forecasts().map((forecast) => forecast.summary) });
-  const match = /^\/api\/v1\/forecasts\/([a-z0-9]+)(?:\/files\/([^/]+))?$/u.exec(path);
-  if (match === null) return undefined;
-  const name = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
-  return forecastRoute(forecasts(), match[1], name);
-}
-
-/** Serves a file the forecast routes redirected to. */
-function forecastFile(forecasts: PreviewForecast[], pathname: string): Response {
-  const [event, name] = pathname.slice(FORECAST_FILES_PREFIX.length).split("/");
-  const forecast = forecasts.find((candidate) => candidate.summary.event === event);
-  const output = name === undefined ? undefined : forecast?.files[decodeURIComponent(name)];
-  if (output === undefined) return json({ detail: "Not found" }, 404);
-  return new Response(output.body, { headers: { "content-type": output.content_type } });
-}
-
-/** The preview's forecasts, newest first, with origins set back from `now`. */
-export function previewForecasts(now = Date.now()): PreviewForecast[] {
-  return EVENTS.map((event) => previewForecast(event, now)).toSorted((a, b) =>
-    b.summary.origin.localeCompare(a.summary.origin),
-  );
-}
-
-/** The compute stub's forecast routes. The forecasts are built on first use, as the quakes are. */
-export function createForecastPreview() {
-  let forecasts: PreviewForecast[] | undefined;
-  const now = () => (forecasts ??= previewForecasts());
-  return {
-    api: (path: string) => forecastApi(now, path),
-    file: (pathname: string) => forecastFile(now(), pathname),
-  };
+/** The preview's forecasts, with origins set back from `now`. */
+export function previewForecasts(now: number): PreviewForecast[] {
+  return EVENTS.map((event) => previewForecast(event, now));
 }

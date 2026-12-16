@@ -1,65 +1,70 @@
-import type { Job } from "@tsdhn/api-client";
 import { describe, expect, it } from "vitest";
 
 import type { Simulation } from "./db/schema";
 import { toSimulationDetails } from "./simulation-details";
 
-const SIMULATION: Simulation = {
+const STARTED = new Date("2026-01-01T00:00:00Z");
+const DAY_MS = 86_400_000;
+
+const ROW: Simulation = {
   id: "00000000-0000-4000-8000-000000000001",
   userId: "user-1",
   params: { Mw: 8.0, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
   model: "forecast",
-  createdAt: new Date("2026-01-01T00:00:00Z"),
-  submissionError: null,
+  status: "running",
+  details: null,
+  step: "simulate",
+  stepIndex: 2,
+  totalSteps: 5,
+  calculation: null,
+  travelTimes: null,
+  outputs: [],
+  documents: { station_records: [] },
+  error: null,
+  attempt: 1,
+  availableAt: null,
+  leaseToken: "secret-lease",
+  leaseExpiresAt: new Date("2026-01-01T00:02:00Z"),
+  workerId: "worker-1",
+  createdAt: new Date("2025-12-31T23:59:00Z"),
+  startedAt: STARTED,
+  finishedAt: null,
 };
 
-const STALE = { ...SIMULATION, submissionError: "stale submission error" };
-
-const job = (values: Partial<Job>): Job => ({
-  simulation_id: SIMULATION.id,
-  status: "running",
-  outputs: [],
-  ...values,
-});
-
 describe("toSimulationDetails", () => {
-  it("reports submitting before a job exists", () => {
-    expect(toSimulationDetails(SIMULATION, undefined)).toMatchObject({
-      status: "submitting",
-      error: null,
-      outputs: [],
+  it("never shows the user the lease, the worker or the owner", () => {
+    const details = toSimulationDetails(ROW, STARTED);
+
+    for (const hidden of [
+      "userId",
+      "documents",
+      "attempt",
+      "availableAt",
+      "leaseToken",
+      "leaseExpiresAt",
+      "workerId",
+    ]) {
+      expect(details, hidden).not.toHaveProperty(hidden);
+    }
+    expect(details).toMatchObject({
+      id: ROW.id,
+      status: "running",
+      step: "simulate",
+      stepIndex: 2,
     });
   });
 
-  it("reports a submission that failed before a job exists", () => {
-    const simulation = { ...SIMULATION, submissionError: "compute service unreachable" };
+  it.each([
+    { name: "a run that never started", startedAt: null, days: 400, expired: null },
+    { name: "a run inside the 90 days", startedAt: STARTED, days: 89, expired: null },
+    { name: "a run at 90 days", startedAt: STARTED, days: 90, expired: 90 },
+    { name: "a run long past 90 days", startedAt: STARTED, days: 200, expired: 90 },
+  ])("dates the deleted files of $name", ({ startedAt, days, expired }) => {
+    const now = new Date(STARTED.getTime() + days * DAY_MS);
+    const details = toSimulationDetails({ ...ROW, startedAt }, now);
 
-    expect(toSimulationDetails(simulation, undefined)).toMatchObject({
-      status: "submission_failed",
-      error: "compute service unreachable",
-    });
-  });
-
-  it("prefers the job's status and error over an earlier submission error", () => {
-    const failed = job({ status: "failed", error: "worker crashed" });
-
-    expect(toSimulationDetails(STALE, failed)).toMatchObject({
-      status: "failed",
-      error: "worker crashed",
-    });
-  });
-
-  it("reads the job's times as dates", () => {
-    const expired = job({
-      status: "completed",
-      started_at: "2026-01-01T00:01:00Z",
-      outputs_expired_at: "2026-10-01T00:00:00Z",
-    });
-
-    expect(toSimulationDetails(SIMULATION, expired)).toMatchObject({
-      startedAt: new Date("2026-01-01T00:01:00Z"),
-      finishedAt: null,
-      outputsExpiredAt: new Date("2026-10-01T00:00:00Z"),
-    });
+    expect(details.outputsExpiredAt).toEqual(
+      expired === null ? null : new Date(STARTED.getTime() + expired * DAY_MS),
+    );
   });
 });

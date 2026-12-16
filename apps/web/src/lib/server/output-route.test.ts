@@ -1,154 +1,79 @@
+import { gzipSync } from "node:zlib";
+
 import { isHttpError } from "@sveltejs/kit";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  computeRequestConfig: vi.fn(),
-  getSimulation: vi.fn(),
-}));
+import { openTestDatabase } from "../../../test/d1.ts";
+import { simulation } from "#lib/server/db/schema.js";
 
-vi.mock("#lib/server/compute-api.js", () => ({
-  computeRequestConfig: mocks.computeRequestConfig,
-}));
 import { GET } from "../../routes/(app)/simulations/[id]/outputs/[name]/+server";
 
-const SIM = { id: "sim-1", outputs: ["max_height_map"] };
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 
-function context(overrides: Record<string, unknown> = {}) {
-  return {
-    params: { id: "sim-1", name: "max_height_map" },
-    locals: {
-      user: { id: "user-1" },
-      simulationRepository: { getSimulation: mocks.getSimulation },
-    },
-    fetch: vi.fn(),
-    ...overrides,
-  };
-}
+const { db, env, addUser, close } = await openTestDatabase();
+Object.assign(mocks.env, env);
+afterAll(close);
 
-async function expectHttpError(action: unknown, status: number) {
-  try {
-    await action;
-    throw new Error("expected handler to throw");
-  } catch (caught) {
-    expect(isHttpError(caught)).toBe(true);
-    if (isHttpError(caught)) expect(caught.status).toBe(status);
-  }
-}
+const DAY_MS = 86_400_000;
+const CSV = gzipSync("puerto,llegada\nCallao,00:20\n");
+const input = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11:50:00Z" };
+const calculation = { length: 400, tsunami_warning: "Genera un tsunami" };
 
-describe("output download route", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mocks.getSimulation.mockResolvedValue(SIM);
-    mocks.computeRequestConfig.mockReturnValue({
-      url: "https://compute.example",
-      headers: { authorization: "Bearer token" },
+await addUser("user-1");
+await addUser("user-2");
+const finished = (id: string, startedDaysAgo: number) => ({
+  id,
+  userId: "user-1",
+  params: input,
+  model: "forecast" as const,
+  status: "completed" as const,
+  outputs: ["input", "calculation", "travel_times_csv", "max_height_map"],
+  documents: { input },
+  calculation: calculation as never,
+  startedAt: new Date(Date.now() - startedDaysAgo * DAY_MS),
+});
+await db.insert(simulation).values([finished("sim-1", 1), finished("sim-old", 91)]);
+await env.FILES.put("simulations/sim-1/outputs/travel_times.csv", CSV, {
+  httpMetadata: { contentType: "text/csv", contentEncoding: "gzip" },
+});
+
+const download = (id: string, name: string, user: string | null = "user-1") =>
+  Promise.resolve().then(() =>
+    GET({ params: { id, name }, locals: { user: user === null ? null : { id: user } } } as never),
+  );
+
+describe("downloading a run's output", () => {
+  it.each([
+    ["a signed-out reader", "sim-1", "travel_times_csv", null, 401],
+    ["another account's run", "sim-1", "travel_times_csv", "user-2", 404],
+    ["an output the run did not list", "sim-1", "arrival_time_map", "user-1", 404],
+    ["a listed file missing from storage", "sim-1", "max_height_map", "user-1", 404],
+    ["a run whose files the 90-day rule deleted", "sim-old", "input", "user-1", 410],
+  ])("refuses %s", async (_, id, name, user, status) => {
+    const caught = await download(id, name, user).catch((thrown: unknown) => thrown);
+    expect(isHttpError(caught) && caught.status).toBe(status);
+  });
+
+  it("streams a stored file still gzipped, for the browser to unpack", async () => {
+    const response = await download("sim-1", "travel_times_csv");
+
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      "content-type": "text/csv",
+      "content-encoding": "gzip",
+      "content-disposition": 'attachment; filename="travel_times.csv"',
+      "cache-control": "private, max-age=3600, immutable",
     });
-  });
-
-  it("requires an authenticated user before querying the simulation", async () => {
-    await expectHttpError(GET(context({ locals: { user: null } }) as never), 401);
-
-    expect(mocks.getSimulation).not.toHaveBeenCalled();
-  });
-
-  it("returns not found without contacting compute for an unknown simulation", async () => {
-    mocks.getSimulation.mockResolvedValue(undefined);
-
-    await expectHttpError(GET(context() as never), 404);
-
-    expect(mocks.computeRequestConfig).not.toHaveBeenCalled();
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(CSV);
   });
 
   it.each([
-    ["a compute error", 500, 502],
-    ["deleted files", 410, 410],
-  ])("turns %s into an error page", async (_name, upstream, expected) => {
-    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: upstream }));
+    ["a document", "input", input],
+    ["a result column", "calculation", calculation],
+  ])("answers %s from the run's row", async (_, name, expected) => {
+    const response = await download("sim-1", name);
 
-    await expectHttpError(GET(context({ fetch }) as never), expected);
-  });
-
-  it("redirects the owner to the signed URL with the API's cache lifetime", async () => {
-    const signed = "https://bucket.example/sim-1/zmax.u16?X-Amz-Signature=x";
-    const fetch = vi.fn().mockResolvedValue(
-      new Response(null, {
-        status: 307,
-        headers: {
-          location: signed,
-          "cache-control": "private, max-age=900",
-          "set-cookie": "compute=leak",
-        },
-      }),
-    );
-
-    const response = await GET(context({ fetch }) as never);
-
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe(signed);
-    expect(response.headers.get("cache-control")).toBe("private, max-age=900");
-    expect(response.headers.get("set-cookie")).toBeNull();
-    expect(mocks.getSimulation).toHaveBeenCalledWith("user-1", "sim-1");
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      "https://compute.example/api/v1/jobs/sim-1/outputs/max_height_map",
-      { headers: { authorization: "Bearer token" }, redirect: "manual" },
-    );
-  });
-
-  it("passes on an output the job row keeps", async () => {
-    const fetch = vi.fn().mockResolvedValue(
-      new Response('{"stations":[]}', {
-        headers: {
-          "content-type": "application/json",
-          "content-encoding": "gzip",
-          "content-length": "40",
-          "cache-control": "private, max-age=604800, immutable",
-          "set-cookie": "compute=leak",
-        },
-      }),
-    );
-
-    const response = await GET(context({ fetch }) as never);
-
-    expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/json");
-    expect(response.headers.get("cache-control")).toBe("private, max-age=604800, immutable");
-    expect(response.headers.get("content-length")).toBeNull();
-    expect(response.headers.get("set-cookie")).toBeNull();
-    expect(await response.json()).toEqual({ stations: [] });
-  });
-
-  it("relays a file from a store the browser cannot reach", async () => {
-    const signed = "http://storage:9000/sim-1/zmax.u16?X-Amz-Signature=x";
-    const fetch = vi.fn((url: string) =>
-      Promise.resolve(
-        url === signed
-          ? new Response(new Uint8Array([1, 2, 3]), {
-              headers: {
-                "content-type": "application/octet-stream",
-                "content-disposition": 'attachment; filename="zmax.u16"',
-                "content-encoding": "gzip",
-                "content-length": "40",
-              },
-            })
-          : new Response(null, {
-              status: 307,
-              headers: {
-                location: signed,
-                "cache-control": "private, max-age=900",
-              },
-            }),
-      ),
-    );
-
-    const response = await GET(context({ fetch }) as never);
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("content-type")).toBe("application/octet-stream");
-    expect(response.headers.get("content-disposition")).toBe('attachment; filename="zmax.u16"');
-    expect(response.headers.get("cache-control")).toBe("private, max-age=900");
-    expect(response.headers.get("content-encoding")).toBeNull();
-    expect(response.headers.get("content-length")).toBeNull();
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    expect(await response.json()).toEqual(expected);
   });
 });

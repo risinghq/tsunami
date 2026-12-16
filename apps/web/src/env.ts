@@ -11,7 +11,6 @@ const schema = (fallback: string) =>
 export const variables = defineEnvVars({
   ORIGIN: { schema: schema("http://localhost:5173") },
   BETTER_AUTH_SECRET: { schema: schema("tsdhn-build-secret") },
-  COMPUTE_API_URL: { schema: schema("http://localhost:8000") },
   COMPUTE_API_TOKEN: { schema: schema("tsdhn-build-token") },
   TSDHN_PREVIEW: { schema: z.string().optional() },
   // A sign-in provider is offered only when both its client id and secret are set.

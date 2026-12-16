@@ -1,22 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  canResubmit,
-  isFinished,
-  isInFlight,
-  milestonesOf,
-  progressOf,
-  statusMeta,
-} from "./simulation-status";
+import { isFinished, isInFlight, milestonesOf, progressOf, statusMeta } from "./simulation-status";
 
 const job = { status: "running", step: null, stepIndex: null, totalSteps: null };
 
 describe("simulation status", () => {
-  it("separates states that can be resent, watched and settled", () => {
-    expect(canResubmit("submission_failed")).toBe(true);
-    expect(canResubmit("failed")).toBe(false);
+  it("separates states that are watched from settled ones", () => {
     expect(isInFlight("running")).toBe(true);
-    expect(isInFlight("submitting")).toBe(false);
+    expect(isInFlight("failed")).toBe(false);
     expect(isFinished("completed")).toBe(true);
     expect(isFinished("queued")).toBe(false);
   });

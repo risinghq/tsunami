@@ -1,104 +1,224 @@
+import { gzipSync } from "node:zlib";
+
 import { isHttpError } from "@sveltejs/kit";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { computeClient } from "#lib/server/compute-api.js";
+import { openTestDatabase } from "../../../../test/d1.ts";
+import { enrollment, simulation } from "#lib/server/db/schema.js";
+import { enqueue } from "#lib/server/jobs/runs.js";
 
-import { actions as adminActions, load as adminLoad } from "./+page.server";
+import { POST as enrollRoute } from "../../api/worker/enroll/+server";
+import { POST as actionRoute } from "../../api/worker/jobs/[id]/[action]/+server";
+import { PUT as outputRoute } from "../../api/worker/jobs/[id]/outputs/[name]/+server";
+import { POST as claimRoute } from "../../api/worker/jobs/claim/+server";
+import { actions, load } from "./+page.server";
 
-// The real module reads private environment variables from SvelteKit.
-vi.mock("#lib/server/compute-api.js", () => ({ computeClient: vi.fn() }));
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 vi.mock("$app/env/private", () => ({ ADMIN_EMAILS: "ops@example.com" }));
 
-async function expectHttpError(action: unknown, status: number) {
+const { db, env, addUser, close } = await openTestDatabase();
+Object.assign(mocks.env, env);
+afterAll(close);
+await addUser("user-1");
+
+const ORIGIN = "https://web.example";
+const admin = { id: "user-1", email: "ops@example.com", emailVerified: true };
+const strangers = [
+  ["another account", { ...admin, email: "ana@example.com" }],
+  ["an unverified admin address", { ...admin, emailVerified: false }],
+] as const;
+
+async function statusOf(run: unknown): Promise<number> {
   try {
-    await action;
-    throw new Error("expected an HTTP error");
+    await run;
   } catch (caught) {
-    expect(isHttpError(caught)).toBe(true);
-    if (isHttpError(caught)) expect(caught.status).toBe(status);
+    if (isHttpError(caught)) return caught.status;
+    throw caught;
   }
+  throw new Error("expected an HTTP error");
 }
 
+function form(user: object, fields: Record<string, string>) {
+  const body = new FormData();
+  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  const request = new Request(`${ORIGIN}/admin`, { method: "POST", body });
+  return { locals: { user }, request } as never;
+}
+
+function workerPost(path: string, token: string | null, body: unknown) {
+  return new Request(`${ORIGIN}/api/worker/${path}`, {
+    method: "POST",
+    headers: token === null ? {} : { authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+}
+
+const claim = (token: string | null) =>
+  claimRoute({ request: workerPost("jobs/claim", token, { host: "node-1" }) } as never);
+
+const act = (id: string, action: string, token: string, body: object) =>
+  actionRoute({
+    params: { id, action },
+    request: workerPost(`jobs/${id}/${action}`, token, body),
+    url: new URL(`${ORIGIN}/api/worker/jobs/${id}/${action}`),
+  } as never);
+
+const runRow = async (id: string) =>
+  (await db.select().from(simulation).where(eq(simulation.id, id)))[0];
+
+const CALCULATION = {
+  length: 400,
+  width: 100,
+  dislocation: 8,
+  seismic_moment: 4e21,
+  tsunami_warning: "Genera un tsunami",
+  distance_to_coast: 120,
+  azimuth: 1,
+  dip: 18,
+  epicenter_location: "mar",
+  rectangle_parameters: { L: 400 },
+  rectangle_corners: [{ lat: -12, lon: -77 }],
+};
+const TRAVEL_TIMES = {
+  arrival_times: { Callao: "2026-10-09T09:50:00Z" },
+  distances: { Callao: 80 },
+};
+
 describe("admin page", () => {
-  beforeEach(() => vi.resetAllMocks());
-
-  const admin = { id: "user-1", email: "ops@example.com", emailVerified: true };
-  const adminContext = (user: object) => ({ locals: { user }, fetch }) as never;
-
-  it("answers not found to a user who is not an admin, without calling the compute service", async () => {
-    await expectHttpError(adminLoad(adminContext({ ...admin, email: "ana@example.com" })), 404);
-    await expectHttpError(adminLoad(adminContext({ ...admin, emailVerified: false })), 404);
-
-    expect(computeClient).not.toHaveBeenCalled();
+  it.each(strangers)("answers not found to %s", async (_, user) => {
+    expect(await statusOf(load({ locals: { user } } as never))).toBe(404);
+    expect(await statusOf(actions.enroll(form(user, { institution: "IGP" })))).toBe(404);
+    expect(await statusOf(actions.revoke(form(user, { worker_id: "any" })))).toBe(404);
   });
 
-  it("gives an admin the compute service's overview", async () => {
-    const overview = { workers: [], queue: { queued: 0 }, recent_jobs: [] };
-    const GET = vi.fn().mockResolvedValue({ data: overview, response: new Response() });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    const result = await adminLoad(adminContext(admin));
-
-    expect(GET).toHaveBeenCalledWith("/api/v1/admin/overview");
-    expect(result).toMatchObject({ overview });
+  it.each([
+    ["a blank name", "   "],
+    ["a name over 80 characters", "x".repeat(81)],
+  ])("refuses an institution with %s and issues no code", async (_, institution) => {
+    expect(await actions.enroll(form(admin, { institution }))).toMatchObject({ status: 400 });
+    expect(await db.select().from(enrollment)).toEqual([]);
   });
 
-  it("answers 502 when the compute service does not answer", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue({ data: undefined, response: new Response(null, { status: 503 }) });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    await expectHttpError(adminLoad(adminContext(admin)), 502);
-  });
-
-  const formContext = (user: object, fields: Record<string, string>) => {
-    const body = new FormData();
-    for (const [name, value] of Object.entries(fields)) body.set(name, value);
-    const request = new Request("https://web.example/admin", { method: "POST", body });
-    return { locals: { user }, fetch, request } as never;
-  };
-
-  it("issues an enrollment code for the institution an admin names", async () => {
-    const enrollment = { code: "tse_x", institution: "IGP", expires_at: "2026-12-14T00:00:00Z" };
-    const POST = vi.fn().mockResolvedValue({ data: enrollment, response: new Response() });
-    vi.mocked(computeClient).mockReturnValue({ POST } as never);
-
-    const result = await adminActions.enroll(formContext(admin, { institution: "  IGP " }));
-
-    expect(POST).toHaveBeenCalledWith("/api/v1/admin/enrollments", {
-      body: { institution: "IGP" },
+  it("answers not found when revoking an unknown worker", async () => {
+    expect(await actions.revoke(form(admin, { worker_id: "missing" }))).toMatchObject({
+      status: 404,
     });
-    expect(result).toEqual({ enrollment });
   });
+});
 
-  it.each(["   ", "x".repeat(81)])(
-    "keeps the institution %j from the compute service",
-    async (institution) => {
-      const POST = vi.fn();
-      vi.mocked(computeClient).mockReturnValue({ POST } as never);
+describe("a remote worker, from enrollment to revocation", () => {
+  it("enrolls, runs one simulation and loses access when revoked", async () => {
+    const issued = await actions.enroll(form(admin, { institution: "  IGP " }));
+    const { code } = (issued as { enrollment: { code: string; institution: string } }).enrollment;
+    expect(issued).toMatchObject({ enrollment: { institution: "IGP" } });
+    expect(code).toMatch(/^tse_/u);
 
-      const result = await adminActions.enroll(formContext(admin, { institution }));
+    const enrollWith = (body: object) =>
+      enrollRoute({ request: workerPost("enroll", null, body) } as never);
+    expect((await enrollWith({ code })).status).toBe(422);
+    const enrolled = await enrollWith({ code, name: "node-1" });
+    expect(enrolled.status).toBe(201);
+    const { token, worker_id: workerId } = (await enrolled.json()) as Record<string, string>;
+    expect((await enrollWith({ code, name: "node-2" })).status).toBe(403);
 
-      expect(result).toMatchObject({ status: 400 });
-      expect(POST).not.toHaveBeenCalled();
-    },
-  );
+    expect(await statusOf(claim(null))).toBe(401);
+    expect(await statusOf(claim("tsw_forged"))).toBe(401);
 
-  it("revokes a worker for an admin and refuses anyone else", async () => {
-    const POST = vi.fn().mockResolvedValue({ response: new Response(null, { status: 204 }) });
-    vi.mocked(computeClient).mockReturnValue({ POST } as never);
-    const fields = { worker_id: "worker-1" };
+    const input = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" };
+    await enqueue({ id: "run-1", userId: "user-1", params: input, model: "forecast" }, new Date());
+    const claimed = await claim(token);
+    const job = (await claimed.json()) as { lease_token: string };
+    expect(job).toMatchObject({ job_id: "run-1", attempt: 1, model: "forecast", input });
+    const lease = { lease_token: job.lease_token };
+    const stolen = { lease_token: crypto.randomUUID() };
 
-    await expectHttpError(
-      adminActions.revoke(formContext({ ...admin, email: "ana@example.com" }, fields)),
-      404,
+    expect((await act("run-1", "heartbeat", token, stolen)).status).toBe(409);
+    expect(await (await act("run-1", "heartbeat", token, lease)).json()).toMatchObject({
+      cancel_requested: false,
+    });
+
+    const progress = {
+      ...lease,
+      message: "Propagando",
+      step: "propagation",
+      step_index: 3,
+      total_steps: 8,
+    };
+    expect((await act("run-1", "progress", token, progress)).status).toBe(204);
+    expect(await runRow("run-1")).toMatchObject({ details: "Propagando", stepIndex: 3 });
+
+    expect((await act("run-1", "uploads", token, { ...lease, outputs: ["input"] })).status).toBe(
+      422,
     );
-    expect(POST).not.toHaveBeenCalled();
-
-    expect(await adminActions.revoke(formContext(admin, fields))).toEqual({ revoked: "worker-1" });
-    expect(POST).toHaveBeenCalledWith("/api/v1/admin/remote-workers/{worker_id}/revoke", {
-      params: { path: { worker_id: "worker-1" } },
+    const uploads = await act("run-1", "uploads", token, {
+      ...lease,
+      outputs: ["travel_times_csv"],
     });
+    const [upload] = ((await uploads.json()) as { uploads: { url: string }[] }).uploads;
+    expect(upload).toMatchObject({ content_type: "text/csv", content_encoding: "gzip" });
+
+    const documents = { input, runtime: { seconds: 40 } };
+    const report = {
+      ...lease,
+      calculation: CALCULATION,
+      travel_times: TRAVEL_TIMES,
+      outputs: ["input", "runtime", "calculation", "travel_times_json", "travel_times_csv"],
+      documents,
+    };
+    const complete = (body: object) => act("run-1", "complete", token, body);
+    expect((await complete({ ...report, outputs: report.outputs.slice(1) })).status).toBe(422);
+    expect((await complete({ ...report, documents: { input } })).status).toBe(422);
+    const early = await complete(report);
+    expect(early.status).toBe(422);
+    expect(await early.json()).toHaveProperty(
+      "detail",
+      expect.stringContaining("travel_times_csv"),
+    );
+
+    const csv = "puerto,llegada\nCallao,00:20\n";
+    const url = new URL(upload.url);
+    const body = gzipSync(csv);
+    const put = (leaseToken: string, headers: Record<string, string>) =>
+      outputRoute({
+        params: { id: "run-1", name: "travel_times_csv" },
+        url: new URL(`${url.pathname}?lease=${leaseToken}`, ORIGIN),
+        request: new Request(url, { method: "PUT", headers, body }),
+      } as never);
+    const sized = { "content-encoding": "gzip", "content-length": String(body.length) };
+    expect((await put(stolen.lease_token, sized)).status).toBe(409);
+    expect((await put(job.lease_token, { "content-encoding": "gzip" })).status).toBe(411);
+    expect((await put(job.lease_token, sized)).status).toBe(204);
+    const stored = await env.FILES.get("simulations/run-1/outputs/travel_times.csv");
+    expect(stored?.httpMetadata).toMatchObject({
+      contentType: "text/csv",
+      contentEncoding: "gzip",
+    });
+
+    expect((await complete(report)).status).toBe(204);
+    expect(await runRow("run-1")).toMatchObject({
+      status: "completed",
+      documents,
+      leaseToken: null,
+      calculation: CALCULATION,
+    });
+    expect((await act("run-1", "heartbeat", token, lease)).status).toBe(409);
+
+    const page = (await load({ locals: { user: admin } } as never)) as {
+      remote: { workers: unknown[] };
+      overview: { recent_jobs: unknown[] };
+    };
+    expect(page.remote.workers).toEqual([
+      expect.objectContaining({ worker_id: workerId, institution: "IGP", revoked_at: null }),
+    ]);
+    expect(page.overview.recent_jobs).toEqual([
+      expect.objectContaining({ simulation_id: "run-1", status: "completed", worker_id: workerId }),
+    ]);
+
+    expect(await actions.revoke(form(admin, { worker_id: workerId }))).toEqual({
+      revoked: workerId,
+    });
+    expect(await statusOf(claim(token))).toBe(401);
   });
 });

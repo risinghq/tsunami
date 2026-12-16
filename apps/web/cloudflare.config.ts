@@ -10,8 +10,6 @@ export default defineConfig(({ mode }) => ({
     observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
     env: {
       DB: bindings.d1({ name: "tsunami", id: "1d4fde90-7e5a-4627-96de-f52e59bbdc50" }),
-      // The compute API, reached through the tunnel of the host that runs it.
-      COMPUTE: bindings.vpcService({ id: "01a275f7-707f-7220-8fba-605f1f71cdd5" }),
       // Quake grids and simulation outputs.
       FILES: bindings.r2({ name: "tsdhn-results" }),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["no-reply@rising.sh"] }),
@@ -24,11 +22,8 @@ export default defineConfig(({ mode }) => ({
       // sign-in providers and ADMIN_EMAILS stay undeclared.
       BETTER_AUTH_SECRET: bindings.secret(),
       COMPUTE_API_TOKEN: bindings.secret(),
-      // Development takes both from its environment.
-      ...(mode === "production" && {
-        ORIGIN: bindings.text("https://tsunami.rising.sh"),
-        COMPUTE_API_URL: bindings.text("http://api:8000"),
-      }),
+      // Development takes it from its environment.
+      ...(mode === "production" && { ORIGIN: bindings.text("https://tsunami.rising.sh") }),
     },
   },
 }));

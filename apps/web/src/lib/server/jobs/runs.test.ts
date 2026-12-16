@@ -1,0 +1,100 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { openTestDatabase } from "../../../../test/d1.ts";
+import { simulation } from "#lib/server/db/schema.js";
+
+import { claim, enqueue, fail, heartbeat, LEASE_SECONDS } from "./runs.js";
+
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
+
+const { db, env, close } = await openTestDatabase();
+Object.assign(mocks.env, env);
+afterAll(close);
+
+const T0 = new Date("2026-12-01T12:00:00Z");
+const at = (seconds: number) => new Date(T0.getTime() + seconds * 1000);
+const lapse = LEASE_SECONDS + 1;
+const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11:50:00Z" };
+
+const row = async () => (await db.select().from(simulation).where(eq(simulation.id, "run")))[0];
+
+async function claimed(workerId: string, seconds: number) {
+  const run = await claim(workerId, at(seconds));
+  if (run === null || run.leaseToken === null)
+    throw new Error(`${workerId} claimed nothing at +${seconds}s`);
+  return run.leaseToken;
+}
+
+const failure = (token: string, transient: boolean) => ({
+  lease_token: token,
+  error_type: "MemoryError",
+  message: "/srv/jobs/run: out of memory",
+  transient,
+});
+
+describe("a run's attempts", () => {
+  beforeEach(async () => {
+    await db.delete(simulation);
+    await enqueue({ id: "run", userId: null, params: INPUT, model: "forecast" }, T0);
+  });
+
+  it("queues a transient failure again after 15, then 30 seconds, and fails the third", async () => {
+    const first = await claimed("w1", 0);
+    expect(await fail("run", "w1", failure(first, true), at(0))).toEqual({ will_retry: true });
+    expect(await claim("w1", at(14))).toBeNull();
+
+    const second = await claimed("w1", 15);
+    expect(await fail("run", "w1", failure(second, true), at(15))).toEqual({ will_retry: true });
+    expect(await claim("w1", at(44))).toBeNull();
+
+    const third = await claimed("w1", 45);
+    expect(await fail("run", "w1", failure(third, true), at(45))).toEqual({ will_retry: false });
+    expect(await row()).toMatchObject({
+      status: "failed",
+      attempt: 3,
+      error: "Simulation failed (MemoryError)",
+    });
+  });
+
+  it("fails a permanent error at once and names its step, not its message", async () => {
+    const token = await claimed("w1", 0);
+    await db.update(simulation).set({ step: "propagation" });
+
+    expect(await fail("run", "w1", failure(token, false), at(1))).toEqual({ will_retry: false });
+    expect(await row()).toMatchObject({
+      status: "failed",
+      error: "Simulation failed at step 'propagation' (MemoryError)",
+      finishedAt: at(1),
+    });
+  });
+
+  it("gives a lapsed lease to the next worker, and the first one's writes change nothing", async () => {
+    const first = await claimed("w1", 0);
+    expect(await claim("w2", at(LEASE_SECONDS - 1))).toBeNull();
+
+    await claimed("w2", lapse);
+    expect(await heartbeat("run", "w1", first, at(lapse))).toBe(false);
+    expect(await fail("run", "w1", failure(first, false), at(lapse))).toBeNull();
+    expect(await row()).toMatchObject({
+      status: "running",
+      workerId: "w2",
+      attempt: 2,
+      startedAt: T0,
+    });
+  });
+
+  it("fails a run whose last attempt's lease lapsed", async () => {
+    await claimed("w1", 0);
+    await claimed("w1", lapse);
+    await claimed("w1", 2 * lapse);
+
+    expect(await claim("w2", at(3 * lapse))).toBeNull();
+    expect(await row()).toMatchObject({
+      status: "failed",
+      error: "Simulation stopped without reporting a result",
+      leaseToken: null,
+    });
+  });
+});

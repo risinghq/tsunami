@@ -1,260 +1,173 @@
 # Jobs
 
-A simulation passes through the web app, the compute API, a queue, a worker and
-object storage. This page follows it through those stages and states the rules
-that keep the stores consistent. [Architecture](architecture.md) says which
-component owns what. [Database](database.md) covers the roles.
+A simulation is one row in the D1 `simulation` table. That row is the queue
+entry, the record a researcher sees and the lease a worker holds. A worker on a
+simulation host claims it over HTTPS, runs the engine, uploads the files to R2
+and reports the result. This page follows a run through those stages and states
+the rules that keep them consistent. [Architecture](architecture.md) says which
+component owns what.
 
-## Identifiers
-
-| Name              | Owner           | Purpose                                                       |
-| ----------------- | --------------- | ------------------------------------------------------------- |
-| `simulation_id`   | web app         | Public simulation ID, used again when a submission is retried |
-| internal job ID   | compute service | Database and queue ID. Not returned to the web app            |
-| output object key | compute service | Private object storage location                               |
-
-The public page is `/simulations/{simulation_id}`. The web app creates
-`simulation_id` before it calls the compute API and reuses it for every retry.
-
-Repeating a request with the same `simulation_id` and input returns the existing
-compute job. Reusing the ID with different input is rejected. A researcher can
-retry after a lost response without starting the same simulation twice.
+The queue lives in `apps/web/src/lib/server/jobs/runs.ts`. The worker routes are
+in `worker-api.ts` beside it, and the Python side is
+`packages/api/api/remote_worker.py`.
 
 ## States
 
-A compute job has four states:
+| State       | Meaning                                                      |
+| ----------- | ------------------------------------------------------------ |
+| `queued`    | The run waits for a worker, or for its retry backoff.        |
+| `running`   | A worker holds a lease on the run and is running the engine. |
+| `completed` | The outputs were uploaded and the result is stored.          |
+| `failed`    | The run cannot continue.                                     |
 
-| State       | Meaning                                                       |
-| ----------- | ------------------------------------------------------------- |
-| `queued`    | The job is waiting for a worker.                              |
-| `running`   | A worker owns the current delivery and is running the engine. |
-| `completed` | Output metadata and files were stored.                        |
-| `failed`    | The simulation cannot continue.                               |
+## Submit
 
-The web page shows the compute state once the compute row exists. Before that it
-derives a submission state from its own row:
+A signed-in researcher submits the form. The Worker validates it, creates the
+run ID and inserts a `queued` row with `available_at` set to now. The browser
+opens `/simulations/{id}`. The model is `legacy` (the pipeline and its reports)
+or `forecast` (grids and station records,
+[Pipeline](pipeline.md#forecast-model)).
 
-| Compute row | Submission error | Displayed state     |
-| ----------- | ---------------- | ------------------- |
-| exists      | any              | the compute status  |
-| missing     | set              | `submission_failed` |
-| missing     | not set          | `submitting`        |
+The forecasts service on zeus submits its runs through `POST /api/jobs` with the
+bearer `COMPUTE_API_TOKEN`. It names the run ID itself, so a repeated request
+returns the run queued before under that ID instead of a second one. Those runs
+have no owner and do not show in any researcher's list.
 
-A successful retry clears the saved submission error.
+## Run
 
-## Lifecycle
+### Enroll
 
-### Submit
+A worker trades a one-time enrollment code for a token on its first start. An
+admin creates the code on `/admin`; it starts with `tse_` and lasts seven days.
+`POST /api/worker/enroll` spends the code in the same update that checks it and
+answers 201 with a token that starts with `tsw_`, or 403 for an unknown, used or
+expired code. D1 keeps only the SHA-256 of codes and tokens. The worker keeps
+its token in a credential file readable by its user only. Every later call sends
+it as a bearer token; a revoked token gets 401.
 
-1. The web app authenticates the user and validates the form.
-2. It creates the simulation ID and saves the input.
-3. It sends the ID, the input and the model to the compute API with
-   `COMPUTE_API_TOKEN`. The model is `legacy` (the pipeline and its reports) or
-   `forecast` (grids and station records,
-   [Pipeline](pipeline.md#forecast-model)), `legacy` when the request names
-   none.
-4. The compute API creates the `compute.jobs` row and the queue task in one
-   transaction, or returns the existing job for the same ID, input and model.
-5. The browser opens the simulation page.
+### Claim
 
-If the request fails before a compute row can be read, the web app saves a
-submission error. The researcher can retry with the same `simulation_id`.
+`POST /api/worker/jobs/claim` holds the request for up to 20 seconds, checking
+every 2 seconds, and answers 204 when nothing is claimable. Each check first
+fails every lapsed lease that has used its three attempts. It then takes the
+oldest `queued` run whose `available_at` has passed, or a `running` run whose
+lease lapsed with attempts left.
 
-### Run
+A claim writes a new `lease_token`, raises `attempt` by one, sets the lease to
+expire in 120 seconds and keeps the first `started_at`. The worker gets the run
+ID, lease token, attempt, lease length, model and input.
 
-1. A worker claims the queue task and marks the compute job `running`.
-2. It takes the workspace lock and runs the engine in
-   `TSDHN_JOBS_DIR/{simulation_id}`.
-3. Progress callbacks update the compute job and notify listeners.
-4. The worker uploads the large output files (grids, PDFs, SVG, CSV) and their
-   metadata to object storage.
-5. It marks the job `completed` only after the upload succeeds, in the same
-   update that writes the small JSON outputs to the job row, then removes the
-   workspace.
+### Lease
 
-The job row keeps every output of a few kilobytes: `calculation` and
-`travel_times` in their own columns, and the input, runtime, grid headers,
-station records and tides in `documents`. A page that reads the job reads them
-in the same query and renders them with its first HTML; only the grids are
-fetched afterwards. The engine's output catalogue (`OUTPUT_SPECS` in
-`tsdhn/engine.py`) decides where each output lives.
+Every call a worker makes about a run carries its lease token. The Worker
+accepts it only while the row is `running` under that worker and token. Any
+other call gets 409, "This worker no longer holds the job; stop running it", and
+the worker stops without reporting. A run taken over after a lapsed lease
+therefore cannot be completed or failed by the attempt it replaced.
 
-Output responses carry names and filenames, not object storage keys.
+The worker heartbeats every quarter of the lease, and each heartbeat sets the
+lease to expire 120 seconds later. A missed beat is not retried; the next one
+renews the lease, so a lease survives a few lost beats.
 
-### Show progress
+### Progress
 
-The web app checks ownership, then reads the simulation and its compute row. For
-live progress it relays the compute API event stream to the browser. The compute
-service sends the current state, listens for PostgreSQL notifications, and
-closes the stream when the job finishes or after
-`TSDHN_SSE_MAX_DURATION_SECONDS` (default 1800). [Deploy](deploy.md#settings)
-lists the setting.
+The engine reports its step, step index and total, and once known the
+calculation and arrival times. `POST .../progress` stores the fields it was
+given and leaves the others alone. The simulation page polls
+`/simulations/{id}/status` every 2 seconds until the run finishes. A failed poll
+retries after 5 seconds, doubling up to a minute, and gives up after six
+failures.
 
-### Download
+### Outputs
 
-1. The browser asks the web app for an output name.
-2. The web app checks the session, simulation ownership and available names.
-3. For an output the job row keeps, the compute API answers with the JSON itself
-   and the web app passes it on. For a file, it answers with a 307 redirect to a
-   signed object storage URL. It signs at the start of the hour, so every
-   request in that hour gets the same URL and the browser cache can keep the
-   file. The URL stays valid for one hour plus `TSDHN_OUTPUT_URL_TTL_SECONDS`
-   (default 900).
-4. The web app passes an https URL on as a 302, and the browser downloads the
-   file from object storage. A job's outputs never change, so the URL asks the
-   store to let the browser keep the file for an hour.
+`OUTPUT_SPECS` in `tsdhn/engine.py` lists every output, and
+`apps/web/src/lib/server/jobs/output-specs.ts` mirrors it. Each output has one
+storage:
 
-Grids, GeoJSON and other text outputs are stored gzipped with
-`Content-Encoding: gzip`, so the store serves them compressed and the browser
-decodes them. A store the browser cannot reach, such as the bundled RustFS on
-`http://storage:9000`, gets a plain http URL; the web app relays that file
-instead of redirecting.
+| Storage    | Where                                   | Examples                                      |
+| ---------- | --------------------------------------- | --------------------------------------------- |
+| `result`   | its own column on the row               | `calculation`, `travel_times_json`            |
+| `document` | the row's `documents` JSON              | input, runtime, grid headers, stations, tides |
+| `object`   | R2 at `simulations/{id}/outputs/{name}` | grids, frames, PDFs, SVG, CSV                 |
 
-### Expired outputs
+A page that reads the row renders the results and documents with its first HTML.
+Only the grids and files are fetched afterwards.
 
-A completed job keeps its files for `TSDHN_OUTPUT_RETENTION_DAYS` days after it
-finishes (default 90; `0` keeps them forever). The job itself stays: its
-parameters, calculation, arrival times and `documents` remain, and its status
-carries `outputs_expired_at`.
+The worker asks `POST .../uploads` for the names of its object outputs. The
+answer has one PUT URL per output on the Worker itself, with the lease token in
+the query, plus the content type, content encoding and expiry. Binary, JSON and
+text outputs get `Content-Encoding: gzip`; the worker compresses them before the
+PUT and R2 stores the header with the object. The PUT needs `Content-Length`,
+because R2 accepts a stream only of known length, and is refused with 411
+without it.
 
-For an expired job the simulation page replaces the file list with a notice that
-the files were deleted on that date and that the parameters and arrival times
-remain. The compute API answers `410 Gone` with `Output files expired on <date>`
-to the output list and to every download, and the web app answers a download
-with 410 too. An output name the job never had is still 404.
+### Complete
+
+`POST .../complete` carries the calculation, the arrival times, the list of
+output names and the documents. The Worker checks that every required output is
+listed (input, runtime, calculation, both arrival-time files), that the
+documents are exactly the listed document outputs, and that R2 holds every
+listed object. A missing piece answers 422 and the run stays `running`. When all
+hold, one update marks the run `completed`, stores the result and clears the
+lease. The worker then removes its workspace.
 
 ## Failure and recovery
 
-The worker retries only `TransientInfraError`, which covers PostgreSQL, object
-storage and a workspace still held by an earlier attempt. A job gets three
-attempts (`MAX_ATTEMPTS`), with a 15 second backoff that doubles. Invalid input,
-missing model files and failed scientific steps fail the job at once, because
-repeating them does not change the result.
+A worker reports a failure with `POST .../fail`, naming the error type and
+whether the error is transient. The step comes from the row's last progress. The
+worker counts `TransientInfraError` as transient: a network or storage error, a
+5xx from the Worker, or a workspace still held by an earlier attempt. A
+transient failure with attempts left goes back to `queued` with a backoff of 15,
+then 30 seconds. Any other failure, or a transient one on the third attempt,
+marks the run `failed`. Invalid input, missing model files and failed scientific
+steps fail at once, because repeating them does not change the result.
 
-The tsunami solver saves its state in the workspace, so a retry on the same host
-continues the solver where it stopped and reruns only the short stages. See
-[Pipeline](pipeline.md#resume-behavior). The workspace stays on the host that
-wrote it. A retry that another host claims finds no checkpoint and starts over.
+The page shows "Simulation failed at step 'X' (Type)", or "Simulation failed
+(Type)" before the first step. The worker's message is never shown, since it
+carries server paths.
 
-A worker asked to stop gives its running simulation a short grace period. A
-simulation outlasts that, so it is cancelled and its claim goes back to the
-queue for another worker. That worker resumes from the checkpoint if it runs on
-the same host, and starts over if it does not.
+A worker that dies stops heartbeating, and its lease lapses after at most 120
+seconds. The next claim takes the run over with the attempt that follows, or
+fails it with "Simulation stopped without reporting a result" when all three
+attempts are spent.
 
-A worker that dies loses its lease, and the queue reclaims the job. When that
-happens on the last attempt, the queue records the failure itself and no running
-code is left to update `compute.jobs`. The worker process therefore reconciles
-every 60 seconds. It marks as `failed` every job that is terminal in the queue
-for more than five minutes and unfinished in `compute.jobs`. The error says the
-status was reconciled rather than reported by the run.
+### Workspace
 
-The simulation runs on a thread that cannot be stopped on demand, so a replaced
-attempt can keep running for a while. The `owner_attempt` fence rejects its
-database writes, and the workspace lock keeps the replacement from reading
-checkpoints the old thread is still writing.
-
-## Invariants
-
-The queue, the compute row, the workspace and queue retention describe one
-simulation in four stores. A process must not infer safety from one store unless
-the join or fence stated here also holds.
-
-### Queue
-
-The producer creates one queue row per compute job, with a dedupe key and a
-payload that names the job. The worker is the only runtime actor that claims a
-pending row, renews its lease and advances it. The queue's lease fence makes a
-transition from a superseded attempt fail.
-
-### Compute row
-
-The queue owns delivery, leases and retries. `compute.jobs` owns what a
-researcher sees. Retention never deletes `compute.jobs`.
-
-`compute.jobs.owner_attempt` joins the two. It holds the queue's attempt counter
-for the delivery that owns the row. Every claim increments the counter, and an
-operator retry raises the attempt ceiling instead of resetting the count. A
-larger number is always a later delivery, so a guard tells the newest attempt
-from a superseded one without locking across systems.
-
-| Transition                                            | Who                                  | Allowed when                                                                                                                                                            |
-| ----------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `queued` (row created, task enqueued)                 | API request                          | The row and its queue entry commit together.                                                                                                                            |
-| `queued`, `running`, or `failed` to `running` (claim) | The attempt that was delivered       | It is not superseded (`owner_attempt` is unset or not newer), the job is not `completed`, and, if the job is `failed`, this attempt is newer than the one that owns it. |
-| Progress, `completed`, and `failed` (reported)        | The running attempt                  | It still owns the row and the row is not finished.                                                                                                                      |
-| `failed` (reconciled)                                 | The worker's reconciliation          | The queue gave up on the job, it has been terminal for more than the grace period, the row is not finished, and no newer attempt has taken the row since.               |
-| Restart a finished job                                | An operator, through the queue retry | The job is terminal in the queue. It returns as a newer attempt and claims the row through the claim rule.                                                              |
-
-`completed` is never reclaimed. At-least-once delivery can redeliver a finished
-job, and running it again would flip the row back to `running` for everyone
-watching. `failed` is reclaimed only by a newer attempt, which is an operator
-retry and never a straggler that wakes up after reconciliation.
-
-Reconciliation does not overrule a live attempt. It skips a row that a newer
-attempt has taken, and it records the attempt it failed so that a straggler from
-that attempt cannot claim the row afterwards. If it races a retry, either order
-is safe: the retry's claim supersedes a reconciliation that landed first, and a
-reconciliation that would land second is skipped.
-
-### Workspace lock
+The engine runs in `TSDHN_JOBS_DIR/{simulation_id}` on the worker host. The
+tsunami solver saves its state there, so a retry on the same host continues the
+solver where it stopped and reruns only the short stages. See
+[Pipeline](pipeline.md#resume-behavior). A retry that another host claims finds
+no checkpoint and starts over.
 
 `TSDHN_JOBS_DIR/{simulation_id}` and its sibling `.lock` file are one unit. The
 lock is an operating system `flock`, so the kernel releases it when the holding
-process dies.
+process dies. An attempt takes the lock before it reads checkpoints or writes
+the workspace, and holds it through the upload. The simulation runs on a thread
+that cannot be stopped on demand, so a replaced attempt can keep running for a
+while. Its writes to the Worker are refused by the lease, and the lock keeps the
+replacement from reading checkpoints the old thread is still writing. A
+replacement that finds the lock held fails with a transient error and retries
+after its backoff.
 
-An attempt takes the exclusive lock before it reads checkpoints or writes the
-workspace, and holds it through the result upload. Only the completion path, or
-the hourly sweep of workspaces older than 24 hours whose job is terminal, may
-remove a workspace, and only after it takes the lock.
+The worker removes a workspace when its run completes. It keeps the workspace of
+a failed or replaced run for a retry, and an hourly sweep removes any workspace
+untouched for 24 hours whose lock is free. `flock` protects one host; workers on
+different hosts that share a network volume are not covered.
 
-The claim is one open file with two shares. The kernel thread holds one and the
-coroutine holds the other. The thread releases its share when the simulation
-stops. The coroutine releases its share after the upload. The last release
-closes the file and so frees the lock. If cancellation wins before the coroutine
-receives the claim, a detached drain task releases both shares. If it wins after
-the coroutine receives the claim but before the thread starts, the coroutine
-releases the thread's share too.
+## Download
 
-A replacement attempt fails with a transient error while the lock is held, then
-retries after its backoff. The sweep skips a workspace whose lock is held.
+The browser asks `/simulations/{id}/outputs/{name}`. The Worker checks the
+session and that the run belongs to the user and lists the name. A result or
+document is answered from the row. An object streams from R2 as stored: a
+gzipped object keeps its `Content-Encoding`, and the browser decodes it. Outputs
+never change once listed, so the answer may be cached privately for an hour.
 
-`flock` protects one host. Workers on different hosts that share a network
-volume are not covered. An abandoned thread that never reaches another progress
-write keeps the lock until it finishes, and the replacement can use up its
-attempts while it waits.
+## Expired outputs
 
-### Queue retention
+A run keeps its files for 90 days after it started. An R2 lifecycle rule deletes
+objects under `simulations/` after 90 days. The row stays: its parameters,
+calculation, arrival times and documents remain.
 
-An hourly pass in the worker deletes a `task_queue.jobs` row when all of these
-hold in one database policy. Only a worker with `TSDHN_RETENTION_ENABLED` on
-runs the pass, which is the main host's worker in production:
-
-- the row belongs to this queue;
-- its queue state is terminal;
-- its `finished_at` is more than seven days old;
-- its payload names a canonical compute job UUID;
-- the matching `compute.jobs.status` is `completed` or `failed`.
-
-The purger role cannot read `compute.jobs`, so a security-definer function in
-the database checks the status. The worker also preselects candidates, but the
-database policy is the boundary.
-
-Deleting a queue row cascades to its attempt and occurrence rows. Rows whose
-compute counterpart is missing, malformed, recent or still running stay for
-reconciliation and inspection. Queue retention does not delete `compute.jobs`,
-output metadata or object storage objects.
-
-### Output retention
-
-A worker with `TSDHN_RETENTION_ENABLED` on runs a second hourly pass when
-`TSDHN_OUTPUT_RETENTION_DAYS` is above zero. It takes up to 100 completed jobs
-at a time whose `finished_at` is older than the retention and whose
-`outputs_expired_at` is unset. For each job it deletes every object under
-`simulations/{simulation_id}/` (the output files and `metadata.json`), then
-empties `outputs` and sets `outputs_expired_at` in one update and notifies
-listeners.
-
-The files go first. A pass that dies between the two steps leaves a job that
-still lists files that are gone, and the next pass finds it again. Deleting
-objects that are already gone is not an error. If object storage is unreachable,
-the pass logs the failure and tries again the next hour.
+For an expired run the page replaces the file list with a notice that the files
+were deleted on that date. A download answers 410 Gone. An output name the run
+never had is still 404.

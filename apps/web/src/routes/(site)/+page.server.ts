@@ -16,13 +16,10 @@ async function orNull<T>(read: Promise<T>): Promise<T | null> {
 }
 
 // A signed-in user comes back to work, so the landing page is only for visitors.
-export const load: PageServerLoad = async ({ locals, fetch }) => {
+export const load: PageServerLoad = async ({ locals }) => {
   if (locals.user) redirect(303, "/simulations");
 
-  const [quakes, forecasts] = await Promise.all([
-    orNull(listQuakes()),
-    orNull(listForecasts(fetch)),
-  ]);
+  const [quakes, forecasts] = await Promise.all([orNull(listQuakes()), orNull(listForecasts())]);
   const inRange = quakes?.find((quake) => canSimulate(earthquakeFromQuake(quake)));
 
   return {

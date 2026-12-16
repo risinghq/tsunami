@@ -6,9 +6,6 @@ services:
   api:
     depends_on:
       storage: !reset null
-  worker:
-    depends_on:
-      storage: !reset null
   quakes:
     depends_on:
       storage: !reset null

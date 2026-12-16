@@ -1,14 +1,10 @@
-import type { components } from "@tsdhn/api-client";
-
+import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
+import { type OutputSpec, outputSpec } from "#lib/server/jobs/output-specs.js";
 
-import type { StoredOutput } from "./compute-job.js";
 import { forecastFiles } from "./forecast-files.js";
 import { haversineKm, PORTS, WAVE_KM_PER_HOUR } from "./ports.js";
-
-type Calculation = components["schemas"]["CalculationResponse"];
-type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
 
 export const DEMO_USER = {
   id: "preview-user",
@@ -89,37 +85,26 @@ export function filesFor(model: Model, input: EarthquakeInput): Record<string, C
   return { ...common, ...grids, ...Object.fromEntries(MAPS.map((name) => [name, OUTPUTS[name]])) };
 }
 
-/** The outputs the job row keeps in its `documents` column, as the engine's catalogue marks them. */
-const DOCUMENTS = new Set([
-  "input",
-  "runtime",
-  "max_height_grid_header",
-  "arrival_time_grid_header",
-  "surface_frames_header",
-  "station_records",
-  "tides",
-]);
-/** The outputs the job row keeps in its `calculation` and `travel_times` columns. */
-const RESULTS = new Set(["calculation", "travel_times_json"]);
-
-export function storedOutputs(model: Model, input: EarthquakeInput): StoredOutput[] {
-  return Object.entries(filesFor(model, input)).map(([name, output]) => ({
-    name,
-    ...(DOCUMENTS.has(name) || RESULTS.has(name) ? {} : { key: `preview/${name}` }),
-    filename: output.filename,
-    content_type: output.content_type,
-  }));
+function stored(model: Model, input: EarthquakeInput, storage: OutputSpec["storage"]) {
+  return Object.entries(filesFor(model, input)).flatMap(([name, file]) => {
+    const spec = outputSpec(name);
+    return spec?.storage === storage ? [{ spec, file }] : [];
+  });
 }
 
-/** The `documents` column of a finished job of this model and input. */
+/** The files a finished run of this model and input uploads to R2. */
+export function objectFiles(model: Model, input: EarthquakeInput) {
+  return stored(model, input, "object");
+}
+
+/** The `documents` column of a finished run of this model and input. */
 export function documentsFor(model: Model, input: EarthquakeInput): Record<string, unknown> {
+  const decoder = new TextDecoder();
   return Object.fromEntries(
-    Object.entries(filesFor(model, input))
-      .filter(([name]) => DOCUMENTS.has(name))
-      .map(([name, output]): [string, unknown] => [
-        name,
-        JSON.parse(Buffer.from(output.body).toString()),
-      ]),
+    stored(model, input, "document").map(({ spec, file }): [string, unknown] => [
+      spec.name,
+      JSON.parse(typeof file.body === "string" ? file.body : decoder.decode(file.body)),
+    ]),
   );
 }
 

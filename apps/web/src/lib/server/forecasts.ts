@@ -1,36 +1,65 @@
 import { error } from "@sveltejs/kit";
-import type { QuakeForecast, QuakeForecastDetail } from "@tsdhn/api-client";
+import { desc, eq } from "drizzle-orm";
 
-import { computeClient } from "#lib/server/compute-api.js";
+import { FORECAST_EVENT, type ForecastDetail, type ForecastSummary } from "#lib/schema/forecast.js";
+import { db } from "#lib/server/db/index.js";
+import { forecast, simulation } from "#lib/server/db/schema.js";
+import { forecastKey } from "#lib/server/jobs/output-specs.js";
+import { runFile } from "#lib/server/run-files.js";
 
-export const UNAVAILABLE = "Los pronósticos no están disponibles por ahora.";
+const NOT_FOUND = "Pronóstico no encontrado";
 
 /** A USGS event id from a route parameter; anything else is a missing page. */
 export function forecastEvent(param: string): string {
-  if (!/^[a-z0-9]{2,24}$/u.test(param)) error(404, "Pronóstico no encontrado");
+  if (!FORECAST_EVENT.test(param)) error(404, NOT_FOUND);
   return param;
 }
 
-function refuse(status: number): never {
-  if (status === 503) error(503, UNAVAILABLE);
-  if (status === 404) error(404, "Pronóstico no encontrado");
-  error(502, UNAVAILABLE);
-}
-
 /** Every automatic forecast, newest earthquake first. */
-export async function listForecasts(fetch: typeof globalThis.fetch): Promise<QuakeForecast[]> {
-  const { data, response } = await computeClient(fetch).GET("/api/v1/forecasts");
-  if (data === undefined) refuse(response.status);
-  return data.forecasts;
+export async function listForecasts(): Promise<ForecastSummary[]> {
+  const rows = await db.select().from(forecast).orderBy(desc(forecast.origin));
+  return rows.map((row) => row.summary);
 }
 
-export async function getForecast(
-  fetch: typeof globalThis.fetch,
-  event: string,
-): Promise<QuakeForecastDetail> {
-  const { data, response } = await computeClient(fetch).GET("/api/v1/forecasts/{event}", {
-    params: { path: { event } },
+/** The forecasts service writes the whole summary each time it learns more about the event. */
+export async function putForecast(summary: ForecastSummary): Promise<void> {
+  const row = { event: summary.event, origin: summary.origin, summary };
+  await db
+    .insert(forecast)
+    .values(row)
+    .onConflictDoUpdate({ target: forecast.event, set: { origin: row.origin, summary } });
+}
+
+async function findForecast(event: string): Promise<ForecastSummary> {
+  const row = await db.query.forecast.findFirst({ where: eq(forecast.event, event) });
+  if (row === undefined) error(404, NOT_FOUND);
+  return row.summary;
+}
+
+async function forecastRun(summary: ForecastSummary) {
+  const row = await db.query.simulation.findFirst({
+    where: eq(simulation.id, summary.simulation_id),
+    columns: { documents: true, calculation: true, travelTimes: true },
   });
-  if (data === undefined) refuse(response.status);
-  return data;
+  return row ?? { documents: {}, calculation: null, travelTimes: null };
+}
+
+export async function getForecast(event: string): Promise<ForecastDetail> {
+  const summary = await findForecast(event);
+  const { documents } = await forecastRun(summary);
+  return { ...summary, documents };
+}
+
+/**
+ * One file of a forecast. Its objects are the copies the forecasts service made, which outlive
+ * the run's retention; a rerun of the event replaces them, so nothing here is immutable.
+ */
+export async function forecastFile(event: string, name: string): Promise<Response> {
+  const summary = await findForecast(event);
+  if (!summary.files.includes(name)) error(404, "Este archivo no está disponible.");
+  return runFile(await forecastRun(summary), name, {
+    key: () => forecastKey(event, name),
+    filename: () => `${event}-${name}`,
+    cacheControl: "no-cache",
+  });
 }

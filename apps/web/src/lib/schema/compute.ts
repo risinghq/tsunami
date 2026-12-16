@@ -20,6 +20,8 @@ export const travelTimesSchema = z.object({
   distances: z.record(z.string(), z.number()),
 }) satisfies z.ZodType<TravelTimes>;
 
+export type { Calculation, TravelTimes };
+
 export const previewSchema = z.object({
   calculation: calculationSchema,
   travel_times: travelTimesSchema,

@@ -198,11 +198,11 @@ run = "scripts/dev.sh"
 
 # The API's token comes from .env. The other values are fixed for a local run.
 [tasks."dev:web"]
-description = "Serve the web app against the local compute stack at http://localhost:5173"
+description = "Serve the web app on local D1 and R2 at http://localhost:5173"
 env = { _ = { file = ".env" } }
 run = [
   "bun --filter web db:migrate:local",
-  "ORIGIN=http://localhost:5173 COMPUTE_API_URL=http://localhost:8000 BETTER_AUTH_SECRET=local-development-only bun --filter web dev",
+  "ORIGIN=http://localhost:5173 BETTER_AUTH_SECRET=local-development-only bun --filter web dev",
 ]
 
 [tasks."web:deploy"]
