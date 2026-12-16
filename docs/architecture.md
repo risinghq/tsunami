@@ -22,7 +22,7 @@ Cloudflare Tunnel
 FastAPI compute service, on the main host
   |-- compute.jobs and the pgjob task_queue schema in PostgreSQL
   |-- worker -> tsdhn engine -> object storage
-  |-- quakes -> IGP's ACELDAT -> shaking maps -> object storage
+  |-- quakes -> IGP's ACELDAT -> shaking maps -> the site's D1 and R2
 ```
 
 The web app runs on Cloudflare ([Deploy](deploy.md#web-worker)). The compute

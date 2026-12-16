@@ -1,5 +1,9 @@
 import { isHttpError, isRedirect } from "@sveltejs/kit";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { openTestDatabase } from "../../test/d1.ts";
+import type { Quake } from "#lib/schema/quake.js";
+import { putQuake } from "#lib/server/quakes.js";
 
 import { load as memberLayoutLoad } from "./(app)/+layout.server";
 import { load as newLoad } from "./(app)/new/+page.server";
@@ -12,7 +16,31 @@ import { computeClient } from "#lib/server/compute-api.js";
 const mocks = vi.hoisted(() => ({
   listSimulations: vi.fn(),
   getSimulation: vi.fn(),
+  env: {} as Record<string, unknown>,
 }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
+
+const { env, close } = await openTestDatabase();
+Object.assign(mocks.env, env);
+afterAll(close);
+
+/** An unmapped IGP report off Nazca; a higher number is a later report. */
+function report(number: number, magnitude: number): Quake {
+  const origin = `2026-11-02T0${number}:14:37.000Z`;
+  const place = { lat: -15.6, lon: -75.2, depth: 28_600 };
+  return {
+    number,
+    magnitude,
+    origin,
+    mapped_at: origin,
+    ...place,
+    stations: 0,
+    records: 0,
+    files: [],
+  };
+}
+const REPORTS = [report(4, 5.1), report(3, 7.9), report(2, 6.0), report(1, 8.0)];
+await Promise.all(REPORTS.map((quake) => putQuake({ ...quake, documents: {} })));
 
 // The node test environment cannot load the Svelte components imported by
 // superforms. These loads only need the values returned by superValidate.
@@ -104,46 +132,31 @@ describe("app layout load", () => {
   });
 
   it("gives a visitor the newest quakes, the newest forecast and a quake in the model's range", async () => {
-    const quake = (number: number, magnitude: number) => ({
-      number,
-      magnitude,
-      depth: 30,
-      lat: -13.4,
-      lon: -76.6,
-      origin: "2026-12-08T10:00:00Z",
-    });
-    const quakes = [quake(4, 5.1), quake(3, 7.9), quake(2, 6.0), quake(1, 8.0)];
-    const GET = vi.fn((path: string) =>
-      Promise.resolve(
-        path === "/api/v1/quakes"
-          ? { data: { quakes } }
-          : { data: { forecasts: [{ event: "b" }, { event: "a" }] } },
-      ),
+    const GET = vi.fn(() =>
+      Promise.resolve({ data: { forecasts: [{ event: "b" }, { event: "a" }] } }),
     );
     vi.mocked(computeClient).mockReturnValue({ GET } as never);
 
     const result = await rootLoad({ locals: { user: null }, fetch } as never);
 
     expect(result).toMatchObject({
-      recentQuakes: quakes.slice(0, 3),
+      recentQuakes: REPORTS.slice(0, 3),
       latestForecast: [{ event: "b" }],
       reportPreset: { number: 3, values: { magnitude: 7.9 } },
     });
   });
 
   it("hides only the rows of a feed that fails on the landing page", async () => {
-    const GET = vi.fn((path: string) =>
-      Promise.resolve(
-        path === "/api/v1/quakes"
-          ? { data: undefined, response: new Response(null, { status: 503 }) }
-          : { data: { forecasts: [] } },
-      ),
-    );
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
+    const failed = { data: undefined, response: new Response(null, { status: 503 }) };
+    vi.mocked(computeClient).mockReturnValue({ GET: () => Promise.resolve(failed) } as never);
 
-    const result = await rootLoad({ locals: { user: null }, fetch } as never);
+    const result = (await rootLoad({ locals: { user: null }, fetch } as never)) as {
+      recentQuakes: Quake[];
+      latestForecast: unknown;
+    };
 
-    expect(result).toEqual({ recentQuakes: null, latestForecast: [], reportPreset: null });
+    expect(result.latestForecast).toBeNull();
+    expect(result.recentQuakes).toHaveLength(3);
   });
 
   it("gives the header only the name, the email and whether the user is an admin", () => {
@@ -249,34 +262,20 @@ describe("new simulation load", () => {
   });
 
   it("starts from an IGP quake report", async () => {
-    const GET = vi.fn().mockResolvedValue({
-      data: {
-        magnitude: 7.1,
-        depth: 28_600,
-        lat: -15.6,
-        lon: -75.2,
-        origin: "2026-11-02T08:14:37Z",
-      },
-      response: { status: 200 },
-    });
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
+    const form = await loadNewForm("/new?quake=3");
 
-    const form = await loadNewForm("/new?quake=1042");
-
-    expect(GET).toHaveBeenCalledWith("/api/v1/quakes/{number}", {
-      params: { path: { number: 1042 } },
-    });
     expect(form.data).toMatchObject({
-      magnitude: 7.1,
+      magnitude: 7.9,
       depth: 29,
       latitude: -15.6,
       longitude: -75.2,
-      datetime: "2026-11-02T08:14",
+      datetime: "2026-11-02T03:14",
     });
   });
 
-  it("refuses a quake number that is not one", async () => {
+  it("refuses a quake number that is not one or that IGP never reported", async () => {
     await expectHttpError(loadNewForm("/new?quake=abc"), 404);
+    await expectHttpError(loadNewForm("/new?quake=1042"), 404);
   });
 });
 

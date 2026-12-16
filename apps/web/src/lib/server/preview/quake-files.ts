@@ -1,4 +1,4 @@
-import type { Quake } from "@tsdhn/api-client";
+import type { Quake } from "#lib/schema/quake.js";
 
 import type { CannedFile } from "./canned.js";
 import { gridFile, jsonFile } from "./forecast-files.js";

@@ -38,7 +38,6 @@ __all__ = [
     "OpenEnrollment",
     "OutputList",
     "ProgressReport",
-    "QuakeList",
     "QuakeSummary",
     "RemoteWorker",
     "RemoteWorkerList",
@@ -155,20 +154,6 @@ class QuakeSummary(BaseModel):
     files: list[str] = []
     error: str | None = None
     mapped_at: str
-
-
-class QuakeDetail(QuakeSummary):
-    """One quake with its map's small JSON files, by file name: each grid's
-    header, each set of stations as GeoJSON and the tide-map spec. Object
-    storage keeps only the grids."""
-
-    documents: dict[str, Any] = {}
-
-
-class QuakeList(BaseModel):
-    """Every mapped earthquake, newest first."""
-
-    quakes: list[QuakeSummary]
 
 
 Fault = Literal["usgs", "table"]

@@ -5,9 +5,10 @@ tables in PostgreSQL. Neither reads the other's database.
 
 ## Web tables
 
-The D1 database holds users, sessions, accounts, verification records and
-simulations. `apps/web/drizzle` holds its migrations
-([Web readme](../apps/web/readme.md#database)). The simulation table holds:
+The D1 database holds users, sessions, accounts, verification records,
+simulations and [quake maps](quakes.md#storage). `apps/web/drizzle` holds its
+migrations ([Web readme](../apps/web/readme.md#database)). The simulation table
+holds:
 
 ```text
 id
@@ -30,10 +31,8 @@ web simulation. It is unique, so a repeated submission returns the same job.
 `compute.jobs.documents` holds a finished job's small outputs as JSON; R2 holds
 only its large files.
 
-`compute.quakes` holds each [quake map](quakes.md): its summary and its small
-files (grid headers, stations, the map spec) keyed by file name.
 `compute.forecasts` holds each [forecast](forecasts.md) summary. The quakes
-service writes both through the compute API and never connects to the database.
+service writes it through the compute API and never connects to the database.
 
 `tsdhn-compute-migrate` applies the numbered files in
 `packages/api/api/migrations/` in name order. It records each applied file in
@@ -55,8 +54,7 @@ security scopes each to the deployment's queue.
 | `COMPUTE_WORKER_ROLE`   | worker           | claim and transition (`CONSUME`) | `SELECT`, `UPDATE` |
 | `COMPUTE_PURGER_ROLE`   | worker retention | inspect plus delete queue jobs   | none               |
 
-The producer also has `SELECT`, `INSERT` and `UPDATE` on `compute.quakes` and
-`compute.forecasts`.
+The producer also has `SELECT`, `INSERT` and `UPDATE` on `compute.forecasts`.
 
 Only a worker with `TSDHN_RETENTION_ENABLED` on connects as the purger. Worker
 hosts turn it off and hold no purger password.

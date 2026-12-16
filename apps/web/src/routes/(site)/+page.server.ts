@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, fetch }) => {
   if (locals.user) redirect(303, "/simulations");
 
   const [quakes, forecasts] = await Promise.all([
-    orNull(listQuakes(fetch)),
+    orNull(listQuakes()),
     orNull(listForecasts(fetch)),
   ]);
   const inRange = quakes?.find((quake) => canSimulate(earthquakeFromQuake(quake)));

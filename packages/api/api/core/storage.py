@@ -27,21 +27,17 @@ from tsdhn.engine import SimulationOutputs
 
 __all__ = [
     "FORECASTS",
-    "QUAKES",
     "OutputStore",
     "content_encoding",
     "forecast_key",
     "output_store",
-    "quake_key",
 ]
 
 _UNREACHABLE = (S3ClientError, urllib3.exceptions.HTTPError, OSError)
 
-# Quake maps and event forecasts never expire: retention only deletes under
-# `simulations/`.
+# Event forecasts never expire: retention only deletes under `simulations/`.
 _SIGNING_WINDOW = timedelta(hours=1)
 
-QUAKES = "quakes"
 FORECASTS = "forecasts"
 
 
@@ -208,17 +204,6 @@ class OutputStore:
             raise TransientInfraError("deleting expired outputs failed") from e
         return len(names)
 
-    def put_quake_grids(self, number: int, paths: list[Path]) -> None:
-        """Upload a quake's grids, gzipped. The database keeps its other files."""
-        try:
-            self.ensure_bucket()
-            for path in paths:
-                self._put_file(
-                    quake_key(number, path.name), path, "application/octet-stream"
-                )
-        except _UNREACHABLE as e:
-            raise TransientInfraError("uploading the quake grids failed") from e
-
     def copy_forecast(
         self, event: str, simulation_id: str, files: dict[str, str]
     ) -> None:
@@ -287,10 +272,6 @@ def _s3_client(endpoint: str) -> S3Client:
             retries=False,
         ),
     )
-
-
-def quake_key(number: int, name: str) -> str:
-    return f"{QUAKES}/{number}/{name}"
 
 
 def forecast_key(event: str, name: str) -> str:

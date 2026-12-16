@@ -208,7 +208,9 @@ QUAKE_HEARTBEAT_FILE: Path | None = (
     if os.environ.get("TSDHN_QUAKE_HEARTBEAT_FILE")
     else None
 )
-# The quakes service stores its maps and forecasts through the compute API.
+# The quakes service publishes its maps to the site and queues forecasts
+# through the compute API.
+SITE_URL = os.environ.get("TSDHN_SITE_URL", "")
 COMPUTE_URL = os.environ.get("TSDHN_COMPUTE_URL", "")
 COMPUTE_TOKEN = os.environ.get("COMPUTE_API_TOKEN", "")
 

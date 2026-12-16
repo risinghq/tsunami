@@ -6,8 +6,6 @@ export type * from "./generated/schema";
 export type Calculation = components["schemas"]["CalculationResponse"];
 export type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
 export type Job = components["schemas"]["JobStatusResponse"];
-export type Quake = components["schemas"]["QuakeSummary"];
-export type QuakeDetail = components["schemas"]["QuakeDetail"];
 export type QuakeForecast = components["schemas"]["ForecastSummary"];
 export type QuakeForecastDetail = components["schemas"]["ForecastDetail"];
 

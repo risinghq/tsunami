@@ -195,8 +195,8 @@ services:
       start_period: 60s
 
   # Maps every earthquake IGP's accelerometers record; see docs/quakes.md.
-  # It reads ACELDAT over the internet, uploads grids to storage and stores the
-  # rest through the compute API.
+  # It reads ACELDAT over the internet and publishes each map to the site. It
+  # queues forecasts and stores them through the compute API.
   quakes:
     image: ${API_IMAGE}
     restart: unless-stopped
@@ -214,8 +214,9 @@ services:
       TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
       TSDHN_QUAKE_POLL_SECONDS: ${TSDHN_QUAKE_POLL_SECONDS:-300}
       TSDHN_QUAKE_HEARTBEAT_FILE: /var/tmp/quakes-heartbeat
-      # Maps and forecasts are stored through the compute API; see
+      # Maps go to the site and forecasts through the compute API; see
       # docs/quakes.md and docs/forecasts.md.
+      TSDHN_SITE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}
       TSDHN_COMPUTE_URL: http://api:8000/api/v1
       COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
     command: ["tsdhn-quakes"]

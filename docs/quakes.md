@@ -14,7 +14,7 @@ Every `TSDHN_QUAKE_POLL_SECONDS` (300 by default) the service asks
 and also for last year's events during the first three days of January. It goes
 newest first:
 
-1. An event the compute API does not list is mapped.
+1. An event the site does not list is mapped.
 2. IGP adds records to an event over the hours after it. An event younger than
    three days is mapped again when IGP lists a different number of stations for
    it.
@@ -32,18 +32,17 @@ publishes only the maps and each station's observed and predicted values.
 
 ## Storage
 
-A map is stored like a simulation's results: small files in the database, large
-ones in the bucket.
+The site stores the maps: small files in D1, large ones in R2.
 
 | Where                        | Content                                             |
 | ---------------------------- | --------------------------------------------------- |
-| `compute.quakes`             | Each event's summary and its JSON and GeoJSON files |
-| `quakes/{number}/{name}.u16` | Each grid's body, gzipped                           |
+| D1 `quake` table             | Each event's summary and its JSON and GeoJSON files |
+| `quakes/{number}/{name}.u16` | Each grid's body in R2, gzipped                     |
 
-The service has no database access. It uploads an event's grids first, then
-sends the summary and the small files to `PUT /api/v1/quakes/{number}`, so the
-API never lists a grid that is missing. Output retention deletes only under
-`simulations/`, so quake maps never expire.
+The service publishes to the site at `TSDHN_SITE_URL` and has no database
+access. It uploads an event's grids first, then the summary and the small files,
+so the site never lists a grid that is missing. Output retention deletes only
+under `simulations/`, so quake maps never expire.
 
 An event's `files` hold, for each of `pga`, `psa0.3`, `psa1` and `psa3`, the
 grid `{name}.json` and `{name}.u16`, its uncertainty `{name}-sigma.json` and
@@ -53,15 +52,16 @@ header with a `.u16` body, the format of a simulation's grids.
 
 ## API
 
-| Route                                      | Answer                                                                   |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| `GET /api/v1/quakes`                       | `QuakeList`, every summary, newest origin first                          |
-| `GET /api/v1/quakes/{number}`              | `QuakeDetail`, the summary and its small files; 404 for an unknown event |
-| `PUT /api/v1/quakes/{number}`              | Stores a `QuakeDetail`; 204                                              |
-| `GET /api/v1/quakes/{number}/files/{name}` | A small file from the database, or 307 to a signed URL for a grid body   |
+The site's service routes take the compute token as a bearer.
 
-Like every compute route, these need the API token. The web app proxies the
-files, as it does a job's outputs.
+| Route                                   | Answer                                         |
+| --------------------------------------- | ---------------------------------------------- |
+| `GET /api/quakes`                       | `{quakes}`, every summary, newest origin first |
+| `PUT /api/quakes/{number}`              | Stores a summary and its small files; 204      |
+| `PUT /api/quakes/{number}/files/{name}` | Stores one gzipped `.u16` grid body in R2; 204 |
+
+The public file route, `/quakes/{number}/files/{name}`, serves a small file from
+the row and a grid body from R2.
 
 ## Web pages
 

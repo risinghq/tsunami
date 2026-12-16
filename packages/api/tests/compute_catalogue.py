@@ -1,14 +1,16 @@
-"""The compute API's quake and forecast routes, held in memory.
+"""The compute API's forecast routes and the site's quake routes, in memory.
 
 The quakes service reaches these routes over HTTP. Tests serve them from here,
-behind the real client, so the service's requests and the stored rows are both
-visible.
+behind the real clients, so the service's requests and the stored rows are
+both visible.
 """
 
+import gzip
 import json
 from typing import Any
 
 COMPUTE = "http://api:8000/api/v1"
+SITE = "https://site.example"
 
 
 class Answer:
@@ -21,17 +23,22 @@ class Answer:
 
 
 class Catalogue:
-    """`GET` and `PUT` on `/quakes` and `/forecasts`, keyed as the tables are."""
+    """`GET` and `PUT` on `/forecasts` and `/api/quakes`, keyed as the tables
+    are. Grids land in `grids`, unzipped, keyed `{number}/{name}`."""
 
     def __init__(self) -> None:
         self.quakes: dict[str, dict[str, Any]] = {}
         self.forecasts: dict[str, dict[str, Any]] = {}
+        self.grids: dict[str, bytes] = {}
         self.down = False
 
     def request(self, method: str, path: str, body: Any) -> Answer:
         if self.down:
             return Answer(503, {"detail": "down"})
-        kind, *key = path.strip("/").split("/")
+        kind, *key = path.strip("/").removeprefix("api/").split("/")
+        if key[1:2] == ["files"]:
+            self.grids[f"{key[0]}/{key[2]}"] = gzip.decompress(body)
+            return Answer(204)
         rows = self.quakes if kind == "quakes" else self.forecasts
         if method == "PUT":
             rows[key[0]] = body
@@ -53,5 +60,8 @@ class CataloguePool:
     def __init__(self, catalogue: Catalogue) -> None:
         self._catalogue = catalogue
 
-    def request(self, method: str, url: str, json: Any = None, **_: Any) -> Answer:
-        return self._catalogue.request(method, url.removeprefix(COMPUTE), json)
+    def request(
+        self, method: str, url: str, json: Any = None, body: Any = None, **_: Any
+    ) -> Answer:
+        path = url.removeprefix(COMPUTE).removeprefix(SITE)
+        return self._catalogue.request(method, path, json if body is None else body)

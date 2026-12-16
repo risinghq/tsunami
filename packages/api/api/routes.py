@@ -17,7 +17,7 @@ from api.core.db import notify_channel
 from api.core.errors import OutputsExpiredError
 from api.core.queue import get_queue
 from api.core.settings import OUTPUT_URL_TTL, SSE_MAX_DURATION
-from api.core.storage import forecast_key, output_store, quake_key
+from api.core.storage import forecast_key, output_store
 from api.core.tasks import enqueue_simulation
 from api.schemas import (
     AdminOverview,
@@ -32,9 +32,6 @@ from api.schemas import (
     JobRequest,
     JobStatusResponse,
     OutputList,
-    QuakeDetail,
-    QuakeList,
-    QuakeSummary,
     StoredOutput,
     VersionInfo,
 )
@@ -262,63 +259,6 @@ async def _download(
         status_code=status.HTTP_307_TEMPORARY_REDIRECT,
         headers={"Cache-Control": f"private, max-age={OUTPUT_URL_TTL}"},
     )
-
-
-async def _quake(number: int) -> QuakeDetail:
-    found = await repository.get_quake(number)
-    if found is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"No map of event {number}"
-        )
-    summary, documents = found
-    return QuakeDetail(**summary, documents=documents)
-
-
-@router.get("/quakes", response_model=QuakeList, tags=["quakes"])
-async def list_quakes() -> QuakeList:
-    quakes = await repository.list_quakes()
-    return QuakeList(quakes=[QuakeSummary.model_validate(q) for q in quakes])
-
-
-@router.get("/quakes/{number}", response_model=QuakeDetail, tags=["quakes"])
-async def get_quake(number: int) -> QuakeDetail:
-    return await _quake(number)
-
-
-@router.put("/quakes/{number}", status_code=status.HTTP_204_NO_CONTENT, tags=["quakes"])
-async def put_quake(number: int, quake: QuakeDetail) -> Response:
-    """Publish a quake's map. Its grids must already be in object storage."""
-    if quake.number != number:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"The body describes event {quake.number}, not {number}",
-        )
-    summary = quake.model_dump(mode="json", exclude={"documents"})
-    await repository.put_quake(number, summary, quake.documents)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.get(
-    "/quakes/{number}/files/{name}",
-    status_code=status.HTTP_307_TEMPORARY_REDIRECT,
-    response_class=RedirectResponse,
-    responses={status.HTTP_200_OK: {"description": "A map file the row keeps"}},
-    tags=["quakes"],
-)
-async def get_quake_file(number: int, name: str) -> Response:
-    quake = await _quake(number)
-    if name not in quake.files:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No file '{name}' in the map of event {number}",
-        )
-    if name in quake.documents:
-        return _json_file(
-            json.dumps(quake.documents[name], separators=(",", ":")),
-            f"{number}-{name}",
-            immutable=False,
-        )
-    return await _download(quake_key(number, name), f"{number}-{name}")
 
 
 async def _forecast(event: str) -> ForecastSummary:
