@@ -148,6 +148,12 @@ describe("a remote worker, from enrollment to revocation", () => {
     };
     expect((await act("run-1", "progress", token, progress)).status).toBe(204);
     expect(await runRow("run-1")).toMatchObject({ details: "Propagando", stepIndex: 3 });
+    const busy = (await load({ locals: { user: admin } } as never)) as {
+      overview: { workers: { jobs: unknown[] }[] };
+    };
+    expect(busy.overview.workers[0]?.jobs).toEqual([
+      expect.objectContaining({ simulation_id: "run-1", model: "forecast", step: "propagation" }),
+    ]);
 
     expect((await act("run-1", "uploads", token, { ...lease, outputs: ["input"] })).status).toBe(
       422,
@@ -229,11 +235,30 @@ describe("a remote worker, from enrollment to revocation", () => {
       revoked: workerId,
     });
     expect(await statusOf(claim(token))).toBe(401);
+
+    // A second machine joins and a run waits unassigned: the active machine lists first,
+    // the revoked one last, and the waiting run names no machine.
+    const next = await actions.enroll(form(admin, { institution: "UNI" }));
+    const nextCode = (next as { enrollment: { code: string } }).enrollment.code;
+    const second = await enrollWith({ code: nextCode, name: "node-2" });
+    const secondToken = ((await second.json()) as Record<string, string>).token;
+    expect((await claim(secondToken)).status).toBe(204);
+    await enqueue({ id: "run-2", userId: "user-1", params: input, model: "forecast" }, new Date());
+
     const after = (await load({ locals: { user: admin } } as never)) as {
-      overview: { workers: { worker_id: string; online: boolean; revoked_at: string | null }[] };
+      overview: {
+        workers: { name: string; online: boolean; revoked_at: string | null }[];
+        recent_jobs: { simulation_id: string; worker_name: string | null }[];
+      };
     };
-    expect(after.overview.workers).toHaveLength(1);
-    expect(after.overview.workers[0]).toMatchObject({ worker_id: workerId, online: false });
-    expect(after.overview.workers[0]?.revoked_at).not.toBeNull();
+    expect(after.overview.workers.map(({ name, online }) => [name, online])).toEqual([
+      ["node-2", true],
+      ["node-1", false],
+    ]);
+    expect(after.overview.workers[1]?.revoked_at).not.toBeNull();
+    expect(after.overview.recent_jobs[0]).toMatchObject({
+      simulation_id: "run-2",
+      worker_name: null,
+    });
   });
 });
