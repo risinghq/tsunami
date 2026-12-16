@@ -81,8 +81,8 @@ bun --filter web db:migrate:local
 ```
 
 The local database is in `apps/web/.cloudflare/state`. `mise run dev:web`
-applies its migrations at start, and `mise run web:deploy` applies them in
-production.
+applies its migrations at start, and each production deploy applies them before
+the Worker changes.
 
 ## Server modules
 

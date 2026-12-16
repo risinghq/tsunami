@@ -92,8 +92,15 @@ These are secrets of the Worker:
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional. GitHub OAuth App for sign-in                  |
 | `ADMIN_EMAILS`                             | Optional. Comma-separated emails that may open `/admin` |
 
-Deploy from a checkout of master with the `risinghq` cf profile. The task
-applies the database migrations, then builds and deploys:
+A merge to master that changes the web app deploys it: the
+[Deploy web](../.github/workflows/deploy-web.yml) workflow applies the database
+migrations, builds, deploys and checks `/health`. It authenticates with the
+organization's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. The
+old Worker serves until the deploy lands, so a migration must leave it working.
+A manual run of the workflow redeploys master.
+
+The same steps run by hand from a checkout of master with the `risinghq` cf
+profile:
 
 ```sh
 mise run web:deploy
