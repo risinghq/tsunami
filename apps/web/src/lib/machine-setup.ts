@@ -9,6 +9,9 @@ const CONTAINER = "tsdhn-worker";
 /**
  * A `docker run` line for a shell. With a `code`, the first start trades it for a token kept in the
  * credential volume; without one, the container reuses that token.
+ *
+ * It stays on one line because bash and PowerShell share no continuation character, and both
+ * expand `"$(hostname)"`, so the same text runs on Linux and on Windows with Docker Desktop.
  */
 export function setupCommand(code: string | null, origin: string): string {
   return [
@@ -19,7 +22,7 @@ export function setupCommand(code: string | null, origin: string): string {
     "-v tsdhn-credential:/var/lib/tsdhn",
     "-v tsdhn-jobs:/var/tmp/jobs",
     WORKER_IMAGE,
-  ].join(" \\\n  ");
+  ].join(" ");
 }
 
 /** Replace an enrolled worker's container with the newest image, keeping its token. */

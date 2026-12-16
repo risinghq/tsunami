@@ -37,8 +37,9 @@
     border-radius: 8px;
     margin: 0;
     background: var(--ink-alpha-4);
+    overflow-wrap: anywhere;
     user-select: all;
-    white-space: pre;
+    white-space: pre-wrap;
   }
 
   .copy {
