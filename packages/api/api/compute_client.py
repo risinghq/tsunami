@@ -1,8 +1,7 @@
 """The compute API, as the quakes service calls it.
 
-The quakes service has no database access. It reads and writes jobs, quake
-maps and forecasts through these routes, with the same token the web server
-uses.
+The quakes service has no database access. It reads and writes forecast jobs
+and forecasts through these routes, with the same token the web server uses.
 """
 
 from typing import Any
@@ -44,15 +43,6 @@ class Compute:
         """Return each output's name and stored file name."""
         answer = self._request("GET", f"/jobs/{simulation_id}/outputs")
         return {output["name"]: output["filename"] for output in answer["outputs"]}
-
-    def quakes(self) -> list[dict[str, Any]]:
-        """Return every mapped quake's summary, newest origin first."""
-        quakes: list[dict[str, Any]] = self._request("GET", "/quakes")["quakes"]
-        return quakes
-
-    def put_quake(self, quake: dict[str, Any]) -> None:
-        """Store a quake's summary and its small files."""
-        self._request("PUT", f"/quakes/{quake['number']}", quake)
 
     def forecasts(self) -> list[dict[str, Any]]:
         """Return every forecast's summary, newest origin first."""

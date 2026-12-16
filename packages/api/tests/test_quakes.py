@@ -6,12 +6,10 @@ from typing import Any
 
 import pytest
 import urllib3
-from compute_catalogue import COMPUTE, Catalogue
-from memory_bucket import Bucket
+from compute_catalogue import SITE, Catalogue
 
 from api import quakes
-from api.compute_client import Compute
-from api.core.storage import OutputStore
+from api.site_client import Site
 from tsunami.strongmotion import EVENTS, STATIONS
 
 DATA = Path(__file__).parents[2] / "tsunami" / "tests" / "data"
@@ -52,17 +50,15 @@ class _Igp:
         return sum(url == STATIONS for url, _ in self.asked)
 
 
-def _poll(igp: _Igp, catalogue: Catalogue, store: OutputStore, tmp_path: Path) -> int:
+def _poll(igp: _Igp, catalogue: Catalogue, tmp_path: Path) -> int:
     source = quakes.Aceldat(igp, tmp_path)  # type: ignore[arg-type]
-    compute = Compute(catalogue.client_pool(), COMPUTE, "token")  # type: ignore[arg-type]
-    return quakes.poll(source, compute, store, NOW)
+    site = Site(catalogue.client_pool(), SITE, "token")  # type: ignore[arg-type]
+    return quakes.poll(source, site, NOW)
 
 
-def test_poll_maps_every_new_event_and_lists_it_newest_first(
-    bucket: Bucket, store: OutputStore, tmp_path: Path
-) -> None:
+def test_poll_maps_every_new_event_and_lists_it_newest_first(tmp_path: Path) -> None:
     catalogue = Catalogue()
-    assert _poll(_Igp(), catalogue, store, tmp_path) == 3
+    assert _poll(_Igp(), catalogue, tmp_path) == 3
 
     index = catalogue.listed("quakes")
     assert [quake["number"] for quake in index] == [20260847, 20260838, 20260830]
@@ -74,34 +70,33 @@ def test_poll_maps_every_new_event_and_lists_it_newest_first(
     assert {"mmi.u16", "pga.u16", "pga.geojson", "psa3.geojson", "map.json"} <= set(
         quake["files"]
     )
-    # Grids go to the object store; every other file is a document of the row.
+    # Grids go up as files; every other file is a document of the row.
     for name in quake["files"]:
         if name.endswith(".u16"):
-            assert f"quakes/20260847/{name}" in bucket.objects
+            assert catalogue.grids[f"20260847/{name}"]
         else:
             assert name in quake["documents"]
     assert quake["documents"]["pga.geojson"]["type"] == "FeatureCollection"
-    assert not any(key.endswith((".json", ".geojson")) for key in bucket.objects)
+    assert all(key.endswith(".u16") for key in catalogue.grids)
     # Raw records are IGP's: only the values derived from them are published.
-    assert not any(key.endswith(".txt") for key in bucket.objects)
     assert list(tmp_path.iterdir()) == []
 
 
 def test_poll_remaps_only_a_recent_event_whose_stations_changed(
-    store: OutputStore, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     igp = _Igp()
     catalogue = Catalogue()
-    _poll(igp, catalogue, store, tmp_path)
+    _poll(igp, catalogue, tmp_path)
     first = catalogue.listed("quakes")[0]["mapped_at"]
 
     igp.asked.clear()
-    assert _poll(igp, catalogue, store, tmp_path) == 0
+    assert _poll(igp, catalogue, tmp_path) == 0
     # Only the recent event is asked for its stations again.
     assert igp.station_queries() == 1
 
     igp.stations["stats"] = igp.stations["stats"][1:]
-    assert _poll(igp, catalogue, store, tmp_path) == 1
+    assert _poll(igp, catalogue, tmp_path) == 1
     index = catalogue.listed("quakes")
     assert [quake["number"] for quake in index] == [20260847, 20260838, 20260830]
     assert (index[0]["stations"], index[0]["records"]) == (7, 0)
@@ -109,10 +104,7 @@ def test_poll_remaps_only_a_recent_event_whose_stations_changed(
 
 
 def test_an_event_that_cannot_be_mapped_is_listed_with_the_reason(
-    bucket: Bucket,
-    store: OutputStore,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def broken(*_: Any) -> None:
         raise ValueError("no Vs30 grid")
@@ -120,7 +112,7 @@ def test_an_event_that_cannot_be_mapped_is_listed_with_the_reason(
     monkeypatch.setattr(quakes, "shakemap", broken)
 
     catalogue = Catalogue()
-    assert _poll(_Igp(), catalogue, store, tmp_path) == 3
+    assert _poll(_Igp(), catalogue, tmp_path) == 3
 
     quake = catalogue.listed("quakes")[0]
     assert (quake["error"], quake["files"], quake["documents"]) == (
@@ -128,11 +120,11 @@ def test_an_event_that_cannot_be_mapped_is_listed_with_the_reason(
         [],
         {},
     )
-    assert bucket.objects == {}
+    assert catalogue.grids == {}
 
 
 def test_an_igp_outage_ends_the_poll_before_anything_is_published(
-    bucket: Bucket, store: OutputStore, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     class Down(_Igp):
         def request(
@@ -142,16 +134,16 @@ def test_an_igp_outage_ends_the_poll_before_anything_is_published(
 
     catalogue = Catalogue()
     with pytest.raises(urllib3.exceptions.HTTPError, match="502"):
-        _poll(Down(), catalogue, store, tmp_path)
-    assert (bucket.objects, catalogue.quakes) == ({}, {})
+        _poll(Down(), catalogue, tmp_path)
+    assert (catalogue.grids, catalogue.quakes) == ({}, {})
 
 
-def test_a_compute_outage_ends_the_poll_before_anything_is_mapped(
-    store: OutputStore, tmp_path: Path
+def test_a_site_outage_ends_the_poll_before_anything_is_mapped(
+    tmp_path: Path,
 ) -> None:
     igp, catalogue = _Igp(), Catalogue()
     catalogue.down = True
 
     with pytest.raises(urllib3.exceptions.HTTPError, match="503"):
-        _poll(igp, catalogue, store, tmp_path)
+        _poll(igp, catalogue, tmp_path)
     assert igp.asked == []

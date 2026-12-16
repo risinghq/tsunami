@@ -1,12 +1,11 @@
 """Map the shaking of every earthquake IGP's accelerometers record.
 
 Every poll asks ACELDAT for the events of the year. The service maps each
-event the compute API does not list yet. IGP adds an event's records over the
+event the site does not list yet. IGP adds an event's records over the
 following hours, so an event younger than REVISIT is mapped again whenever IGP
-lists a different number of stations for it. A map's grids go to object
-storage under `quakes/{number}/`; its summary, grid headers and station files
-go to the compute API, which keeps them in `compute.quakes`. The service has no
-database access of its own.
+lists a different number of stations for it. The service publishes each map to
+the site: its grids first, then its summary, grid headers and station files.
+The service has no database access of its own.
 
 Each poll also runs `api.forecasts.poll`, which queues the tsunami forecast of
 large offshore earthquakes.
@@ -37,9 +36,11 @@ from api.core.settings import (
     LOG_LEVEL,
     QUAKE_HEARTBEAT_FILE,
     QUAKE_POLL_SECONDS,
+    SITE_URL,
 )
-from api.core.storage import OutputStore, output_store
+from api.core.storage import output_store
 from api.schemas import QuakeSummary
+from api.site_client import Site, SiteError
 from api.usgs import Usgs
 from tsunami.strongmotion import (
     EVENTS,
@@ -144,8 +145,7 @@ def map_quake(
 
 def poll(
     source: Aceldat,
-    compute: Compute,
-    store: OutputStore,
+    site: Site,
     now: datetime,
     stopping: Callable[[], bool] = lambda: False,
 ) -> int:
@@ -154,7 +154,7 @@ def poll(
     Events go newest first, and each map is stored as soon as it is made, so a
     restart keeps every map already made.
     """
-    index = {quake["number"]: quake for quake in compute.quakes()}
+    index = {quake["number"]: quake for quake in site.quakes()}
     years = sorted({now.year, (now - REVISIT).year})
     catalogue = [event for year in years for event in source.events(year)]
     mapped = 0
@@ -175,7 +175,7 @@ def poll(
         with tempfile.TemporaryDirectory(prefix=f"quake-{event.number}-") as name:
             folder = Path(name)
             summary = _map_or_fail(event, records, len(stations), folder)
-            _publish(compute, store, summary, folder)
+            _publish(site, summary, folder)
         mapped += 1
         logger.info(
             "mapped event %d (M%.1f) from %d records",
@@ -186,21 +186,21 @@ def poll(
     return mapped
 
 
-def _publish(
-    compute: Compute, store: OutputStore, summary: QuakeSummary, folder: Path
-) -> None:
+def _publish(site: Site, summary: QuakeSummary, folder: Path) -> None:
     """Upload the grids, then store the summary that names them.
 
-    The summary goes last, so the API never lists a grid that is not there yet.
+    The summary goes last, so the site never lists a grid that is not there yet.
     """
     paths = sorted(folder.iterdir())
-    store.put_quake_grids(summary.number, [p for p in paths if p.suffix == ".u16"])
+    for path in paths:
+        if path.suffix == ".u16":
+            site.put_grid(summary.number, path)
     documents: dict[str, Any] = {
         path.name: json.loads(path.read_text())
         for path in paths
         if path.suffix != ".u16"
     }
-    compute.put_quake({**summary.model_dump(mode="json"), "documents": documents})
+    site.put_quake({**summary.model_dump(mode="json"), "documents": documents})
 
 
 def _map_or_fail(
@@ -278,8 +278,11 @@ def main() -> None:  # pragma: no cover
     )
     if not COMPUTE_URL:
         raise SystemExit("TSDHN_COMPUTE_URL is not set")
+    if not SITE_URL:
+        raise SystemExit("TSDHN_SITE_URL is not set")
     usgs = Usgs(http)
     compute = Compute(http, COMPUTE_URL, COMPUTE_TOKEN)
+    site = Site(http, SITE_URL, COMPUTE_TOKEN)
     logger.info(
         "mapping ACELDAT events and forecasting large offshore ones every %d s",
         QUAKE_POLL_SECONDS,
@@ -289,11 +292,7 @@ def main() -> None:  # pragma: no cover
             _attempt(
                 "ACELDAT",
                 lambda: poll(
-                    Aceldat(http, Path(name)),
-                    compute,
-                    output_store,
-                    datetime.now(UTC),
-                    checkpoint,
+                    Aceldat(http, Path(name)), site, datetime.now(UTC), checkpoint
                 ),
             )
         if not stop.is_set():
@@ -312,8 +311,10 @@ def _attempt(source: str, run: Callable[[], int]) -> None:  # pragma: no cover
     try:
         run()
     except _UNANSWERED as error:
-        logger.warning("%s or the compute API did not answer: %s", source, error)
-    except (TransientInfraError, ComputeError) as error:
+        logger.warning(
+            "%s, the site or the compute API did not answer: %s", source, error
+        )
+    except (TransientInfraError, ComputeError, SiteError) as error:
         logger.warning("%s", error)
 
 

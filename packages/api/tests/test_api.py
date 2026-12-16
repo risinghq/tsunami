@@ -462,23 +462,6 @@ def test_output_download_maps_an_unknown_job_to_not_found(
     assert response.status_code == 404
 
 
-QUAKE = {
-    "number": 20260847,
-    "origin": "2026-12-05T21:55:35Z",
-    "lon": -75.77,
-    "lat": -7.98,
-    "depth": 15000.0,
-    "magnitude": 4.6,
-    "regime": "crustal",
-    "stations": 8,
-    "records": 1,
-    "largest_intensity": 3.1,
-    "largest_pga": 0.12,
-    "files": ["map.json", "mmi.u16"],
-    "mapped_at": "2026-12-05T22:10:00Z",
-}
-
-
 def test_the_admin_overview_requires_a_token(client: TestClient) -> None:
     assert client.get("/api/v1/admin/overview").status_code == 401
 
@@ -516,33 +499,13 @@ def test_the_admin_overview_reads_this_deployments_queue(
     assert asked == {"schema": "task_queue", "name": "tsdhn"}
 
 
-def test_quakes_require_a_token(client: TestClient) -> None:
-    assert client.get("/api/v1/quakes").status_code == 401
-
-
 class _Rows:
-    """`compute.quakes` and `compute.forecasts`, behind the repository calls."""
+    """`compute.forecasts`, behind the repository calls."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        self.quakes: dict[int, tuple[dict[str, Any], dict[str, Any]]] = {}
         self.forecasts: dict[str, dict[str, Any]] = {}
-        for name in ("list_quakes", "get_quake", "put_quake"):
-            monkeypatch.setattr(repository, name, getattr(self, name))
         for name in ("list_forecasts", "get_forecast", "put_forecast"):
             monkeypatch.setattr(repository, name, getattr(self, name))
-
-    async def list_quakes(self) -> list[dict[str, Any]]:
-        return [summary for summary, _ in self.quakes.values()]
-
-    async def get_quake(
-        self, number: int
-    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        return self.quakes.get(number)
-
-    async def put_quake(
-        self, number: int, summary: dict[str, Any], documents: dict[str, Any]
-    ) -> None:
-        self.quakes[number] = (summary, documents)
 
     async def list_forecasts(self) -> list[dict[str, Any]]:
         return list(self.forecasts.values())
@@ -557,74 +520,6 @@ class _Rows:
 @pytest.fixture
 def rows(monkeypatch: pytest.MonkeyPatch) -> _Rows:
     return _Rows(monkeypatch)
-
-
-MAP_SPEC = {"layers": ["mmi"]}
-
-
-def test_a_published_quake_is_listed_and_served_with_its_documents(
-    client: TestClient, rows: _Rows
-) -> None:
-    put = client.put(
-        "/api/v1/quakes/20260847",
-        headers=_auth(),
-        json=QUAKE | {"documents": {"map.json": MAP_SPEC}},
-    )
-
-    listed = client.get("/api/v1/quakes", headers=_auth())
-    one = client.get("/api/v1/quakes/20260847", headers=_auth())
-    spec = client.get("/api/v1/quakes/20260847/files/map.json", headers=_auth())
-    missing = client.get("/api/v1/quakes/1", headers=_auth())
-
-    assert put.status_code == 204
-    assert listed.json()["quakes"][0]["number"] == 20260847
-    assert "documents" not in listed.json()["quakes"][0]
-    assert one.json()["files"] == ["map.json", "mmi.u16"]
-    assert one.json()["documents"] == {"map.json": MAP_SPEC}
-    assert spec.json() == MAP_SPEC
-    # A remap replaces the row under the same address.
-    assert spec.headers["cache-control"] == "no-cache"
-    assert missing.status_code == 404
-
-
-def test_a_quake_is_refused_under_another_events_number(
-    client: TestClient, rows: _Rows
-) -> None:
-    response = client.put("/api/v1/quakes/1", headers=_auth(), json=QUAKE)
-
-    assert response.status_code == 422
-    assert rows.quakes == {}
-
-
-def test_quake_file_redirects_only_for_a_listed_file(
-    client: TestClient, rows: _Rows, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    rows.quakes[20260847] = (QUAKE, {})
-    monkeypatch.setattr(
-        output_store,
-        "presigned_url",
-        lambda key, *, filename, cache_control=None: (
-            f"https://storage.example/{key}?name={filename}&cache={cache_control}"
-        ),
-    )
-
-    found = client.get(
-        "/api/v1/quakes/20260847/files/mmi.u16",
-        headers=_auth(),
-        follow_redirects=False,
-    )
-    unlisted = client.get(
-        "/api/v1/quakes/20260847/files/secret.txt",
-        headers=_auth(),
-        follow_redirects=False,
-    )
-
-    assert found.status_code == 307
-    assert found.headers["location"] == (
-        "https://storage.example/quakes/20260847/mmi.u16"
-        "?name=20260847-mmi.u16&cache=None"
-    )
-    assert unlisted.status_code == 404
 
 
 FORECAST = {
