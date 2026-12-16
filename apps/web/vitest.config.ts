@@ -1,9 +1,30 @@
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    // Rune modules need the Svelte plugin and the client build of Svelte, where effects run; the
+    // server suites keep Node's resolution.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "server",
+          include: ["src/**/*.test.ts"],
+          exclude: ["src/**/*.svelte.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        plugins: [svelte()],
+        test: {
+          name: "runes",
+          include: ["src/**/*.svelte.test.ts"],
+          environment: "./test/runes-environment.ts",
+        },
+      },
+    ],
     // Starting workerd for a D1 takes ~2s idle and over
     // 15s while `mise run check` runs every suite at once.
     hookTimeout: 60_000,
