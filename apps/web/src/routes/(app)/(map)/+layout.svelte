@@ -127,14 +127,17 @@
       width: 420px;
     }
 
-    /* Below the map's zoom buttons, and anchored at its top, so content that grows pushes
-       nothing already on screen. */
+    /* The card sits in the bottom corner, above the map credits and below the zoom buttons. */
     .right {
-      top: 136px;
       right: 16px;
+      bottom: 48px;
       width: var(--right-width);
-      max-height: calc(100% - 152px);
+      max-height: calc(100% - 184px);
       padding: 20px;
+    }
+
+    .stage :global(.maplibregl-ctrl-attrib) {
+      margin: 0 16px 16px 0;
     }
   }
 </style>

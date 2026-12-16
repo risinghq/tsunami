@@ -38,11 +38,18 @@ export interface StageContent {
 export class MapStage {
   content = $state.raw<StageContent | null>(null);
 
+  // The incoming page shows its content before or after the outgoing page withdraws its own, and
+  // a read of `content` in that teardown can still see the outgoing value while Svelte batches
+  // the write. A plain list decides the winner without reading reactive state.
+  #shown: StageContent[] = [];
+
   /** Shows a page's content and returns the call that withdraws it. */
   show(content: StageContent): () => void {
+    this.#shown.push(content);
     this.content = content;
     return () => {
-      if (this.content === content) this.content = null;
+      this.#shown = this.#shown.filter((shown) => shown !== content);
+      this.content = this.#shown.at(-1) ?? null;
     };
   }
 }

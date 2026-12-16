@@ -106,12 +106,16 @@
     }),
   );
 
-  let estimate = $state<Estimate>({ state: "incomplete" });
-  let retry = $state(0);
-
   // A string, so a change of model alone leaves it equal and asks for no new estimate.
   const quakeKey = $derived(JSON.stringify(earthquakeSchema.safeParse($form).data ?? null));
   const quake = $derived(JSON.parse(quakeKey) as EarthquakeForm | null);
+
+  // A complete form asks for an estimate at once, so the first paint already shows the
+  // skeleton instead of the hint, and the bottom-anchored card does not grow under the reader.
+  let estimate = $state<Estimate>(
+    untrack(() => quake) ? { state: "loading", last: null } : { state: "incomplete" },
+  );
+  let retry = $state(0);
 
   $effect(() => {
     void retry;
@@ -377,6 +381,13 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* The skeleton and the result share one height, so the card keeps its size when the
+     estimate lands; the card is anchored at the bottom and would otherwise grow upward. */
+  .result,
+  .skeleton {
+    min-height: 376px;
   }
 
   .result {
