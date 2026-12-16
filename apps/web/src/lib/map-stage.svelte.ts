@@ -2,6 +2,10 @@ import { createContext, type Snippet } from "svelte";
 
 import type { Corner, GridImage } from "#lib/forecast-grid.js";
 
+export interface MapPoint extends Corner {
+  name?: string;
+}
+
 /** What the shared map draws for the page on screen. */
 export interface StageView {
   /** Null while the form holds no valid coordinate. */
@@ -10,7 +14,7 @@ export interface StageView {
   faultCorners: Corner[] | null;
   grid?: GridImage | null;
   extent?: GridImage["corners"] | null;
-  points?: Corner[];
+  points?: readonly MapPoint[];
   interactive: boolean;
   zoom: number;
   onplace?: (point: Corner) => void;

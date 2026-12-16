@@ -1,14 +1,15 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { Map as MapLibre, Marker, setWorkerUrl } from "maplibre-gl";
-  import type { ExpressionSpecification, GeoJSONSource, ImageSource } from "maplibre-gl";
+  import type { GeoJSONSource, ImageSource } from "maplibre-gl";
   import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
   import "maplibre-gl/dist/maplibre-gl.css";
-  import type { FeatureCollection } from "geojson";
 
   import DotSpinner from "./ui/DotSpinner.svelte";
 
   import type { Corner, GridImage } from "#lib/forecast-grid.js";
+  import { addDataLayers, faultData, pointData } from "#lib/map-layers.js";
+  import type { MapPoint } from "#lib/map-stage.svelte.js";
 
   let {
     lat = -20.5,
@@ -33,7 +34,8 @@
     grid?: GridImage | null;
     /** The area the view frames from its first frame, so a grid that arrives later does not move it. */
     extent?: GridImage["corners"] | null;
-    points?: Corner[];
+    /** Ports drawn as dots, a named one with its label. */
+    points?: readonly MapPoint[];
     /** The point under the pointer, or null when the pointer leaves the map. */
     onpointer?: (point: Corner | null) => void;
     /** The point the reader placed the epicentre at, by a click or by dragging the marker. */
@@ -56,35 +58,7 @@
   let ready = $state(false);
   let failed = $state(false);
 
-  const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
   let fitted = false;
-
-  function pointData(): FeatureCollection {
-    return {
-      type: "FeatureCollection",
-      features: points.map((p) => ({
-        type: "Feature",
-        properties: {},
-        geometry: { type: "Point", coordinates: [p.lon, p.lat] },
-      })),
-    };
-  }
-
-  function faultData(): FeatureCollection {
-    if (!faultCorners || faultCorners.length < 3) return empty;
-    const ring = faultCorners.map((c) => [c.lon, c.lat]);
-    return {
-      type: "FeatureCollection",
-      features: [
-        { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } },
-      ],
-    };
-  }
-
-  /** The basemap's first label layer: data goes under it so place names stay readable. */
-  function firstLabel(target: MapLibre): string | undefined {
-    return target.getStyle().layers.find((l) => l.type === "symbol")?.id;
-  }
 
   function fitGrid(target: MapLibre, corners: GridImage["corners"]) {
     const [[west, north], , [east, south]] = corners;
@@ -121,40 +95,6 @@
   /** What the view frames: the given extent, else the grid once it arrives. */
   function framed(): GridImage["corners"] | null {
     return extent ?? grid?.corners ?? null;
-  }
-
-  /** Place names in Spanish where OpenStreetMap has them, the local name otherwise. */
-  function spanishLabels(target: MapLibre) {
-    const name: ExpressionSpecification = ["coalesce", ["get", "name:es"], ["get", "name"]];
-    for (const layer of target.getStyle().layers) {
-      if (layer.type === "symbol" && target.getLayoutProperty(layer.id, "text-field")) {
-        target.setLayoutProperty(layer.id, "text-field", name);
-      }
-    }
-  }
-
-  /** Adds the data layers; runs again after a theme change swaps the style. */
-  function addLayers(target: MapLibre, accent: string) {
-    spanishLabels(target);
-    const below = firstLabel(target);
-    target.addSource("fault", { type: "geojson", data: faultData() });
-    const fill = { "fill-color": accent, "fill-opacity": 0.16 };
-    target.addLayer({ id: "fault-fill", type: "fill", source: "fault", paint: fill }, below);
-    const line = { "line-color": accent, "line-width": 1.5, "line-dasharray": [3, 2] };
-    target.addLayer({ id: "fault-line", type: "line", source: "fault", paint: line }, below);
-    target.addSource("points", { type: "geojson", data: pointData() });
-    target.addLayer({
-      id: "points",
-      type: "circle",
-      source: "points",
-      paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 8, 4.5],
-        "circle-color": "#ffffff",
-        "circle-stroke-color": "#1a1a1a",
-        "circle-stroke-width": 1.25,
-      },
-    });
-    showGrid(target, grid);
   }
 
   const scheme = () => matchMedia("(prefers-color-scheme: dark)");
@@ -214,7 +154,8 @@
       if (!ready) failed = true;
     });
     target.on("style.load", () => {
-      addLayers(target, accent);
+      addDataLayers(target, { accent, dark: scheme().matches, faultCorners, points });
+      showGrid(target, grid);
       ready = true;
     });
     // Compact attribution opens itself once, when the style's credits first arrive. Fold it to its
@@ -281,12 +222,12 @@
   });
 
   $effect(() => {
-    const data = faultData();
+    const data = faultData(faultCorners);
     if (ready) map?.getSource<GeoJSONSource>("fault")?.setData(data);
   });
 
   $effect(() => {
-    const data = pointData();
+    const data = pointData(points);
     if (ready) map?.getSource<GeoJSONSource>("points")?.setData(data);
   });
 

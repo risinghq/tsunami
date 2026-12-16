@@ -108,7 +108,7 @@ describe("ForecastView", () => {
 
   it("paints the chosen grid and reads the value under the pointer", () => {
     const { view, cleanup } = mount({ records: RECORDS, grids: GRIDS, frames: null });
-    expect(view.points).toEqual([{ lat: -12.1, lon: -77.2 }]);
+    expect(view.points).toEqual([{ name: "Callao", lat: -12.1, lon: -77.2 }]);
     expect(view.heightMax).toBeCloseTo(0.8);
     expect(view.arrivalTop).toBe(4800);
 

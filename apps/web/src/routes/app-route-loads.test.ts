@@ -220,7 +220,7 @@ describe("new simulation load", () => {
     const before = Date.now();
     const form = await loadNewForm();
 
-    expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -20.5, longitude: -70.5 });
+    expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -12.25, longitude: -77.8 });
     expect(Date.parse(`${form.data.datetime}:00Z`)).toBeGreaterThan(before - 120_000);
   });
 
@@ -240,7 +240,7 @@ describe("new simulation load", () => {
   it("ignores a simulation that is not the user's", async () => {
     const form = await loadNewForm("/new?from=sim-other");
 
-    expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -20.5 });
+    expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -12.25 });
   });
 
   it("starts from an IGP quake report", async () => {

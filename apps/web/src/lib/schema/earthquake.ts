@@ -84,13 +84,16 @@ export function toEarthquakeInput(values: EarthquakeForm): EarthquakeInput {
   };
 }
 
+/** Offshore of Lima, near the source of the 1974 earthquake: the case most users test first. */
+export const DEFAULT_EPICENTRE = { lat: -12.25, lon: -77.8 } as const;
+
 /** A fresh default per request, so the time is never the server start time. */
 export function defaultEarthquake(now = new Date()): EarthquakeForm {
   return {
     magnitude: 7.5,
     depth: 10,
-    latitude: -20.5,
-    longitude: -70.5,
+    latitude: DEFAULT_EPICENTRE.lat,
+    longitude: DEFAULT_EPICENTRE.lon,
     datetime: now.toISOString().slice(0, 16),
   };
 }

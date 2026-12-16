@@ -5,6 +5,7 @@
 
   import Map from "#lib/components/Map.svelte";
   import { MapStage, setMapStage, type StageView } from "#lib/map-stage.svelte.js";
+  import { DEFAULT_EPICENTRE } from "#lib/schema/earthquake.js";
 
   let { children } = $props();
 
@@ -13,7 +14,7 @@
   const stage = new MapStage();
   setMapStage(stage);
 
-  const FALLBACK: StageView = { lat: -20.5, lon: -70.5, faultCorners: null, interactive: false, zoom: 4 };
+  const FALLBACK: StageView = { ...DEFAULT_EPICENTRE, faultCorners: null, interactive: false, zoom: 4 };
   const view = $derived(stage.content?.view ?? FALLBACK);
   const right = $derived(stage.content?.right ?? null);
 
