@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
-import { GET } from "../../routes/(app)/simulations/[id]/outputs/[name]/+server";
+import { GET } from "../../routes/(app)/(map)/simulations/[id]/outputs/[name]/+server";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));

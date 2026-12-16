@@ -1,10 +1,9 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
-  import { MediaQuery } from "svelte/reactivity";
+  import { onDestroy } from "svelte";
 
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
-  import ForecastMap from "#lib/components/ForecastMap.svelte";
-  import Map from "#lib/components/Map.svelte";
+  import ForecastKey from "#lib/components/ForecastKey.svelte";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import StationRecords from "#lib/components/StationRecords.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
@@ -33,7 +32,10 @@
     formatMagnitude,
     formatWhen,
   } from "#lib/format.js";
+  import type { Corner } from "#lib/forecast-grid.js";
+  import { ForecastView } from "#lib/forecast-view.svelte.js";
   import { followJob } from "#lib/job-progress.js";
+  import { getMapStage } from "#lib/map-stage.svelte.js";
   import { isFinished, milestonesOf } from "#lib/simulation-status.js";
 
   interface Job {
@@ -167,15 +169,6 @@
       : null,
   );
 
-  // The cards float over the map only on a wide screen; there the map keeps its data clear of them.
-  // The layer card's room is kept from the first frame, so the view does not shift when it fills.
-  const wide = new MediaQuery("min-width: 996px");
-  const padding = $derived(
-    wide.current
-      ? { top: 16, right: gridBase ? 352 : 16, bottom: 16, left: 452 }
-      : { top: 0, right: 0, bottom: 0, left: 0 },
-  );
-
   $effect(() => {
     grids = null;
     gridError = null;
@@ -195,6 +188,33 @@
     if (!header || !base || !live.outputs.includes("surface_frames")) return null;
     return { header, load: () => loadFrames(fetch, base, header) };
   });
+
+  const forecast = new ForecastView(() => ({ records, grids, frames }));
+
+  // The key's card is kept from the first frame of a finished run, so the view does not shift
+  // when the grids arrive.
+  onDestroy(
+    getMapStage().show({
+      get view() {
+        return {
+          lat: params.lat0,
+          lon: params.lon0,
+          faultCorners,
+          grid: gridBase ? forecast.image : null,
+          extent,
+          points: forecast.points,
+          interactive: false,
+          zoom: 5,
+          onpointer: (point: Corner | null) => (forecast.pointer = point),
+        };
+      },
+      left: side,
+      get right() {
+        return gridBase ? key : null;
+      },
+      rightFirst: true,
+    }),
+  );
 
   const eventLabel = $derived(`Sismo del ${formatInstant(new Date(params.origin))} UTC`);
 
@@ -221,38 +241,12 @@
   <title>Mw {formatMagnitude(params.Mw)} · Simulaciones · Tsunami</title>
 </svelte:head>
 
-<div class="stage">
-  {#if gridBase}
-    <ForecastMap
-      {records}
-      {grids}
-      {frames}
-      {extent}
-      error={gridError}
-      lat={params.lat0}
-      lon={params.lon0}
-      {faultCorners}
-      {padding}
-      bleed
-      cooperative={!wide.current}
-      mapClass="map"
-      controlsClass="panel map-key"
-    />
-  {:else}
-    <Map
-      lat={params.lat0}
-      lon={params.lon0}
-      {faultCorners}
-      interactive={false}
-      zoom={5}
-      {padding}
-      bleed
-      cooperative={!wide.current}
-      class="map"
-    />
-  {/if}
+{#snippet key()}
+  <ForecastKey view={forecast} error={gridError} />
+{/snippet}
 
-  <aside class="panel side" aria-labelledby="sim-title">
+{#snippet side()}
+  <aside class="side" aria-labelledby="sim-title">
     <header class="head">
       <a href="/simulations" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Simulaciones</a>
       <div class="title-row">
@@ -410,33 +404,9 @@
       </p>
     {/if}
   </aside>
-</div>
+{/snippet}
 
 <style>
-  .stage {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .stage :global(.map) {
-    height: 42dvh;
-    flex: none;
-  }
-
-  .panel {
-    padding: 24px 16px;
-    border-bottom: 1px solid var(--border-faint);
-    background: var(--surface);
-  }
-
-  /* ForecastMap's legend and layer switch; a class passed to a child is not scoped here. */
-  .stage :global(.map-key) {
-    margin: 0;
-    padding: 20px 16px;
-    border-bottom: 1px solid var(--border-faint);
-    background: var(--surface);
-  }
-
   .side {
     display: flex;
     flex-direction: column;
@@ -641,54 +611,5 @@
 
   .other:hover {
     color: var(--tide-ink);
-  }
-
-  @media (min-width: 640px) {
-    .panel {
-      padding-inline: 32px;
-    }
-  }
-
-  /* The map fills the stage and the cards float over it. */
-  @media (min-width: 996px) {
-    .stage {
-      position: relative;
-      height: 100%;
-    }
-
-    .stage :global(.map) {
-      position: absolute;
-      inset: 0;
-      height: auto;
-    }
-
-    .panel,
-    .stage :global(.map-key) {
-      position: absolute;
-      z-index: 2;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding: 24px;
-      border: 0;
-      border-radius: 12px;
-      background: var(--surface);
-      box-shadow: var(--float-shadow);
-    }
-
-    .side {
-      top: 16px;
-      bottom: 16px;
-      left: 16px;
-      width: 420px;
-    }
-
-    /* Below the map's zoom buttons, which sit in the top right corner. */
-    .stage :global(.map-key) {
-      right: 16px;
-      bottom: 16px;
-      width: 320px;
-      max-height: calc(100% - 152px);
-      padding: 20px;
-    }
   }
 </style>

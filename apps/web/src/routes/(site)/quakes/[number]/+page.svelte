@@ -14,6 +14,7 @@
     formatIntensity,
     layersOf,
     loadQuakeLayer,
+    parseQuakeStations,
     type QuakeLayer,
     type QuakeLayerData,
     regimeLabel,
@@ -46,7 +47,15 @@
     return () => (current = false);
   });
 
-  const stations = $derived(loaded?.stations ?? []);
+  // The stations come with the page, so the table renders with it; loadQuakeLayer reports a broken file.
+  const stations = $derived.by(() => {
+    if (!layer) return [];
+    try {
+      return parseQuakeStations(quake.documents[`${layer.stations}.geojson`]);
+    } catch {
+      return [];
+    }
+  });
   const showIntensity = $derived(stations.some((s) => s.intensity !== undefined));
   const files = $derived([...quake.files].sort());
   const sectionCount = $derived((layer ? 1 : 0) + (files.length > 0 ? 1 : 0));
@@ -152,7 +161,7 @@
             ajustarse a los registros. Distancia al hipocentro.
           </p>
         {:else if !loadError}
-          <p class="t-body-md muted">Cargando…</p>
+          <p class="t-body-md muted">Ninguna estación registró este sismo.</p>
         {/if}
       </section>
     {/if}
