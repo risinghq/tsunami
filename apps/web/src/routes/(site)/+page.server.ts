@@ -1,5 +1,3 @@
-import { redirect } from "@sveltejs/kit";
-
 import { canSimulate, earthquakeFromQuake } from "#lib/schema/earthquake.js";
 import { listForecasts } from "#lib/server/forecasts.js";
 import { listQuakes } from "#lib/server/quakes.js";
@@ -15,10 +13,7 @@ async function orNull<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
-// A signed-in user comes back to work, so the landing page is only for visitors.
-export const load: PageServerLoad = async ({ locals }) => {
-  if (locals.user) redirect(303, "/simulations");
-
+export const load: PageServerLoad = async () => {
   const [quakes, forecasts] = await Promise.all([orNull(listQuakes()), orNull(listForecasts())]);
   const inRange = quakes?.find((quake) => canSimulate(earthquakeFromQuake(quake)));
 
