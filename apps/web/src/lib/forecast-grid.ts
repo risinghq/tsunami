@@ -7,7 +7,7 @@ import { z } from "zod";
  * `nodata` marks land and cells the wave never reached. A quake map writes
  * shaking in m/s², its ln sigma, and intensity in MMI.
  */
-export const GRID_UNITS = ["m", "s", "MMI", "m/s²", "ln"] as const;
+const GRID_UNITS = ["m", "s", "MMI", "m/s²", "ln"] as const;
 
 export interface GridHeader {
   /** Bounds of the cell centres, in degrees. West may be on 0..360. */

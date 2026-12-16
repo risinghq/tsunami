@@ -31,7 +31,7 @@ interface Seeded {
   job: SeededState;
 }
 
-export const SEEDED: Seeded[] = [
+const SEEDED: Seeded[] = [
   {
     id: "00000000-0000-4000-8000-000000000001",
     ago: 180,

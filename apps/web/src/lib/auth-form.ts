@@ -2,7 +2,7 @@
 export type Problems = Record<string, string>;
 
 export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 128;
+const PASSWORD_MAX = 128;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 

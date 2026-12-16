@@ -82,7 +82,7 @@ export const SURFACE_RAMP: Ramp = {
 const SURFACE_LUT = Array.from({ length: 256 }, (_, i) => colorAt(SURFACE_RAMP, i / 255));
 
 /** The lowest top a frame is coloured against. Under it a late frame shows rounding noise. */
-export const FRAME_TOP_FLOOR_METRES = 0.01;
+const FRAME_TOP_FLOOR_METRES = 0.01;
 
 /** The byte that stands for `metres` in these frames, rounded up, from 1 to 127. */
 function byteFor(header: FramesHeader, metres: number): number {

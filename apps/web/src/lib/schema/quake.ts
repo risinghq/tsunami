@@ -4,7 +4,7 @@ import { z } from "zod";
 export const GRID_FILE = /^[a-z0-9.-]{1,64}\.u16$/u;
 
 /** One IGP event as the quakes service summarises it. Depth is in metres. */
-export const quakeSchema = z.object({
+const quakeSchema = z.object({
   number: z.int().min(0).max(999_999_999),
   origin: z.iso.datetime({ offset: true }),
   lon: z.number(),

@@ -16,12 +16,12 @@ import { type NewSimulation, type Simulation, simulation } from "#lib/server/db/
 
 /** A remote worker heartbeats over the internet, so the lease allows a few missed beats. */
 export const LEASE_SECONDS = 120;
-export const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 3;
 const FAILED_DETAILS = "Pipeline failed - check error logs";
 const LAPSED_ERROR = "Simulation stopped without reporting a result";
 
 /** Seconds before attempt N's transient failure runs again: 15, 30, 60. */
-export function retryBackoffSeconds(attempt: number): number {
+function retryBackoffSeconds(attempt: number): number {
   return 15 * 2 ** (attempt - 1);
 }
 

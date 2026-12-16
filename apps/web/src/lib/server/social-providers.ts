@@ -1,4 +1,4 @@
-export const PROVIDERS = ["google", "github"] as const;
+const PROVIDERS = ["google", "github"] as const;
 
 export type Provider = (typeof PROVIDERS)[number];
 
