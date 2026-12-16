@@ -4,8 +4,8 @@ import os
 import time
 from pathlib import Path
 
-from api.core.tasks import WORK_DIR_TTL
 from api.remote_worker import sweep_stale_workspaces
+from api.workspace import WORK_DIR_TTL
 
 
 def test_the_sweep_removes_only_stale_workspaces(tmp_path: Path) -> None:

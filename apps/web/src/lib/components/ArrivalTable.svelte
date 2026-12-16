@@ -1,9 +1,6 @@
 <script lang="ts">
-  import type { components } from "@tsdhn/api-client";
-
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
-
-  type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
+  import type { TravelTimes } from "#lib/schema/compute.js";
 
   let {
     travelTimes,

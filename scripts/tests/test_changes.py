@@ -107,20 +107,17 @@ def test_other_events_run_the_code_checks_even_for_docs(repo, event):
 
 IMAGE_PATHS = [
     ["deploy/api.Dockerfile"],
-    ["deploy/backup/tsdhn-backup"],
     ["uv.lock"],
-    ["docker-compose.yml"],
     ["pyproject.toml"],
     ["packages/api/pyproject.toml"],
     ["model/grid/depth.dat"],
-    ["scripts/e2e/compute_stack_smoke.sh"],
     [".github/workflows/release.yml"],
     [".github/release-notes.md"],
     ["docs/release.md", ".github/release-notes.md"],
 ]
 NO_IMAGE_PATHS = [
     ["readme.md"],
-    ["packages/api/api/main.py"],
+    ["packages/api/api/worker.py"],
     ["packages/tsdhn/tsdhn/pipeline/stage.py"],
     ["apps/web/src/routes/+page.svelte"],
     [".github/workflows/ci.yml"],

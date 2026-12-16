@@ -19,7 +19,7 @@ SvelteKit web app, a Cloudflare Worker
   |
 Simulation hosts
   |-- worker -> tsdhn engine -> outputs uploaded through the Worker
-  |-- on the main host: forecasts and quakes services
+  |-- on one host: the quakes service, which queues forecasts
 ```
 
 The web app runs on Cloudflare ([Deploy](deploy.md#web-worker)). It owns every
@@ -29,12 +29,9 @@ Worker's `/api/worker/` routes ([Jobs](jobs.md#run)). A host holds no database
 or bucket credential, and any number of hosts can join.
 [Deploy](deploy.md#add-a-worker-host) describes the setup.
 
-The main host also runs the [forecasts](forecasts.md) and [quakes](quakes.md)
-services. They call the Worker's `/api/` routes with `COMPUTE_API_TOKEN`, which
-never reaches a browser.
-
-`packages/api` still holds the FastAPI compute service and its PostgreSQL queue.
-Production no longer routes any request to them.
+One simulation host also runs the [quakes](quakes.md) service, which queues
+[forecasts](forecasts.md). It calls the Worker's `/api/` routes with
+`COMPUTE_API_TOKEN`, which never reaches a browser.
 
 ## Repository layout
 
@@ -43,15 +40,13 @@ Production no longer routes any request to them.
 apps/web/                 SvelteKit web app
 deploy/                   Container images and production Compose files
 docs/                     Project manual
-libs/api-client/          Generated TypeScript types for calculations
 model/                    Model inputs and Fortran reference programs
 packages/tsdhn/           Simulation engine, its two models and researcher CLI
 packages/tsunami/         Okada sources, propagation, flooding, observations, strong motion, hazard
 packages/tsdhn-ttt/       Travel-time grids from a bathymetry grid
 packages/api/             Worker, forecasts and quakes services
 packages/tsdhn-parity/    Comparison with MATLAB and Fortran output
-scripts/                  Parity tools, generation, database, and end-to-end tasks
-docker-compose.yml        Local service stack
+scripts/                  Parity tools, fixture capture, Slab2 data, env setup and CI path filter
 mise.toml                 Project tasks
 ```
 
@@ -134,7 +129,6 @@ which check reads which.
 | Web     | `GET /health`        | 200, D1 answers                   | 503                              |
 | Worker  | heartbeat file mtime | Fresh: touched less than 60 s ago | Absent or stale                  |
 | Quakes  | heartbeat file mtime | Touched within a poll plus 20 min | Absent or stale: a poll is stuck |
-| Backup  | last-backup file     | Touched less than two intervals   | Absent or stale                  |
 
 The worker owns its heartbeat file, named by `TSDHN_WORKER_HEARTBEAT_FILE`. It
 touches the file each time the Worker answers a claim or a lease beat. A claim
@@ -179,7 +173,7 @@ decides that it is unhealthy. A worker started without
 | ----------------------------------------- | --------------------------------------- |
 | Worker entry point                        | `packages/api/api/worker.py`            |
 | Enroll, claim, beat, report and upload    | `packages/api/api/remote_worker.py`     |
-| Workspace lock and sweep                  | `packages/api/api/core/tasks.py`        |
+| Workspace lock and sweep                  | `packages/api/api/workspace.py`         |
 | Start-time check for model data           | `packages/api/api/core/model_assets.py` |
 | Automatic forecasts                       | `packages/api/api/forecasts.py`         |
 | Forecasts' client for the Worker's routes | `packages/api/api/compute_client.py`    |
@@ -203,7 +197,7 @@ decides that it is unhealthy. A worker started without
 | Admin check                              | `apps/web/src/lib/server/admin.ts`              |
 | Service token check                      | `apps/web/src/lib/server/service-auth.ts`       |
 | Estimate of a source and its arrivals    | `apps/web/src/lib/server/estimate/`             |
-| Generated calculation types              | `libs/api-client/`                              |
+| Calculation request and result types     | `apps/web/src/lib/schema/compute.ts`            |
 | Preview launcher and refusal rules       | `apps/web/scripts/preview.ts`                   |
 | Preview seed data                        | `apps/web/src/lib/server/preview/database.ts`   |
 | Preview demo sign-in                     | `apps/web/src/lib/server/preview/hook.ts`       |

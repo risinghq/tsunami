@@ -1,35 +1,26 @@
 # tsdhn-api
 
-`tsdhn-api` accepts requests from the web server, records compute jobs in
-PostgreSQL, queues work with `pgjob`, runs the shared `tsdhn` engine, and stores
-output files in S3-compatible object storage. The browser calls the web app, not
-this service.
+`tsdhn-api` holds the two services that run outside Cloudflare, on the
+simulation hosts:
 
-[Architecture](../../docs/architecture.md) states the boundaries,
-[Jobs](../../docs/jobs.md) the job rules, and [Deploy](../../docs/deploy.md) the
-configuration and startup.
+- `tsdhn-worker` claims runs from the site's worker routes, runs the shared
+  `tsdhn` engine and uploads the outputs through the same routes
+  ([Jobs](../../docs/jobs.md)).
+- `tsdhn-quakes` maps every earthquake IGP's accelerometers record, publishes
+  the maps to the site and queues forecasts through the site's compute routes
+  ([Quakes](../../docs/quakes.md), [Forecasts](../../docs/forecasts.md)).
+
+Neither holds a database or bucket credential: both reach the site over HTTPS.
+[Deploy](../../docs/deploy.md) states the settings and how a host runs them.
 
 ## Run it
 
-From the repository root, `mise run dev` starts PostgreSQL, object storage, the
-migrations, this API, the worker and the web app as containers.
-[Deploy](../../docs/deploy.md#start) states the first-run steps.
-
-The compute API's OpenAPI UI is at <http://127.0.0.1:8000/api-docs>. Health and
-version routes are public. Simulation and calculation routes require
-`COMPUTE_API_TOKEN`.
-
-[Architecture](../../docs/architecture.md#where-the-code-is) lists where each
-module lives. `api/migrate.py` applies the numbered files in `api/migrations/`.
+From the repository root, serve the site with `mise run dev:web` and start the
+worker against it with `mise run worker`.
+[Deploy](../../docs/deploy.md#local-development) states the enrollment step.
 
 ## Tests
 
-Run the fast API tests with:
-
 ```sh
-uv run --package tsdhn-api pytest packages/api/tests -m "not integration"
+mise run test:py
 ```
-
-Database-backed tests use `mise run test:integration`. After a route or schema
-change, regenerate the TypeScript client as described in
-[`libs/api-client`](../../libs/api-client/readme.md#regenerate).

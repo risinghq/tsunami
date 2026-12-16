@@ -12,7 +12,6 @@ services:
     # The default worker name carries the host name, not the container's.
     uts: host
     environment:
-      TSDHN_WORKER_MODE: remote
       TSDHN_WORKER_API_URL: ${TSDHN_WORKER_API_URL:?set TSDHN_WORKER_API_URL in the env file}
       # Read only on the first start; the credential it buys is kept in the
       # credential volume.

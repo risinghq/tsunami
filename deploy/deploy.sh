@@ -1,26 +1,21 @@
 #!/usr/bin/env bash
-# Deploy one master commit to the production host. docs/deploy.md, "Deploys",
+# Deploy one master commit to the simulation host. docs/deploy.md, "Deploys",
 # describes the layout, the trigger and the rollback.
 #
 # Runs as tsdhn-deploy from its own clone, whose HEAD is the deployed commit.
-# The images are the ones the release workflow promoted for this commit as
-# `sha-<short>`; images.env pins them by digest. A failure after the switch
-# restores the previous images.env and checkout, unless the new release changed
-# the schema. Migrations are not reversed, and the previous release cannot run
-# on a schema it does not know: the dump taken before the switch is the way back
-# for the database.
+# The image is the one the release workflow promoted for this commit as
+# `sha-<short>`; images.env pins it by digest. A failure after the switch
+# restores the previous images.env and checkout. The host keeps no user data,
+# so a rollback has nothing else to restore.
 set -euo pipefail
 
 ROOT=${TSDHN_ROOT:-/srv/tsdhn}
 REPO="$ROOT/repo"
 IMAGES_FILE="$ROOT/images.env"
-ENV_FILE=${TSDHN_ENV_FILE:-/etc/tsdhn/prod.env}
-DUMPS="$ROOT/backups"
-KEEP_DUMPS=20
 # pull-deploy reads this status as "retry on the next run".
 BUSY=75
 REGISTRY=ghcr.io/risinghq
-IMAGES=(api backup)
+IMAGES=(api)
 COSIGN=ghcr.io/sigstore/cosign/cosign:v2.4.3@sha256:c77247c92f4dfea851c70555738226498393e34e2f9ca83cb959e51c230e4ad7
 # The release workflow signs keylessly as itself, on master or a version tag.
 SIGNER='^https://github\.com/risinghq/tsunami/\.github/workflows/release\.yml@refs/(heads/master|tags/v[0-9.]+)$'
@@ -32,10 +27,6 @@ die() {
 
 compose() {
 	"$REPO/deploy/prod-compose" "$@"
-}
-
-env_value() {
-	sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1
 }
 
 # Prints the digest reference of the promoted image NAME for commit SHORT.
@@ -58,45 +49,11 @@ verify_signature() {
 		die "$image is not signed by the release workflow for $sha: $out"
 }
 
-dump_database() {
-	local file="$DUMPS/tsdhn-prod-pre-$1.dump"
-	install -d -m 700 "$DUMPS"
-	# The dump holds the users' password hashes.
-	(umask 077 && compose exec -T postgres pg_dump -U tsdhn -Fc tsdhn >"$file.partial")
-	mv "$file.partial" "$file"
-	echo "dumped the database to $file"
-	find "$DUMPS" -name 'tsdhn-prod-pre-*.dump' -printf '%T@ %p\n' | sort -rn |
-		tail -n +$((KEEP_DUMPS + 1)) | cut -d ' ' -f 2- | xargs -r rm --
-}
-
-# Prints a digest of the schema, or nothing when the database does not answer.
-# pg_dump 18 writes a random \restrict key unless it is given one.
-schema_digest() {
-	local schema
-	schema=$(compose exec -T postgres pg_dump -U tsdhn --schema-only --restrict-key=tsdhn tsdhn) || return 0
-	sha256sum <<<"$schema" | cut -d ' ' -f 1
-}
-
-check_site() {
-	local origin
-	origin=$(env_value ORIGIN)
-	# The Worker builds this page from the API, so it fails when the tunnel,
-	# the API or the database does.
-	curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "$origin/quakes"
-	echo "$origin answers"
-}
-
 # The EXIT trap after the switch: any failure, including die, lands here.
 rollback() {
 	local status=$?
 	trap - EXIT
 	((status != 0)) || return 0
-	local schema
-	schema=$(schema_digest)
-	if [[ -n $schema_before && -n $schema && $schema != "$schema_before" ]]; then
-		echo "deploy: failed after migrating the schema; $previous cannot run on it, so the stack stays on this release" >&2
-		exit 3
-	fi
 	git -C "$REPO" checkout --quiet --detach "$previous"
 	if [[ -f $IMAGES_FILE.previous ]]; then
 		echo "deploy: failed; restoring $previous" >&2
@@ -136,12 +93,8 @@ main() {
 		pinned[$name]=$(pull_pinned "$name" "$short")
 		verify_signature "${pinned[$name]}" "$sha"
 	done
-	# Without images.env nothing has run here yet: no database, nothing to restore.
 	rm -f "$IMAGES_FILE.previous"
-	schema_before=
 	if [[ -f $IMAGES_FILE ]]; then
-		schema_before=$(schema_digest)
-		dump_database "$short"
 		cp "$IMAGES_FILE" "$IMAGES_FILE.previous"
 	fi
 
@@ -152,7 +105,6 @@ main() {
 	done >"$IMAGES_FILE.next"
 	mv "$IMAGES_FILE.next" "$IMAGES_FILE"
 	compose up -d --wait --wait-timeout 600 --remove-orphans
-	check_site
 	trap - EXIT
 	echo "deployed $sha"
 }

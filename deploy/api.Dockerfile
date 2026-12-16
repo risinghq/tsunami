@@ -28,7 +28,7 @@ RUN uv python install 3.14 \
 FROM base
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl \
+ && apt-get install -y --no-install-recommends ca-certificates \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
@@ -45,12 +45,9 @@ ADD --chmod=444 --checksum=sha256:1da9f43d10387b0bb6f9f24d23f6174750484ae7065842
     /app/model/bathy/pacific-etopo-60s.nc
 
 ENV PATH=/app/.venv/bin:$PATH \
-    TSDHN_HOST=0.0.0.0 \
-    TSDHN_PORT=8000 \
     TSDHN_MODEL_DIR=/app/model \
     TSDHN_JOBS_DIR=/var/tmp/jobs
 
 USER appuser
 
-EXPOSE 8000
-CMD ["tsdhn-api"]
+CMD ["tsdhn-worker"]

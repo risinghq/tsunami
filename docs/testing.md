@@ -2,14 +2,13 @@
 
 Each suite answers a different question.
 
-| Command                     | Question                                          | Needs                                                                     |
-| --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------- |
-| `mise run test:py`          | Do the Python units behave as specified?          | nothing                                                                   |
-| `mise run test:jit`         | Does the compiled flood solver pass its tests?    | nothing                                                                   |
-| `bun --filter web test`     | Do the web units behave as specified?             | nothing                                                                   |
-| `mise run test:integration` | Do the queue, roles, migrations and backups work? | PostgreSQL, which the task starts; Docker for the backup and expiry tests |
-| `mise run test:golden`      | Did the full pipeline output change?              | the tidemap binary, which `mise run install` installs                     |
-| `mise run test:parity`      | Does Python match the MATLAB and Fortran runs?    | `TSDHN_TOOLS_DIR` for Fortran cases; `ttt_client` for travel-time cases   |
+| Command                 | Question                                       | Needs                                                                   |
+| ----------------------- | ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `mise run test:py`      | Do the Python units behave as specified?       | nothing                                                                 |
+| `mise run test:jit`     | Does the compiled flood solver pass its tests? | nothing                                                                 |
+| `bun --filter web test` | Do the web units behave as specified?          | nothing                                                                 |
+| `mise run test:golden`  | Did the full pipeline output change?           | the tidemap binary, which `mise run install` installs                   |
+| `mise run test:parity`  | Does Python match the MATLAB and Fortran runs? | `TSDHN_TOOLS_DIR` for Fortran cases; `ttt_client` for travel-time cases |
 
 `mise run check` runs lint, typecheck, the unit tests, the flood solver tests
 and the builds. `mise run check:web` runs the web part alone.
@@ -22,10 +21,10 @@ uv run pytest packages/tsdhn/tests/test_tsunami.py::test_mass_step_hand_computed
 
 ## Fast tests
 
-`mise run test:py` runs the Python suite without services. It covers source
-parameters, longitude conversion, file formats, numerical update rules,
-checkpoints, resume behavior and report transformations with focused inputs. The
-map tests draw small PDFs with the tidemap binary.
+`mise run test:py` runs the Python suite. It covers source parameters, longitude
+conversion, file formats, numerical update rules, checkpoints, resume behavior
+and report transformations with focused inputs. The map tests draw small PDFs
+with the tidemap binary.
 
 The suite turns off Numba's compiler so coverage can trace the kernels. Tests
 that would then run for minutes carry the `jit` mark and run in
@@ -33,32 +32,6 @@ that would then run for minutes carry the `jit` mark and run in
 kernels but not inside them. These are the analytic and NTHMP benchmarks in
 [Flood](flood.md#benchmarks), the nested grids and the coastal event run. A new
 kernel branch needs a small test without the mark.
-
-## Backup and restore test
-
-`mise run test:integration` includes
-`packages/api/tests/test_backup_restore.py`. It builds the backup image and
-starts throwaway PostgreSQL and RustFS containers: a source holding a finished
-job, an off-host bucket and an empty target. It runs `tsdhn-backup backup` and
-`tsdhn-backup restore` in the image, then reads the restored job through the
-API's routes. It also checks that the bucket holds no plaintext, that a wrong
-password fails, that a backup fails and writes no snapshot when it cannot list
-the storage service or the bucket is gone, and that a restore refuses a database
-that already has the compute schema or a bucket that already holds objects. It
-skips when Docker is missing or an image cannot be pulled.
-[Deploy](deploy.md#recovery-test) runs the same restore against the production
-stack's own images.
-
-## Output expiry test
-
-`packages/api/tests/test_output_expiry_integration.py` runs the worker's
-retention pass against PostgreSQL and a throwaway RustFS container. It stores
-files, including keys two levels deep, for an old and a recent job, and checks
-that the pass leaves the old job's prefix empty, keeps the recent job's files
-and marks only the old job expired. A storage service that does not answer
-leaves the job's files listed for the next pass. The same file checks that the
-worker creates a missing bucket at start and survives a storage service that
-does not answer. It skips when Docker is missing.
 
 ## Golden tests
 
@@ -83,35 +56,31 @@ describes the references, the Fortran tools and the MATLAB capture.
 A `Changes` job at the top of CI and Release reads the diff and turns jobs off
 ([`changes.py`](../scripts/ci/changes.py)). A skipped job reports as skipped, so
 a required check is never left pending. Only a pull request skips jobs in CI. In
-Release, a manual run and a tag run every job but the deploy. A push to master
-that changes more than documentation runs the image jobs, the promotion and
-`Deploy to production`, and skips the package and notes jobs, which ran on its
-pull request.
+Release, a manual run and a tag run every job. A push to master that changes
+more than documentation runs the image jobs and the promotion, and skips the
+package and notes jobs, which ran on its pull request.
 
-| Job                                                 | Workflow | Runs when the change is    |
-| --------------------------------------------------- | -------- | -------------------------- |
-| `Check`, with the API client drift check            | CI       | not documentation only     |
-| `Persistence integration`                           | CI       | not documentation only     |
-| `Diff coverage gates`                               | CI       | not documentation only     |
-| `Docs format`                                       | CI       | documentation only         |
-| `CodeQL`, `Dependency audit` (both)                 | Security | any                        |
-| `Build sdist + wheels`                              | Release  | any pull request           |
-| `Build model asset bundle`, `Create GitHub release` | Release  | any pull request           |
-| `Build candidate Docker` (two), `Compose smoke`     | Release  | an image input             |
-| `Promote Docker images`                             | Release  | an image input             |
-| `Deploy to production`                              | Release  | a push to master, not docs |
+| Job                                                 | Workflow | Runs when the change is |
+| --------------------------------------------------- | -------- | ----------------------- |
+| `Check`                                             | CI       | not documentation only  |
+| `Diff coverage gates`                               | CI       | not documentation only  |
+| `Docs format`                                       | CI       | documentation only      |
+| `CodeQL`, `Dependency audit` (both)                 | Security | any                     |
+| `Build sdist + wheels`                              | Release  | any pull request        |
+| `Build model asset bundle`, `Create GitHub release` | Release  | any pull request        |
+| `Build candidate Docker`, `Smoke candidate image`   | Release  | an image input          |
+| `Promote Docker images`                             | Release  | an image input          |
 
 Documentation is every file matching `*.md` or `docs/**`. A pull request from a
 fork cannot push images, so it runs the image jobs on no change. On a pull
 request that runs no image job, `Create GitHub release` only checks that the
 notes file and the model bundle exist.
 
-An image input is a path the image Dockerfiles `COPY` or a file the compose
-smoke runs. `mise run check` already builds and tests the source under
-`packages/`, so a change there does not rebuild the images. The manifests do:
-`pyproject.toml`, `uv.lock` and `packages/*/pyproject.toml`. So do
-`libs/api-client/openapi.json`, `deploy/`, the compose files, `.dockerignore`,
-`model/`, `scripts/e2e/`, `release.yml` and `.github/release-notes.md`.
+An image input is a path the image Dockerfile `COPY`s or a file the smoke test
+reads. `mise run check` already builds and tests the source under `packages/`,
+so a change there does not rebuild the image. The manifests do:
+`pyproject.toml`, `uv.lock` and `packages/*/pyproject.toml`. So do `deploy/`,
+`.dockerignore`, `model/`, `release.yml` and `.github/release-notes.md`.
 [Release](release.md#image-build-cache) explains the build cache.
 
 ## Choose evidence for a change

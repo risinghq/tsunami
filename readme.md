@@ -82,16 +82,16 @@ The run directory defaults to `jobs/<timestamp>`.
 
 ## Services
 
-Start the compute API, the worker, PostgreSQL and object storage as containers,
-then serve the web app against them:
+Serve the web app on a local D1 database, then run a simulation worker against
+it in a second terminal:
 
 ```sh
-mise run dev
 mise run dev:web
+mise run worker
 ```
 
-[Deploy](docs/deploy.md) covers the configuration, the addresses and how to stop
-the stack.
+[Deploy](docs/deploy.md#local-development) covers the worker's enrollment code
+and how to reset the local data.
 
 ## Features
 
@@ -99,10 +99,10 @@ the stack.
   writes fixed-format maps, station reports and checkpoints.
 - The CLI installs versioned model data, checks external tools, previews a
   calculation and runs the pipeline.
-- The compute API queues simulations. The worker resumes interrupted work and
-  stores finished files in S3-compatible object storage.
-- The web app signs researchers in, tracks their simulations, streams progress
-  and creates output downloads.
+- The web app signs researchers in, queues their simulations, shows progress and
+  serves output downloads.
+- Workers on any host claim simulations from the web app, resume interrupted
+  work and upload finished files through it.
 - The parity package compares selected Python results with saved MATLAB and
   Fortran results.
 

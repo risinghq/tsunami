@@ -1,6 +1,5 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
-  import type { Calculation, TravelTimes } from "@tsdhn/api-client";
   import { MediaQuery } from "svelte/reactivity";
 
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
@@ -15,6 +14,7 @@
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
+  import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
   import {
     type ForecastGrids,
     type ForecastRecords,

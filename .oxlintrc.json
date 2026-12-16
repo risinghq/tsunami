@@ -38,7 +38,6 @@
     "**/build/**",
     "**/dist/**",
     "**/.venv/**",
-    "libs/api-client/src/generated/**",
     "apps/web/src/lib/server/db/auth.schema.ts"
   ]
 }

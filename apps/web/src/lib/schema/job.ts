@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { calculationSchema, travelTimesSchema } from "./compute.js";
-import { mechanismSchema } from "./forecast.js";
+import { earthquakeInputSchema } from "./earthquake.js";
 import { MODELS } from "./model.js";
 
 export const JOB_STATUSES = ["queued", "running", "completed", "failed"] as const;
@@ -60,14 +60,7 @@ export const failureReportSchema = z.object({
 export const serviceJobSchema = z
   .object({
     simulation_id: z.guid(),
-    input: z.object({
-      Mw: z.number(),
-      h: z.number(),
-      lat0: z.number(),
-      lon0: z.number(),
-      origin: z.iso.datetime({ offset: true }),
-      mechanism: mechanismSchema.nullish(),
-    }),
+    input: earthquakeInputSchema,
     model: z.enum(MODELS),
   })
   .refine((job) => job.model === "forecast" || !job.input.mechanism, {

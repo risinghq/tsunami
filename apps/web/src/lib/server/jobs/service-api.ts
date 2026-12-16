@@ -11,7 +11,7 @@ import { outputSpec, outputsExpiredAt } from "./output-specs.js";
 
 /**
  * The routes packages/api/api/compute_client.py calls for the forecasts service. Errors carry
- * `detail`, as FastAPI wrote them, since the client quotes the body when it raises.
+ * `detail`, which the client quotes when it raises.
  */
 
 function refuse(status: number, detail: string): Response {

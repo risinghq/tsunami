@@ -1,6 +1,6 @@
-import type { components } from "@tsdhn/api-client";
 import { z } from "zod";
 
+import { mechanismSchema } from "./forecast.js";
 import type { Quake } from "./quake.js";
 
 /**
@@ -58,7 +58,20 @@ function isRealDatetime(text: string): boolean {
 
 export type EarthquakeForm = z.infer<typeof earthquakeSchema>;
 
-export type EarthquakeInput = components["schemas"]["EarthquakeInput"];
+/**
+ * An event in the model's units, as packages/tsdhn/tsdhn/domain.py EarthquakeInput reads it: Mw,
+ * depth h in km, the epicentre and the UTC origin time.
+ */
+export const earthquakeInputSchema = z.object({
+  Mw: z.number(),
+  h: z.number(),
+  lat0: z.number(),
+  lon0: z.number(),
+  origin: z.iso.datetime({ offset: true }),
+  mechanism: mechanismSchema.nullish(),
+});
+
+export type EarthquakeInput = z.infer<typeof earthquakeInputSchema>;
 
 /** The form value is a zone-less `datetime-local` string that the form labels as UTC. */
 export function toEarthquakeInput(values: EarthquakeForm): EarthquakeInput {

@@ -1,7 +1,10 @@
-# Production stack. Settings and secrets come from an env file kept outside the
-# repository, and the image references from images.env, which deploy.sh writes;
-# see docs/deploy.md. deploy/prod-compose names both. Compose refuses to start
-# when a required value is missing. compose.worker.yml is a worker host's stack.
+# Simulation host stack: the worker that runs forecasts and the quake watcher.
+# The site, its database and its files live on Cloudflare (docs/architecture.md),
+# so this host holds no user data. Settings and secrets come from an env file
+# kept outside the repository, and the image reference from images.env, which
+# deploy.sh writes; see docs/deploy.md. deploy/prod-compose names both. Compose
+# refuses to start when a required value is missing. compose.worker.yml is the
+# stack of an extra worker host.
 name: tsdhn-prod
 
 x-logging: &logging
@@ -10,156 +13,13 @@ x-logging: &logging
     max-size: 10m
     max-file: "3"
 
-# PostgreSQL's client rules: only in-stack clients on the backend network
-# (`samenet`). Compose recreates a service when its definition changes, not when
-# a config's content does, so postgres also carries the rules as a label.
-x-pg-hba: &pg_hba |
-  local all all trust
-  host all all samenet scram-sha-256
-  host all all all reject
-
-# Backup and restore use the same image, networks, and environment.
-x-backup: &backup
-  image: ${BACKUP_IMAGE:?set BACKUP_IMAGE in images.env}
-  depends_on:
-    postgres:
-      condition: service_healthy
-    storage:
-      condition: service_healthy
-  environment:
-    RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:?set BACKUP_REPOSITORY in the env file}
-    RESTIC_PASSWORD: ${BACKUP_PASSWORD:?set BACKUP_PASSWORD in the env file}
-    AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:?set BACKUP_S3_ACCESS_KEY in the env file}
-    AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:?set BACKUP_S3_SECRET_KEY in the env file}
-    BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
-    PGHOST: postgres
-    PGUSER: tsdhn
-    PGDATABASE: tsdhn
-    PGPASSWORD: ${POSTGRES_PASSWORD}
-    TSDHN_S3_ENDPOINT: ${TSDHN_S3_ENDPOINT:-storage:9000}
-    TSDHN_S3_SECURE: ${TSDHN_S3_SECURE:-false}
-    TSDHN_S3_REGION: ${TSDHN_S3_REGION:-us-east-1}
-    TSDHN_S3_ACCESS_KEY: ${TSDHN_S3_ACCESS_KEY}
-    TSDHN_S3_SECRET_KEY: ${TSDHN_S3_SECRET_KEY}
-    TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
-  volumes:
-    - backup-staging:/backup
-  networks: [backend, offsite]
-  logging: *logging
-
 services:
-  postgres:
-    image: postgres:18-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: tsdhn
-      POSTGRES_USER: tsdhn
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
-    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
-    labels:
-      tsdhn.pg_hba: *pg_hba
-    configs:
-      - source: pg_hba
-        target: /etc/postgresql/pg_hba.conf
-    volumes:
-      - postgres-data:/var/lib/postgresql
-    networks: [backend]
-    logging: *logging
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tsdhn -d tsdhn"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-
-  # compose.external-storage.yml removes this service for an external store.
-  storage:
-    image: docker.io/rustfs/rustfs:1.0.7
-    restart: unless-stopped
-    command: ["/data"]
-    environment:
-      RUSTFS_ACCESS_KEY: ${TSDHN_S3_ACCESS_KEY:?set TSDHN_S3_ACCESS_KEY in the env file}
-      RUSTFS_SECRET_KEY: ${TSDHN_S3_SECRET_KEY:?set TSDHN_S3_SECRET_KEY in the env file}
-      RUSTFS_VOLUMES: /data
-      RUSTFS_ADDRESS: ":9000"
-      RUSTFS_CONSOLE_ENABLE: "false"
-    volumes:
-      - storage-data:/data
-    networks: [backend]
-    logging: *logging
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 10s
-
-  compute-migrate:
-    image: ${API_IMAGE:?set API_IMAGE in images.env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      COMPUTE_DATABASE_URL: postgresql://tsdhn:${POSTGRES_PASSWORD}@postgres:5432/tsdhn
-      COMPUTE_QUEUE: ${COMPUTE_QUEUE:-simulations}
-      COMPUTE_QUEUE_SCHEMA: ${COMPUTE_QUEUE_SCHEMA:-task_queue}
-      COMPUTE_PRODUCER_ROLE: ${COMPUTE_PRODUCER_ROLE:-tsdhn_producer}
-      COMPUTE_PRODUCER_PASSWORD: ${COMPUTE_PRODUCER_PASSWORD:?set COMPUTE_PRODUCER_PASSWORD in the env file}
-      COMPUTE_WORKER_ROLE: ${COMPUTE_WORKER_ROLE:-tsdhn_worker}
-      COMPUTE_WORKER_PASSWORD: ${COMPUTE_WORKER_PASSWORD:?set COMPUTE_WORKER_PASSWORD in the env file}
-      COMPUTE_PURGER_ROLE: ${COMPUTE_PURGER_ROLE:-tsdhn_purger}
-      COMPUTE_PURGER_PASSWORD: ${COMPUTE_PURGER_PASSWORD:?set COMPUTE_PURGER_PASSWORD in the env file}
-    command:
-      [
-        "sh",
-        "-c",
-        'tsdhn-compute-migrate && pgjob --database-url "$$COMPUTE_DATABASE_URL" --schema "$$COMPUTE_QUEUE_SCHEMA" migrate && tsdhn-queue-grants',
-      ]
-    restart: "no"
-    networks: [backend]
-    logging: *logging
-
-  api:
-    image: ${API_IMAGE}
-    restart: unless-stopped
-    depends_on:
-      compute-migrate:
-        condition: service_completed_successfully
-      storage:
-        condition: service_healthy
-    environment:
-      COMPUTE_RUNTIME_DATABASE_URL: postgresql://postgres:5432/tsdhn
-      COMPUTE_QUEUE: ${COMPUTE_QUEUE:-simulations}
-      COMPUTE_QUEUE_SCHEMA: ${COMPUTE_QUEUE_SCHEMA:-task_queue}
-      # Download URLs name this endpoint, so the web Worker and browsers must
-      # reach it: the bundled storage serves neither.
-      TSDHN_S3_ENDPOINT: ${TSDHN_S3_ENDPOINT:-storage:9000}
-      TSDHN_S3_SECURE: ${TSDHN_S3_SECURE:-false}
-      TSDHN_S3_REGION: ${TSDHN_S3_REGION:-us-east-1}
-      TSDHN_S3_ACCESS_KEY: ${TSDHN_S3_ACCESS_KEY}
-      TSDHN_S3_SECRET_KEY: ${TSDHN_S3_SECRET_KEY}
-      TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
-      COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
-      COMPUTE_PRODUCER_ROLE: ${COMPUTE_PRODUCER_ROLE:-tsdhn_producer}
-      COMPUTE_PRODUCER_PASSWORD: ${COMPUTE_PRODUCER_PASSWORD}
-      # Remote workers reach the queue through the API, as the worker role.
-      COMPUTE_WORKER_ROLE: ${COMPUTE_WORKER_ROLE:-tsdhn_worker}
-      COMPUTE_WORKER_PASSWORD: ${COMPUTE_WORKER_PASSWORD}
-    networks: [backend, edge, offsite]
-    logging: *logging
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 4
-      start_period: 60s
-
   # Claims runs from the site like any worker host; see docs/jobs.md.
   worker:
-    image: ${API_IMAGE}
+    image: ${API_IMAGE:?set API_IMAGE in images.env}
     restart: unless-stopped
     uts: host
     environment:
-      TSDHN_WORKER_MODE: remote
       TSDHN_WORKER_API_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}/api/worker/
       # Read only on the first start; the credential it buys is kept in the
       # worker-credential volume.
@@ -174,7 +34,6 @@ services:
     volumes:
       - worker-credential:/var/lib/tsdhn
       - jobs-data:/var/tmp/jobs
-    networks: [offsite]
     logging: *logging
     healthcheck:
       test:
@@ -193,13 +52,10 @@ services:
     environment:
       TSDHN_QUAKE_POLL_SECONDS: ${TSDHN_QUAKE_POLL_SECONDS:-300}
       TSDHN_QUAKE_HEARTBEAT_FILE: /var/tmp/quakes-heartbeat
-      # Maps and forecasts both go to the site; see docs/quakes.md and
-      # docs/forecasts.md.
       TSDHN_SITE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}
       TSDHN_COMPUTE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}/api
       COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
     command: ["tsdhn-quakes"]
-    networks: [offsite]
     logging: *logging
     healthcheck:
       # The service beats between events and after each poll, so a beat older
@@ -214,68 +70,6 @@ services:
       retries: 2
       start_period: 5m
 
-  # The web Worker reaches the API through this tunnel, as `http://api:8000`.
-  cloudflared:
-    image: docker.io/cloudflare/cloudflared:2026.12.0
-    restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
-    depends_on:
-      api:
-        condition: service_healthy
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in the env file}
-    networks: [edge]
-    logging: *logging
-    healthcheck:
-      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
-      interval: 15s
-      timeout: 5s
-      retries: 4
-      start_period: 20s
-
-  # Dumps the database and mirrors the bucket into an encrypted restic
-  # repository on the configured schedule. It is the only service that writes
-  # off the host.
-  backup:
-    <<: *backup
-    restart: unless-stopped
-    command: ["schedule"]
-    # restic reads a lock from its own hostname whose process is gone as stale,
-    # so a recreated container can clear the lock of the one it replaced.
-    hostname: tsdhn-backup
-    healthcheck:
-      # A backup is overdue after two intervals. The last one is recorded on
-      # the staging volume, so a recreated container is healthy at once.
-      test: ["CMD", "tsdhn-backup", "health"]
-      interval: 5m
-      timeout: 5s
-      retries: 1
-      start_period: 1h
-      start_interval: 5s
-
-  # Restores the latest snapshot into an empty database and bucket. It runs
-  # only when asked: `run --rm restore`.
-  restore:
-    <<: *backup
-    restart: "no"
-    profiles: [restore]
-    command: ["restore"]
-
-networks:
-  # This network has no route to the internet or the host. PostgreSQL, storage,
-  # the API, and the worker use it only for backend traffic.
-  backend:
-    internal: true
-  edge:
-  offsite:
-
-configs:
-  pg_hba:
-    content: *pg_hba
-
 volumes:
-  postgres-data:
-  storage-data:
   jobs-data:
   worker-credential:
-  backup-staging:

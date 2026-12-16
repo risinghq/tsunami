@@ -28,14 +28,14 @@ from typing import Any
 import httpx2
 
 from api.core.errors import TransientInfraError
-from api.core.tasks import (
+from api.schemas import ClaimedJob, HeartbeatResponse, UploadTargets
+from api.workspace import (
     WORK_DIR_TTL,
     WORKSPACE_LOCK_SUFFIX,
     AbandonedAttempt,
     remove_workspace,
     run_kernel,
 )
-from api.schemas import ClaimedJob, HeartbeatResponse, UploadTargets
 from tsdhn.engine import SimulationResult
 
 __all__ = [

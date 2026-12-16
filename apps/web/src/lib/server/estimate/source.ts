@@ -1,5 +1,4 @@
-import type { Calculation } from "@tsdhn/api-client";
-
+import type { Calculation } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 
 import type { Mechanism, ModelData } from "./model-data.js";
