@@ -8,7 +8,7 @@ export interface StatusMeta {
 const STATUS: Record<string, StatusMeta> = {
   queued: { label: "En cola", tone: "neutral" },
   running: { label: "En curso", tone: "active" },
-  completed: { label: "Lista", tone: "success" },
+  completed: { label: "Completada", tone: "success" },
   failed: { label: "Falló", tone: "danger" },
 };
 

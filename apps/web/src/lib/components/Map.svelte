@@ -477,8 +477,10 @@
     border-radius: 6px;
   }
 
+  /* The open box keeps the closed box's 24px height, so the button does not jump when clicked. */
   .frame :global(.maplibregl-ctrl-attrib.maplibregl-compact-show) {
-    padding: 4px 28px 4px 8px;
+    padding: 2px 28px 2px 8px;
+    line-height: 20px;
   }
 
   @media (prefers-color-scheme: dark) {
