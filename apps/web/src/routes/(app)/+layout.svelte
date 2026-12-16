@@ -7,11 +7,13 @@
 
   // A simulation's form and its result are full-screen maps; every other app page reads as a column.
   const fullBleed = $derived(page.route.id?.startsWith("/(app)/(map)/") ?? false);
+  // Administración is read at a glance, so on a wide screen it fits the window and its lists scroll.
+  const fit = $derived(page.route.id === "/(app)/admin");
 </script>
 
 <a href="#contenido" class="skip t-label-md">Saltar al contenido</a>
 <AppHeader user={data.user} />
-<main id="contenido" class:column={!fullBleed} class:full={fullBleed}>
+<main id="contenido" class:column={!fullBleed} class:full={fullBleed} class:fit>
   {@render children()}
 </main>
 
@@ -45,6 +47,14 @@
 
   /* A phone stacks the panels under the map and scrolls; a wide screen fits the stage to the window. */
   @media (min-width: 996px) {
+    main.fit {
+      display: flex;
+      height: calc(100dvh - var(--app-header-height));
+      min-height: 0;
+      flex-direction: column;
+      padding-bottom: 0;
+    }
+
     main.full {
       height: calc(100dvh - var(--app-header-height));
       min-height: 0;

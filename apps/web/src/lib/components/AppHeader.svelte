@@ -74,13 +74,15 @@
     position: sticky;
     top: 0;
     z-index: 101;
+    box-sizing: border-box;
+    height: var(--app-header-height);
     border-bottom: 1px solid var(--border-faint);
     background: var(--background-base);
   }
 
   .bar {
     display: flex;
-    height: var(--app-header-height);
+    height: 100%;
     align-items: center;
     gap: 4px;
     padding-inline: 8px 12px;

@@ -30,7 +30,7 @@
 <svelte:head><title>Simulaciones · Tsunami</title></svelte:head>
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader>
+<PageHeader compact>
   {#snippet title()}Simulaciones{/snippet}
 </PageHeader>
 

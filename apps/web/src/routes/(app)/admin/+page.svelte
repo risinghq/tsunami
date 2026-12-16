@@ -1,9 +1,9 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
+  import { DropdownMenu } from "bits-ui";
 
   import PageHeader from "#lib/components/PageHeader.svelte";
-  import SectionLabel from "#lib/components/SectionLabel.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
@@ -18,7 +18,8 @@
   const overview = $derived(data.overview);
   const queue = $derived(overview.queue);
   const now = $derived(data.loadedAt);
-  const online = $derived(overview.workers.filter((worker) => worker.online).length);
+  const active = $derived(overview.workers.filter((worker) => !worker.revoked_at));
+  const online = $derived(active.filter((worker) => worker.online).length);
 
   // The overview is a snapshot; refresh it while the tab is open.
   $effect(() => {
@@ -39,11 +40,15 @@
     return "Aún no se conecta";
   }
 
-  function confirmRevoke(event: SubmitEvent, name: string) {
-    const question = `¿Quitar el acceso a ${name}? Dejará de recibir simulaciones y necesitará un código nuevo para volver.`;
-    if (!confirm(question)) event.preventDefault();
+  function revoke(worker: Worker) {
+    const question = `¿Quitar el acceso a ${worker.name}? Dejará de recibir simulaciones y necesitará un código nuevo para volver.`;
+    if (!confirm(question)) return;
+    (document.getElementById(`revoke-${worker.worker_id}`) as HTMLFormElement).requestSubmit();
   }
 
+  let dialog = $state<HTMLDialogElement>();
+  // The code is shown once, in the dialog that created it, and is gone when the dialog closes.
+  let issued = $state<{ institution: string; code: string; expires_at: string } | null>(null);
   let copied = $state(false);
 
   async function copyCode(code: string) {
@@ -55,225 +60,330 @@
 
 <svelte:head><title>Administración · Tsunami</title></svelte:head>
 
-<PageHeader>
+<PageHeader compact>
   {#snippet title()}Administración{/snippet}
-  {#snippet description()}Qué simulaciones esperan, qué equipos las calculan y cómo terminaron las últimas.{/snippet}
+  {#snippet actions()}
+    <p class="t-body-sm health" class:down={online === 0}>
+      <span class="dot" class:online={online > 0} aria-hidden="true"></span>
+      {#if online === 0}
+        Ningún equipo en línea
+      {:else}
+        {online} de {active.length} {active.length === 1 ? "equipo" : "equipos"} en línea
+      {/if}
+    </p>
+  {/snippet}
 </PageHeader>
 
-<div class="page-content">
-  <SectionLabel index={1} total={3} title="Simulaciones" id="queue-title" />
-  <section aria-labelledby="queue-title" class="gutter block">
-    {#if online === 0}
-      <div class="health">
-        <Alert tone={queue.queued > 0 ? "error" : "warning"} title="Ningún equipo está en línea">
-          {#if queue.queued > 0}
-            {queue.queued === 1 ? "Una simulación espera" : `${queue.queued} simulaciones esperan`} hasta que un equipo se
-            conecte.
-          {:else}
-            Las simulaciones nuevas esperarán en cola hasta que un equipo se conecte.
-          {/if}
-        </Alert>
+<div class="page-content dashboard">
+  {#if online === 0}
+    <div class="gutter notice">
+      <Alert tone={queue.queued > 0 ? "error" : "warning"}>
+        {#if queue.queued > 0}
+          {queue.queued === 1 ? "Una simulación espera" : `${queue.queued} simulaciones esperan`} hasta que un equipo se conecte.
+        {:else}
+          Las simulaciones nuevas esperarán en cola hasta que un equipo se conecte.
+        {/if}
+      </Alert>
+    </div>
+  {/if}
+
+  <dl class="counts gutter">
+    <div class="count">
+      <dt class="t-body-sm muted">En cola</dt>
+      <dd class="t-label-lg num">{queue.queued}</dd>
+      {#if queue.oldest_queued_age_seconds !== null}
+        <dd class="t-body-sm muted">la primera espera {formatSeconds(queue.oldest_queued_age_seconds)}</dd>
+      {/if}
+    </div>
+    <div class="count">
+      <dt class="t-body-sm muted">En curso</dt>
+      <dd class="t-label-lg num">{queue.running}</dd>
+    </div>
+    <div class="count">
+      <dt class="t-body-sm muted">Completadas en 24 h</dt>
+      <dd class="t-label-lg num">{queue.completed_last_day}</dd>
+    </div>
+    <div class="count">
+      <dt class="t-body-sm muted">Fallidas en 24 h</dt>
+      <dd class="t-label-lg num" class:danger={queue.failed_last_day > 0}>{queue.failed_last_day}</dd>
+    </div>
+  </dl>
+
+  <div class="columns">
+    <section aria-labelledby="workers-title" class="pane">
+      <div class="pane-head gutter">
+        <h2 id="workers-title" class="t-mono-xs heading">Equipos de cálculo</h2>
+        <Button type="button" variant="secondary" onclick={() => dialog?.showModal()}>Conectar equipo</Button>
       </div>
-    {/if}
-    <dl class="stats">
-      <div class="stat">
-        <dt class="t-body-sm muted">En cola</dt>
-        <dd class="t-h3 num">{queue.queued}</dd>
-        {#if queue.oldest_queued_age_seconds !== null}
-          <dd class="t-body-sm muted">La primera espera {formatSeconds(queue.oldest_queued_age_seconds)}</dd>
+      <div class="pane-body">
+        {#if form?.revokeError}
+          <div class="gutter notice"><Alert tone="error">{form.revokeError}</Alert></div>
+        {/if}
+
+        {#if overview.workers.length === 0 && overview.open_enrollments.length === 0}
+          <p class="t-body-md muted gutter empty">
+            Aún no hay equipos. Use «Conectar equipo» para crear el código del primero.
+          </p>
+        {:else}
+          <ul>
+            {#each overview.workers as worker (worker.worker_id)}
+              <li class="row gutter" class:revoked={worker.revoked_at}>
+                <div class="main">
+                  <p class="t-label-lg ellipsis">{worker.name}</p>
+                  <p class="t-body-sm muted">
+                    <span class="dot" class:online={worker.online} aria-hidden="true"></span>{presence(worker)} · {worker.institution}
+                  </p>
+                  {#each worker.jobs as job (job.simulation_id)}
+                    <p class="t-body-sm">
+                      Calcula {modelLabel(job.model)}: {stepLabel(job.step ?? null).toLowerCase()}
+                      <span class="t-mono-xs muted" title={job.simulation_id}>{shortId(job.simulation_id)}</span>
+                    </p>
+                  {:else}
+                    {#if worker.online}<p class="t-body-sm">Disponible</p>{/if}
+                  {/each}
+                </div>
+                {#if !worker.revoked_at}
+                  <form id="revoke-{worker.worker_id}" method="POST" action="?/revoke" use:enhance hidden>
+                    <input type="hidden" name="worker_id" value={worker.worker_id} />
+                  </form>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger class="more" aria-label="Opciones de {worker.name}">
+                      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                        <circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" />
+                      </svg>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content align="end" sideOffset={4} preventScroll={false} class="menu">
+                        <DropdownMenu.Item onSelect={() => revoke(worker)} class="menu-item t-label-md danger">
+                          Quitar acceso
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                {/if}
+              </li>
+            {/each}
+            {#each overview.open_enrollments as code (code.id)}
+              <li class="row gutter">
+                <div class="main">
+                  <p class="t-label-lg ellipsis">{code.institution}</p>
+                  <p class="t-body-sm muted">Código sin usar · vence {when(code.expires_at)}</p>
+                </div>
+              </li>
+            {/each}
+          </ul>
         {/if}
       </div>
-      <div class="stat">
-        <dt class="t-body-sm muted">En curso</dt>
-        <dd class="t-h3 num">{queue.running}</dd>
-      </div>
-      <div class="stat">
-        <dt class="t-body-sm muted">Completadas en 24 h</dt>
-        <dd class="t-h3 num">{queue.completed_last_day}</dd>
-      </div>
-      <div class="stat">
-        <dt class="t-body-sm muted">Fallidas en 24 h</dt>
-        <dd class="t-h3 num" class:danger={queue.failed_last_day > 0}>{queue.failed_last_day}</dd>
-      </div>
-    </dl>
-  </section>
+    </section>
 
-  <SectionLabel index={2} total={3} title="Equipos de cálculo" id="workers-title" />
-  <section aria-labelledby="workers-title">
-    {#if form?.revokeError}
-      <div class="gutter notice"><Alert tone="error">{form.revokeError}</Alert></div>
-    {/if}
+    <section aria-labelledby="jobs-title" class="pane">
+      <div class="pane-head gutter">
+        <h2 id="jobs-title" class="t-mono-xs heading">Últimas simulaciones</h2>
+      </div>
+      <div class="pane-body">
+        {#if overview.recent_jobs.length === 0}
+          <p class="t-body-md muted gutter empty">Aún no se ha corrido ninguna simulación.</p>
+        {:else}
+          <ul>
+            {#each overview.recent_jobs as job (job.simulation_id)}
+              {@const ran = runTime(job.started_at, job.finished_at, now)}
+              {@const detail = [
+                job.status === "running" ? stepLabel(job.step ?? null) : null,
+                job.worker_name ? `en ${job.worker_name}` : null,
+                ran,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              <li class="row gutter">
+                <div class="main">
+                  <p class="t-label-lg ellipsis">
+                    {modelLabel(job.model)}
+                    <span class="t-mono-xs muted" title={job.simulation_id}>{shortId(job.simulation_id)}</span>
+                  </p>
+                  {#if detail}<p class="t-body-sm muted">{detail}</p>{/if}
+                  {#if job.error}
+                    <Disclosure summary="Ver el error" variant="inset">
+                      <pre class="t-mono-xs trace">{job.error}</pre>
+                    </Disclosure>
+                  {/if}
+                </div>
+                <div class="side">
+                  <Status status={job.status} />
+                  <time
+                    class="t-body-sm muted num"
+                    datetime={job.created_at}
+                    title={new Date(job.created_at).toLocaleString("es-PE")}
+                  >
+                    {when(job.created_at)}
+                  </time>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </section>
+  </div>
+</div>
 
-    {#if overview.workers.length === 0 && overview.open_enrollments.length === 0}
-      <p class="t-body-md muted gutter block">
-        Aún no hay equipos conectados. Cree un código abajo para conectar el primero.
-      </p>
-    {:else}
-      <ul>
-        {#each overview.workers as worker (worker.worker_id)}
-          <li class="row gutter" class:revoked={worker.revoked_at}>
-            <div class="main">
-              <p class="t-label-lg ellipsis">{worker.name}</p>
-              <p class="t-body-sm muted ellipsis">
-                <span class="dot" class:online={worker.online} aria-hidden="true"></span>{presence(worker)} · {worker.institution}
-              </p>
-              {#each worker.jobs as job (job.simulation_id)}
-                <p class="t-body-sm">
-                  Calcula {modelLabel(job.model)}: {stepLabel(job.step ?? null).toLowerCase()}
-                  <span class="t-mono-xs muted" title={job.simulation_id}>{shortId(job.simulation_id)}</span>
-                </p>
-              {:else}
-                {#if worker.online}<p class="t-body-sm">Disponible</p>{/if}
-              {/each}
-            </div>
-            {#if !worker.revoked_at}
-              <div class="side">
-                <form
-                  method="POST"
-                  action="?/revoke"
-                  use:enhance
-                  onsubmit={(event) => confirmRevoke(event, worker.name)}
-                >
-                  <input type="hidden" name="worker_id" value={worker.worker_id} />
-                  <Button type="submit" variant="tertiary">Quitar acceso</Button>
-                </form>
-              </div>
-            {/if}
-          </li>
-        {/each}
-        {#each overview.open_enrollments as code (code.id)}
-          <li class="row gutter">
-            <div class="main">
-              <p class="t-label-lg ellipsis">{code.institution}</p>
-              <p class="t-body-sm muted">
-                Código sin usar · creado {when(code.created_at)} · vence {when(code.expires_at)}
-              </p>
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    <form method="POST" action="?/enroll" use:enhance class="gutter block enroll">
+<dialog
+  bind:this={dialog}
+  class="dialog"
+  aria-labelledby="enroll-title"
+  onclose={() => {
+    issued = null;
+    copied = false;
+  }}
+>
+  <h2 id="enroll-title" class="t-label-lg">Conectar un equipo</h2>
+  {#if issued}
+    <p class="t-body-sm muted">
+      Entregue este código a quien administra el equipo en {issued.institution}. Solo se muestra esta vez y vence
+      {when(issued.expires_at)}.
+    </p>
+    <div class="code-row">
+      <p class="t-mono-sm code">{issued.code}</p>
+      <Button type="button" variant="secondary" onclick={() => issued && copyCode(issued.code)}>
+        <span class="swap" aria-live="polite">
+          <span class:hidden={copied}>Copiar</span>
+          <span class:hidden={!copied}>Copiado</span>
+        </span>
+      </Button>
+    </div>
+    <div class="dialog-actions">
+      <Button type="button" variant="tertiary" onclick={() => dialog?.close()}>Listo</Button>
+    </div>
+  {:else}
+    <form
+      method="POST"
+      action="?/enroll"
+      use:enhance={() =>
+        async ({ result, update }) => {
+          await update({ reset: false });
+          if (result.type === "success" && result.data?.enrollment) {
+            issued = result.data.enrollment as typeof issued;
+          }
+        }}
+      class="enroll"
+    >
       <Field
-        label="Conectar otro equipo"
-        hint="Escriba la institución que lo administra. Recibirá un código de un solo uso que vence en 7 días."
+        label="Institución"
+        hint="Quien administra el equipo. Recibirá un código de un solo uso que vence en 7 días."
         error={form?.enrollError}
       >
         {#snippet children(props)}
+          <!-- svelte-ignore a11y_autofocus -->
           <input
             {...props}
             name="institution"
             maxlength="80"
             autocomplete="organization"
-            placeholder="Institución"
             value={form?.institution ?? ""}
             class="control"
+            autofocus
           />
         {/snippet}
       </Field>
-      <Button type="submit" variant="secondary">Crear código</Button>
-    </form>
-
-    {#if form?.enrollment}
-      <div class="gutter notice">
-        <Alert title="Código para {form.enrollment.institution}">
-          <p>Entréguelo a quien administra el equipo. Solo se muestra esta vez y vence {when(form.enrollment.expires_at)}.</p>
-          <div class="code-row">
-            <p class="t-mono-sm code">{form.enrollment.code}</p>
-            <Button type="button" variant="tertiary" onclick={() => copyCode(form.enrollment.code)}>
-              <span class="swap" aria-live="polite">
-                <span class:hidden={copied}>Copiar</span>
-                <span class:hidden={!copied}>Copiado</span>
-              </span>
-            </Button>
-          </div>
-        </Alert>
+      <div class="dialog-actions">
+        <Button type="button" variant="tertiary" onclick={() => dialog?.close()}>Cancelar</Button>
+        <Button type="submit">Crear código</Button>
       </div>
-    {/if}
-  </section>
-
-  <SectionLabel index={3} total={3} title="Últimas simulaciones" id="jobs-title" />
-  <section aria-labelledby="jobs-title">
-    {#if overview.recent_jobs.length === 0}
-      <p class="t-body-md muted gutter block">Aún no se ha corrido ninguna simulación.</p>
-    {:else}
-      <ul>
-        {#each overview.recent_jobs as job (job.simulation_id)}
-          {@const ran = runTime(job.started_at, job.finished_at, now)}
-          {@const detail = [
-            job.status === "running" ? stepLabel(job.step ?? null) : null,
-            job.worker_name ? `en ${job.worker_name}` : null,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          <li class="row gutter">
-            <div class="main">
-              <p class="t-label-lg">
-                {modelLabel(job.model)}
-                <span class="t-mono-xs muted" title={job.simulation_id}>{shortId(job.simulation_id)}</span>
-              </p>
-              {#if detail}<p class="t-body-sm muted ellipsis">{detail}</p>{/if}
-              {#if job.error}
-                <Disclosure summary="Ver el error" variant="inset">
-                  <pre class="t-mono-xs trace">{job.error}</pre>
-                </Disclosure>
-              {/if}
-            </div>
-            <div class="side">
-              <Status status={job.status} />
-              <p class="t-body-sm muted num">
-                <time datetime={job.created_at} title={new Date(job.created_at).toLocaleString("es-PE")}>
-                  {when(job.created_at)}
-                </time>{ran === null ? "" : ` · ${ran}`}
-              </p>
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
-</div>
+    </form>
+  {/if}
+</dialog>
 
 <style>
   .muted {
     color: var(--ink-alpha-64);
   }
 
-  .block {
-    padding-block: 32px;
-  }
-
-  .health {
-    margin-bottom: 24px;
-  }
-
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 16px;
-  }
-
-  .stat {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .danger {
+  .danger,
+  :global(.menu-item.danger) {
     color: var(--danger);
   }
 
-  li + li,
-  ul + .enroll {
+  .health {
+    display: flex;
+    align-items: center;
+    color: var(--ink-alpha-64);
+  }
+
+  .health.down {
+    color: var(--danger);
+  }
+
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--ink-alpha-48);
+  }
+
+  .health.down .dot {
+    background: var(--danger);
+  }
+
+  .dot.online {
+    background: var(--ok);
+  }
+
+  .notice {
+    padding-top: 16px;
+  }
+
+  .counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--border-faint);
+  }
+
+  .count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+
+  .count dt {
+    flex-basis: 100%;
+  }
+
+  .count dd + dd {
+    white-space: nowrap;
+  }
+
+  .pane-head {
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border-faint);
+  }
+
+  .heading {
+    color: var(--ink);
+    text-transform: uppercase;
+  }
+
+  .empty {
+    padding-block: 24px;
+  }
+
+  li + li {
     border-top: 1px solid var(--border-faint);
   }
 
   .row {
     display: flex;
     align-items: flex-start;
-    gap: 16px;
-    padding-block: 16px;
+    gap: 12px;
+    padding-block: 12px;
   }
 
   .main {
@@ -294,7 +404,6 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 2px;
-    text-align: right;
   }
 
   .ellipsis {
@@ -303,52 +412,78 @@
     white-space: nowrap;
   }
 
-  .dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 6px;
-    border-radius: 50%;
-    background: var(--ink-alpha-48);
+  .row :global(.more) {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    margin: -6px -10px 0 0;
+    border-radius: 8px;
+    color: var(--ink-alpha-64);
+    fill: currentColor;
+    transition: background-color 0.15s;
   }
 
-  .dot.online {
-    background: var(--ok);
+  .row :global(.more:hover),
+  .row :global(.more[data-state="open"]) {
+    background: var(--ink-alpha-4);
+    color: var(--ink);
+  }
+
+  .trace {
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .dialog {
+    width: min(440px, calc(100vw - 32px));
+    padding: 24px;
+    margin: auto;
+    border: 1px solid var(--border-faint);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--menu-shadow);
+    color: var(--ink);
+  }
+
+  .dialog::backdrop {
+    background: rgb(0 0 0 / 32%);
+  }
+
+  .dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .enroll {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 12px 16px;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 4px;
   }
 
-  .enroll > :global(.field) {
-    flex: 1 1 320px;
-  }
-
-  .enroll > :global(.button) {
-    margin-top: 26px;
-  }
-
-  .notice {
-    padding-bottom: 24px;
-  }
-
-  .notice:first-child {
-    padding-top: 24px;
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .code-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 8px;
   }
 
   .code {
     min-width: 0;
     flex: 1;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--ink-alpha-4);
     user-select: all;
     word-break: break-all;
   }
@@ -365,27 +500,43 @@
     visibility: hidden;
   }
 
-  .trace {
-    overflow-x: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-
-  @media (max-width: 639px) {
-    .row {
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .side {
-      align-items: flex-start;
-      text-align: left;
-    }
-  }
-
   @media (min-width: 768px) {
-    .stats {
+    .counts {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* On a wide screen the two lists sit side by side, each scrolling inside the window. */
+  @media (min-width: 996px) {
+    .dashboard {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    .columns {
+      display: grid;
+      min-height: 0;
+      flex: 1;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .pane {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+    }
+
+    .pane + .pane {
+      border-left: 1px solid var(--border-faint);
+    }
+
+    .pane-body {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
   }
 </style>
