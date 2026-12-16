@@ -64,7 +64,12 @@ export async function claimJob(request: Request): Promise<Response> {
   const body = await parse(request, claimRequestSchema);
   if (body instanceof Response) return body;
   await recordSeen(caller.id, body.host ?? null, new Date());
-  const run = await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS);
+  // A worker that waits for an admin is held like one facing an empty queue, so it keeps
+  // polling at the same pace and starts work on the first claim after approval.
+  const run =
+    caller.approvedAt === null
+      ? await wait(CLAIM_HOLD_MS).then(() => null)
+      : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS);
   if (!run) return new Response(null, { status: 204 });
   return Response.json({
     job_id: run.id,

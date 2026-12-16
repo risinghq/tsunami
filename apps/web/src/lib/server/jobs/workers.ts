@@ -2,7 +2,7 @@ import { error } from "@sveltejs/kit";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { db } from "#lib/server/db/index.js";
-import { enrollment, simulation, worker } from "#lib/server/db/schema.js";
+import { enrollment, simulation, user, worker } from "#lib/server/db/schema.js";
 
 /**
  * Machines that run simulations, and the one-use codes that enroll them. Codes and tokens are
@@ -11,6 +11,8 @@ import { enrollment, simulation, worker } from "#lib/server/db/schema.js";
 
 const ENROLLMENT_DAYS = 7;
 export const INSTITUTION_MAX = 80;
+/** Unused codes one account may hold on its own page; admins issue theirs without a cap. */
+export const OPEN_CODES_MAX = 3;
 const DAY_MS = 86_400_000;
 const ONLINE_MS = 60_000;
 const RECENT_JOBS = 20;
@@ -35,8 +37,11 @@ function newSecret(prefix: string): string {
   );
 }
 
+/** Who asks for a code, and whether the worker it enrolls may claim runs without review. */
+export type Issuer = { userId: string; approved: boolean };
+
 /** Issue a code that enrolls one worker for `institution` within a week. */
-export async function createEnrollment(institution: string, now: Date) {
+export async function createEnrollment(institution: string, issuer: Issuer, now: Date) {
   const code = newSecret("tse_");
   const expiresAt = new Date(now.getTime() + ENROLLMENT_DAYS * DAY_MS);
   await db.insert(enrollment).values({
@@ -45,6 +50,8 @@ export async function createEnrollment(institution: string, now: Date) {
     institution,
     createdAt: now,
     expiresAt,
+    createdBy: issuer.userId,
+    approved: issuer.approved,
   });
   return { code, institution, expires_at: expiresAt.toISOString() };
 }
@@ -65,7 +72,11 @@ export async function enroll(code: string, name: string, now: Date) {
         gt(enrollment.expiresAt, now),
       ),
     )
-    .returning({ institution: enrollment.institution });
+    .returning({
+      institution: enrollment.institution,
+      createdBy: enrollment.createdBy,
+      approved: enrollment.approved,
+    });
   const spent = spentRows.at(0);
   if (spent === undefined) return null;
   const token = newSecret("tsw_");
@@ -75,6 +86,8 @@ export async function enroll(code: string, name: string, now: Date) {
     institution: spent.institution,
     tokenHash: await digest(token),
     createdAt: now,
+    ownerId: spent.createdBy,
+    approvedAt: spent.approved ? now : null,
   });
   return { worker_id: workerId, name, institution: spent.institution, token };
 }
@@ -99,12 +112,27 @@ export async function recordSeen(workerId: string, host: string | null, now: Dat
     .where(eq(worker.id, workerId));
 }
 
-/** Revoke a worker's token. False when no such worker exists. */
-export async function revoke(workerId: string, now: Date): Promise<boolean> {
+/**
+ * Revoke a worker's token; with `ownerId`, only a worker that account lent. False when no such
+ * worker exists.
+ */
+export async function revoke(workerId: string, now: Date, ownerId?: string): Promise<boolean> {
   const rows = await db
     .update(worker)
     .set({ revokedAt: sql`coalesce(${worker.revokedAt}, ${now.getTime()})` })
-    .where(eq(worker.id, workerId))
+    .where(
+      and(eq(worker.id, workerId), ownerId === undefined ? undefined : eq(worker.ownerId, ownerId)),
+    )
+    .returning({ id: worker.id });
+  return rows.length > 0;
+}
+
+/** Let an unrevoked worker claim runs. False when no such worker exists or it was revoked. */
+export async function approve(workerId: string, now: Date): Promise<boolean> {
+  const rows = await db
+    .update(worker)
+    .set({ approvedAt: sql`coalesce(${worker.approvedAt}, ${now.getTime()})` })
+    .where(and(eq(worker.id, workerId), isNull(worker.revokedAt)))
     .returning({ id: worker.id });
   return rows.length > 0;
 }
@@ -113,21 +141,30 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 const lastSeen = (row: Worker) => row.lastSeenAt?.getTime() ?? 0;
 
-/** Every enrolled worker and the runs it holds: active ones by last signal, revoked ones last. */
-async function workerList(now: Date) {
+/**
+ * The enrolled workers, every one or those `ownerId` lent, with the runs each holds: active ones
+ * by last signal, revoked ones last.
+ */
+async function workerList(now: Date, ownerId?: string) {
   const [rows, running] = await Promise.all([
-    db.select().from(worker),
+    db
+      .select({ worker, ownerEmail: user.email })
+      .from(worker)
+      .leftJoin(user, eq(worker.ownerId, user.id))
+      .where(ownerId === undefined ? undefined : eq(worker.ownerId, ownerId)),
     db.select().from(simulation).where(eq(simulation.status, "running")),
   ]);
   rows.sort(
-    (a, b) =>
+    ({ worker: a }, { worker: b }) =>
       Number(a.revokedAt !== null) - Number(b.revokedAt !== null) || lastSeen(b) - lastSeen(a),
   );
-  return rows.map((row) => ({
+  return rows.map(({ worker: row, ownerEmail }) => ({
     worker_id: row.id,
     name: row.name,
     institution: row.institution,
+    owner_email: ownerEmail,
     created_at: row.createdAt.toISOString(),
+    approved_at: iso(row.approvedAt),
     last_seen_at: iso(row.lastSeenAt),
     revoked_at: iso(row.revokedAt),
     online: row.revokedAt === null && lastSeen(row) > now.getTime() - ONLINE_MS,
@@ -142,12 +179,18 @@ async function workerList(now: Date) {
   }));
 }
 
-/** Codes an admin issued that no worker has used yet and that have not expired. */
-async function openEnrollments(now: Date) {
+/** Codes no worker has used yet and that have not expired: every one, or those `userId` issued. */
+async function openEnrollments(now: Date, userId?: string) {
   const rows = await db
     .select()
     .from(enrollment)
-    .where(and(isNull(enrollment.workerId), gt(enrollment.expiresAt, now)))
+    .where(
+      and(
+        isNull(enrollment.workerId),
+        gt(enrollment.expiresAt, now),
+        userId === undefined ? undefined : eq(enrollment.createdBy, userId),
+      ),
+    )
     .orderBy(desc(enrollment.createdAt));
   return rows.map((row) => ({
     id: row.id,
@@ -177,6 +220,15 @@ async function queueCounts(now: Date) {
     failed_last_day: row.failed,
     oldest_queued_age_seconds: row.oldest === null ? null : (now.getTime() - row.oldest) / 1000,
   };
+}
+
+/** The workers an account lent and its unused codes, for its own page. */
+export async function lentBy(userId: string, now: Date) {
+  const [workers, enrollments] = await Promise.all([
+    workerList(now, userId),
+    openEnrollments(now, userId),
+  ]);
+  return { workers, open_enrollments: enrollments };
 }
 
 /** What the admin page shows: the queue, every worker, the open codes and the latest runs. */

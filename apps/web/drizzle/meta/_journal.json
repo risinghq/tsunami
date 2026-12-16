@@ -22,6 +22,13 @@
       "when": 1797422284664,
       "tag": "0002_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797448138739,
+      "tag": "0003_lent_workers",
+      "breakpoints": true
     }
   ]
 }

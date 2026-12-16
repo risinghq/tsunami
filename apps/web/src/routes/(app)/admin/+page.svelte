@@ -4,6 +4,7 @@
   import { DropdownMenu } from "bits-ui";
 
   import PageHeader from "#lib/components/PageHeader.svelte";
+  import CopyCommand from "#lib/components/CopyCommand.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
@@ -11,6 +12,7 @@
   import Status from "#lib/components/ui/Status.svelte";
   import { formatSeconds, modelLabel, runTime, shortId } from "#lib/admin-overview.js";
   import { formatWhen } from "#lib/format.js";
+  import { setupCommand } from "#lib/machine-setup.js";
   import { stepLabel } from "#lib/simulation-status.js";
 
   let { data, form } = $props();
@@ -33,8 +35,11 @@
 
   type Worker = (typeof overview.workers)[number];
 
+  const pending = (worker: Worker) => !worker.revoked_at && !worker.approved_at;
+
   function presence(worker: Worker): string {
     if (worker.revoked_at) return `Sin acceso desde ${when(worker.revoked_at)}`;
+    if (!worker.approved_at) return "Pendiente de aprobación";
     if (worker.online) return "En línea";
     if (worker.last_seen_at) return `Última señal ${when(worker.last_seen_at)}`;
     return "Aún no se conecta";
@@ -49,13 +54,6 @@
   let dialog = $state<HTMLDialogElement>();
   // The code is shown once, in the dialog that created it, and is gone when the dialog closes.
   let issued = $state<{ institution: string; code: string; expires_at: string } | null>(null);
-  let copied = $state(false);
-
-  async function copyCode(code: string) {
-    await navigator.clipboard.writeText(code);
-    copied = true;
-    setTimeout(() => (copied = false), 2000);
-  }
 </script>
 
 <svelte:head><title>Administración · Tsunami</title></svelte:head>
@@ -116,13 +114,14 @@
         <Button type="button" variant="secondary" onclick={() => dialog?.showModal()}>Conectar equipo</Button>
       </div>
       <div class="pane-body">
-        {#if form?.revokeError}
-          <div class="gutter notice"><Alert tone="error">{form.revokeError}</Alert></div>
+        {#if form?.workerError}
+          <div class="gutter notice"><Alert tone="error">{form.workerError}</Alert></div>
         {/if}
 
         {#if overview.workers.length === 0 && overview.open_enrollments.length === 0}
           <p class="t-body-md muted gutter empty">
-            Aún no hay equipos. Use «Conectar equipo» para crear el código del primero.
+            Aún no hay equipos. Use «Conectar equipo» para crear el comando del primero, o comparta la página
+            <a href="/machines">Aportar un equipo</a> con quien quiera aportar uno.
           </p>
         {:else}
           <ul>
@@ -131,8 +130,12 @@
                 <div class="main">
                   <p class="t-label-lg ellipsis">{worker.name}</p>
                   <p class="t-body-sm muted">
-                    <span class="dot" class:online={worker.online} aria-hidden="true"></span>{presence(worker)} · {worker.institution}
+                    <span class="dot" class:online={worker.online} class:pending={pending(worker)} aria-hidden="true"
+                    ></span>{presence(worker)} · {worker.institution}
                   </p>
+                  {#if worker.owner_email}
+                    <p class="t-body-sm muted ellipsis">Aportado por {worker.owner_email}</p>
+                  {/if}
                   {#each worker.jobs as job (job.simulation_id)}
                     <p class="t-body-sm">
                       Calcula {modelLabel(job.model)}: {stepLabel(job.step ?? null).toLowerCase()}
@@ -142,6 +145,12 @@
                     {#if worker.online}<p class="t-body-sm">Disponible</p>{/if}
                   {/each}
                 </div>
+                {#if pending(worker)}
+                  <form method="POST" action="?/approve" use:enhance class="approve">
+                    <input type="hidden" name="worker_id" value={worker.worker_id} />
+                    <Button type="submit" variant="secondary">Aprobar</Button>
+                  </form>
+                {/if}
                 {#if !worker.revoked_at}
                   <form id="revoke-{worker.worker_id}" method="POST" action="?/revoke" use:enhance hidden>
                     <input type="hidden" name="worker_id" value={worker.worker_id} />
@@ -167,7 +176,7 @@
               <li class="row gutter">
                 <div class="main">
                   <p class="t-label-lg ellipsis">{code.institution}</p>
-                  <p class="t-body-sm muted">Código sin usar · vence {when(code.expires_at)}</p>
+                  <p class="t-body-sm muted">Comando sin usar · vence {when(code.expires_at)}</p>
                 </div>
               </li>
             {/each}
@@ -230,26 +239,15 @@
   bind:this={dialog}
   class="dialog"
   aria-labelledby="enroll-title"
-  onclose={() => {
-    issued = null;
-    copied = false;
-  }}
+  onclose={() => (issued = null)}
 >
   <h2 id="enroll-title" class="t-label-lg">Conectar un equipo</h2>
   {#if issued}
     <p class="t-body-sm muted">
-      Entregue este código a quien administra el equipo en {issued.institution}. Solo se muestra esta vez y vence
-      {when(issued.expires_at)}.
+      Quien administra el equipo en {issued.institution} lo ejecuta en una máquina Linux con Docker. El código va dentro,
+      sirve una vez, solo se muestra ahora y vence {when(issued.expires_at)}.
     </p>
-    <div class="code-row">
-      <p class="t-mono-sm code">{issued.code}</p>
-      <Button type="button" variant="secondary" onclick={() => issued && copyCode(issued.code)}>
-        <span class="swap" aria-live="polite">
-          <span class:hidden={copied}>Copiar</span>
-          <span class:hidden={!copied}>Copiado</span>
-        </span>
-      </Button>
-    </div>
+    <CopyCommand command={setupCommand(issued.code, data.origin)} />
     <div class="dialog-actions">
       <Button type="button" variant="tertiary" onclick={() => dialog?.close()}>Listo</Button>
     </div>
@@ -268,7 +266,7 @@
     >
       <Field
         label="Institución"
-        hint="Quien administra el equipo. Recibirá un código de un solo uso que vence en 7 días."
+        hint="La institución o persona que aporta el equipo. Se crea un comando de instalación que sirve una vez y vence en 7 días. El equipo queda aprobado."
         error={form?.enrollError}
       >
         {#snippet children(props)}
@@ -286,7 +284,7 @@
       </Field>
       <div class="dialog-actions">
         <Button type="button" variant="tertiary" onclick={() => dialog?.close()}>Cancelar</Button>
-        <Button type="submit">Crear código</Button>
+        <Button type="submit">Crear comando</Button>
       </div>
     </form>
   {/if}
@@ -328,6 +326,10 @@
 
   .dot.online {
     background: var(--ok);
+  }
+
+  .dot.pending {
+    background: var(--warn-line);
   }
 
   .notice {
@@ -439,7 +441,7 @@
   }
 
   .dialog {
-    width: min(440px, calc(100vw - 32px));
+    width: min(600px, calc(100vw - 32px));
     padding: 24px;
     margin: auto;
     border: 1px solid var(--border-faint);
@@ -472,32 +474,8 @@
     gap: 8px;
   }
 
-  .code-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .code {
-    min-width: 0;
-    flex: 1;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: var(--ink-alpha-4);
-    user-select: all;
-    word-break: break-all;
-  }
-
-  .swap {
-    display: inline-grid;
-  }
-
-  .swap > span {
-    grid-area: 1 / 1;
-  }
-
-  .hidden {
-    visibility: hidden;
+  .approve {
+    flex-shrink: 0;
   }
 
   @media (min-width: 768px) {
