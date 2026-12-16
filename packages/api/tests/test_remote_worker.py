@@ -1,11 +1,32 @@
-"""The remote worker's local housekeeping."""
+"""The remote worker's local housekeeping and its claim call."""
 
+import json
 import os
 import time
 from pathlib import Path
 
-from api.remote_worker import sweep_stale_workspaces
+import httpx2
+import pytest
+
+from api.remote_worker import PROTOCOL, ComputeApi, sweep_stale_workspaces
 from api.workspace import WORK_DIR_TTL
+
+
+@pytest.mark.asyncio
+async def test_a_claim_names_the_protocol_so_the_api_can_hold_back_newer_runs() -> None:
+    sent: list[dict[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(204)
+
+    transport = httpx2.MockTransport(answer)
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="https://api.test/"
+    ) as http:
+        assert await ComputeApi(http, "token").claim("zeus") is None
+
+    assert sent == [{"host": "zeus", "protocol": PROTOCOL}]
 
 
 def test_the_sweep_removes_only_stale_workspaces(tmp_path: Path) -> None:
