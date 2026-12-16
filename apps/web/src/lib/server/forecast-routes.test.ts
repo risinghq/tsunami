@@ -5,9 +5,9 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
-import { load as loadForecast } from "../../routes/(site)/forecasts/[event]/+page.server";
-import { GET as getFile } from "../../routes/(site)/forecasts/[event]/files/[name]/+server";
-import { load as loadList } from "../../routes/(site)/forecasts/+page.server";
+import { load as loadForecast } from "../../routes/(data)/(map)/forecasts/[event]/+page.server";
+import { GET as getFile } from "../../routes/(data)/(map)/forecasts/[event]/files/[name]/+server";
+import { load as loadList } from "../../routes/(data)/forecasts/+page.server";
 import { GET as listService } from "../../routes/api/forecasts/+server";
 import { PUT as putForecast } from "../../routes/api/forecasts/[event]/+server";
 import { POST as submit } from "../../routes/api/jobs/+server";

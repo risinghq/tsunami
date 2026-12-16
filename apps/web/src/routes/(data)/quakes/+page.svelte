@@ -29,7 +29,7 @@
   <link rel="alternate" type="application/atom+xml" title="Sismos · Tsunami" href="/quakes/feed.xml" />
 </svelte:head>
 
-<PageHeader>
+<PageHeader compact>
   {#snippet title()}Sismos{/snippet}
   {#snippet description()}
     Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento, en hora de Perú. Los marcados

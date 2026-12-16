@@ -30,7 +30,7 @@
       {/if}
       <h1 class={`${compact ? "t-h5" : titleClass} num`}>{@render title()}</h1>
       {#if description}
-        <p class="t-body-xl description">{@render description()}</p>
+        <p class={`${compact ? "t-body-md" : "t-body-xl"} description`}>{@render description()}</p>
       {/if}
     </div>
     {#if actions}

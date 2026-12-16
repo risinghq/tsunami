@@ -16,9 +16,9 @@ import type { Quake, QuakeDetail } from "#lib/schema/quake.js";
 import { GET as listService } from "../../routes/api/quakes/+server";
 import { PUT as putQuake } from "../../routes/api/quakes/[number]/+server";
 import { PUT as putGrid } from "../../routes/api/quakes/[number]/files/[name]/+server";
-import { load as loadQuake } from "../../routes/(site)/quakes/[number]/+page.server";
-import { GET as getFile } from "../../routes/(site)/quakes/[number]/files/[name]/+server";
-import { load as loadList } from "../../routes/(site)/quakes/+page.server";
+import { load as loadQuake } from "../../routes/(data)/(map)/quakes/[number]/+page.server";
+import { GET as getFile } from "../../routes/(data)/(map)/quakes/[number]/files/[name]/+server";
+import { load as loadList } from "../../routes/(data)/quakes/+page.server";
 import { seedPreviewQuakes } from "./preview/database.js";
 
 const { env, close } = await openTestDatabase();
