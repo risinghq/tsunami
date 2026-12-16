@@ -7,7 +7,6 @@ from typing import Any
 
 import urllib3
 from minio import Minio as S3Client
-from minio.commonconfig import CopySource
 from minio.error import MinioException as S3ClientError
 from minio.error import S3Error
 from minio.helpers import DictType
@@ -203,25 +202,6 @@ class OutputStore:
         except _UNREACHABLE as e:
             raise TransientInfraError("deleting expired outputs failed") from e
         return len(names)
-
-    def copy_forecast(
-        self, event: str, simulation_id: str, files: dict[str, str]
-    ) -> None:
-        """Copy a job's outputs to the event's forecast, which never expires.
-
-        `files` maps each output name to its stored file name.
-        """
-        try:
-            for name, filename in sorted(files.items()):
-                self._client.copy_object(
-                    self.bucket,
-                    forecast_key(event, name),
-                    CopySource(
-                        self.bucket, f"simulations/{simulation_id}/outputs/{filename}"
-                    ),
-                )
-        except _UNREACHABLE as e:
-            raise TransientInfraError("copying the forecast failed") from e
 
     def presigned_url(
         self,
