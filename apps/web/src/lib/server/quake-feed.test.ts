@@ -5,7 +5,7 @@ import { openTestDatabase } from "../../../test/d1.ts";
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 
-import { GET } from "../../routes/(site)/quakes/feed.xml/+server";
+import { GET } from "../../routes/(data)/quakes/feed.xml/+server";
 import { putQuake } from "./quakes.js";
 
 const MAPPED = {

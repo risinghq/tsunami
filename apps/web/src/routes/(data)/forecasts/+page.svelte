@@ -19,7 +19,7 @@
 
 <svelte:head><title>Pronósticos · Tsunami</title></svelte:head>
 
-<PageHeader>
+<PageHeader compact>
   {#snippet title()}Pronósticos{/snippet}
   {#snippet description()}
     Simulaciones de tsunami que corren solas para cada sismo grande en el mar que publica el USGS. No son alertas
