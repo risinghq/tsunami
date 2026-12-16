@@ -2,15 +2,45 @@
   import { page } from "$app/state";
 
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
-  import { DOC_SECTIONS, docAt } from "#lib/docs.js";
+  import { DOC_SECTIONS, docAt, headingId } from "#lib/docs.js";
 
   let { children } = $props();
 
   const doc = $derived(docAt(page.url.pathname));
 
+  let article: HTMLElement | undefined = $state();
+  let sections: { id: string; text: string }[] = $state([]);
+  let active = $state("");
+
   function current(href: string) {
     return doc.page?.href === href ? "page" : undefined;
   }
+
+  // The outline reads the rendered page's h2s, so a page only writes headings. It reruns on each navigation.
+  $effect(() => {
+    void page.url.pathname;
+    if (!article) return;
+    const headings = [...article.querySelectorAll("h2")];
+    for (const heading of headings) heading.id ||= headingId(heading.textContent ?? "");
+    sections = headings.map((heading) => ({ id: heading.id, text: heading.textContent ?? "" }));
+
+    let frame = 0;
+    // The current section is the last heading that has scrolled past a line just under the header.
+    const spy = () => {
+      frame = 0;
+      const line = 120;
+      active = headings.findLast((heading) => heading.getBoundingClientRect().top <= line)?.id ?? headings[0]?.id ?? "";
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(spy);
+    };
+    spy();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  });
 </script>
 
 <svelte:head><title>{doc.page ? `${doc.page.title} · ` : ""}Documentación · Tsunami</title></svelte:head>
@@ -41,9 +71,9 @@
   {/key}
   <nav class="sidebar wide" aria-label="Documentación">{@render contents()}</nav>
 
-  <article class="prose">
+  <article class="prose" bind:this={article}>
     {#if doc.page}
-      <h1 class="t-h2">{doc.page.title}</h1>
+      <h1 class="t-h4">{doc.page.title}</h1>
     {/if}
     {@render children()}
 
@@ -52,18 +82,33 @@
         {#if doc.previous}
           <a href={doc.previous.href} class="turn">
             <span class="t-label-xs muted">Anterior</span>
-            <span class="t-label-lg"><ArrowIcon class="back" /> {doc.previous.title}</span>
+            <span class="t-label-md title"><ArrowIcon class="back" />{doc.previous.title}</span>
           </a>
         {/if}
         {#if doc.next}
           <a href={doc.next.href} class="turn next">
             <span class="t-label-xs muted">Siguiente</span>
-            <span class="t-label-lg">{doc.next.title} <ArrowIcon /></span>
+            <span class="t-label-md title">{doc.next.title}<ArrowIcon /></span>
           </a>
         {/if}
       </nav>
     {/if}
   </article>
+
+  {#if sections.length > 1}
+    <nav class="on-page" aria-label="En esta página">
+      <p class="t-mono-xs group-title">En esta página</p>
+      <ul>
+        {#each sections as section (section.id)}
+          <li>
+            <a href={`#${section.id}`} class="t-body-sm" aria-current={active === section.id ? "location" : undefined}
+              >{section.text}</a
+            >
+          </li>
+        {/each}
+      </ul>
+    </nav>
+  {/if}
 </div>
 
 <style>
@@ -71,6 +116,10 @@
     display: grid;
     gap: 32px;
     padding-top: 40px;
+  }
+
+  .muted {
+    color: var(--ink-alpha-64);
   }
 
   .toc {
@@ -160,28 +209,72 @@
     background: var(--tide-6);
   }
 
+  .on-page {
+    display: none;
+  }
+
   @media (min-width: 900px) {
     .docs {
-      grid-template-columns: 220px minmax(0, 1fr);
-      gap: 56px;
-      padding-top: 56px;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 48px;
+      padding-top: 40px;
     }
 
     .toc {
       display: none;
     }
 
-    .sidebar.wide {
+    .sidebar.wide,
+    .on-page {
       position: sticky;
       top: calc(var(--header-height) + 24px);
-      display: flex;
       align-self: start;
-      gap: 28px;
+      max-height: calc(100dvh - var(--header-height) - 48px);
+      overflow-y: auto;
     }
 
-    .wide .group-title {
+    .sidebar.wide {
+      display: flex;
+      gap: 24px;
+    }
+
+    .group-title {
       margin-top: 0;
     }
+  }
+
+  /* The outline needs its own column; below this width the reading column would drop under 60 characters. */
+  @media (min-width: 1200px) {
+    .docs {
+      grid-template-columns: 180px minmax(0, 1fr) 168px;
+      gap: 40px;
+    }
+
+    .on-page {
+      display: block;
+    }
+  }
+
+  .on-page a {
+    display: block;
+    padding: 4px 0 4px 12px;
+    border-left: 1px solid var(--border-faint);
+    color: var(--ink-alpha-64);
+    text-wrap: pretty;
+    transition:
+      border-color 150ms var(--ease-disclosure),
+      color 150ms var(--ease-disclosure);
+  }
+
+  @media (hover: hover) {
+    .on-page a:hover {
+      color: var(--ink);
+    }
+  }
+
+  .on-page a[aria-current="location"] {
+    border-color: var(--tide-ink);
+    color: var(--ink);
   }
 
   .prose {
@@ -190,23 +283,24 @@
   }
 
   .prose h1 {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
     text-wrap: balance;
   }
 
   .prose :global(.lead) {
-    margin-bottom: 32px;
+    margin-bottom: 28px;
     color: var(--ink-alpha-64);
-    font-size: 1.125rem;
+    font-size: 1.0625rem;
     line-height: 1.6;
   }
 
   .prose :global(h2) {
-    margin: 48px 0 12px;
-    font-size: 1.375rem;
+    margin: 40px 0 10px;
+    font-size: 1.25rem;
     font-weight: 500;
     letter-spacing: -0.01em;
     text-wrap: balance;
+    scroll-margin-top: calc(var(--header-height) + 24px);
   }
 
   .prose :global(h3) {
@@ -246,7 +340,8 @@
     margin-top: 6px;
   }
 
-  .prose :global(a:not(.turn)) {
+  /* :where keeps this rule weaker than a page's own scoped link styles. */
+  .prose :global(a:where(:not(.turn))) {
     color: var(--tide-ink);
     text-decoration: underline;
     text-decoration-thickness: 1px;
@@ -364,8 +459,8 @@
   .pager {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-top: 64px;
+    gap: 12px;
+    margin-top: 56px;
     padding-top: 24px;
     border-top: 1px solid var(--border-faint);
   }
@@ -373,8 +468,9 @@
   .turn {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 14px 16px;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 14px;
     border: 1px solid var(--border-faint);
     border-radius: 12px;
     transition: border-color 150ms var(--ease-disclosure);
@@ -391,10 +487,20 @@
     text-align: right;
   }
 
-  .turn.next span:last-child {
-    display: inline-flex;
+  /* The arrow stays on the title's first line; a long title wraps beside it. */
+  .title {
+    display: flex;
     gap: 6px;
-    align-items: center;
+    align-items: flex-start;
+  }
+
+  .title :global(svg) {
+    flex: none;
+    width: 16px;
+    height: 20px;
+  }
+
+  .next .title {
     justify-content: flex-end;
   }
 </style>
