@@ -122,18 +122,18 @@
       </p>
     </header>
 
-    <dl class="figures">
-      <div class="figure">
-        <dt class="t-body-sm muted">Mayor intensidad</dt>
-        <dd class="t-h4 num">{orDash(quake.largest_intensity, formatIntensity)}</dd>
+    <dl class="facts t-body-md">
+      <div>
+        <dt class="muted">Mayor intensidad</dt>
+        <dd class="t-label-md num">{orDash(quake.largest_intensity, formatIntensity)}</dd>
       </div>
-      <div class="figure">
-        <dt class="t-body-sm muted">Mayor PGA</dt>
-        <dd class="t-h4 num">{orDash(quake.largest_pga, formatAcceleration)}</dd>
+      <div>
+        <dt class="muted">Mayor PGA</dt>
+        <dd class="t-label-md num">{orDash(quake.largest_pga, formatAcceleration)}</dd>
       </div>
-      <div class="figure">
-        <dt class="t-body-sm muted">Registros</dt>
-        <dd class="t-h4 num">{quake.records} de {quake.stations}</dd>
+      <div>
+        <dt class="muted">Estaciones con registro</dt>
+        <dd class="t-label-md num">{quake.records} de {quake.stations}</dd>
       </div>
     </dl>
 
@@ -261,19 +261,16 @@
     border-top: 1px solid var(--border-faint);
   }
 
-  .figures {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 8px;
+    border-bottom: 1px solid var(--border-faint);
   }
 
-  .figure {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 12px;
-    border: 1px solid var(--border-faint);
-    border-radius: 8px;
+  .facts > div:first-child {
+    border-top: 1px solid var(--border-faint);
   }
 
   .num {

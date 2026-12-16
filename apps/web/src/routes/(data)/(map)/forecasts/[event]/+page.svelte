@@ -153,18 +153,18 @@
       Pronóstico automático; no es una alerta oficial. Las alertas de tsunami en el Perú las emite la DHN.
     </Alert>
 
-    <dl class="figures">
-      <div class="figure">
-        <dt class="t-body-sm muted">Magnitud</dt>
-        <dd class="t-h4 num">{formatMagnitude(event.magnitude)} {event.magnitude_type}</dd>
+    <dl class="facts t-body-md">
+      <div>
+        <dt class="muted">Magnitud</dt>
+        <dd class="t-label-md num">{formatMagnitude(event.magnitude)} {event.magnitude_type}</dd>
       </div>
-      <div class="figure">
-        <dt class="t-body-sm muted">Profundidad</dt>
-        <dd class="t-h4 num">{Math.round(event.depth)} km</dd>
+      <div>
+        <dt class="muted">Profundidad</dt>
+        <dd class="t-label-md num">{Math.round(event.depth)} km</dd>
       </div>
-      <div class="figure">
-        <dt class="t-body-sm muted">Falla</dt>
-        <dd class="t-h4 num">
+      <div>
+        <dt class="muted">Falla</dt>
+        <dd class="t-label-md num">
           {#if event.mechanism}
             {Math.round(event.mechanism.strike)}°/{Math.round(event.mechanism.dip)}°/{Math.round(
               event.mechanism.rake,
@@ -317,10 +317,16 @@
     border-top: 1px solid var(--border-faint);
   }
 
-  .figures {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 8px;
+    border-bottom: 1px solid var(--border-faint);
+  }
+
+  .facts > div:first-child {
+    border-top: 1px solid var(--border-faint);
   }
 
   .results {
