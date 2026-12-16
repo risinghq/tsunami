@@ -10,9 +10,9 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from tsdhn.domain import CalculationResponse, EarthquakeInput
+from tsdhn.domain import CalculationResponse, EarthquakeInput, Point
 from tsdhn.fault_plane import RAKE
-from tsdhn.stations import load_stations
+from tsdhn.stations import Station, load_stations
 from tsdhn.tides import load_tides, station_tides
 from tsunami.gauges import Gauge
 from tsunami.scenario import Scenario, forecast, window, write
@@ -77,7 +77,8 @@ def run_forecast(
         rake=RAKE if data.mechanism is None else data.mechanism.rake,
     )
     stations = load_stations()
-    gauges = [Gauge(s.name, s.lon, s.lat) for s in stations]
+    places: list[Station | Point] = [*stations, *data.points]
+    gauges = [Gauge(p.name, p.lon, p.lat) for p in places]
     out_dir = work_dir / FORECAST_DIR
     result = forecast(scenario, gauges, bathymetry)
     write(result, out_dir)

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
+from tsdhn.stations import load_stations
+
 # The legacy pipeline draws PDF maps. The forecast writes grids for a web map.
 type Model = Literal["legacy", "forecast"]
 
@@ -23,6 +25,27 @@ class JobStatus(Enum):
     FAILED = "failed"
 
 
+MAX_POINTS = 5
+# A point must lie off Peru, inside the box the stations already span, so it
+# never widens the forecast's domain and coarsens its grid. The web form
+# (apps/web/src/lib/schema/earthquake.ts) repeats these bounds.
+POINT_LAT = (-19.0, -3.0)
+POINT_LON = (-82.0, -70.0)
+
+
+class Point(BaseModel):
+    """A place someone wants reported beside the stations. It has no tide gauge."""
+
+    name: str = Field(min_length=1, max_length=40)
+    lat: float = Field(ge=POINT_LAT[0], le=POINT_LAT[1])
+    lon: float = Field(ge=POINT_LON[0], le=POINT_LON[1])
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+
 class EarthquakeInput(BaseModel):
     Mw: float
     h: float
@@ -32,11 +55,24 @@ class EarthquakeInput(BaseModel):
     # A measured plane, such as a moment tensor's. Without one the fault comes
     # from the mecfoc table and thrusts.
     mechanism: Mechanism | None = None
+    points: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
 
     @field_validator("lon0")
     @classmethod
     def convert_longitude(cls, v: float) -> float:
         return v - 360 if v > 0 else v
+
+    @field_validator("points")
+    @classmethod
+    def distinct_names(cls, v: list[Point]) -> list[Point]:
+        # Results are keyed by name, so a point may not repeat a station's.
+        taken = {s.name.casefold() for s in load_stations()}
+        for point in v:
+            key = point.name.casefold()
+            if key in taken:
+                raise ValueError(f"the name {point.name} is already in use")
+            taken.add(key)
+        return v
 
     @field_validator("origin")
     @classmethod

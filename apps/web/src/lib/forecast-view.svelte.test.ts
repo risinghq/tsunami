@@ -42,6 +42,15 @@ const RECORDS = readRecords({
         peak: 0.2,
         series: [0, 0.2],
       },
+      {
+        name: "Playa",
+        lon: -77.5,
+        lat: -12.5,
+        cell: { lon: -77.5, lat: -12.5, depth: 30, distance: 0.5 },
+        arrival: 120,
+        peak: 0.1,
+        series: [0, 0.1],
+      },
     ],
     skipped: [],
   },
@@ -108,7 +117,11 @@ describe("ForecastView", () => {
 
   it("paints the chosen grid and reads the value under the pointer", () => {
     const { view, cleanup } = mount({ records: RECORDS, grids: GRIDS, frames: null });
-    expect(view.points).toEqual([{ name: "Callao", lat: -12.1, lon: -77.2 }]);
+    // A record that is no station is a point the user added, drawn apart.
+    expect(view.points).toEqual([
+      { name: "Callao", lat: -12.1, lon: -77.2, own: false },
+      { name: "Playa", lat: -12.5, lon: -77.5, own: true },
+    ]);
     expect(view.heightMax).toBeCloseTo(0.8);
     expect(view.arrivalTop).toBe(4800);
 

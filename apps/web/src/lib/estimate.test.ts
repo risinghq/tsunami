@@ -13,6 +13,7 @@ const values: EarthquakeForm = {
   latitude: -20.5,
   longitude: -70.5,
   datetime: "2026-10-09T23:30",
+  points: [],
 };
 
 const EVENT: EarthquakeInput = {

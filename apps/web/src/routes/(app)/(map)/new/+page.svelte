@@ -15,7 +15,13 @@
   import { parseDecimal } from "#lib/decimal.js";
   import { type Estimate, isStale, requestEstimate, shownResult } from "#lib/estimate.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
-  import { type EarthquakeForm, earthquakeSchema } from "#lib/schema/earthquake.js";
+  import {
+    type EarthquakeForm,
+    earthquakeSchema,
+    MAX_POINTS,
+    type Point,
+    pointSchema,
+  } from "#lib/schema/earthquake.js";
   import type { Model } from "#lib/schema/model.js";
   import { simulationSchema } from "#lib/schema/simulation.js";
   import { STATIONS } from "#lib/stations.js";
@@ -99,16 +105,93 @@
     text.longitude = asText(value);
   }
 
-  const problems = $derived(
-    ERROR_ORDER.flatMap(({ key, id }) => {
+  // Each point row keeps what the person typed, like the fields above, and the form the parsed
+  // values. `picking` names the row the next tap on the map places, instead of the epicentre.
+  type PointText = { name: string; lat: string; lon: string };
+  let pointText = $state<PointText[]>(
+    untrack(() => ($form.points ?? []).map((p) => ({ name: p.name, lat: asText(p.lat), lon: asText(p.lon) }))),
+  );
+  let picking = $state<number | null>(null);
+
+  const COORDS = [
+    { key: "lat", label: "Latitud" },
+    { key: "lon", label: "Longitud" },
+  ] as const;
+
+  function syncPoints() {
+    $form.points = pointText.map((p) => ({
+      name: p.name,
+      lat: parseDecimal(p.lat, { hemisphere: true }) ?? null,
+      lon: parseDecimal(p.lon, { hemisphere: true }) ?? null,
+    })) as Point[];
+  }
+
+  async function addPoint() {
+    pointText.push({ name: "", lat: "", lon: "" });
+    syncPoints();
+    await tick();
+    document.getElementById(`point-${pointText.length - 1}-name`)?.focus();
+  }
+
+  function removePoint(index: number) {
+    pointText.splice(index, 1);
+    if (picking === index) picking = null;
+    else if (picking !== null && picking > index) picking--;
+    syncPoints();
+  }
+
+  function place(point: Corner) {
+    if (picking === null) {
+      placeLat(point.lat);
+      placeLon(point.lon);
+      return;
+    }
+    const row = pointText[picking];
+    if (row) {
+      row.lat = point.lat.toFixed(4);
+      row.lon = point.lon.toFixed(4);
+      syncPoints();
+    }
+    picking = null;
+  }
+
+  // The form offers no sixth row, so only the rows' own errors can show.
+  const pointError = (index: number, key: keyof Point) =>
+    ($errors.points as Record<number, Partial<Record<keyof Point, string[]>>> | undefined)?.[index]?.[key];
+
+  const pointProblems = $derived(
+    pointText.flatMap((_, i) =>
+      (["name", "lat", "lon"] as const).flatMap((key) => {
+        const first = pointError(i, key)?.[0];
+        return first ? [{ id: `point-${i}-${key}`, text: first }] : [];
+      }),
+    ),
+  );
+
+  const problems = $derived([
+    ...ERROR_ORDER.flatMap(({ key, id }) => {
       const error = $errors[key];
       const first = Array.isArray(error) ? error[0] : error;
       return first ? [{ id, text: first }] : [];
     }),
+    ...pointProblems,
+  ]);
+
+  // A row still being typed must not blank the estimate, so it asks with the complete points
+  // only, and without them when two share a name.
+  const validPoints = $derived(($form.points ?? []).filter((p) => pointSchema.safeParse(p).success));
+  const estimable = $derived(
+    earthquakeSchema.safeParse({ ...$form, points: validPoints }).data ??
+      earthquakeSchema.safeParse({ ...$form, points: [] }).data ??
+      null,
   );
+  const mapPoints = $derived([
+    ...STATIONS,
+    ...validPoints.map((p) => ({ name: p.name.trim(), lat: p.lat, lon: p.lon, own: true })),
+  ]);
 
   // A string, so a change of model alone leaves it equal and asks for no new estimate.
-  const quakeKey = $derived(JSON.stringify(earthquakeSchema.safeParse($form).data ?? null));
+  const quakeKey = $derived(JSON.stringify(estimable));
   const quake = $derived(JSON.parse(quakeKey) as EarthquakeForm | null);
 
   // A complete form asks for an estimate at once, so the first paint already shows the
@@ -149,13 +232,10 @@
           lat: $form.latitude,
           lon: $form.longitude,
           faultCorners,
-          points: STATIONS,
+          points: mapPoints,
           interactive: true,
           zoom: 4,
-          onplace: (point: Corner) => {
-            placeLat(point.lat);
-            placeLon(point.lon);
-          },
+          onplace: place,
         };
       },
       left: config,
@@ -233,6 +313,69 @@
       </div>
     </fieldset>
 
+    <fieldset class="group">
+      <legend class="t-label-sm legend">Puntos propios (opcional)</legend>
+      <p class="t-body-sm muted">
+        Además de los {STATIONS.length} puertos, puede pedir la llegada de la ola en hasta {MAX_POINTS} lugares
+        frente a la costa peruana. <a href="/docs/datos-del-sismo#puntos-propios">Cómo funcionan</a>
+      </p>
+      {#if $form.model === "legacy" && pointText.length > 0}
+        <p class="t-body-sm note">El modelo DHN da solo la hora de llegada en sus puntos, sin mareograma.</p>
+      {/if}
+      {#each pointText as row, i (i)}
+        <fieldset class="point" class:picking={picking === i}>
+          <legend class="t-label-md">Punto {i + 1}</legend>
+          <Field id="point-{i}-name" label="Nombre" error={pointError(i, "name")}>
+            {#snippet children(props)}
+              <input
+                {...props}
+                type="text"
+                autocomplete="off"
+                maxlength="40"
+                bind:value={row.name}
+                oninput={syncPoints}
+                class="control"
+              />
+            {/snippet}
+          </Field>
+          <div class="coords">
+            {#each COORDS as coord (coord.key)}
+              <Field id="point-{i}-{coord.key}" label={coord.label} error={pointError(i, coord.key)}>
+                {#snippet children(props)}
+                  <input
+                    {...props}
+                    type="text"
+                    inputmode="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    bind:value={row[coord.key]}
+                    oninput={syncPoints}
+                    class="control num"
+                  />
+                {/snippet}
+              </Field>
+            {/each}
+          </div>
+          <div class="point-actions">
+            <Button
+              type="button"
+              variant="secondary"
+              aria-pressed={picking === i}
+              onclick={() => (picking = picking === i ? null : i)}
+            >
+              {picking === i ? "Toque el mapa…" : "Elegir en el mapa"}
+            </Button>
+            <Button type="button" variant="tertiary" onclick={() => removePoint(i)}>Quitar</Button>
+          </div>
+        </fieldset>
+      {/each}
+      {#if pointText.length < MAX_POINTS}
+        <div>
+          <Button id="add-point" type="button" variant="secondary" onclick={addPoint}>Agregar punto</Button>
+        </div>
+      {/if}
+    </fieldset>
+
     <div class="submit">
       {#if $message}
         <Alert tone="error">{$message}</Alert>
@@ -286,8 +429,8 @@
     {/if}
 
     <p class="t-body-sm muted">
-      Cubre los {STATIONS.length} puertos con mareógrafo de la costa peruana, marcados en el mapa.
-      <a href="/docs/resultados#puertos">Ver la lista</a>
+      Cubre los {STATIONS.length} puertos con mareógrafo de la costa peruana, en blanco en el mapa, y sus
+      puntos propios, en color. <a href="/docs/resultados#puertos">Ver la lista</a>
     </p>
   </section>
 {/snippet}
@@ -371,6 +514,38 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+  }
+
+  .note {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--ink-alpha-4);
+  }
+
+  .point {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--border-faint);
+    border-radius: 8px;
+  }
+
+  .point.picking {
+    border-color: var(--tide-100);
+  }
+
+  .coords {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .point-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .estimate {

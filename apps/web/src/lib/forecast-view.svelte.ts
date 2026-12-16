@@ -22,6 +22,9 @@ import {
   paintFrame,
   topMetres,
 } from "#lib/surface-frames.js";
+import { STATIONS } from "#lib/stations.js";
+
+const STATION_NAMES = new Set(STATIONS.map((station) => station.name));
 
 export type ForecastLayer = "height" | "arrival" | "surface";
 
@@ -167,7 +170,12 @@ export class ForecastView {
   });
 
   readonly points = $derived(
-    this.records?.stations.stations.map((s) => ({ name: s.name, lat: s.lat, lon: s.lon })) ?? [],
+    this.records?.stations.stations.map((s) => ({
+      name: s.name,
+      lat: s.lat,
+      lon: s.lon,
+      own: !STATION_NAMES.has(s.name),
+    })) ?? [],
   );
 
   readonly readout = $derived.by(() => {

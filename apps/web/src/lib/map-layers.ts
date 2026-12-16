@@ -11,7 +11,7 @@ export function pointData(points: readonly MapPoint[]): FeatureCollection {
     type: "FeatureCollection",
     features: points.map((p) => ({
       type: "Feature",
-      properties: { name: p.name ?? "" },
+      properties: { name: p.name ?? "", own: p.own === true },
       geometry: { type: "Point", coordinates: [p.lon, p.lat] },
     })),
   };
@@ -67,7 +67,7 @@ export function addDataLayers(
     source: "points",
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 8, 4.5],
-      "circle-color": "#ffffff",
+      "circle-color": ["case", ["get", "own"], data.accent, "#ffffff"],
       "circle-stroke-color": "#1a1a1a",
       "circle-stroke-width": 1.25,
     },
