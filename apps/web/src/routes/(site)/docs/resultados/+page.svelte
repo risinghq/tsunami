@@ -1,14 +1,31 @@
+<script lang="ts">
+  import { formatCoordinates } from "#lib/format.js";
+  import { STATIONS } from "#lib/stations.js";
+</script>
+
 <p class="lead">
   Una simulación lista dice cuándo llega la primera ola a cada puerto. Lo demás depende del modelo que eligió.
 </p>
 
-<h2>Llegada a los puertos</h2>
-<p>La tabla lista los 17 puertos de La Cruz a Arica, del primero en recibir la ola al último. Para cada uno da:</p>
+<h2 id="puertos">Llegada a los puertos</h2>
+<p>
+  La tabla lista los {STATIONS.length} puertos de {STATIONS[0].name} a {STATIONS.at(-1)?.name}, del primero en recibir
+  la ola al último. Son los puertos con mareógrafo de la costa peruana, y el mapa de una simulación nueva los marca.
+  Para cada uno da:
+</p>
 <ul>
   <li><strong>Llega en</strong>: el tiempo desde el sismo hasta la primera ola.</li>
   <li><strong>Hora UTC</strong>: la hora de llegada. <strong>+1 d</strong> indica el día siguiente.</li>
   <li><strong>Distancia</strong>: del epicentro al puerto.</li>
 </ul>
+<table>
+  <thead><tr><th>Puerto, de norte a sur</th><th>Ubicación</th></tr></thead>
+  <tbody>
+    {#each STATIONS as station (station.name)}
+      <tr><td>{station.name}</td><td class="num">{formatCoordinates(station.lat, station.lon)}</td></tr>
+    {/each}
+  </tbody>
+</table>
 <p>
   Con el modelo Pronóstico, los tiempos salen de la propia simulación. Con el modelo DHN, salen del método de la DHN, el
   mismo que usa el panel Estimado antes de enviar. Por eso los dos pueden diferir en algunos minutos.

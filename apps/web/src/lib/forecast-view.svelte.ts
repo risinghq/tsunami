@@ -167,7 +167,7 @@ export class ForecastView {
   });
 
   readonly points = $derived(
-    this.records?.stations.stations.map((s) => ({ lat: s.lat, lon: s.lon })) ?? [],
+    this.records?.stations.stations.map((s) => ({ name: s.name, lat: s.lat, lon: s.lon })) ?? [],
   );
 
   readonly readout = $derived.by(() => {

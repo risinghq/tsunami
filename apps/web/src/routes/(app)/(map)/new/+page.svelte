@@ -18,6 +18,7 @@
   import { type EarthquakeForm, earthquakeSchema } from "#lib/schema/earthquake.js";
   import type { Model } from "#lib/schema/model.js";
   import { simulationSchema } from "#lib/schema/simulation.js";
+  import { STATIONS } from "#lib/stations.js";
 
   let { data } = $props();
 
@@ -148,6 +149,7 @@
           lat: $form.latitude,
           lon: $form.longitude,
           faultCorners,
+          points: STATIONS,
           interactive: true,
           zoom: 4,
           onplace: (point: Corner) => {
@@ -282,6 +284,11 @@
         <button type="button" class="retry" onclick={() => retry++}>Reintentar</button>
       </Alert>
     {/if}
+
+    <p class="t-body-sm muted">
+      Cubre los {STATIONS.length} puertos con mareógrafo de la costa peruana, marcados en el mapa.
+      <a href="/docs/resultados#puertos">Ver la lista</a>
+    </p>
   </section>
 {/snippet}
 
