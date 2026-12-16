@@ -42,7 +42,7 @@
   <tbody>
     <tr><td>En cola</td><td>Espera un equipo libre.</td></tr>
     <tr><td>En curso</td><td>Se está calculando. La página muestra cada paso.</td></tr>
-    <tr><td>Lista</td><td>Los resultados están disponibles.</td></tr>
+    <tr><td>Completada</td><td>Los resultados están disponibles.</td></tr>
     <tr><td>Falló</td><td>El cálculo se detuvo. La página dice por qué.</td></tr>
   </tbody>
 </table>

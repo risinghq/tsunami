@@ -1,5 +1,5 @@
 <p class="lead">
-  Tsunami es un sitio web, un servicio de cálculo y un grupo de trabajadores que corren el modelo. Esta página explica
+  Tsunami es un sitio web, un servicio de cálculo y varios equipos de cálculo que corren el modelo. Esta página explica
   qué parte hace qué, para que entienda dónde están sus datos y por qué una simulación espera.
 </p>
 
@@ -9,8 +9,8 @@
   <li>
     <strong>Servicio de cálculo.</strong> Recibe cada simulación, la guarda en la base de datos y la pone en una cola.  </li>
   <li>
-    <strong>Trabajadores.</strong> Toman simulaciones de la cola, corren el modelo y suben los archivos. Algunos corren
-    en instituciones aliadas: se conectan hacia afuera y no tienen acceso a la base de datos.
+    <strong>Equipos de cálculo.</strong> Toman simulaciones de la cola, corren el modelo y suben los archivos. Algunos
+    están en instituciones aliadas: se conectan hacia afuera y no tienen acceso a la base de datos.
   </li>
   <li>
     <strong>Almacenamiento.</strong> Guarda los mapas, mareogramas y PDF. Usted los descarga con un enlace firmado que
@@ -33,8 +33,8 @@
 
 <h2>Por qué una simulación espera</h2>
 <p>
-  Cada trabajador corre una simulación a la vez. Si hay más simulaciones que trabajadores, las demás esperan en la cola
-  en el orden en que llegaron. La página muestra «En cola» hasta que un trabajador la toma.
+  Cada equipo corre una simulación a la vez. Si hay más simulaciones que equipos, las demás esperan en la cola en el
+  orden en que llegaron. La página muestra «En cola» hasta que un equipo la toma.
 </p>
 
 <h2>Código abierto</h2>

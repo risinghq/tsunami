@@ -1,6 +1,6 @@
 <p class="lead">
-  Desde que envía el formulario hasta que descarga los mapas, la simulación pasa por una cola y por un trabajador que
-  corre el modelo. La página de la simulación muestra cada etapa mientras ocurre.
+  Desde que envía el formulario hasta que descarga los mapas, la simulación pasa por una cola y por un equipo de
+  cálculo que corre el modelo. La página de la simulación muestra cada etapa mientras ocurre.
 </p>
 
 <h2>El recorrido</h2>
@@ -10,20 +10,20 @@
     <em>En cola</em>.
   </li>
   <li>
-    <strong>Cola.</strong> Un trabajador libre la toma. Si todos están ocupados, la página dice «Esperando su turno en la
+    <strong>Cola.</strong> Un equipo libre la toma. Si todos están ocupados, la página dice «Esperando su turno en la
     cola».
   </li>
   <li>
-    <strong>Parámetros.</strong> El trabajador calcula la falla y las horas de llegada estimadas. Estas ya aparecen en la
+    <strong>Parámetros.</strong> El equipo calcula la falla y las horas de llegada estimadas. Estas ya aparecen en la
     página.
   </li>
   <li>
-    <strong>Propagación.</strong> La etapa larga: la ola viaja por la grilla del Pacífico. El trabajador guarda un punto
-    de control cada 2 000 pasos, así que un corte no hace empezar de cero.
+    <strong>Propagación.</strong> La etapa larga: la ola viaja por la grilla del Pacífico. El equipo guarda un punto de
+    control cada 2 000 pasos, así que un corte no hace empezar de cero.
   </li>
   <li>
-    <strong>Mapas y archivos.</strong> El trabajador dibuja los resultados, los sube al almacenamiento y recién entonces
-    marca la simulación como <em>Lista</em>.
+    <strong>Mapas y archivos.</strong> El equipo dibuja los resultados, los sube al almacenamiento y recién entonces
+    marca la simulación como <em>Completada</em>.
   </li>
 </ol>
 
@@ -60,7 +60,7 @@
 
 <h2>Si algo falla</h2>
 <p>
-  Un error de infraestructura, como un trabajador que se reinicia, se reintenta solo hasta tres veces. Un error del
+  Un error de infraestructura, como un equipo que se reinicia, se reintenta solo hasta tres veces. Un error del
   cálculo marca la simulación como <em>Falló</em> y la página muestra el motivo.
 </p>
 
