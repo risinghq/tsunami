@@ -1,0 +1,196 @@
+import { env } from "cloudflare:workers";
+import type { z } from "zod";
+
+import {
+  claimRequestSchema,
+  completionReportSchema,
+  type CompletionReport,
+  enrollRequestSchema,
+  failureReportSchema,
+  leaseHeldSchema,
+  progressReportSchema,
+  uploadRequestSchema,
+} from "#lib/schema/job.js";
+
+import { contentEncoding, outputKey, outputSpec, REQUIRED_OUTPUTS } from "./output-specs.js";
+import * as runs from "./runs.js";
+import { enroll, recordSeen, requireWorker, type Worker } from "./workers.js";
+
+/**
+ * The HTTP side of the worker protocol that packages/api/api/remote_worker.py speaks. Errors
+ * carry `detail`, as FastAPI wrote them, since the worker reads it from a 409.
+ */
+
+const CLAIM_HOLD_MS = 20_000;
+const CLAIM_POLL_MS = 2_000;
+const LEASE_GONE = "This worker no longer holds the job; stop running it";
+
+function refuse(status: number, detail: string): Response {
+  return Response.json({ detail }, { status });
+}
+
+async function parse<T extends z.ZodType>(
+  request: Request,
+  schema: T,
+): Promise<z.infer<T> | Response> {
+  const body = await request.json().catch(() => undefined);
+  const parsed = schema.safeParse(body);
+  return parsed.success ? parsed.data : refuse(422, parsed.error.message);
+}
+
+export async function enrollWorker(request: Request, now: Date): Promise<Response> {
+  const body = await parse(request, enrollRequestSchema);
+  if (body instanceof Response) return body;
+  const enrolled = await enroll(body.code, body.name, now);
+  if (!enrolled) return refuse(403, "The enrollment code is unknown, used or expired");
+  return Response.json(enrolled, { status: 201 });
+}
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+async function claimBefore(workerId: string, deadline: number) {
+  const run = await runs.claim(workerId, new Date());
+  if (run || Date.now() + CLAIM_POLL_MS >= deadline) return run;
+  await wait(CLAIM_POLL_MS);
+  return claimBefore(workerId, deadline);
+}
+
+/** Lease the next run, holding the request up to 20 s while the queue is empty. */
+export async function claimJob(request: Request): Promise<Response> {
+  const caller = await requireWorker(request);
+  const body = await parse(request, claimRequestSchema);
+  if (body instanceof Response) return body;
+  await recordSeen(caller.id, body.host ?? null, new Date());
+  const run = await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS);
+  if (!run) return new Response(null, { status: 204 });
+  return Response.json({
+    job_id: run.id,
+    lease_token: run.leaseToken,
+    attempt: run.attempt,
+    lease_seconds: runs.LEASE_SECONDS,
+    compute_job_id: run.id,
+    simulation_id: run.id,
+    model: run.model,
+    input: run.params,
+  });
+}
+
+type Action = (id: string, caller: Worker, request: Request, origin: string) => Promise<Response>;
+
+const ACTIONS: Record<string, Action> = {
+  heartbeat: async (id, caller, request) => {
+    const body = await parse(request, leaseHeldSchema);
+    if (body instanceof Response) return body;
+    const now = new Date();
+    await recordSeen(caller.id, null, now);
+    if (!(await runs.heartbeat(id, caller.id, body.lease_token, now)))
+      return refuse(409, LEASE_GONE);
+    return Response.json({ cancel_requested: false, lease_seconds: runs.LEASE_SECONDS });
+  },
+  progress: async (id, caller, request) => {
+    const body = await parse(request, progressReportSchema);
+    if (body instanceof Response) return body;
+    if (!(await runs.progress(id, caller.id, body))) return refuse(409, LEASE_GONE);
+    return new Response(null, { status: 204 });
+  },
+  uploads: async (id, caller, request, origin) => {
+    const body = await parse(request, uploadRequestSchema);
+    if (body instanceof Response) return body;
+    const unknown = body.outputs.filter((name) => !outputSpec(name));
+    if (unknown.length) return refuse(422, `Unknown outputs: ${unknown.join(", ")}`);
+    const kept = body.outputs.filter((name) => outputSpec(name)?.storage !== "object");
+    if (kept.length) {
+      return refuse(422, `Outputs kept with the job, not uploaded: ${kept.join(", ")}`);
+    }
+    const run = await runs.heldRun(id, caller.id, body.lease_token);
+    if (!run?.leaseExpiresAt) return refuse(409, LEASE_GONE);
+    const lease = encodeURIComponent(body.lease_token);
+    return Response.json({
+      uploads: body.outputs.map((name) => {
+        const contentType = outputSpec(name)?.contentType ?? "application/octet-stream";
+        return {
+          name,
+          url: `${origin}/api/worker/jobs/${id}/outputs/${name}?lease=${lease}`,
+          content_type: contentType,
+          content_encoding: contentEncoding(contentType),
+          expires_at: run.leaseExpiresAt?.toISOString(),
+        };
+      }),
+    });
+  },
+  complete: async (id, caller, request) => {
+    const body = await parse(request, completionReportSchema);
+    if (body instanceof Response) return body;
+    const problem = completionProblem(body) ?? (await missingObjects(id, body.outputs));
+    if (problem !== null) return refuse(422, problem);
+    if (!(await runs.complete(id, caller.id, body, new Date()))) return refuse(409, LEASE_GONE);
+    return new Response(null, { status: 204 });
+  },
+  fail: async (id, caller, request) => {
+    const body = await parse(request, failureReportSchema);
+    if (body instanceof Response) return body;
+    const result = await runs.fail(id, caller.id, body, new Date());
+    return result ? Response.json(result) : refuse(409, LEASE_GONE);
+  },
+};
+
+export async function jobAction(
+  id: string,
+  action: string,
+  request: Request,
+  origin: string,
+): Promise<Response> {
+  // hasOwn, so a path like /toString does not reach Object.prototype.
+  if (!Object.hasOwn(ACTIONS, action)) return refuse(404, "Not found");
+  const caller = await requireWorker(request);
+  return ACTIONS[action](id, caller, request, origin);
+}
+
+function completionProblem(report: CompletionReport): string | null {
+  const unknown = report.outputs.filter((name) => !outputSpec(name));
+  if (unknown.length) return `Unknown outputs: ${unknown.join(", ")}`;
+  const missing = REQUIRED_OUTPUTS.filter((name) => !report.outputs.includes(name));
+  if (missing.length) return `Required outputs missing: ${missing.join(", ")}`;
+  const named = report.outputs.filter((name) => outputSpec(name)?.storage === "document").sort();
+  const given = Object.keys(report.documents).sort();
+  if (named.join() !== given.join()) {
+    return `documents must hold exactly the named document outputs: ${named.join(", ")}`;
+  }
+  return null;
+}
+
+async function missingObjects(id: string, outputs: string[]): Promise<string | null> {
+  const objects = outputs.flatMap((name) => {
+    const spec = outputSpec(name);
+    return spec?.storage === "object" ? [spec] : [];
+  });
+  const heads = await Promise.all(objects.map((spec) => env.FILES.head(outputKey(id, spec))));
+  const absent = objects.filter((_, index) => heads[index] === null).map((spec) => spec.name);
+  return absent.length ? `Outputs not uploaded: ${absent.join(", ")}` : null;
+}
+
+/** Store one output the worker PUTs to the URL `uploads` gave it. The lease token authorizes it. */
+export async function putOutput(
+  id: string,
+  name: string,
+  request: Request,
+  lease: string | null,
+): Promise<Response> {
+  const spec = outputSpec(name);
+  if (spec?.storage !== "object") return refuse(404, "Not found");
+  if (lease === null || !(await runs.leasedRun(id, lease))) return refuse(409, LEASE_GONE);
+  if (!request.body) return refuse(422, "The output body is empty");
+  // R2 stores a stream only when its length is known, which Content-Length gives it.
+  if (request.headers.get("content-length") === null)
+    return refuse(411, "Content-Length is required");
+  await env.FILES.put(outputKey(id, spec), request.body, {
+    httpMetadata: {
+      contentType: spec.contentType,
+      contentEncoding: request.headers.get("content-encoding") ?? undefined,
+    },
+  });
+  return new Response(null, { status: 204 });
+}

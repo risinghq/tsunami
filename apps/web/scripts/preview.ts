@@ -45,7 +45,6 @@ const child = Bun.spawn(
       ...inherited,
       TSDHN_PREVIEW: "1",
       ORIGIN: `http://localhost:${port}`,
-      COMPUTE_API_URL: `http://127.0.0.1:${port}/_preview/compute`,
       COMPUTE_API_TOKEN: randomHex(),
       BETTER_AUTH_SECRET: randomHex(),
     },
@@ -53,7 +52,7 @@ const child = Bun.spawn(
   },
 );
 
-console.log("Preview mode: embedded database, stub compute API.");
+console.log("Preview mode: local D1 and R2; a new run stays queued until a worker claims it.");
 console.log(`Signed in as ${DEMO_USER.email}; the password is ${DEMO_USER.password}.`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

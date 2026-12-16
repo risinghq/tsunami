@@ -117,16 +117,27 @@ def test_a_change_to_the_client_rules_recreates_postgres(tmp_path: Path) -> None
     assert changed_digest != digest
 
 
-def test_the_worker_host_runs_remote_with_no_database_or_bucket_credential(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("env", "files", "api_url"),
+    [
+        (WORKER_ENV, ("compose.worker.yml",), "https://example.org/api/worker"),
+        (
+            {**MAIN_ENV, "TSDHN_SITE_URL": "https://example.org"},
+            ("compose.prod.yml", "compose.external-storage.yml"),
+            "https://example.org/api/worker/",
+        ),
+    ],
+    ids=["worker-host", "main-host"],
+)
+def test_every_worker_runs_remote_with_no_database_or_bucket_credential(
+    tmp_path: Path, env: dict[str, str], files: tuple[str, ...], api_url: str
 ) -> None:
-    services = _services(tmp_path, WORKER_ENV, "compose.worker.yml")
+    services = _services(tmp_path, env, *files)
 
-    assert list(services) == ["worker"]
-    env = services["worker"]["environment"]
-    assert env["TSDHN_WORKER_MODE"] == "remote"
-    assert env["TSDHN_WORKER_API_URL"] == "https://example.org/api/worker"
-    held = [n for n in env if n.startswith(("COMPUTE_", "TSDHN_S3_", "POSTGRES"))]
+    worker = services["worker"]["environment"]
+    assert worker["TSDHN_WORKER_MODE"] == "remote"
+    assert worker["TSDHN_WORKER_API_URL"] == api_url
+    held = [n for n in worker if n.startswith(("COMPUTE_", "TSDHN_S3_", "POSTGRES"))]
     assert held == []
 
 

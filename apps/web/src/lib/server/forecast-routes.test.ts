@@ -1,111 +1,136 @@
 import { isHttpError } from "@sveltejs/kit";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ computeRequestConfig: vi.fn(), GET: vi.fn() }));
+import { openTestDatabase } from "../../../test/d1.ts";
+import { simulation } from "#lib/server/db/schema.js";
 
-vi.mock("#lib/server/compute-api.js", () => ({
-  computeRequestConfig: mocks.computeRequestConfig,
-  computeClient: () => ({ GET: mocks.GET }),
-}));
 import { load as loadForecast } from "../../routes/(site)/forecasts/[event]/+page.server";
 import { GET as getFile } from "../../routes/(site)/forecasts/[event]/files/[name]/+server";
 import { load as loadList } from "../../routes/(site)/forecasts/+page.server";
+import { GET as listService } from "../../routes/api/forecasts/+server";
+import { PUT as putForecast } from "../../routes/api/forecasts/[event]/+server";
+import { POST as submit } from "../../routes/api/jobs/+server";
+import { GET as jobState } from "../../routes/api/jobs/[id]/+server";
+import { GET as jobOutputs } from "../../routes/api/jobs/[id]/outputs/+server";
 
-// The forecast pages are public, so every call here comes from a signed-out reader.
-const READER = null;
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
+vi.mock("$app/env/private", () => ({ COMPUTE_API_TOKEN: "service-token" }));
 
-async function expectHttpError(action: unknown, status: number) {
+const { db, env, close } = await openTestDatabase();
+Object.assign(mocks.env, env);
+afterAll(close);
+
+const RUN = "7d3f1c2a-5b6e-4f70-8a91-b2c3d4e5f607";
+const EVENT = "us6000uee5";
+const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T12:00:00Z" };
+const PDF = new TextEncoder().encode("%PDF-1.7 mapa");
+
+const service = (method: string, body?: unknown, token = "service-token") =>
+  new Request("https://tsunami.test/api", {
+    method,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+/** A handler's status, whether it answers or throws. */
+async function statusOf(call: () => Promise<Response> | Response): Promise<number> {
   try {
-    await action;
-    throw new Error("expected handler to throw");
+    return (await call()).status;
   } catch (caught) {
-    expect(isHttpError(caught)).toBe(true);
-    if (isHttpError(caught)) expect(caught.status).toBe(status);
+    if (isHttpError(caught)) return caught.status;
+    throw caught;
   }
 }
 
-function answer(status: number, data?: unknown) {
-  return { data, response: new Response(null, { status }) };
-}
-
-beforeEach(() => {
-  vi.resetAllMocks();
-  mocks.computeRequestConfig.mockReturnValue({ url: "https://compute.example", headers: {} });
+const summary = (event = EVENT) => ({
+  event,
+  origin: INPUT.origin,
+  lon: INPUT.lon0,
+  lat: INPUT.lat0,
+  depth: INPUT.h,
+  magnitude: INPUT.Mw,
+  magnitude_type: "mww",
+  place: "frente a Lima",
+  fault: "table",
+  simulation_id: RUN,
+  status: "completed",
+  files: ["input", "max_height_map"],
+  updated_at: "2026-12-01T12:30:00Z",
 });
 
-describe("forecast list", () => {
-  it("returns the compute API's forecasts", async () => {
-    mocks.GET.mockResolvedValue(answer(200, { forecasts: [{ event: "us6000uee5" }] }));
+const page = (event: string) => ({ params: { event }, locals: { user: null } }) as never;
+const file = (event: string, name: string) =>
+  getFile({ params: { event, name }, locals: { user: null } } as never);
 
-    const page = await loadList({ locals: { user: READER }, fetch } as never);
+describe("the forecasts service publishes a forecast", () => {
+  it("queues a run, copies its files and shows them to signed-out readers", async () => {
+    const job = { simulation_id: RUN, input: INPUT, model: "forecast" };
+    expect(await statusOf(() => submit({ request: service("POST", job, "guess") } as never))).toBe(
+      401,
+    );
+    expect(
+      await statusOf(() => submit({ request: service("POST", { input: INPUT }) } as never)),
+    ).toBe(422);
+    const queue = async () => {
+      const queued = await submit({ request: service("POST", job) } as never);
+      return [queued.status, await queued.json()];
+    };
+    const accepted = [201, { simulation_id: RUN, status: "queued" }];
+    expect(await queue()).toEqual(accepted);
+    expect(await queue(), "a resubmit answers the queued run").toEqual(accepted);
+    const state = (id: string) => jobState({ params: { id }, request: service("GET") } as never);
+    expect((await state(RUN)).status).toBe(200);
+    expect(await statusOf(() => state("00000000-0000-4000-8000-000000000000"))).toBe(404);
 
-    expect(page).toEqual({ forecasts: [{ event: "us6000uee5" }] });
-  });
+    await db
+      .update(simulation)
+      .set({
+        status: "completed",
+        startedAt: new Date(),
+        outputs: ["input", "max_height_map"],
+        documents: { input: INPUT },
+      })
+      .where(eq(simulation.id, RUN));
+    const outputs = await jobOutputs({ params: { id: RUN }, request: service("GET") } as never);
+    expect(await outputs.json()).toHaveProperty("outputs", [
+      { name: "input", filename: "input.json", content_type: "application/json" },
+      { name: "max_height_map", filename: "maxola.pdf", content_type: "application/pdf" },
+    ]);
 
-  it("reports storage down as unavailable", async () => {
-    mocks.GET.mockResolvedValue(answer(503));
-
-    await expectHttpError(loadList({ locals: { user: READER }, fetch } as never), 503);
-  });
-});
-
-describe("forecast page", () => {
-  function context(event: string) {
-    return { locals: { user: READER }, fetch, params: { event } };
-  }
-
-  it("does not ask compute for an id USGS would not issue", async () => {
-    await expectHttpError(loadForecast(context("../index") as never), 404);
-    expect(mocks.GET).not.toHaveBeenCalled();
-  });
-
-  it("passes a missing forecast on as not found", async () => {
-    mocks.GET.mockResolvedValue(answer(404));
-
-    await expectHttpError(loadForecast(context("us6000uee5") as never), 404);
-    expect(mocks.GET).toHaveBeenCalledWith("/api/v1/forecasts/{event}", {
-      params: { path: { event: "us6000uee5" } },
+    await env.FILES.put(`forecasts/${EVENT}/max_height_map`, PDF, {
+      httpMetadata: { contentType: "application/pdf" },
     });
+    const store = (body: unknown) =>
+      putForecast({ params: { event: EVENT }, request: service("PUT", body) } as never);
+    expect((await store(summary("us7000abcd"))).status).toBe(422);
+    expect((await store(summary())).status).toBe(204);
+
+    const listed = await listService({ request: service("GET") } as never);
+    expect(await listed.json()).toEqual({ forecasts: [summary()] });
+    expect(await loadList({ locals: { user: null } } as never)).toEqual({
+      forecasts: [summary()],
+    });
+    expect(await loadForecast(page(EVENT))).toEqual({
+      forecast: { ...summary(), documents: { input: INPUT } },
+    });
+
+    const map = await file(EVENT, "max_height_map");
+    expect(Object.fromEntries(map.headers)).toMatchObject({
+      "content-type": "application/pdf",
+      "content-disposition": `attachment; filename="${EVENT}-max_height_map"`,
+      "cache-control": "no-cache",
+    });
+    expect(new Uint8Array(await map.arrayBuffer())).toEqual(PDF);
+    expect(await (await file(EVENT, "input")).json()).toEqual(INPUT);
   });
 
-  it("turns any other refusal into a gateway error", async () => {
-    mocks.GET.mockResolvedValue(answer(500));
-
-    await expectHttpError(loadForecast(context("us6000uee5") as never), 502);
-  });
-});
-
-describe("forecast file", () => {
-  function context(fetch: unknown, name = "max_height_grid") {
-    return { locals: { user: READER }, fetch, params: { event: "us6000uee5", name } };
-  }
-
-  it("sends the browser to the stored file", async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(null, { status: 307, headers: { location: "https://storage.example/grid" } }),
-      );
-
-    const response = await getFile(context(fetch) as never);
-
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("https://storage.example/grid");
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      "https://compute.example/api/v1/forecasts/us6000uee5/files/max_height_grid",
-      {
-        headers: {},
-        redirect: "manual",
-      },
-    );
-  });
-
-  it("encodes the file name into the compute path", async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
-
-    await expectHttpError(getFile(context(fetch, "../index.json") as never), 404);
-    expect(fetch.mock.calls[0][0]).toBe(
-      "https://compute.example/api/v1/forecasts/us6000uee5/files/..%2Findex.json",
-    );
+  it.each([
+    ["an id USGS would not issue", () => loadForecast(page("../index"))],
+    ["an event with no forecast", () => loadForecast(page("us0000none"))],
+    ["a file the forecast does not list", () => file(EVENT, "arrival_time_map")],
+  ])("answers not found for %s", async (_, call) => {
+    expect(await statusOf(call as () => Promise<Response>)).toBe(404);
   });
 });

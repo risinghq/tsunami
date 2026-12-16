@@ -4,21 +4,26 @@
 provides authentication, simulation history, the input form, progress pages, and
 output downloads.
 
-The browser talks to SvelteKit. Server code calls the FastAPI compute service
-with `COMPUTE_API_URL` and `COMPUTE_API_TOKEN`. See
+The Worker keeps accounts, simulations and their run queue in D1, and run
+outputs in R2. Simulation hosts claim queued runs through `/api/worker/`, as
+[Jobs](../../docs/jobs.md) describes. See
 [Architecture](../../docs/architecture.md) for data ownership and
 [Deploy](../../docs/deploy.md#web-worker) for production.
 
 ## Development
 
-From the repository root, start the compute stack in containers, then serve the
-web app against it at `http://localhost:5173`:
+From the repository root, serve the web app on local D1 and R2 at
+`http://localhost:5173`:
 
 ```sh
 mise run install
-mise run dev
 mise run dev:web
 ```
+
+A submitted run stays queued until a worker claims it. To run simulations
+locally, start a worker in remote mode against
+`http://localhost:5173/api/worker/` with an enrollment code from `/admin`, as
+[Jobs](../../docs/jobs.md#enroll) describes.
 
 Check the web app alone with:
 
@@ -32,7 +37,7 @@ The tests need no services. Those that read the database run it in memory.
 
 ## Preview
 
-`bun --filter web serve:preview` serves the app without the compute service or a
+`bun --filter web serve:preview` serves the app on local D1 and R2 without a
 login step:
 
 ```sh
@@ -47,18 +52,17 @@ The preview signs in the demo user on the first request to any page except
 `/login` and `/signup`. Those two pages show the signed-out forms, and
 `demo@tsdhn.test` with password `demo-preview` signs in through them.
 
-It holds six simulations: two completed, one running, one queued, one failed,
-and one that was never sent to the compute service. A simulation you submit
-queues, advances through the eight engine steps every 2.5 seconds, and
-completes. One whose source is deeper than 300 km fails at the third step.
-Downloads return small canned files. The data resets on every start.
+It holds six simulations: three completed, one of them on the forecast model,
+one running, one queued and one failed. A simulation you submit stays queued,
+since no worker claims it. Downloads return small canned files. The data resets
+on every start.
 
 The map tiles load from the internet, so the map needs a network connection.
 
 The preview ignores `.env` files and passes the app only a few shell variables
 such as `PATH` and `HOME`. It refuses to start when your shell sets
 `NODE_ENV=production`. [Architecture](../../docs/architecture.md#preview-mode)
-describes how it replaces the database and the compute service.
+describes how it seeds the local database and bucket.
 
 ## Database
 
@@ -84,4 +88,4 @@ production.
 
 [Architecture](../../docs/architecture.md#where-the-code-is) lists the modules
 under `src/lib/server/`. Route handlers check the session and ownership before
-they call the compute API.
+they read or write a simulation.

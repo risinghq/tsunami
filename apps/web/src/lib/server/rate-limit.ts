@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { lte, sql } from "drizzle-orm";
 
+import type { Database } from "#lib/server/db/index.js";
 import { resetMail } from "#lib/server/db/schema.js";
-import type { SimulationDatabase } from "#lib/server/simulation-repository.js";
 
 /**
  * Visitors may ask for estimates without an account. The limit is in
@@ -23,7 +23,7 @@ const RESET_WINDOW_MS = 3_600_000;
  * limits last a minute at most, so the count is in the database.
  */
 export async function allowResetMail(
-  database: Pick<SimulationDatabase, "batch" | "delete" | "insert">,
+  database: Pick<Database, "batch" | "delete" | "insert">,
   email: string,
   now = new Date(),
 ): Promise<boolean> {

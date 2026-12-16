@@ -1,18 +1,6 @@
-import { forecastEvent, UNAVAILABLE } from "#lib/server/forecasts.js";
-import { downloadStoredFile } from "#lib/server/stored-file.js";
+import { forecastEvent, forecastFile } from "#lib/server/forecasts.js";
 
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = ({ fetch, params }) => {
-  const event = forecastEvent(params.event);
-  return downloadStoredFile(
-    fetch,
-    `/api/v1/forecasts/${event}/files/${encodeURIComponent(params.name)}`,
-    {
-      refusals: {
-        404: "Este archivo no está disponible.",
-        503: UNAVAILABLE,
-      },
-    },
-  );
-};
+export const GET: RequestHandler = ({ params }) =>
+  forecastFile(forecastEvent(params.event), params.name);

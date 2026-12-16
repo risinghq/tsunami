@@ -17,55 +17,51 @@ machines that run simulations.
 The API, worker and quakes services read these environment variables. Defaults
 apply when a variable is unset.
 
-| Variable                                                            | Default                                          | Meaning                                                                           |
-| ------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `COMPUTE_DATABASE_URL`                                              | `postgresql://tsdhn:tsdhn@localhost:5432/tsdhn`  | Schema-owner URL, used for migrations and provisioning                            |
-| `COMPUTE_RUNTIME_DATABASE_URL`                                      | `COMPUTE_DATABASE_URL`                           | Passwordless URL that runtime roles connect through                               |
-| `TSDHN_PG_PORT`                                                     | `5432`                                           | Port in the default `COMPUTE_DATABASE_URL`                                        |
-| `COMPUTE_QUEUE`, `COMPUTE_QUEUE_SCHEMA`                             | `simulations`, `task_queue`                      | Queue name and the schema pgjob owns                                              |
-| `COMPUTE_PRODUCER_ROLE`, `_WORKER_ROLE`, `_PURGER_ROLE`             | `tsdhn_producer`, `tsdhn_worker`, `tsdhn_purger` | Runtime role names                                                                |
-| `COMPUTE_PRODUCER_PASSWORD`, `_WORKER_PASSWORD`, `_PURGER_PASSWORD` | none (required)                                  | Runtime role passwords                                                            |
-| `TSDHN_DB_POOL_MIN_SIZE`, `TSDHN_DB_POOL_MAX_SIZE`                  | `0`, `10`                                        | Connection pool bounds                                                            |
-| `TSDHN_JOBS_DIR`                                                    | `jobs`                                           | Directory that holds one workspace per simulation                                 |
-| `TSDHN_WORKER_CONCURRENCY`                                          | `1`                                              | Simulations a worker runs at once                                                 |
-| `TSDHN_WORKER_LEASE_SECONDS`                                        | `60`                                             | Queue lease length                                                                |
-| `TSDHN_WORKER_ID`                                                   | empty                                            | Worker name in queue records                                                      |
-| `TSDHN_WORKER_HEARTBEAT_FILE`                                       | empty                                            | File the worker touches every 10 seconds while the database answers               |
-| `TSDHN_WORKER_MODE`                                                 | `direct`                                         | `remote` runs jobs through the API's worker routes                                |
-| `TSDHN_WORKER_API_URL`                                              | none (required when remote)                      | Base URL of the worker routes, `https://SITE/api/worker`                          |
-| `TSDHN_ENROLLMENT_CODE`                                             | empty                                            | One-time code a remote worker trades for its token on first start                 |
-| `TSDHN_WORKER_NAME`                                                 | the host name                                    | Name a remote worker enrolls under                                                |
-| `TSDHN_WORKER_CREDENTIAL_FILE`                                      | `/var/lib/tsdhn/worker-credential.json`          | File that keeps a remote worker's token                                           |
-| `TSDHN_NUMBA_THREADS`                                               | all visible CPUs                                 | Threads for the solver                                                            |
-| `TSDHN_QUAKE_POLL_SECONDS`                                          | `300`                                            | Seconds between two [quake](quakes.md) polls of ACELDAT                           |
-| `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll                |
-| `TSDHN_SITE_URL`                                                    | empty, required by the quakes service            | Site the quakes service publishes its [maps](quakes.md) to                        |
-| `TSDHN_COMPUTE_URL`                                                 | empty, required by the quakes service            | Compute API the quakes service stores [forecasts](forecasts.md) through           |
-| `TSDHN_LOG_LEVEL`                                                   | `INFO`                                           | Log level                                                                         |
-| `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API and the worker use, and the one upload URLs name               |
-| `TSDHN_S3_DOWNLOAD_ENDPOINT`                                        | `TSDHN_S3_ENDPOINT`                              | S3 address download URLs name, when their reader reaches the store at another one |
-| `TSDHN_S3_ACCESS_KEY`, `TSDHN_S3_SECRET_KEY`                        | `tsdhn-local`, `tsdhn-local-secret`              | S3 credentials                                                                    |
-| `TSDHN_S3_BUCKET`, `TSDHN_S3_SECURE`                                | `tsdhn-results`, `false`                         | Bucket name and TLS                                                               |
-| `TSDHN_S3_REGION`                                                   | `us-east-1`                                      | Region that signs download URLs; `auto` for Cloudflare R2                         |
-| `TSDHN_RETENTION_ENABLED`                                           | `true`                                           | `false` turns off the output expiry and queue purge on this host                  |
-| `TSDHN_OUTPUT_URL_TTL_SECONDS`                                      | `900`                                            | Lifetime of a download URL                                                        |
-| `TSDHN_OUTPUT_RETENTION_DAYS`                                       | `90`                                             | Days a completed job keeps its output files; `0` keeps them                       |
-| `TSDHN_SSE_MAX_DURATION_SECONDS`                                    | `1800`                                           | Longest progress stream                                                           |
-| `COMPUTE_API_TOKEN`                                                 | none (required)                                  | Bearer token for every route except health and version                            |
-| `TSDHN_ALLOWED_ORIGINS`                                             | empty                                            | Comma-separated origins that may call the API directly                            |
-| `TSDHN_HOST`, `TSDHN_PORT`                                          | `127.0.0.1`, `8000`                              | Address `tsdhn-api` listens on                                                    |
+| Variable                                                            | Default                                          | Meaning                                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `COMPUTE_DATABASE_URL`                                              | `postgresql://tsdhn:tsdhn@localhost:5432/tsdhn`  | Schema-owner URL, used for migrations and provisioning                               |
+| `COMPUTE_RUNTIME_DATABASE_URL`                                      | `COMPUTE_DATABASE_URL`                           | Passwordless URL that runtime roles connect through                                  |
+| `TSDHN_PG_PORT`                                                     | `5432`                                           | Port in the default `COMPUTE_DATABASE_URL`                                           |
+| `COMPUTE_QUEUE`, `COMPUTE_QUEUE_SCHEMA`                             | `simulations`, `task_queue`                      | Queue name and the schema pgjob owns                                                 |
+| `COMPUTE_PRODUCER_ROLE`, `_WORKER_ROLE`, `_PURGER_ROLE`             | `tsdhn_producer`, `tsdhn_worker`, `tsdhn_purger` | Runtime role names                                                                   |
+| `COMPUTE_PRODUCER_PASSWORD`, `_WORKER_PASSWORD`, `_PURGER_PASSWORD` | none (required)                                  | Runtime role passwords                                                               |
+| `TSDHN_DB_POOL_MIN_SIZE`, `TSDHN_DB_POOL_MAX_SIZE`                  | `0`, `10`                                        | Connection pool bounds                                                               |
+| `TSDHN_JOBS_DIR`                                                    | `jobs`                                           | Directory that holds one workspace per simulation                                    |
+| `TSDHN_WORKER_CONCURRENCY`                                          | `1`                                              | Simulations a worker runs at once                                                    |
+| `TSDHN_WORKER_LEASE_SECONDS`                                        | `60`                                             | Queue lease length                                                                   |
+| `TSDHN_WORKER_ID`                                                   | empty                                            | Worker name in queue records                                                         |
+| `TSDHN_WORKER_HEARTBEAT_FILE`                                       | empty                                            | File the worker touches after each claim answer and each lease beat                  |
+| `TSDHN_WORKER_MODE`                                                 | `direct`                                         | `remote` claims runs from the site's worker routes; every deployed worker uses it    |
+| `TSDHN_WORKER_API_URL`                                              | none (required when remote)                      | Base URL of the worker routes, `https://SITE/api/worker/`                            |
+| `TSDHN_ENROLLMENT_CODE`                                             | empty                                            | One-time code a remote worker trades for its token on first start                    |
+| `TSDHN_WORKER_NAME`                                                 | the host name                                    | Name a remote worker enrolls under                                                   |
+| `TSDHN_WORKER_CREDENTIAL_FILE`                                      | `/var/lib/tsdhn/worker-credential.json`          | File that keeps a remote worker's token                                              |
+| `TSDHN_NUMBA_THREADS`                                               | all visible CPUs                                 | Threads for the solver                                                               |
+| `TSDHN_QUAKE_POLL_SECONDS`                                          | `300`                                            | Seconds between two [quake](quakes.md) polls of ACELDAT                              |
+| `TSDHN_QUAKE_HEARTBEAT_FILE`                                        | empty                                            | File the quakes service touches between events and after each poll                   |
+| `TSDHN_SITE_URL`                                                    | empty, required by the quakes service            | Site the quakes service publishes its [maps](quakes.md) to                           |
+| `TSDHN_COMPUTE_URL`                                                 | empty, required by the quakes service            | The site's `/api`, through which the quakes service stores [forecasts](forecasts.md) |
+| `TSDHN_LOG_LEVEL`                                                   | `INFO`                                           | Log level                                                                            |
+| `TSDHN_S3_ENDPOINT`                                                 | `localhost:9000`                                 | S3 address the API and the worker use, and the one upload URLs name                  |
+| `TSDHN_S3_DOWNLOAD_ENDPOINT`                                        | `TSDHN_S3_ENDPOINT`                              | S3 address download URLs name, when their reader reaches the store at another one    |
+| `TSDHN_S3_ACCESS_KEY`, `TSDHN_S3_SECRET_KEY`                        | `tsdhn-local`, `tsdhn-local-secret`              | S3 credentials                                                                       |
+| `TSDHN_S3_BUCKET`, `TSDHN_S3_SECURE`                                | `tsdhn-results`, `false`                         | Bucket name and TLS                                                                  |
+| `TSDHN_S3_REGION`                                                   | `us-east-1`                                      | Region that signs download URLs; `auto` for Cloudflare R2                            |
+| `TSDHN_RETENTION_ENABLED`                                           | `true`                                           | `false` turns off the output expiry and queue purge on this host                     |
+| `TSDHN_OUTPUT_URL_TTL_SECONDS`                                      | `900`                                            | Lifetime of a download URL                                                           |
+| `TSDHN_OUTPUT_RETENTION_DAYS`                                       | `90`                                             | Days a completed job keeps its output files; `0` keeps them                          |
+| `TSDHN_SSE_MAX_DURATION_SECONDS`                                    | `1800`                                           | Longest progress stream                                                              |
+| `COMPUTE_API_TOKEN`                                                 | none (required)                                  | Bearer token for every route except health and version                               |
+| `TSDHN_ALLOWED_ORIGINS`                                             | empty                                            | Comma-separated origins that may call the API directly                               |
+| `TSDHN_HOST`, `TSDHN_PORT`                                          | `127.0.0.1`, `8000`                              | Address `tsdhn-api` listens on                                                       |
 
-Retry limits, the 24 hour workspace lifetime and the seven day queue retention
-are fixed in the code. [Jobs](jobs.md) states them, and what a user sees when
-the output retention has deleted a job's files.
-
-Downloads follow the signed URL the API returns. For an https store such as
-[Cloudflare R2](#object-storage-on-r2), the web app redirects the browser to it,
-and the bucket needs the CORS rule in that section. For the RustFS of the local
-stack (plain http) the development server fetches the file and relays it, so
-`TSDHN_S3_DOWNLOAD_ENDPOINT` names the port the stack publishes. The deployed
-Worker reaches the API and nothing else on the host, so production needs an
-https store.
+The database, queue, `TSDHN_S3_*`, retention, progress stream and API rows
+configure the compute API and the direct-mode worker of the local stack.
+Production routes nothing to the API, and its worker runs in remote mode: it
+reaches the site and no database or bucket. The run queue's lease, retry limits
+and output expiry live in the Worker; [Jobs](jobs.md) states them, and what a
+user sees once a run's outputs have expired. The Worker streams every download
+from R2 itself.
 
 ## Local stack
 
@@ -152,31 +148,30 @@ rm -rf apps/web/.cloudflare/state
 
 [`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs the stack on one
 host: the main host. It builds nothing: it pulls the API and backup images you
-name. The Cloudflare Tunnel connects the API to the [web Worker](#web-worker).
-The only traffic that leaves the host besides the tunnel is the daily backup to
-an S3-compatible bucket ([Backup and restore](#backup-and-restore)), the quakes
-service's polls and the traffic to the object store.
-[Add a worker host](#add-a-worker-host) runs simulations on more machines.
+name. The worker and the quakes service reach the [web Worker](#web-worker) over
+HTTPS. The other traffic that leaves the host is the daily backup to an
+S3-compatible bucket ([Backup and restore](#backup-and-restore)), the quakes
+service's polls, and the Cloudflare Tunnel to the API, which the site no longer
+calls. [Add a worker host](#add-a-worker-host) runs simulations on more
+machines.
 
 ### Networks and ports
 
-| Network   | Members                                                    | Reach                                                           |
-| --------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
-| `backend` | PostgreSQL, storage, API, worker, quakes and one-shot jobs | Internal: no route to the internet                              |
-| `edge`    | API and `cloudflared`                                      | Outbound to Cloudflare                                          |
-| `offsite` | API, worker, quakes, `backup` and `restore`                | Outbound to object storage, ACELDAT, USGS and the backup bucket |
+| Network   | Members                                                    | Reach                                                                     |
+| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `backend` | PostgreSQL, storage, API, worker, quakes and one-shot jobs | Internal: no route to the internet                                        |
+| `edge`    | API and `cloudflared`                                      | Outbound to Cloudflare                                                    |
+| `offsite` | API, worker, quakes, `backup` and `restore`                | Outbound to the site, object storage, ACELDAT, USGS and the backup bucket |
 
 Members of `backend` reach each other and nothing else. The API also joins
-`edge`, so `cloudflared` reaches it and no other service. The tunnel has no
-public hostname: the web Worker reaches the API only through a Workers VPC
-service, and the API still asks for its token. The API and the worker join
-`offsite` to reach an external object store, and the quakes service joins it to
-reach IGP's ACELDAT and the USGS event feed as well. The backup services join
-`backend` to read PostgreSQL and storage and `offsite` to reach the bucket.
+`edge`, so `cloudflared` reaches it and no other service; the tunnel has no
+public hostname. The worker joins only `offsite`, to reach the site. The quakes
+service joins `offsite` to reach the site, IGP's ACELDAT and the USGS event
+feed. The backup services join `backend` to read PostgreSQL and storage and
+`offsite` to reach the bucket.
 
 No service publishes a port, and the RustFS console is off. Check the API from
-the host with `tsdhn-prod exec api curl`. The web Worker proxies the progress
-stream and the routes worker hosts call, so the API needs no public address.
+the host with `tsdhn-prod exec api curl`.
 
 ### Images
 
@@ -256,6 +251,7 @@ Edit these values in the production section and above it:
 | Variable                  | Value                                                              |
 | ------------------------- | ------------------------------------------------------------------ |
 | `ORIGIN`                  | `https://tsunami.rising.sh`                                        |
+| `TSDHN_ENROLLMENT_CODE`   | A code from `/admin` for the first start of the worker             |
 | `TUNNEL_TOKEN`            | Token of the Cloudflare tunnel                                     |
 | `TSDHN_COMPOSE_OVERLAYS`  | Overlays in `deploy/`: `external-storage`                          |
 | `BACKUP_REPOSITORY`       | restic repository on the bucket, `s3:https://HOST/BUCKET[/PREFIX]` |
@@ -267,24 +263,24 @@ The deploy checks the site at `ORIGIN`, and the env of a
 [worker host](#prepare-the-worker-env) names it.
 
 `env-init` generates `BACKUP_PASSWORD`, which encrypts every backup.
-[Backup and restore](#backup-and-restore) says how to keep it. The worker reads
-`TSDHN_OUTPUT_RETENTION_DAYS` from the same file ([Settings](#settings)).
+[Backup and restore](#backup-and-restore) says how to keep it.
+
+The worker enrolls like the worker of any other host
+([Set up the worker host](#set-up-the-worker-host), step 4): on its first start
+it trades `TSDHN_ENROLLMENT_CODE` for a token, which it keeps in the
+`worker-credential` volume. Clear the code once `tsdhn-prod logs worker` shows
+`enrolled as worker NAME`.
 
 ### Web Worker
 
 The site is the `tsunami` Worker, built from `apps/web`. It renders the pages,
-keeps users, sessions and simulation records in D1, and asks the compute API for
-everything else:
-
-```text
-browser -> tsunami Worker -> tsdhn-api VPC service -> tsdhn tunnel -> api:8000
-```
-
-The tunnel has no public hostname. `cloudflared` joins the `edge` network, where
-`api` resolves, and the VPC service reaches that container through it.
+keeps users, sessions, simulations and their run queue in D1, and keeps run
+outputs, forecast copies and quake maps in R2. Workers and the main host's
+services reach it over HTTPS; it calls nothing on the hosts
+([Architecture](architecture.md#system)).
 
 [`apps/web/cloudflare.config.ts`](../apps/web/cloudflare.config.ts) declares the
-domain and the bindings: the D1 database `tsunami`, the VPC service, the mail
+domain and the bindings: the D1 database `tsunami`, the R2 bucket, the mail
 sender and the rate limit of the estimate. Both the address and `ORIGIN` are in
 that file. The Worker compares `ORIGIN` with the `Origin` header of every form
 post and refuses a post from any other host.
@@ -325,17 +321,6 @@ signs in with Google or GitHub. Anyone else gets a 404.
 
 Password recovery mail goes through Cloudflare Email Sending, from the one
 address the `EMAIL` binding allows.
-
-The progress stream stays open for up to `TSDHN_SSE_MAX_DURATION_SECONDS`
-(1800). The API sends a `: keepalive` comment every 20 seconds, and the Worker
-relays the stream with `Content-Type: text/event-stream`.
-
-Cloudflare can still end a long-lived connection. Its documentation says that
-stopping `cloudflared`, which an update or a configuration change does, drops
-requests in flight, and that a proxied connection can be interrupted at
-Cloudflare. A stream cut this way ends before the job does. The page shows the
-job's state when it is reloaded. Quick Tunnels do not support server-sent
-events, so use a named tunnel.
 
 ### Start, update and stop
 
@@ -390,8 +375,8 @@ nothing for a commit older than the clone's `HEAD`, and then:
 3. copies `images.env` to `images.env.previous`;
 4. checks out the commit, writes the digests to `images.env` and runs
    `up -d --wait --remove-orphans`;
-5. reads `$ORIGIN/quakes`, a public page that answers 200 only when the Worker
-   got its data through the tunnel, the API and the database.
+5. reads `$ORIGIN/quakes`, a public page that answers 200 only when the site is
+   up and reads its database.
 
 A failure in step 4 or 5 restores the previous `images.env` and checkout and
 starts the stack again, if the schema is the one from before step 4. Migrations
@@ -456,12 +441,13 @@ within seconds. On a new host it has one hour to finish its first backup.
 
 ### Object storage on R2
 
-Outputs go to the bundled RustFS unless you name an external S3-compatible
-store. The site needs one: the [web Worker](#web-worker) cannot reach RustFS, so
-downloads work only from a public https store.
-[Cloudflare R2](https://developers.cloudflare.com/r2/) is the store to use:
-worker hosts upload to it directly through signed URLs, and downloads cost no
-egress fee.
+Run outputs live in the [Cloudflare R2](https://developers.cloudflare.com/r2/)
+bucket `tsdhn-results`, which the [web Worker](#web-worker) binds as `FILES`.
+Workers upload through the site and browsers download through it, so neither
+holds a bucket key. An R2 lifecycle rule deletes objects under `simulations/` 90
+days after they were written. The main host's backup still mirrors the bucket
+over its S3 API, with the keys below. Without `external-storage` the stack
+starts the bundled RustFS instead, which nothing in production reads.
 
 1. In the Cloudflare dashboard, open **Storage & databases > R2 > Overview**.
    Create a bucket named `tsdhn-results`.
@@ -500,86 +486,29 @@ egress fee.
    tsdhn-prod exec api curl -fsS http://127.0.0.1:8000/api/v1/health
    ```
 
-7. Let the site read the bucket, since browsers download outputs from it
-   directly. Paste this rule into the bucket's **Settings > CORS Policy**:
-
-   ```json
-   {
-     "rules": [
-       {
-         "allowed": {
-           "origins": ["https://tsunami.rising.sh"],
-           "methods": ["GET", "HEAD"],
-           "headers": ["*"]
-         },
-         "exposeHeaders": [
-           "Content-Length",
-           "Content-Type",
-           "Content-Encoding",
-           "Content-Disposition"
-         ],
-         "maxAgeSeconds": 86400
-       }
-     ]
-   }
-   ```
-
-   `cf r2 buckets cors get tsdhn-results` prints the rule and
-   `cf r2 buckets cors delete tsdhn-results` removes it. Without the rule the
-   maps fail to load their grids.
-
-`TSDHN_S3_REGION=auto` is the region R2 signs for. The API signs each download
-URL with the endpoint, the region and the secret key, at the start of the hour.
-A `curl` of the URL downloads the file for one hour plus
-`TSDHN_OUTPUT_URL_TTL_SECONDS`. Grids and GeoJSON are stored gzipped, so use
-`curl --compressed` to get them decoded. A key limited to one bucket may not
-look the bucket up. The API reads that refusal as "the bucket exists" and any
-other failure as "storage is down".
-
-Objects written to RustFS stay in the `storage-data` volume. Copy them into the
-new bucket before you switch, or the jobs that list them point at files the new
-bucket does not hold.
+`TSDHN_S3_REGION=auto` is the region R2 signs for. A key limited to one bucket
+may not look the bucket up. The API reads that refusal as "the bucket exists"
+and any other failure as "storage is down".
 
 ### Add a worker host
 
-One main host runs the API, PostgreSQL, the backup and the tunnel. Any number of
-worker hosts run only the worker, at the institutions that lend the compute. A
-worker host pulls the API image that the main host runs, takes jobs over the
-site's HTTPS worker routes and uploads outputs to URLs the API signs. It holds
-no database or bucket credential, opens no port and needs no private network:
-only outbound HTTPS to the site and to the object store. It keeps no data that
-the stack needs.
+The main host runs one worker next to its other services. Any number of worker
+hosts run only the worker, at the institutions that lend the compute. A worker
+host pulls the API image that the main host runs, claims runs over the site's
+HTTPS worker routes and uploads its outputs through them. It holds no database
+or bucket credential, opens no port and needs no private network: only outbound
+HTTPS to the site. It keeps no data that the site needs.
 
-The signal to add a host is the age of the oldest queued job. Read it on the
-main host:
+The signal to add a host is the age of the oldest queued run. `/admin` shows it
+under **En cola** as "El más antiguo espera". A simulation takes about 13
+minutes ([Reference run](#reference-run)), so a wait that stays above that means
+every worker is busy: add a host.
 
-```sh
-tsdhn-prod exec api curl -fsS http://127.0.0.1:8000/api/v1/health
-```
+#### Issue an enrollment code
 
-```json
-{
-  "status": "healthy",
-  "timestamp": "2026-10-16T21:35:16.583662+00:00",
-  "database_connected": true,
-  "storage_connected": true,
-  "oldest_queued_age_seconds": 23.0
-}
-```
-
-`oldest_queued_age_seconds` is how long the job that has waited longest has been
-claimable. It is `0.0` when no job waits. It never changes the status. A
-simulation takes about 13 minutes ([Reference run](#reference-run)), so an age
-that stays above that means every worker is busy: add a host.
-
-#### Prepare the main host
-
-1. Keep the outputs in [R2](#object-storage-on-r2). A worker host uploads to the
-   address the API signs, and the bundled RustFS has no address outside the main
-   host.
-2. On `/admin`, under **Trabajadores remotos**, enter the institution that runs
-   the host and select **Crear código**. The page shows the code once. It lets
-   one worker enroll and expires in 7 days.
+On `/admin`, under **Trabajadores remotos**, enter the institution that runs the
+host and select **Crear código**. The page shows the code once. It lets one
+worker enroll and expires in 7 days.
 
 #### Prepare the worker env
 
@@ -639,8 +568,8 @@ to whoever runs the worker host, with the enrollment code.
 5. On `/admin`, the host is listed under **Trabajadores remotos** with the time
    it was last seen.
 
-The worker host runs no retention pass. The main host deletes expired outputs
-and finished queue rows.
+No worker runs a retention pass: the bucket's lifecycle rule deletes expired
+outputs ([Object storage on R2](#object-storage-on-r2)).
 
 A deploy moves only the main host. After each one, copy the `API_IMAGE` line of
 `/srv/tsdhn/images.env` into every worker env, then run `pull` and `up -d` on
@@ -676,8 +605,8 @@ To bring the host back, issue a new code: a revoked token never works again.
 The `backup` service runs [`tsdhn-backup`](../deploy/backup/tsdhn-backup) from
 the `BACKUP_IMAGE`. Every `BACKUP_INTERVAL_SECONDS` (a day) it:
 
-1. dumps the whole `tsdhn` database with `pg_dump`: `compute.jobs`, the
-   forecasts and the queue;
+1. dumps the whole `tsdhn` database with `pg_dump`: the compute API's jobs, its
+   forecasts and its queue, which production no longer writes;
 2. mirrors the storage bucket, the output files, into its staging volume;
 3. writes both to a [restic](https://restic.net) repository in
    `BACKUP_REPOSITORY`, an S3-compatible bucket you own and that is not on this
@@ -698,10 +627,7 @@ A failed backup is logged, writes no snapshot and is tried again after 15
 minutes. That includes a storage service that does not answer or rejects its
 keys: the backup fails instead of recording an empty bucket. It also fails when
 the storage service answers but the bucket `TSDHN_S3_BUCKET` is not in it,
-because the bucket was deleted or the name is wrong. The worker creates the
-bucket when it starts, so a healthy stack always has one. The dump comes before
-the mirror, so a file uploaded in between is an extra file in the backup and
-never a completed job without its files.
+because the bucket was deleted or the name is wrong.
 
 The bucket must exist before the first backup, and its keys need to list, read,
 write and delete objects in it. `tsdhn-backup` creates the repository itself on
@@ -715,12 +641,12 @@ Without it the backups cannot be read, and losing the host would lose both.
 The backup leaves out the `jobs-data` volume, which holds the work directories
 and checkpoints of running jobs, so a restored stack cannot resume a job that
 was running. It also leaves out `/etc/tsdhn/prod.env`, the tunnel and the
-images. The users, sessions and simulation records are in the Worker's D1
-database, which
+images. The users, sessions, simulations, their run queue and the forecasts are
+in the Worker's D1 database, which
 [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
 restores to any minute of the last 30 days. A file that the
-[output retention](jobs.md#output-retention) deleted stays in the older
-snapshots until they rotate out, about three months.
+[lifecycle rule](jobs.md#expired-outputs) deleted stays in the older snapshots
+until they rotate out, about three months.
 
 List the snapshots:
 

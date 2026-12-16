@@ -1,6 +1,6 @@
-# A worker host. It runs the worker and nothing else. It takes jobs and reports
-# results over the site's HTTPS worker routes and uploads outputs to URLs the
-# API signs, so it holds no database or bucket credential. Every setting comes
+# A worker host. It runs the worker and nothing else. It claims runs, reports
+# results and uploads outputs over the site's HTTPS worker routes, so it holds
+# no database or bucket credential. Every setting comes
 # from /etc/tsdhn/worker.env; see docs/deploy.md. Compose refuses to start when
 # a required value is missing.
 name: tsdhn-worker

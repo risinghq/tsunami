@@ -1,79 +1,25 @@
 # Database
 
-The web app keeps its tables in Cloudflare D1. The compute service keeps its
-tables in PostgreSQL. Neither reads the other's database.
+The web app keeps every table in the Cloudflare D1 database `tsunami`, and the
+large files in the R2 bucket beside it. `apps/web/src/lib/server/db/schema.ts`
+declares the tables and `apps/web/drizzle` holds their migrations
+([Web readme](../apps/web/readme.md#database)).
 
-## Web tables
+| Table                                        | Holds                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------ |
+| `user`, `session`, `account`, `verification` | Better Auth's accounts and sessions                                      |
+| `reset_mail`                                 | Recovery mails sent per address, for the rate limit                      |
+| `simulation`                                 | Every run: its input, state, lease, progress, results and small outputs  |
+| `worker`, `enrollment`                       | Enrolled simulation workers and unspent enrollment codes, both as hashes |
+| `forecast`                                   | Each [forecast](forecasts.md)'s summary                                  |
+| `quake`                                      | Each [quake map](quakes.md#storage)'s summary                            |
 
-The D1 database holds users, sessions, accounts, verification records,
-simulations and [quake maps](quakes.md#storage). `apps/web/drizzle` holds its
-migrations ([Web readme](../apps/web/readme.md#database)). The simulation table
-holds:
+The `simulation` row is the run's queue entry too. [Jobs](jobs.md) describes its
+states, the lease columns and who may write them.
 
-```text
-id
-user_id
-params
-submission_error
-created_at
-```
+D1 takes at most 100 bound parameters per query and has no `BEGIN`. A write that
+must be atomic goes through `db.batch()`, never Drizzle's `transaction()`.
 
-The web app asks the compute API for the jobs of these simulations.
-
-## Compute tables
-
-The database owner runs migrations and owns every schema and table. Runtime
-services connect with restricted roles.
-
-The compute service creates and writes `compute.jobs` and the `task_queue`
-schema that pgjob owns. `compute.jobs.simulation_id` links a compute job to the
-web simulation. It is unique, so a repeated submission returns the same job.
-`compute.jobs.documents` holds a finished job's small outputs as JSON; R2 holds
-only its large files.
-
-`compute.forecasts` holds each [forecast](forecasts.md) summary. The quakes
-service writes it through the compute API and never connects to the database.
-
-`tsdhn-compute-migrate` applies the numbered files in
-`packages/api/api/migrations/` in name order. It records each applied file in
-`compute.schema_migrations` and rolls a failing file back. The files do not
-migrate an existing database: to change the schema, edit the file that creates
-the table and rebuild the database. To rebuild a local database from scratch,
-run `mise run db:reset`, which deletes the project-local PostgreSQL cluster
-under `.data/postgres`.
-
-## Compute roles
-
-Three restricted runtime roles are provisioned after the compute and queue
-migrations by `tsdhn-queue-grants`. None can run schema changes, and row-level
-security scopes each to the deployment's queue.
-
-| Role                    | Process          | Queue capability                 | `compute.jobs`     |
-| ----------------------- | ---------------- | -------------------------------- | ------------------ |
-| `COMPUTE_PRODUCER_ROLE` | API              | enqueue and read (`PRODUCE`)     | `SELECT`, `INSERT` |
-| `COMPUTE_WORKER_ROLE`   | worker           | claim and transition (`CONSUME`) | `SELECT`, `UPDATE` |
-| `COMPUTE_PURGER_ROLE`   | worker retention | inspect plus delete queue jobs   | none               |
-
-The producer also has `SELECT`, `INSERT` and `UPDATE` on `compute.forecasts`.
-
-Only a worker with `TSDHN_RETENTION_ENABLED` on connects as the purger. Worker
-hosts turn it off and hold no purger password.
-
-The producer also reads `runtime_heartbeats`, for the admin overview's worker
-list. It cannot write one, and it cannot claim a job. The worker cannot insert
-or delete a queue job. The purger cannot reach `compute.jobs`. Deleting a queue
-job cascades to its attempt history, so retention has its own credential instead
-of using the consumer role.
-
-`tsdhn-queue-grants` explicitly revokes `INSERT` on `task_queue.jobs` after
-pgjob's `CONSUME` capability grants it. Row-level security scopes `jobs` and
-`job_attempts` to the deployment's queue. pgjob has no per-queue row-level
-security on `concurrency_slots` or `runtime_heartbeats`, so this arrangement is
-acceptable only for a single-queue deployment.
-
-The API, the worker and the purger each need their own configured password. None
-falls back to the owner URL, which only migrations and provisioning use.
-
-Each runtime role is `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOBYPASSRLS`,
-`NOREPLICATION` and `NOINHERIT`, with no inherited role membership. Provisioning
-is repeatable. Running it again removes any grant or membership added by hand.
+`packages/api` still holds the PostgreSQL queue of the FastAPI compute service.
+Production no longer runs it: simulation hosts and the forecasts and quakes
+services reach the Worker's routes instead.

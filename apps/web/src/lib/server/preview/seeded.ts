@@ -1,18 +1,26 @@
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
 import type { NewSimulation } from "#lib/server/db/schema.js";
+import { outputKey } from "#lib/server/jobs/output-specs.js";
 
 import {
   calculationFor,
+  type CannedFile,
   DEMO_USER,
   documentsFor,
+  filesFor,
+  objectFiles,
   STEPS,
-  storedOutputs,
   travelTimesFor,
 } from "./canned.js";
-import { type ComputeJob, queuedJob } from "./compute-job.js";
 
 const MINUTE = 60_000;
+
+export type SeededState =
+  | { status: "completed"; minutes: number }
+  | { status: "running"; stepIndex: number }
+  | { status: "queued" }
+  | { status: "failed"; error: string };
 
 interface Seeded {
   id: string;
@@ -20,12 +28,7 @@ interface Seeded {
   ago: number;
   input: Omit<EarthquakeInput, "origin">;
   model?: Model;
-  job:
-    | { status: "completed"; minutes: number }
-    | { status: "running"; stepIndex: number }
-    | { status: "queued" }
-    | { status: "failed"; error: string }
-    | { status: "submission_failed"; error: string };
+  job: SeededState;
 }
 
 export const SEEDED: Seeded[] = [
@@ -51,20 +54,7 @@ export const SEEDED: Seeded[] = [
     id: "00000000-0000-4000-8000-000000000004",
     ago: 1500,
     input: { Mw: 8, h: 25, lat0: -33.2, lon0: -72.4 },
-    job: {
-      status: "failed",
-      error:
-        'Traceback (most recent call last):\n  File "tsdhn/engine.py", line 131, in run\n    step.run(context)\nRuntimeError: tsunami step exited with status 1 (preview failure)',
-    },
-  },
-  {
-    id: "00000000-0000-4000-8000-000000000005",
-    ago: 10,
-    input: { Mw: 7.4, h: 35, lat0: -5.9, lon0: -81.5 },
-    job: {
-      status: "submission_failed",
-      error: "connect ECONNREFUSED 127.0.0.1:8000 (preview failure)",
-    },
+    job: { status: "failed", error: "Simulation failed at step 'tsunami' (RuntimeError)" },
   },
   {
     id: "00000000-0000-4000-8000-000000000006",
@@ -81,50 +71,48 @@ export const SEEDED: Seeded[] = [
   },
 ];
 
-const createdAtOf = ({ ago }: Seeded, now: number) => new Date(now - ago * MINUTE);
-
-const inputOf = ({ ago, input }: Seeded, now: number): EarthquakeInput => ({
-  ...input,
-  origin: new Date(now - (ago + 5) * MINUTE).toISOString(),
-});
-
-/** The demo user's simulations, as the web app stores them. */
-export function seededSimulations(now: number): NewSimulation[] {
-  return SEEDED.map((seeded) => ({
-    id: seeded.id,
-    userId: DEMO_USER.id,
-    params: inputOf(seeded, now),
-    model: seeded.model ?? "legacy",
-    createdAt: createdAtOf(seeded, now),
-    submissionError: seeded.job.status === "submission_failed" ? seeded.job.error : null,
-  }));
+/** A file a finished preview run keeps in R2. */
+export interface SeededObject {
+  /** The output's name in the run's `outputs`. */
+  name: string;
+  key: string;
+  file: CannedFile;
 }
 
-/** The compute service's jobs for those simulations. One whose submission failed has none. */
-export function seededJobs(now: number): ComputeJob[] {
-  return SEEDED.flatMap((seeded) => {
-    const { id, model = "legacy", job } = seeded;
-    if (job.status === "submission_failed") return [];
-    const queued = queuedJob({
-      simulationId: id,
-      input: inputOf(seeded, now),
-      model,
-      createdAt: createdAtOf(seeded, now),
-    });
-    return [{ ...queued, ...progressOf(job, queued) }];
-  });
+export interface SeededRun {
+  row: NewSimulation;
+  objects: SeededObject[];
 }
 
-function progressOf(
-  job: Exclude<Seeded["job"], { status: "submission_failed" }>,
-  { input, model, createdAt }: ComputeJob,
-): Partial<ComputeJob> {
-  if (job.status === "queued") return {};
+interface RunSeed {
+  id: string;
+  userId: string | null;
+  input: EarthquakeInput;
+  model: Model;
+  createdAt: Date;
+  job: SeededState;
+}
+
+/** A run's row as the worker protocol leaves it in each state, with its uploaded files. */
+export function seededRun({ id, userId, input, model, createdAt, job }: RunSeed): SeededRun {
+  const queued: NewSimulation = {
+    id,
+    userId,
+    params: input,
+    model,
+    createdAt,
+    availableAt: createdAt,
+  };
+  if (job.status === "queued") return { row: queued, objects: [] };
+
   const steps = STEPS[model];
   const after = (minutes: number) => new Date(createdAt.getTime() + minutes * MINUTE);
   const at = (stepIndex: number) => ({ step: steps[stepIndex - 1], stepIndex });
   const started = {
+    ...queued,
     status: job.status,
+    availableAt: null,
+    attempt: 1,
     totalSteps: steps.length,
     calculation: calculationFor(input),
     travelTimes: travelTimesFor(input),
@@ -132,16 +120,40 @@ function progressOf(
   };
   switch (job.status) {
     case "running":
-      return { ...started, ...at(job.stepIndex) };
+      return { row: { ...started, ...at(job.stepIndex) }, objects: [] };
     case "failed":
-      return { ...started, ...at(3), error: job.error, finishedAt: after(20) };
+      return {
+        row: { ...started, ...at(3), error: job.error, finishedAt: after(20) },
+        objects: [],
+      };
     case "completed":
       return {
-        ...started,
-        ...at(steps.length),
-        outputs: storedOutputs(model, input),
-        documents: documentsFor(model, input),
-        finishedAt: after(job.minutes),
+        row: {
+          ...started,
+          ...at(steps.length),
+          outputs: Object.keys(filesFor(model, input)),
+          documents: documentsFor(model, input),
+          finishedAt: after(job.minutes),
+        },
+        objects: objectFiles(model, input).map(({ spec, file }) => ({
+          name: spec.name,
+          key: outputKey(id, spec),
+          file,
+        })),
       };
   }
+}
+
+/** The demo user's simulations, dated back from `now`. */
+export function seededSimulations(now: number): SeededRun[] {
+  return SEEDED.map(({ id, ago, input, model = "legacy", job }) =>
+    seededRun({
+      id,
+      userId: DEMO_USER.id,
+      input: { ...input, origin: new Date(now - (ago + 5) * MINUTE).toISOString() },
+      model,
+      createdAt: new Date(now - ago * MINUTE),
+      job,
+    }),
+  );
 }

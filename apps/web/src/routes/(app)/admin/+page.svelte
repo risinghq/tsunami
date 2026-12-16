@@ -49,7 +49,7 @@
       <div class="stat">
         <dt class="t-body-sm muted">En cola</dt>
         <dd class="t-h3 num">{queue.queued}</dd>
-        {#if queue.queued > 0}
+        {#if queue.oldest_queued_age_seconds !== null}
           <dd class="t-body-sm muted">El más antiguo espera {formatSeconds(queue.oldest_queued_age_seconds)}</dd>
         {/if}
       </div>
@@ -82,7 +82,9 @@
               <p class="t-mono-sm ellipsis" title={worker.worker_id}>{worker.worker_id}</p>
               <p class="t-body-sm muted">
                 <span class="dot" class:online={worker.online} aria-hidden="true"></span>
-                {worker.online ? "En línea" : "Sin señal"} · última señal {when(worker.last_seen_at)}
+                {worker.online ? "En línea" : "Sin señal"}{worker.last_seen_at
+                  ? ` · última señal ${when(worker.last_seen_at)}`
+                  : ""}
               </p>
             </div>
             <div class="side">
@@ -185,7 +187,7 @@
               <p class="t-body-sm muted ellipsis">
                 {worker.institution} · se unió {when(worker.created_at)}{worker.last_seen_at
                   ? ` · última señal ${when(worker.last_seen_at)}`
-                  : ""}{worker.last_host ? ` · ${worker.last_host}` : ""}
+                  : ""}
               </p>
             </div>
             <div class="side">

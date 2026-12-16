@@ -153,38 +153,28 @@ services:
       retries: 4
       start_period: 60s
 
+  # Claims runs from the site like any worker host; see docs/jobs.md.
   worker:
     image: ${API_IMAGE}
     restart: unless-stopped
-    depends_on:
-      compute-migrate:
-        condition: service_completed_successfully
-      storage:
-        condition: service_healthy
+    uts: host
     environment:
-      COMPUTE_RUNTIME_DATABASE_URL: postgresql://postgres:5432/tsdhn
-      COMPUTE_QUEUE: ${COMPUTE_QUEUE:-simulations}
-      COMPUTE_QUEUE_SCHEMA: ${COMPUTE_QUEUE_SCHEMA:-task_queue}
-      TSDHN_S3_ENDPOINT: ${TSDHN_S3_ENDPOINT:-storage:9000}
-      TSDHN_S3_SECURE: ${TSDHN_S3_SECURE:-false}
-      TSDHN_S3_REGION: ${TSDHN_S3_REGION:-us-east-1}
-      TSDHN_S3_ACCESS_KEY: ${TSDHN_S3_ACCESS_KEY}
-      TSDHN_S3_SECRET_KEY: ${TSDHN_S3_SECRET_KEY}
-      TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
+      TSDHN_WORKER_MODE: remote
+      TSDHN_WORKER_API_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}/api/worker/
+      # Read only on the first start; the credential it buys is kept in the
+      # worker-credential volume.
+      TSDHN_ENROLLMENT_CODE: ${TSDHN_ENROLLMENT_CODE:-}
+      TSDHN_WORKER_CREDENTIAL_FILE: /var/lib/tsdhn/worker-credential.json
       TSDHN_MODEL_DIR: /app/model
       TSDHN_JOBS_DIR: /var/tmp/jobs
       TSDHN_WORKER_HEARTBEAT_FILE: /var/tmp/worker-heartbeat
-      COMPUTE_WORKER_ROLE: ${COMPUTE_WORKER_ROLE:-tsdhn_worker}
-      COMPUTE_WORKER_PASSWORD: ${COMPUTE_WORKER_PASSWORD}
-      COMPUTE_PURGER_ROLE: ${COMPUTE_PURGER_ROLE:-tsdhn_purger}
-      COMPUTE_PURGER_PASSWORD: ${COMPUTE_PURGER_PASSWORD}
-      TSDHN_OUTPUT_RETENTION_DAYS: ${TSDHN_OUTPUT_RETENTION_DAYS:-90}
       TSDHN_WORKER_CONCURRENCY: ${TSDHN_WORKER_CONCURRENCY:-1}
       TSDHN_NUMBA_THREADS: ${TSDHN_NUMBA_THREADS:-}
     command: ["tsdhn-worker"]
     volumes:
+      - worker-credential:/var/lib/tsdhn
       - jobs-data:/var/tmp/jobs
-    networks: [backend, offsite]
+    networks: [offsite]
     logging: *logging
     healthcheck:
       test:
@@ -196,14 +186,12 @@ services:
 
   # Maps every earthquake IGP's accelerometers record; see docs/quakes.md.
   # It reads ACELDAT over the internet and publishes each map to the site. It
-  # queues forecasts and stores them through the compute API.
+  # queues forecasts and stores them through the site's service routes.
   quakes:
     image: ${API_IMAGE}
     restart: unless-stopped
     depends_on:
       storage:
-        condition: service_healthy
-      api:
         condition: service_healthy
     environment:
       TSDHN_S3_ENDPOINT: ${TSDHN_S3_ENDPOINT:-storage:9000}
@@ -214,10 +202,10 @@ services:
       TSDHN_S3_BUCKET: ${TSDHN_S3_BUCKET:-tsdhn-results}
       TSDHN_QUAKE_POLL_SECONDS: ${TSDHN_QUAKE_POLL_SECONDS:-300}
       TSDHN_QUAKE_HEARTBEAT_FILE: /var/tmp/quakes-heartbeat
-      # Maps go to the site and forecasts through the compute API; see
-      # docs/quakes.md and docs/forecasts.md.
+      # Maps and forecasts both go to the site; see docs/quakes.md and
+      # docs/forecasts.md.
       TSDHN_SITE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}
-      TSDHN_COMPUTE_URL: http://api:8000/api/v1
+      TSDHN_COMPUTE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}/api
       COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
     command: ["tsdhn-quakes"]
     networks: [backend, offsite]
@@ -298,4 +286,5 @@ volumes:
   postgres-data:
   storage-data:
   jobs-data:
+  worker-credential:
   backup-staging:

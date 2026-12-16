@@ -1,28 +1,56 @@
 import { relations } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { ForecastSummary } from "#lib/schema/forecast.js";
+import { JOB_STATUSES } from "#lib/schema/job.js";
 import { MODELS } from "#lib/schema/model.js";
 import type { Quake } from "#lib/schema/quake.js";
 
 import { user } from "./auth.schema";
 
+/**
+ * One run of a model, from the queue to its result. A forecast run has no user. A worker holds a
+ * running row while `leaseToken` is set and `leaseExpiresAt` is ahead; runs.ts owns the states.
+ * A row with no `availableAt` is never claimed.
+ */
 export const simulation = sqliteTable(
   "simulation",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     params: text("params", { mode: "json" }).$type<EarthquakeInput>().notNull(),
     // Rows from before the forecast model ran the DHN pipeline.
     model: text("model", { enum: MODELS }).notNull(),
-    submissionError: text("submission_error"),
+    status: text("status", { enum: JOB_STATUSES }).notNull().default("queued"),
+    details: text("details"),
+    step: text("step"),
+    stepIndex: integer("step_index"),
+    totalSteps: integer("total_steps"),
+    calculation: text("calculation", { mode: "json" }).$type<Calculation>(),
+    travelTimes: text("travel_times", { mode: "json" }).$type<TravelTimes>(),
+    outputs: text("outputs", { mode: "json" }).$type<string[]>().notNull().default([]),
+    documents: text("documents", { mode: "json" })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    error: text("error"),
+    attempt: integer("attempt").notNull().default(0),
+    availableAt: integer("available_at", { mode: "timestamp_ms" }),
+    leaseToken: text("lease_token"),
+    leaseExpiresAt: integer("lease_expires_at", { mode: "timestamp_ms" }),
+    workerId: text("worker_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .$defaultFn(() => new Date())
       .notNull(),
+    startedAt: integer("started_at", { mode: "timestamp_ms" }),
+    finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
   },
-  (table) => [index("simulation_user_created_at_idx").on(table.userId, table.createdAt)],
+  (table) => [
+    index("simulation_user_created_at_idx").on(table.userId, table.createdAt),
+    index("simulation_status_available_at_idx").on(table.status, table.availableAt),
+  ],
 );
 
 export const simulationRelations = relations(simulation, ({ one }) => ({
@@ -52,6 +80,42 @@ export const quake = sqliteTable(
     documents: text("documents", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
   },
   (table) => [index("quake_origin_idx").on(table.origin)],
+);
+
+/**
+ * A machine that runs simulations. It holds a bearer token; only its SHA-256 digest is kept.
+ * workers.ts owns the rows.
+ */
+export const worker = sqliteTable("worker", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  institution: text("institution").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }),
+  lastHost: text("last_host"),
+});
+
+/** A one-use code an admin gave an institution, good for one worker until `expiresAt`. */
+export const enrollment = sqliteTable("enrollment", {
+  id: text("id").primaryKey(),
+  codeHash: text("code_hash").notNull().unique(),
+  institution: text("institution").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  workerId: text("worker_id"),
+});
+
+/** The forecasts service's summary of each USGS event it ran; the run is a simulation row. */
+export const forecast = sqliteTable(
+  "forecast",
+  {
+    event: text("event").primaryKey(),
+    origin: text("origin").notNull(),
+    summary: text("summary", { mode: "json" }).$type<ForecastSummary>().notNull(),
+  },
+  (table) => [index("forecast_origin_idx").on(table.origin)],
 );
 
 export type Simulation = typeof simulation.$inferSelect;

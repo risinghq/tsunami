@@ -1,7 +1,5 @@
 import type { User, Session } from "better-auth";
 
-import type { SimulationRepository } from "#lib/server/simulation-repository.js";
-
 declare global {
   interface Body {
     json(): Promise<unknown>;
@@ -15,7 +13,6 @@ declare global {
     interface Locals {
       user?: User;
       session?: Session;
-      simulationRepository: SimulationRepository;
     }
   }
 }

@@ -8,11 +8,9 @@ import { summarize } from "./simulation-summary";
 function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
   return {
     id: "sim-1",
-    userId: "user-1",
     params: { Mw: 8.4, h: 25, lat0: -17.6, lon0: -71.9, origin: "2026-10-09T21:05:00Z" },
     model: "legacy",
     createdAt: new Date("2026-10-09T21:05:00Z"),
-    submissionError: null,
     status: "completed",
     details: null,
     step: null,

@@ -14,11 +14,7 @@ function fakeAuth(session: unknown) {
 }
 
 async function visit(path: string, auth: typeof Auth) {
-  const handle = createPreviewHandle({
-    auth,
-    computeApiToken: "token",
-    prepareDatabase: () => Promise.resolve(),
-  });
+  const handle = createPreviewHandle({ auth, prepare: () => Promise.resolve() });
   const event = {
     url: new URL(`http://preview.test${path}`),
     request: new Request(`http://preview.test${path}`),

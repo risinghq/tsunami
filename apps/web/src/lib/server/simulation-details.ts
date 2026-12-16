@@ -1,54 +1,32 @@
-import type { Calculation, Job, TravelTimes } from "@tsdhn/api-client";
-
-import type { EarthquakeInput } from "#lib/schema/earthquake.js";
-import type { Model } from "#lib/schema/model.js";
 import type { Simulation } from "#lib/server/db/schema.js";
+import { outputsExpiredAt } from "#lib/server/jobs/output-specs.js";
 
-export type SimulationDetails = {
-  id: string;
-  userId: string;
-  params: EarthquakeInput;
-  model: Model;
-  createdAt: Date;
-  submissionError: string | null;
-  status: string;
-  details: string | null;
-  step: string | null;
-  stepIndex: number | null;
-  totalSteps: number | null;
-  calculation: Calculation | null;
-  travelTimes: TravelTimes | null;
-  error: string | null;
-  outputs: string[];
-  startedAt: Date | null;
-  finishedAt: Date | null;
-  /** Set after retention deletes the job's files. Null while they exist. */
+/** What a user's pages may show of a run: never its lease or the worker that holds it. */
+export type SimulationDetails = Omit<
+  Simulation,
+  "userId" | "documents" | "attempt" | "availableAt" | "leaseToken" | "leaseExpiresAt" | "workerId"
+> & {
+  /** Set once retention has deleted the run's files. Null while they exist. */
   outputsExpiredAt: Date | null;
 };
 
-function dateOf(value: string | null | undefined): Date | null {
-  return value === null || value === undefined ? null : new Date(value);
-}
-
-/** A simulation with its compute job, which does not exist until the submission succeeds. */
-export function toSimulationDetails(
-  simulation: Simulation,
-  job: Job | undefined,
-): SimulationDetails {
-  const { submissionError } = simulation;
+export function toSimulationDetails(row: Simulation, now: Date): SimulationDetails {
   return {
-    ...simulation,
-    status: job?.status ?? (submissionError === null ? "submitting" : "submission_failed"),
-    details: job?.details ?? null,
-    step: job?.step ?? null,
-    stepIndex: job?.step_index ?? null,
-    totalSteps: job?.total_steps ?? null,
-    calculation: job?.calculation ?? null,
-    travelTimes: job?.travel_times ?? null,
-    error: job?.error ?? submissionError,
-    outputs: job?.outputs ?? [],
-    startedAt: dateOf(job?.started_at),
-    finishedAt: dateOf(job?.finished_at),
-    outputsExpiredAt: dateOf(job?.outputs_expired_at),
+    id: row.id,
+    params: row.params,
+    model: row.model,
+    status: row.status,
+    details: row.details,
+    step: row.step,
+    stepIndex: row.stepIndex,
+    totalSteps: row.totalSteps,
+    calculation: row.calculation,
+    travelTimes: row.travelTimes,
+    outputs: row.outputs,
+    error: row.error,
+    createdAt: row.createdAt,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+    outputsExpiredAt: outputsExpiredAt(row.startedAt, now),
   };
 }

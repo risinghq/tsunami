@@ -16,3 +16,5 @@ class LazyDatabase implements D1Database {
 }
 
 export const db = drizzle(new LazyDatabase(), { schema });
+
+export type Database = typeof db;

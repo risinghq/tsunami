@@ -6,8 +6,6 @@ export interface StatusMeta {
 }
 
 const STATUS: Record<string, StatusMeta> = {
-  submitting: { label: "Enviando", tone: "active" },
-  submission_failed: { label: "No se envió", tone: "danger" },
   queued: { label: "En cola", tone: "neutral" },
   running: { label: "En curso", tone: "active" },
   completed: { label: "Lista", tone: "success" },
@@ -20,12 +18,7 @@ export function statusMeta(status: string): StatusMeta {
 
 /** The status will not change by itself. */
 export function isFinished(status: string): boolean {
-  return status === "completed" || status === "failed" || status === "submission_failed";
-}
-
-/** The compute service never received the simulation, so it can be sent again. */
-export function canResubmit(status: string): boolean {
-  return status === "submitting" || status === "submission_failed";
+  return status === "completed" || status === "failed";
 }
 
 /** A status that moves on its own and is worth watching. */
@@ -106,9 +99,6 @@ export function progressOf(job: {
   stepIndex: number | null;
   totalSteps: number | null;
 }): Progress {
-  if (job.status === "submitting") {
-    return { label: "Enviando al servicio de cálculo", percent: null, position: null };
-  }
   if (job.status === "queued") {
     return { label: "Esperando su turno en la cola", percent: null, position: null };
   }

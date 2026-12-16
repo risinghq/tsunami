@@ -3,10 +3,11 @@ import { env } from "cloudflare:workers";
 
 import { GRID_FILE } from "#lib/schema/quake.js";
 import { db } from "#lib/server/db/index.js";
-import { account, simulation, user } from "#lib/server/db/schema.js";
+import { account, forecast, simulation, user } from "#lib/server/db/schema.js";
 import { putQuake, quakeKey } from "#lib/server/quakes.js";
 
 import { type CannedFile, DEMO_USER } from "./canned.js";
+import { previewForecasts } from "./forecast-events.js";
 import { previewQuakes } from "./quake-files.js";
 import { seededSimulations } from "./seeded.js";
 
@@ -17,11 +18,11 @@ const MIGRATIONS = import.meta.glob<string>("/drizzle/*.sql", {
 });
 
 /**
- * Creates the tables and the demo user's rows in the preview's in-memory D1.
- * The database outlives a Vite reload of this module, so one that already has
+ * Creates the tables, the demo user's runs and the forecasts in the preview's in-memory D1, and
+ * their files in R2. The database outlives a Vite reload of this module, so one that already has
  * tables is left alone.
  */
-export async function preparePreviewDatabase(now: number): Promise<void> {
+export async function preparePreview(now: number): Promise<void> {
   const existing = await env.DB.prepare(
     "select 1 from sqlite_master where type = 'table' and name = 'user'",
   ).first();
@@ -32,6 +33,8 @@ export async function preparePreviewDatabase(now: number): Promise<void> {
     .flatMap((path) => MIGRATIONS[path].split("--> statement-breakpoint"));
   await env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
 
+  const forecasts = previewForecasts(now);
+  const runs = [...seededSimulations(now), ...forecasts.map((preview) => preview.run)];
   await db.batch([
     db.insert(user).values({
       id: DEMO_USER.id,
@@ -46,8 +49,18 @@ export async function preparePreviewDatabase(now: number): Promise<void> {
       userId: DEMO_USER.id,
       password: await hashPassword(DEMO_USER.password),
     }),
-    db.insert(simulation).values(seededSimulations(now)),
+    // One row a statement: a run has 23 columns and D1 binds at most 100 parameters.
+    ...runs.map((run) => db.insert(simulation).values(run.row)),
+    ...forecasts.map(({ summary }) =>
+      db.insert(forecast).values({ event: summary.event, origin: summary.origin, summary }),
+    ),
   ]);
+  const objects = [...runs.flatMap((run) => run.objects), ...forecasts.flatMap((f) => f.copies)];
+  await Promise.all(
+    objects.map(({ key, file }) =>
+      env.FILES.put(key, file.body, { httpMetadata: { contentType: file.content_type } }),
+    ),
+  );
   await seedPreviewQuakes(now);
 }
 

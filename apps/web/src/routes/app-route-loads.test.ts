@@ -1,8 +1,11 @@
 import { isHttpError, isRedirect } from "@sveltejs/kit";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../test/d1.ts";
+import type { ForecastSummary } from "#lib/schema/forecast.js";
 import type { Quake } from "#lib/schema/quake.js";
+import { simulation } from "#lib/server/db/schema.js";
+import { putForecast } from "#lib/server/forecasts.js";
 import { putQuake } from "#lib/server/quakes.js";
 
 import { load as memberLayoutLoad } from "./(app)/+layout.server";
@@ -11,16 +14,13 @@ import { load as listLoad } from "./(app)/simulations/+page.server";
 import { load as simulationLoad } from "./(app)/simulations/[id]/+page.server";
 import { load as rootLoad } from "./(site)/+page.server";
 import { load as appLayoutLoad } from "./+layout.server";
-import { computeClient } from "#lib/server/compute-api.js";
 
-const mocks = vi.hoisted(() => ({
-  listSimulations: vi.fn(),
-  getSimulation: vi.fn(),
-  env: {} as Record<string, unknown>,
-}));
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
+vi.mock("$app/server", () => ({}));
+vi.mock("$app/env/private", () => ({ ADMIN_EMAILS: "ops@example.com" }));
 
-const { env, close } = await openTestDatabase();
+const { db, env, addUser, close } = await openTestDatabase();
 Object.assign(mocks.env, env);
 afterAll(close);
 
@@ -42,17 +42,57 @@ function report(number: number, magnitude: number): Quake {
 const REPORTS = [report(4, 5.1), report(3, 7.9), report(2, 6.0), report(1, 8.0)];
 await Promise.all(REPORTS.map((quake) => putQuake({ ...quake, documents: {} })));
 
-// The node test environment cannot load the Svelte components imported by
-// superforms. These loads only need the values returned by superValidate.
-vi.mock("sveltekit-superforms", () => ({
-  message: vi.fn(),
-  superValidate: (data: unknown) => Promise.resolve({ data }),
-}));
-vi.mock("sveltekit-superforms/adapters", () => ({ zod4: () => "adapter" }));
-// The real modules read private environment variables from SvelteKit.
-vi.mock("#lib/server/compute-api.js", () => ({ computeClient: vi.fn() }));
-vi.mock("#lib/server/submit-simulation.js", () => ({ submitSimulation: vi.fn() }));
-vi.mock("$app/env/private", () => ({ ADMIN_EMAILS: "ops@example.com" }));
+function forecast(event: string, origin: string): ForecastSummary {
+  return {
+    event,
+    origin,
+    lon: -77,
+    lat: -12,
+    depth: 20,
+    magnitude: 8,
+    magnitude_type: "mww",
+    place: "off Lima",
+    fault: "table",
+    simulation_id: crypto.randomUUID(),
+    status: "completed",
+    files: [],
+    updated_at: origin,
+  };
+}
+const NEWER = forecast("us7000b", "2026-11-03T00:00:00Z");
+await putForecast(NEWER);
+await putForecast(forecast("us7000a", "2026-11-01T00:00:00Z"));
+
+const PARAMS = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" };
+const RUNNING = {
+  id: "sim-running",
+  userId: "user-1",
+  model: "forecast",
+  status: "running",
+  params: PARAMS,
+  calculation: { tsunami_warning: "alerta de tsunami" },
+  step: "propagation",
+  stepIndex: 3,
+  totalSteps: 8,
+  documents: { summary: { ok: true } },
+  leaseToken: "lease",
+  createdAt: new Date("2026-10-09T10:00:00Z"),
+} as const;
+await addUser("user-1");
+await addUser("user-2");
+await addUser("user-empty");
+await db.insert(simulation).values([
+  RUNNING as never,
+  {
+    id: "sim-old",
+    userId: "user-1",
+    model: "legacy",
+    status: "failed",
+    params: { ...PARAMS, Mw: 7 },
+    createdAt: new Date("2026-10-01T10:00:00Z"),
+  },
+  { id: "sim-other", userId: "user-2", model: "forecast", status: "queued", params: PARAMS },
+]);
 
 async function expectHttpError(action: unknown, status: number) {
   try {
@@ -77,31 +117,13 @@ async function expectRedirect(run: () => unknown, location: string) {
   }
 }
 
-function context(overrides: Record<string, unknown> = {}) {
+function context(user = "user-1", path = "/", id = "sim-running") {
   return {
-    params: { id: "sim-1" },
-    url: new URL("https://web.example/"),
-    locals: {
-      user: { id: "user-1" },
-      simulationRepository: {
-        listSimulations: mocks.listSimulations,
-        getSimulation: mocks.getSimulation,
-      },
-    },
-    ...overrides,
-  };
+    params: { id },
+    url: new URL(`https://web.example${path}`),
+    locals: { user: { id: user } },
+  } as never;
 }
-
-const PAST = {
-  id: "sim-1",
-  createdAt: new Date("2026-10-09T10:00:00Z"),
-  status: "running",
-  params: { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
-  calculation: { tsunami_warning: "alerta de tsunami" },
-  step: "propagation",
-  stepIndex: 3,
-  totalSteps: 8,
-};
 
 describe("app layout load", () => {
   it("sends a signed-out visitor of a member page to sign in and back to where they were going", async () => {
@@ -126,37 +148,19 @@ describe("app layout load", () => {
 
   it("sends a signed-in user from the landing page to their simulations", async () => {
     await expectRedirect(
-      () => rootLoad({ locals: { user: { id: "u" } }, fetch } as never),
+      () => rootLoad({ locals: { user: { id: "u" } } } as never),
       "/simulations",
     );
   });
 
   it("gives a visitor the newest quakes, the newest forecast and a quake in the model's range", async () => {
-    const GET = vi.fn(() =>
-      Promise.resolve({ data: { forecasts: [{ event: "b" }, { event: "a" }] } }),
-    );
-    vi.mocked(computeClient).mockReturnValue({ GET } as never);
-
-    const result = await rootLoad({ locals: { user: null }, fetch } as never);
+    const result = await rootLoad({ locals: { user: null } } as never);
 
     expect(result).toMatchObject({
       recentQuakes: REPORTS.slice(0, 3),
-      latestForecast: [{ event: "b" }],
+      latestForecast: [NEWER],
       reportPreset: { number: 3, values: { magnitude: 7.9 } },
     });
-  });
-
-  it("hides only the rows of a feed that fails on the landing page", async () => {
-    const failed = { data: undefined, response: new Response(null, { status: 503 }) };
-    vi.mocked(computeClient).mockReturnValue({ GET: () => Promise.resolve(failed) } as never);
-
-    const result = (await rootLoad({ locals: { user: null }, fetch } as never)) as {
-      recentQuakes: Quake[];
-      latestForecast: unknown;
-    };
-
-    expect(result.latestForecast).toBeNull();
-    expect(result.recentQuakes).toHaveLength(3);
   });
 
   it("gives the header only the name, the email and whether the user is an admin", () => {
@@ -176,37 +180,22 @@ describe("app layout load", () => {
 });
 
 describe("simulation list load", () => {
-  beforeEach(() => vi.resetAllMocks());
-
-  it("requires authentication before reading simulations", async () => {
+  it("requires authentication", async () => {
     await expectHttpError(listLoad({ locals: { user: null } } as never), 401);
-
-    expect(mocks.listSimulations).not.toHaveBeenCalled();
   });
 
   it("sends a user with no simulations straight to the new-simulation form", async () => {
-    mocks.listSimulations.mockResolvedValue([]);
-
-    try {
-      await listLoad(context() as never);
-      throw new Error("expected a redirect");
-    } catch (caught) {
-      expect(isRedirect(caught)).toBe(true);
-      if (isRedirect(caught)) expect(caught.location).toBe("/new");
-    }
+    await expectRedirect(() => listLoad(context("user-empty")), "/new");
   });
 
-  it("returns the signed-in user's simulations as rows without the result tables", async () => {
-    mocks.listSimulations.mockResolvedValue([PAST]);
+  it("lists only the user's own runs, newest first, as rows without the result tables", async () => {
+    const result = await listLoad(context());
 
-    const result = await listLoad(context() as never);
-
-    expect(mocks.listSimulations).toHaveBeenCalledWith("user-1");
     expect(result).toEqual({
       simulations: [
         {
-          id: "sim-1",
-          createdAt: PAST.createdAt,
+          id: "sim-running",
+          createdAt: RUNNING.createdAt,
           status: "running",
           magnitude: 8.4,
           latitude: -12.1,
@@ -214,49 +203,43 @@ describe("simulation list load", () => {
           warning: "alerta de tsunami",
           progress: { label: "Propagación del tsunami", percent: 31, position: "3 de 8" },
         },
+        expect.objectContaining({ id: "sim-old", status: "failed", progress: null }),
       ],
     });
   });
 });
 
 async function loadNewForm(path = "/new") {
-  const result = (await newLoad(
-    context({ url: new URL(`https://web.example${path}`) }) as never,
-  )) as { form: { data: Record<string, unknown> & { datetime: string } } };
+  const result = (await newLoad(context("user-1", path))) as {
+    form: { data: Record<string, unknown> & { datetime: string } };
+  };
   return result.form;
 }
 
 describe("new simulation load", () => {
-  beforeEach(() => vi.resetAllMocks());
-
   it("starts from a default source with the current time", async () => {
     const before = Date.now();
     const form = await loadNewForm();
 
     expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -20.5, longitude: -70.5 });
     expect(Date.parse(`${form.data.datetime}:00Z`)).toBeGreaterThan(before - 120_000);
-    expect(mocks.getSimulation).not.toHaveBeenCalled();
   });
 
-  it("repeats the source of one of the user's own simulations", async () => {
-    mocks.getSimulation.mockResolvedValue(PAST);
+  it("repeats the source and model of one of the user's own simulations", async () => {
+    const form = await loadNewForm("/new?from=sim-old");
 
-    const form = await loadNewForm("/new?from=sim-1");
-
-    expect(mocks.getSimulation).toHaveBeenCalledWith("user-1", "sim-1");
     expect(form.data).toMatchObject({
-      magnitude: 8.4,
+      magnitude: 7,
       depth: 25,
       latitude: -12.1,
       longitude: -77.2,
       datetime: "2026-10-09T09:30",
+      model: "legacy",
     });
   });
 
   it("ignores a simulation that is not the user's", async () => {
-    mocks.getSimulation.mockResolvedValue(undefined);
-
-    const form = await loadNewForm("/new?from=someone-elses");
+    const form = await loadNewForm("/new?from=sim-other");
 
     expect(form.data).toMatchObject({ magnitude: 7.5, latitude: -20.5 });
   });
@@ -280,20 +263,20 @@ describe("new simulation load", () => {
 });
 
 describe("simulation detail load", () => {
-  beforeEach(() => vi.resetAllMocks());
+  it("returns the owned run with its documents and without its lease", async () => {
+    const { sim } = (await simulationLoad(context())) as { sim: Record<string, unknown> };
 
-  it("returns the owned simulation", async () => {
-    mocks.getSimulation.mockResolvedValue(PAST);
-
-    const result = await simulationLoad(context() as never);
-
-    expect(result).toEqual({ sim: PAST });
-    expect(mocks.getSimulation).toHaveBeenCalledWith("user-1", "sim-1");
+    expect(sim).toMatchObject({
+      id: "sim-running",
+      status: "running",
+      params: PARAMS,
+      documents: RUNNING.documents,
+    });
+    expect(sim).not.toHaveProperty("leaseToken");
   });
 
-  it("returns not found when the simulation is not owned by the user", async () => {
-    mocks.getSimulation.mockResolvedValue(undefined);
-
-    await expectHttpError(simulationLoad(context() as never), 404);
+  it("answers not found for another user's run and for no run", async () => {
+    await expectHttpError(simulationLoad(context("user-1", "/", "sim-other")), 404);
+    await expectHttpError(simulationLoad(context("user-1", "/", "missing")), 404);
   });
 });
