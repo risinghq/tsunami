@@ -17,10 +17,11 @@ from tsdhn.constants import (
 from tsdhn.domain import (
     CalculationResponse,
     EarthquakeInput,
+    Point,
     TsunamiTravelResponse,
 )
 from tsdhn.runtime import RuntimeContext, validate_model_dir
-from tsdhn.stations import load_stations
+from tsdhn.stations import Station, load_stations
 from tsdhn.utils.geo import (
     calculate_distance_to_coast,
     determine_epicenter_location,
@@ -203,7 +204,8 @@ class TsunamiCalculator:
     ) -> TsunamiTravelResponse:
         arrival_times: dict[str, datetime] = {}
         distances: dict[str, float] = {}
-        for station in [*self.stations, *data.points]:
+        places: list[Station | Point] = [*self.stations, *data.points]
+        for station in places:
             try:
                 distance, hours = self._calculate_travel_time(
                     data.lon0, data.lat0, station.lon, station.lat

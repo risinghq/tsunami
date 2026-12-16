@@ -10,12 +10,21 @@ ORIGIN = datetime(2026, 8, 5, 12, 34, tzinfo=UTC)
 
 
 def _input(points: list[dict[str, Any]]) -> EarthquakeInput:
-    return EarthquakeInput(
-        Mw=8.8, h=20, lat0=-12.0, lon0=-77.0, origin=ORIGIN, points=points
+    return EarthquakeInput.model_validate(
+        {
+            "Mw": 8.8,
+            "h": 20,
+            "lat0": -12.0,
+            "lon0": -77.0,
+            "origin": ORIGIN,
+            "points": points,
+        }
     )
 
 
-def _point(name: str = "Playa", lat: float = -12.5, lon: float = -76.9) -> dict:
+def _point(
+    name: str = "Playa", lat: float = -12.5, lon: float = -76.9
+) -> dict[str, Any]:
     return {"name": name, "lat": lat, "lon": lon}
 
 
