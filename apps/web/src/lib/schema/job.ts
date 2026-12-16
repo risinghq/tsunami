@@ -17,8 +17,15 @@ export const enrollRequestSchema = z.object({
   name: z.string().trim().min(1).max(80),
 });
 
+/**
+ * The protocol a worker image speaks. Images built before custom points send none and would
+ * drop a run's points without an error, so they only claim runs that have none.
+ */
+export const POINTS_PROTOCOL = 2;
+
 export const claimRequestSchema = z.object({
   host: z.string().trim().max(200).nullish(),
+  protocol: z.int().min(1).default(1),
 });
 
 export const leaseHeldSchema = z.object({ lease_token: leaseToken });

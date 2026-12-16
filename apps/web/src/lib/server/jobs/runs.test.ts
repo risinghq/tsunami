@@ -20,8 +20,11 @@ const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11
 
 const row = async () => (await db.select().from(simulation).where(eq(simulation.id, "run")))[0];
 
+/** A worker that speaks the current protocol. */
+const ANY = { points: true };
+
 async function claimed(workerId: string, seconds: number) {
-  const run = await claim(workerId, at(seconds));
+  const run = await claim(workerId, at(seconds), ANY);
   if (run === null || run.leaseToken === null)
     throw new Error(`${workerId} claimed nothing at +${seconds}s`);
   return run.leaseToken;
@@ -43,11 +46,11 @@ describe("a run's attempts", () => {
   it("queues a transient failure again after 15, then 30 seconds, and fails the third", async () => {
     const first = await claimed("w1", 0);
     expect(await fail("run", "w1", failure(first, true), at(0))).toEqual({ will_retry: true });
-    expect(await claim("w1", at(14))).toBeNull();
+    expect(await claim("w1", at(14), ANY)).toBeNull();
 
     const second = await claimed("w1", 15);
     expect(await fail("run", "w1", failure(second, true), at(15))).toEqual({ will_retry: true });
-    expect(await claim("w1", at(44))).toBeNull();
+    expect(await claim("w1", at(44), ANY)).toBeNull();
 
     const third = await claimed("w1", 45);
     expect(await fail("run", "w1", failure(third, true), at(45))).toEqual({ will_retry: false });
@@ -72,7 +75,7 @@ describe("a run's attempts", () => {
 
   it("gives a lapsed lease to the next worker, and the first one's writes change nothing", async () => {
     const first = await claimed("w1", 0);
-    expect(await claim("w2", at(LEASE_SECONDS - 1))).toBeNull();
+    expect(await claim("w2", at(LEASE_SECONDS - 1), ANY)).toBeNull();
 
     await claimed("w2", lapse);
     expect(await heartbeat("run", "w1", first, at(lapse))).toBe(false);
@@ -90,11 +93,24 @@ describe("a run's attempts", () => {
     await claimed("w1", lapse);
     await claimed("w1", 2 * lapse);
 
-    expect(await claim("w2", at(3 * lapse))).toBeNull();
+    expect(await claim("w2", at(3 * lapse), ANY)).toBeNull();
     expect(await row()).toMatchObject({
       status: "failed",
       error: "Simulation stopped without reporting a result",
       leaseToken: null,
     });
+  });
+});
+
+describe("a run with custom points", () => {
+  beforeEach(async () => {
+    await db.delete(simulation);
+    const params = { ...INPUT, points: [{ name: "Playa Norte", lat: -12.3, lon: -77.0 }] };
+    await enqueue({ id: "run", userId: null, params, model: "forecast" }, T0);
+  });
+
+  it("waits for a worker that reports points", async () => {
+    expect(await claim("old", at(0), { points: false })).toBeNull();
+    expect(await claim("new", at(0), ANY)).toMatchObject({ workerId: "new" });
   });
 });

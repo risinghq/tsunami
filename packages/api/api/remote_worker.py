@@ -57,6 +57,9 @@ HTTP_TIMEOUT = httpx2.Timeout(30.0, read=60.0)
 RETRY_FIRST_SECONDS = 1.0
 RETRY_MAX_SECONDS = 60.0
 SWEEP_INTERVAL_SECONDS = 3600.0
+# The protocol this image speaks. 2 reports custom points; the API keeps runs
+# with points from a worker that sends less (apps/web/src/lib/schema/job.ts).
+PROTOCOL = 2
 
 # The progress fields the API accepts. The kernel also reports the list of
 # outputs at the end, which `complete` carries instead.
@@ -167,7 +170,7 @@ class ComputeApi:
         )
 
     async def claim(self, host: str) -> ClaimedJob | None:
-        response = await self._post("jobs/claim", {"host": host})
+        response = await self._post("jobs/claim", {"host": host, "protocol": PROTOCOL})
         if response.status_code == 204:
             return None
         return ClaimedJob.model_validate(response.json())
