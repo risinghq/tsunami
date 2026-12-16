@@ -5,14 +5,18 @@
 
   import favicon from "#lib/assets/favicon.svg";
   import { authClient } from "#lib/auth-client.js";
+  import Button from "#lib/components/ui/Button.svelte";
 
   let { user }: { user: { name: string; email: string; admin: boolean } } = $props();
 
-  const links = $derived([
-    { label: "Nueva simulación", href: "/new" },
+  const links = [
     { label: "Simulaciones", href: "/simulations" },
-    ...(user.admin ? [{ label: "Administración", href: "/admin" }] : []),
-  ]);
+    { label: "Sismos", href: "/quakes" },
+    { label: "Pronósticos", href: "/forecasts" },
+  ];
+
+  // Account pages sit in the avatar menu on every width; the bar keeps places a user visits daily.
+  const accountLinks = $derived(user.admin ? [{ label: "Administración", href: "/admin" }] : []);
 
   const initial = $derived((user.name || user.email).trim().charAt(0).toUpperCase());
 
@@ -42,6 +46,7 @@
 
     <div class="end">
       <a href="/docs" class="link docs t-label-md">Documentación</a>
+      <Button href="/new" class="new" aria-current={current("/new")}>Nueva simulación</Button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
           {initial}
@@ -60,6 +65,11 @@
                 Documentación
               </DropdownMenu.Item>
             </div>
+            {#each accountLinks as link (link.href)}
+              <DropdownMenu.Item onSelect={() => goto(link.href)} class="menu-item t-label-md">
+                {link.label}
+              </DropdownMenu.Item>
+            {/each}
             <DropdownMenu.Separator class="menu-separator" />
             <DropdownMenu.Item onSelect={signOut} class="menu-item t-label-md">Cerrar sesión</DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -151,6 +161,10 @@
 
   .docs {
     display: none;
+  }
+
+  .end :global(.new) {
+    margin-right: 4px;
   }
 
   .end :global(.avatar) {

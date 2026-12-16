@@ -146,22 +146,21 @@ describe("app layout load", () => {
     expect(result).toEqual({ user: null });
   });
 
-  it("sends a signed-in user from the landing page to their simulations", async () => {
-    await expectRedirect(
-      () => rootLoad({ locals: { user: { id: "u" } } } as never),
-      "/simulations",
-    );
-  });
+  it.each([
+    ["a visitor", null],
+    ["a signed-in user", { id: "u" }],
+  ])(
+    "gives %s the newest quakes, the newest forecast and a quake in the model's range",
+    async (_, user) => {
+      const result = await rootLoad({ locals: { user } } as never);
 
-  it("gives a visitor the newest quakes, the newest forecast and a quake in the model's range", async () => {
-    const result = await rootLoad({ locals: { user: null } } as never);
-
-    expect(result).toMatchObject({
-      recentQuakes: REPORTS.slice(0, 3),
-      latestForecast: [NEWER],
-      reportPreset: { number: 3, values: { magnitude: 7.9 } },
-    });
-  });
+      expect(result).toMatchObject({
+        recentQuakes: REPORTS.slice(0, 3),
+        latestForecast: [NEWER],
+        reportPreset: { number: 3, values: { magnitude: 7.9 } },
+      });
+    },
+  );
 
   it("gives the header only the name, the email and whether the user is an admin", () => {
     const load = (email: string) =>
