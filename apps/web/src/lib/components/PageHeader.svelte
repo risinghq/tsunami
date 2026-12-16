@@ -9,6 +9,7 @@
     back,
     actions,
     titleClass = "t-h1",
+    compact = false,
   }: {
     title: Snippet;
     description?: Snippet;
@@ -16,16 +17,18 @@
     back?: { href: string; label: string };
     actions?: Snippet;
     titleClass?: "t-h1" | "t-h2";
+    /** For a tool page, where the reader came for the content and not the title. */
+    compact?: boolean;
   } = $props();
 </script>
 
-<header class="page-header">
+<header class="page-header" class:compact>
   <div class="gutter inner">
     <div class="text">
       {#if back}
         <a href={back.href} class="back t-label-md">← {back.label}</a>
       {/if}
-      <h1 class={`${titleClass} num`}>{@render title()}</h1>
+      <h1 class={`${compact ? "t-h5" : titleClass} num`}>{@render title()}</h1>
       {#if description}
         <p class="t-body-xl description">{@render description()}</p>
       {/if}
@@ -119,8 +122,13 @@
     }
   }
 
+  .compact .inner {
+    align-items: center;
+    padding-block: 20px;
+  }
+
   @media (min-width: 996px) {
-    .inner {
+    .page-header:not(.compact) .inner {
       padding-block: 72px;
     }
   }
