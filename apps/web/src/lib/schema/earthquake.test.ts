@@ -1,5 +1,6 @@
-import type { Quake } from "@tsdhn/api-client";
 import { describe, expect, it } from "vitest";
+
+import type { Quake } from "./quake.js";
 
 import {
   canSimulate,

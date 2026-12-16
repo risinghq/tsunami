@@ -5,7 +5,6 @@ import type { auth as Auth } from "#lib/server/auth.js";
 import { DEMO_USER } from "./canned.js";
 import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
 import { FORECAST_FILES_PREFIX } from "./forecast-events.js";
-import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
 import { seededJobs } from "./seeded.js";
 
 /** These pages remain signed out. All other pages sign in the demo user first. The landing page is
@@ -31,7 +30,6 @@ export function createPreviewHandle({ auth, computeApiToken, prepareDatabase }: 
     const { pathname } = event.url;
     if (pathname.startsWith(COMPUTE_STUB_PREFIX)) return stub.handle(event.request);
     if (pathname.startsWith(FILES_PREFIX)) return stub.file(pathname);
-    if (pathname.startsWith(QUAKE_FILES_PREFIX)) return stub.quakeFile(pathname);
     if (pathname.startsWith(FORECAST_FILES_PREFIX)) return stub.forecastFile(pathname);
 
     await (prepared ??= prepareDatabase(now));

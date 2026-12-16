@@ -17,7 +17,7 @@ import { submitSimulation } from "#lib/server/submit-simulation.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, url, fetch }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
   const from = url.searchParams.get("from");
   const past =
     from !== null && locals.user
@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
       : undefined;
   const values: SimulationForm = past
     ? { ...earthquakeFromInput(past.params), model: past.model }
-    : { ...(await startingEarthquake(fetch, url.searchParams)), model: "forecast" };
+    : { ...(await startingEarthquake(url.searchParams)), model: "forecast" };
 
   return { form: await superValidate(values, zod4(simulationSchema)) };
 };
@@ -34,12 +34,9 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
  * An IGP report named by `?quake=` fills the form, then a source carried in
  * the link (the landing page's estimate), then the default source.
  */
-async function startingEarthquake(
-  fetch: typeof globalThis.fetch,
-  params: URLSearchParams,
-): Promise<EarthquakeForm> {
+async function startingEarthquake(params: URLSearchParams): Promise<EarthquakeForm> {
   const quake = params.get("quake");
-  if (quake !== null) return earthquakeFromQuake(await getQuake(fetch, quakeNumber(quake)));
+  if (quake !== null) return earthquakeFromQuake(await getQuake(quakeNumber(quake)));
   return earthquakeFromParams(params) ?? defaultEarthquake();
 }
 

@@ -1,14 +1,12 @@
-import type { components, Job, Quake, QuakeDetail } from "@tsdhn/api-client";
+import type { components, Job } from "@tsdhn/api-client";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { loadGrids, readRecords } from "#lib/forecast.js";
 import { valueAt } from "#lib/forecast-grid.js";
 import { type JobFrame, parseFrame } from "#lib/job-stream.js";
-import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
 
 import { COMPUTE_STUB_PREFIX, createComputeStub, FILES_PREFIX } from "./compute-stub.js";
-import { QUAKE_FILES_PREFIX } from "./quake-routes.js";
 import { seededJobs } from "./seeded.js";
 
 type JobDetail = components["schemas"]["JobDetail"];
@@ -196,48 +194,6 @@ describe("compute stub", () => {
     expect((await call(`/api/v1/jobs/${crypto.randomUUID()}`)).status).toBe(404);
     expect((await call(`/api/v1/jobs/${crypto.randomUUID()}/events`)).status).toBe(404);
     expect((await call(`/api/v1/jobs/${COMPLETED}/outputs/nothing`)).status).toBe(404);
-  });
-});
-
-describe("compute stub quakes", () => {
-  const follow = async (url: RequestInfo | URL) => {
-    const href = url instanceof Request ? url.url : url.toString();
-    const response = await call(new URL(href).pathname.slice(COMPUTE_STUB_PREFIX.length));
-    return stub.quakeFile(response.headers.get("location") ?? "");
-  };
-
-  it("lists quakes newest first, one of them unmapped", async () => {
-    const { quakes } = (await (await call("/api/v1/quakes")).json()) as { quakes: Quake[] };
-    const origins = quakes.map((quake) => Date.parse(quake.origin));
-    expect(origins).toEqual([...origins].sort((a, b) => b - a));
-    const unmapped = quakes.filter((quake) => quake.files.length === 0);
-    expect(unmapped.map((quake) => typeof quake.error)).toEqual(["string"]);
-    const mapped = quakes.filter((quake) => layersOf(quake.files).length === QUAKE_LAYERS.length);
-    expect(mapped).toHaveLength(2);
-  });
-
-  it("serves every layer of a mapped quake, strongest at the epicentre", async () => {
-    const quake = (await (await call("/api/v1/quakes/412")).json()) as QuakeDetail;
-    const base = `http://stub.test${COMPUTE_STUB_PREFIX}/api/v1/quakes/412/files`;
-    const layers = await Promise.all(
-      layersOf(quake.files).map((layer) => loadQuakeLayer(follow, base, layer, quake.documents)),
-    );
-    for (const { grid, stations } of layers) {
-      const centre = valueAt(grid, quake.lon, quake.lat) ?? 0;
-      const corner = valueAt(grid, grid.header.west, grid.header.south) ?? 0;
-      expect(centre).toBeGreaterThan(corner);
-      expect(stations.length).toBeGreaterThan(0);
-    }
-    const [intensity] = layers;
-    expect(intensity.grid.header.unit).toBe("MMI");
-    const epicentre = valueAt(intensity.grid, quake.lon, quake.lat) ?? 0;
-    expect(epicentre).toBeGreaterThanOrEqual(quake.largest_intensity ?? Infinity);
-  });
-
-  it("answers 404 for an unknown quake and an unknown file", async () => {
-    expect((await call("/api/v1/quakes/1")).status).toBe(404);
-    expect((await call("/api/v1/quakes/412/files/nothing.json")).status).toBe(404);
-    expect(stub.quakeFile(`${QUAKE_FILES_PREFIX}398/pga.json`).status).toBe(404);
   });
 });
 

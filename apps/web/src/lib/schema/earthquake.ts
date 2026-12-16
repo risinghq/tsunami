@@ -1,5 +1,7 @@
-import type { components, Quake } from "@tsdhn/api-client";
+import type { components } from "@tsdhn/api-client";
 import { z } from "zod";
+
+import type { Quake } from "./quake.js";
 
 /**
  * The model bathymetry spans these bounds. Outside them the compute service

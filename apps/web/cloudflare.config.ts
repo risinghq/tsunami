@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => ({
       DB: bindings.d1({ name: "tsunami", id: "1d4fde90-7e5a-4627-96de-f52e59bbdc50" }),
       // The compute API, reached through the tunnel of the host that runs it.
       COMPUTE: bindings.vpcService({ id: "01a275f7-707f-7220-8fba-605f1f71cdd5" }),
+      // Quake grids and simulation outputs.
+      FILES: bindings.r2({ name: "tsdhn-results" }),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["no-reply@rising.sh"] }),
       // A namespace id is account-wide: another Worker that reused it would share the count.
       ESTIMATE_LIMIT: bindings.rateLimit({

@@ -16,7 +16,6 @@ import {
 } from "./canned.js";
 import { type ComputeJob, frameOf, queuedJob, statusOf } from "./compute-job.js";
 import { createForecastPreview } from "./forecast-events.js";
-import { createQuakePreview } from "./quake-routes.js";
 import { createRemoteWorkersPreview } from "./remote-workers.js";
 
 export const COMPUTE_STUB_PREFIX = "/_preview/compute";
@@ -199,7 +198,6 @@ function file(jobs: Jobs, pathname: string): Response {
 /** Implements the compute API on jobs held in memory. */
 export function createComputeStub({ token, jobs: initial = [], stepMs = 2500 }: Options) {
   const jobs: Jobs = new Map(initial.map((job) => [job.simulationId, job]));
-  const quakes = createQuakePreview();
   const forecasts = createForecastPreview();
   const remoteWorkers = createRemoteWorkersPreview();
 
@@ -207,7 +205,7 @@ export function createComputeStub({ token, jobs: initial = [], stepMs = 2500 }: 
     const job = /^\/api\/v1\/jobs\/([^/]+)(?:\/(events|outputs\/([^/]+)))?$/u.exec(path);
     if (job !== null) return jobRoute(jobs.get(job[1]), job[2], job[3]);
     if (path === "/api/v1/admin/overview") return json(previewOverview(jobs.values()));
-    return quakes.api(path) ?? forecasts.api(path);
+    return forecasts.api(path);
   }
 
   async function handle(request: Request): Promise<Response> {
@@ -229,7 +227,6 @@ export function createComputeStub({ token, jobs: initial = [], stepMs = 2500 }: 
   return {
     handle,
     file: (pathname: string) => file(jobs, pathname),
-    quakeFile: quakes.file,
     forecastFile: forecasts.file,
   };
 }

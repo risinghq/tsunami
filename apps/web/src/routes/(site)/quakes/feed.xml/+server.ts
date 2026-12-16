@@ -1,7 +1,6 @@
-import type { Quake } from "@tsdhn/api-client";
-
 import { formatCoordinates, formatMagnitude } from "#lib/format.js";
 import { formatAcceleration, formatDepth, formatIntensity } from "#lib/quakes.js";
+import type { Quake } from "#lib/schema/quake.js";
 import { type AtomEntry, atomResponse } from "#lib/server/atom.js";
 import { listQuakes } from "#lib/server/quakes.js";
 
@@ -45,8 +44,8 @@ function entry(quake: Quake, origin: string): AtomEntry {
   };
 }
 
-export const GET: RequestHandler = async ({ fetch, url }) => {
-  const quakes = await listQuakes(fetch);
+export const GET: RequestHandler = async ({ url }) => {
+  const quakes = await listQuakes();
   return atomResponse({
     title: "Sismos · Tsunami",
     subtitle: "Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento.",

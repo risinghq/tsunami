@@ -27,6 +27,8 @@ vi.mock("sveltekit-superforms", () => ({
   superValidate: mocks.superValidate,
 }));
 vi.mock("sveltekit-superforms/adapters", () => ({ zod4: mocks.zod4 }));
+// The actions never read quakes; the loader beside them does.
+vi.mock("cloudflare:workers", () => ({ env: {} }));
 
 import { actions as newActions } from "../../routes/(app)/new/+page.server";
 import { actions as simulationActions } from "../../routes/(app)/simulations/[id]/+page.server";

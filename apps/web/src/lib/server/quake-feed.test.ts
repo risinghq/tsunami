@@ -1,10 +1,12 @@
-import { isHttpError } from "@sveltejs/kit";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn() }));
+import { openTestDatabase } from "../../../test/d1.ts";
 
-vi.mock("#lib/server/compute-api.js", () => ({ computeClient: () => ({ GET: mocks.GET }) }));
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
+
 import { GET } from "../../routes/(site)/quakes/feed.xml/+server";
+import { putQuake } from "./quakes.js";
 
 const MAPPED = {
   number: 412,
@@ -20,6 +22,7 @@ const MAPPED = {
   files: ["pga.json"],
   error: null,
   mapped_at: "2026-12-01T03:20:00+00:00",
+  documents: {},
 };
 const UNMAPPED = {
   ...MAPPED,
@@ -30,27 +33,22 @@ const UNMAPPED = {
   mapped_at: "2026-11-30T00:00:00Z",
 };
 
-function answer(status: number, data?: unknown) {
-  return { data, response: new Response(null, { status }) };
-}
+const { env, close } = await openTestDatabase();
+afterAll(close);
+beforeAll(() => Object.assign(mocks.env, env));
 
-function get(): Promise<Response> {
-  return Promise.resolve(
-    GET({ fetch, url: new URL("https://tsdhn.example/quakes/feed.xml") } as never),
-  );
+function feed() {
+  return GET({ url: new URL("https://tsdhn.example/quakes/feed.xml") } as never);
 }
-
-beforeEach(() => vi.resetAllMocks());
 
 describe("quake feed", () => {
   it("lists each quake with an absolute link to its page", async () => {
-    mocks.GET.mockResolvedValue(answer(200, { quakes: [MAPPED, UNMAPPED] }));
+    await Promise.all([putQuake(MAPPED), putQuake(UNMAPPED)]);
 
-    const response = await get();
+    const response = await feed();
     const xml = await response.text();
 
     expect(response.headers.get("content-type")).toBe("application/atom+xml; charset=utf-8");
-    expect(mocks.GET).toHaveBeenCalledWith("/api/v1/quakes");
     expect(xml).toContain(
       '<link rel="self" type="application/atom+xml" href="https://tsdhn.example/quakes/feed.xml"/>',
     );
@@ -68,21 +66,18 @@ describe("quake feed", () => {
   });
 
   it("keeps the newest fifty", async () => {
-    const quakes = Array.from({ length: 60 }, (_, index) => ({ ...MAPPED, number: index }));
-    mocks.GET.mockResolvedValue(answer(200, { quakes }));
+    const latest = Date.parse("2026-12-10T00:00:00Z");
+    const origin = (index: number) => new Date(latest - index * 60_000).toISOString();
+    await Promise.all(
+      Array.from({ length: 60 }, (_, index) =>
+        putQuake({ ...MAPPED, number: index, origin: origin(index) }),
+      ),
+    );
 
-    const xml = await (await get()).text();
+    const xml = await (await feed()).text();
 
     expect(xml.match(/<entry>/gu)).toHaveLength(50);
     expect(xml).toContain("/quakes/49</id>");
     expect(xml).not.toContain("/quakes/50</id>");
-  });
-
-  it("passes storage down on as unavailable", async () => {
-    mocks.GET.mockResolvedValue(answer(503));
-
-    const caught: unknown = await get().catch((error: unknown) => error);
-
-    expect(isHttpError(caught) && caught.status).toBe(503);
   });
 });
