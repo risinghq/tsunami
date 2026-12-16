@@ -133,11 +133,15 @@
     document.getElementById(`point-${pointText.length - 1}-name`)?.focus();
   }
 
-  function removePoint(index: number) {
+  async function removePoint(index: number) {
     pointText.splice(index, 1);
     if (picking === index) picking = null;
     else if (picking !== null && picking > index) picking--;
     syncPoints();
+    // Row errors are keyed by index, so after a removal they would sit on the wrong rows.
+    $errors.points = undefined;
+    await tick();
+    document.getElementById("add-point")?.focus();
   }
 
   function place(point: Corner) {

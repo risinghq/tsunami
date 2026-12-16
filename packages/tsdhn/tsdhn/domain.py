@@ -26,11 +26,12 @@ class JobStatus(Enum):
 
 
 MAX_POINTS = 5
-# A point must lie off Peru, inside the box the stations already span, so it
-# never widens the forecast's domain and coarsens its grid. The web form
-# (apps/web/src/lib/schema/earthquake.ts) repeats these bounds.
-POINT_LAT = (-19.0, -3.0)
-POINT_LON = (-82.0, -70.0)
+# A point must lie inside the box the stations span, so it never widens the
+# forecast's domain and coarsens its grid. The web form
+# (apps/web/src/lib/schema/earthquake.ts) derives the same box.
+_STATIONS = load_stations()
+POINT_LAT = (min(s.lat for s in _STATIONS), max(s.lat for s in _STATIONS))
+POINT_LON = (min(s.lon for s in _STATIONS), max(s.lon for s in _STATIONS))
 
 
 class Point(BaseModel):

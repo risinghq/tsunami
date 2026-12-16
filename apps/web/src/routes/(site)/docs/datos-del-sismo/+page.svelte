@@ -1,3 +1,7 @@
+<script lang="ts">
+  import { POINT_BOUNDS } from "#lib/schema/earthquake.js";
+</script>
+
 <p class="lead">
   Una simulación necesita cinco datos del sismo. Los publican el IGP para los sismos del Perú y el USGS para los del
   resto del mundo.
@@ -49,7 +53,8 @@
   Escríbalas o pulse <strong>Elegir en el mapa</strong> y toque el lugar.
 </p>
 <ul>
-  <li>El punto debe estar frente a la costa peruana: latitud de -19 a -3 y longitud de -82 a -70.</li>
+  <li>El punto debe estar frente a la costa peruana: latitud de {POINT_BOUNDS.lat.min} a {POINT_BOUNDS.lat.max} y longitud
+    de {POINT_BOUNDS.lon.min} a {POINT_BOUNDS.lon.max}, la zona que cubren los puertos.</li>
   <li>El nombre admite hasta 40 caracteres y no puede repetir el de un puerto ni el de otro punto.</li>
   <li>
     Elija un lugar en el mar o en la orilla. Si no hay mar cerca del punto, el modelo Pronóstico no puede leer la ola

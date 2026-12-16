@@ -19,9 +19,8 @@ describe("setupCommand", () => {
     expect(command.trimEnd().endsWith(WORKER_IMAGE)).toBe(true);
   });
 
-  it("runs as one shell command across its continuation lines", () => {
-    const lines = setupCommand("tse_abc", "http://localhost:5174").split("\n");
-    expect(lines.slice(0, -1).every((line) => line.endsWith(" \\"))).toBe(true);
+  it("is one line, since bash and PowerShell share no continuation character", () => {
+    expect(setupCommand("tse_abc", "http://localhost:5174")).not.toMatch(/[\n\\`]/u);
   });
 });
 
@@ -30,7 +29,8 @@ describe("updateCommand", () => {
     const lines = updateCommand("https://tsunami.example").split("\n");
     expect(lines[0]).toBe(`docker pull ${WORKER_IMAGE}`);
     expect(lines[1]).toBe("docker rm -f tsdhn-worker");
-    expect(env(lines.slice(2).join("\n"))).toEqual({
+    expect(lines).toHaveLength(3);
+    expect(env(lines[2] ?? "")).toEqual({
       TSDHN_WORKER_API_URL: "https://tsunami.example/api/worker",
       TSDHN_WORKER_NAME: '"$(hostname)"',
     });

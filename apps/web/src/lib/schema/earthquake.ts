@@ -33,10 +33,25 @@ const number = (field: string, example: string) =>
 export const MAX_POINTS = 5;
 
 /**
- * Points must lie off Peru, inside the box the stations span, so they never widen the
- * forecast's grid. packages/tsdhn/tsdhn/domain.py Point holds the same bounds.
+ * Points must lie inside the box the stations span, so they never widen the forecast's domain
+ * and coarsen its grid. packages/tsdhn/tsdhn/domain.py derives the same box from the same file.
  */
-const POINT_BOUNDS = { lat: { min: -19, max: -3 }, lon: { min: -82, max: -70 } } as const;
+export const POINT_BOUNDS = {
+  lat: {
+    min: Math.min(...STATIONS.map((s) => s.lat)),
+    max: Math.max(...STATIONS.map((s) => s.lat)),
+  },
+  lon: {
+    min: Math.min(...STATIONS.map((s) => s.lon)),
+    max: Math.max(...STATIONS.map((s) => s.lon)),
+  },
+};
+
+/**
+ * Python's casefold for these names: upper case first folds "ß" into "SS", which lower case
+ * alone leaves apart.
+ */
+const fold = (name: string) => name.toUpperCase().toLowerCase();
 
 const outsidePeru = `Fuera de la costa peruana: la latitud va de ${POINT_BOUNDS.lat.min} a ${POINT_BOUNDS.lat.max} y la longitud de ${POINT_BOUNDS.lon.min} a ${POINT_BOUNDS.lon.max}`;
 
@@ -57,7 +72,7 @@ export const pointSchema = z.object({
 
 export type Point = z.infer<typeof pointSchema>;
 
-const TAKEN = new Set(STATIONS.map((station) => station.name.toLowerCase()));
+const TAKEN = new Set(STATIONS.map((station) => fold(station.name)));
 
 /** Results are keyed by name, so a point may repeat neither a station's name nor another point's. */
 const pointsSchema = z
@@ -66,7 +81,7 @@ const pointsSchema = z
   .superRefine((points, ctx) => {
     const taken = new Set(TAKEN);
     points.forEach((point, index) => {
-      const key = point.name.toLowerCase();
+      const key = fold(point.name);
       if (taken.has(key)) {
         ctx.addIssue({
           code: "custom",

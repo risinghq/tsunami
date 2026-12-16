@@ -8,6 +8,7 @@ import {
   enrollRequestSchema,
   failureReportSchema,
   leaseHeldSchema,
+  POINTS_PROTOCOL,
   progressReportSchema,
   uploadRequestSchema,
 } from "#lib/schema/job.js";
@@ -51,11 +52,11 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-async function claimBefore(workerId: string, deadline: number) {
-  const run = await runs.claim(workerId, new Date());
+async function claimBefore(workerId: string, deadline: number, accepts: { points: boolean }) {
+  const run = await runs.claim(workerId, new Date(), accepts);
   if (run || Date.now() + CLAIM_POLL_MS >= deadline) return run;
   await wait(CLAIM_POLL_MS);
-  return claimBefore(workerId, deadline);
+  return claimBefore(workerId, deadline, accepts);
 }
 
 /** Lease the next run, holding the request up to 20 s while the queue is empty. */
@@ -69,7 +70,9 @@ export async function claimJob(request: Request): Promise<Response> {
   const run =
     caller.approvedAt === null
       ? await wait(CLAIM_HOLD_MS).then(() => null)
-      : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS);
+      : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS, {
+          points: body.protocol >= POINTS_PROTOCOL,
+        });
   if (!run) return new Response(null, { status: 204 });
   return Response.json({
     job_id: run.id,

@@ -56,20 +56,32 @@ async function failLapsed(now: Date): Promise<void> {
     );
 }
 
-/** Lease the oldest claimable run to `workerId`, or return null when none is. */
-export async function claim(workerId: string, now: Date): Promise<Simulation | null> {
+/**
+ * Lease the oldest claimable run to `workerId`, or return null when none is. A worker that cannot
+ * report custom points skips the runs that have them.
+ */
+export async function claim(
+  workerId: string,
+  now: Date,
+  { points }: { points: boolean },
+): Promise<Simulation | null> {
   await failLapsed(now);
   const next = db
     .select({ id: simulation.id })
     .from(simulation)
     .where(
-      or(
-        and(eq(simulation.status, "queued"), lte(simulation.availableAt, now)),
-        and(
-          eq(simulation.status, "running"),
-          lt(simulation.leaseExpiresAt, now),
-          lt(simulation.attempt, MAX_ATTEMPTS),
+      and(
+        or(
+          and(eq(simulation.status, "queued"), lte(simulation.availableAt, now)),
+          and(
+            eq(simulation.status, "running"),
+            lt(simulation.leaseExpiresAt, now),
+            lt(simulation.attempt, MAX_ATTEMPTS),
+          ),
         ),
+        points
+          ? undefined
+          : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
       ),
     )
     .orderBy(asc(simulation.createdAt))
