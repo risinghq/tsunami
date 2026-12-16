@@ -1,0 +1,55 @@
+name: Deploy web
+
+# A merge that changes the web app migrates the production D1 database, then
+# builds and deploys the Worker. The org secrets hold the account's deploy
+# token; cf prefers CLOUDFLARE_API_TOKEN to the `--profile` the package scripts
+# name, so the scripts run unchanged here.
+on:
+  push:
+    branches: ["master"]
+    paths:
+      - "apps/web/**"
+      - "package.json"
+      - "bun.lock"
+      - "mise.toml"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# Deploys run in merge order and never cancel one another mid-migration.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the web Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment:
+      name: production
+      url: https://tsunami.rising.sh
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: bun
+      - run: bun install --frozen-lockfile
+
+      # Migrations go first, so the new Worker never meets an old schema. The
+      # old Worker serves until the deploy lands and must work on the new one.
+      - run: bun --filter web db:migrate:remote
+      - run: bun --filter web build
+      - run: bun --filter web deploy:worker
+
+      - name: Check the site answers
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 10 https://tsunami.rising.sh/health

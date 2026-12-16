@@ -60,21 +60,24 @@ Release, a manual run and a tag run every job. A push to master that changes
 more than documentation runs the image jobs and the promotion, and skips the
 package and notes jobs, which ran on its pull request.
 
-| Job                                                 | Workflow | Runs when the change is |
-| --------------------------------------------------- | -------- | ----------------------- |
-| `Check`                                             | CI       | not documentation only  |
-| `Diff coverage gates`                               | CI       | not documentation only  |
-| `Docs format`                                       | CI       | documentation only      |
-| `CodeQL`, `Dependency audit` (both)                 | Security | any                     |
-| `Build sdist + wheels`                              | Release  | any pull request        |
-| `Build model asset bundle`, `Create GitHub release` | Release  | any pull request        |
-| `Build candidate Docker`, `Smoke candidate image`   | Release  | an image input          |
-| `Promote Docker images`                             | Release  | an image input          |
+| Job                                                 | Workflow   | Runs when the change is |
+| --------------------------------------------------- | ---------- | ----------------------- |
+| `Check`                                             | CI         | not documentation only  |
+| `Diff coverage gates`                               | CI         | not documentation only  |
+| `Docs format`                                       | CI         | documentation only      |
+| `CodeQL`, `Dependency audit` (both)                 | Security   | any                     |
+| `Build sdist + wheels`                              | Release    | any pull request        |
+| `Build model asset bundle`, `Create GitHub release` | Release    | any pull request        |
+| `Build candidate Docker`, `Smoke candidate image`   | Release    | an image input          |
+| `Promote Docker images`                             | Release    | an image input          |
+| `Deploy the web Worker`                             | Deploy web | a master web change     |
 
 Documentation is every file matching `*.md` or `docs/**`. A pull request from a
 fork cannot push images, so it runs the image jobs on no change. On a pull
 request that runs no image job, `Create GitHub release` only checks that the
-notes file and the model bundle exist.
+notes file and the model bundle exist. `Deploy web` runs only on master, for a
+push that changes `apps/web/`, the root `package.json`, `bun.lock` or
+`mise.toml` ([Deploy](deploy.md#web-worker)).
 
 An image input is a path the image Dockerfile `COPY`s or a file the smoke test
 reads. `mise run check` already builds and tests the source under `packages/`,
