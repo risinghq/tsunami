@@ -79,7 +79,9 @@ export async function claim(
             lt(simulation.attempt, MAX_ATTEMPTS),
           ),
         ),
-        points ? undefined : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
+        points
+          ? undefined
+          : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
       ),
     )
     .orderBy(asc(simulation.createdAt))
