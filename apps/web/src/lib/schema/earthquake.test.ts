@@ -11,14 +11,16 @@ import {
   earthquakeParams,
   earthquakeSchema,
   toEarthquakeInput,
+  type EarthquakeForm,
 } from "./earthquake";
 
-const valid = {
+const valid: EarthquakeForm = {
   magnitude: 8.0,
   depth: 12,
   latitude: -20.5,
   longitude: -70.5,
   datetime: "2026-08-30T23:45",
+  points: [],
 };
 
 function errorsOf(overrides: Partial<typeof valid>): string[] {
@@ -111,13 +113,50 @@ describe("earthquake input", () => {
         latitude: -17.6,
         longitude: -71.9,
         datetime: "2025-12-31T23:30",
+        points: [],
       });
     });
 
-    it("gives back the input it was built from", () => {
-      const form = earthquakeFromInput(stored);
+    it.each([
+      ["without points", stored],
+      ["with points", { ...stored, points: [{ name: "Pacocha", lat: -17.6, lon: -71.4 }] }],
+    ])("gives back the input it was built from, %s", (_, input) => {
+      const form = earthquakeFromInput(input);
       expect(earthquakeSchema.safeParse(form).success).toBe(true);
-      expect(toEarthquakeInput(form)).toEqual(stored);
+      expect(toEarthquakeInput(form)).toEqual(input);
+    });
+  });
+
+  describe("points of one's own", () => {
+    const point = { name: "Punta Hermosa", lat: -12.34, lon: -76.83 };
+    const outside = "Fuera de la costa peruana";
+
+    it("accepts up to five named points off Peru and trims their names", () => {
+      const points = [1, 2, 3, 4, 5].map((n) => ({ ...point, name: ` Punto ${n} ` }));
+      const parsed = earthquakeSchema.parse({ ...valid, points });
+      expect(parsed.points.map((p) => p.name)).toEqual([
+        "Punto 1",
+        "Punto 2",
+        "Punto 3",
+        "Punto 4",
+        "Punto 5",
+      ]);
+    });
+
+    it.each([
+      ["north of Peru", [{ ...point, lat: -2.5 }], outside],
+      ["inland", [{ ...point, lon: -69 }], outside],
+      ["far out to sea", [{ ...point, lon: -83 }], outside],
+      ["unnamed", [{ ...point, name: "  " }], "Indique el nombre del punto"],
+      ["a station's name", [{ ...point, name: "callao" }], "El nombre callao ya está en uso"],
+      ["a repeated name", [point, { ...point, name: "PUNTA HERMOSA" }], "ya está en uso"],
+      [
+        "six points",
+        [1, 2, 3, 4, 5, 6].map((n) => ({ ...point, name: `P${n}` })),
+        "hasta 5 puntos",
+      ],
+    ])("refuses a point %s", (_, points, message) => {
+      expect(errorsOf({ points }).join(" ")).toContain(message);
     });
   });
 
@@ -139,6 +178,7 @@ describe("earthquake input", () => {
         latitude: -15.6,
         longitude: -75.2,
         datetime: "2026-11-02T08:14",
+        points: [],
       });
     });
 

@@ -4,6 +4,8 @@ import type { Corner, GridImage } from "#lib/forecast-grid.js";
 
 export interface MapPoint extends Corner {
   name?: string;
+  /** A point the user added, drawn apart from the stations. */
+  own?: boolean;
 }
 
 /** What the shared map draws for the page on screen. */

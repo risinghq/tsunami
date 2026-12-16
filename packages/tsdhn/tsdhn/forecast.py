@@ -77,7 +77,7 @@ def run_forecast(
         rake=RAKE if data.mechanism is None else data.mechanism.rake,
     )
     stations = load_stations()
-    gauges = [Gauge(s.name, s.lon, s.lat) for s in stations]
+    gauges = [Gauge(s.name, s.lon, s.lat) for s in [*stations, *data.points]]
     out_dir = work_dir / FORECAST_DIR
     result = forecast(scenario, gauges, bathymetry)
     write(result, out_dir)

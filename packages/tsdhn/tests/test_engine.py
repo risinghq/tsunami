@@ -10,7 +10,12 @@ import h5py
 import numpy as np
 import pytest
 
-from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResponse
+from tsdhn.domain import (
+    CalculationResponse,
+    EarthquakeInput,
+    Point,
+    TsunamiTravelResponse,
+)
 from tsdhn.engine import (
     SimulationEngine,
     SimulationRequest,
@@ -218,7 +223,9 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
     work_dir = tmp_path / "work"
     events: list[tuple[str, dict[str, Any]]] = []
 
-    request = SimulationRequest(input=INPUT, work_dir=work_dir, model="forecast")
+    point = Point(name="Playa", lat=-12.5, lon=-77.5)
+    data = INPUT.model_copy(update={"points": [point]})
+    request = SimulationRequest(input=data, work_dir=work_dir, model="forecast")
     result = engine.run(request, on_progress=lambda m, d: events.append((m, d)))
 
     assert not (work_dir / "seen.json").exists()
@@ -251,8 +258,13 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
     instants = origin + np.rint(np.array(stations["time"]) * 1000).astype(
         "timedelta64[ms]"
     )
+    # A point is recorded like a station but has no gauge, so no tide.
+    *records, playa = stations["stations"]
+    assert playa["name"] == "Playa"
+    assert playa["arrival"] is not None
+    assert "Playa" not in {tide["name"] for tide in tides["stations"]}
     reached = 0
-    for record, tide in zip(stations["stations"], tides["stations"], strict=True):
+    for record, tide in zip(records, tides["stations"], strict=True):
         assert tide["name"] == record["name"]
         gauge = constants[tide["gauge"]]
         assert tide["mhw"] == round(gauge.mhw, 3)

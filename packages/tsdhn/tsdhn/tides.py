@@ -184,7 +184,10 @@ def station_tides(
     instants = _instants(origin, result.time)
     document = []
     for column, arrival in enumerate(result.arrivals()):
-        station = by_name[result.placements[column].gauge.name]
+        station = by_name.get(result.placements[column].gauge.name)
+        if station is None:
+            # A point of the user's own has no gauge, so no tide.
+            continue
         gauge = tides[station.gauge]
         wave = result.records[:, column]
         tide = predict(gauge.constants, instants)

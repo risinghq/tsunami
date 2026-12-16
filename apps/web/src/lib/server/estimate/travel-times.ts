@@ -57,11 +57,11 @@ function hoursBetween(
   return hours;
 }
 
-/** The first wave's arrival at each port, to the second, and its distance in km. */
+/** The first wave's arrival at each port and point, to the second, and its distance in km. */
 export function travelTimesOf(input: EarthquakeInput, model: ModelData): TravelTimes {
   const epicenter = { name: "epicenter", lon: input.lon0, lat: input.lat0 };
   const origin = Date.parse(input.origin);
-  const ports = model.ports.flatMap((port) => {
+  const ports = [...model.ports, ...(input.points ?? [])].flatMap((port) => {
     const angle = angleBetween(epicenter, port);
     const hours = hoursBetween(epicenter, port, angle, model.heightAt);
     // A source exactly at a port has no path to time.

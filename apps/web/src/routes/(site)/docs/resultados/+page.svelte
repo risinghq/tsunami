@@ -27,6 +27,10 @@
   </tbody>
 </table>
 <p>
+  Los <a href="/docs/datos-del-sismo#puntos-propios">puntos propios</a> que agregue aparecen en la misma tabla, junto a
+  los puertos, y en color en el mapa.
+</p>
+<p>
   Con el modelo Pronóstico, los tiempos salen de la propia simulación. Con el modelo DHN, salen del método de la DHN, el
   mismo que usa el panel Estimado antes de enviar. Por eso los dos pueden diferir en algunos minutos.
 </p>

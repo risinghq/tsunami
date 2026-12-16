@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { mechanismSchema } from "./forecast.js";
 import type { Quake } from "./quake.js";
+import { STATIONS } from "#lib/stations.js";
 
 /**
  * The model bathymetry spans these bounds. Outside them the compute service
@@ -29,6 +30,54 @@ const number = (field: string, example: string) =>
         : `Escriba ${field} como número, por ejemplo ${example}`,
   });
 
+export const MAX_POINTS = 5;
+
+/**
+ * Points must lie off Peru, inside the box the stations span, so they never widen the
+ * forecast's grid. packages/tsdhn/tsdhn/domain.py Point holds the same bounds.
+ */
+const POINT_BOUNDS = { lat: { min: -19, max: -3 }, lon: { min: -82, max: -70 } } as const;
+
+const outsidePeru = `Fuera de la costa peruana: la latitud va de ${POINT_BOUNDS.lat.min} a ${POINT_BOUNDS.lat.max} y la longitud de ${POINT_BOUNDS.lon.min} a ${POINT_BOUNDS.lon.max}`;
+
+/** A place of the user's own, reported beside the stations. It has no tide gauge. */
+export const pointSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Indique el nombre del punto")
+    .max(40, "El nombre del punto admite hasta 40 caracteres"),
+  lat: number("la latitud del punto", "-12.5")
+    .min(POINT_BOUNDS.lat.min, outsidePeru)
+    .max(POINT_BOUNDS.lat.max, outsidePeru),
+  lon: number("la longitud del punto", "-77.2")
+    .min(POINT_BOUNDS.lon.min, outsidePeru)
+    .max(POINT_BOUNDS.lon.max, outsidePeru),
+});
+
+export type Point = z.infer<typeof pointSchema>;
+
+const TAKEN = new Set(STATIONS.map((station) => station.name.toLowerCase()));
+
+/** Results are keyed by name, so a point may repeat neither a station's name nor another point's. */
+const pointsSchema = z
+  .array(pointSchema)
+  .max(MAX_POINTS, `Puede agregar hasta ${MAX_POINTS} puntos`)
+  .superRefine((points, ctx) => {
+    const taken = new Set(TAKEN);
+    points.forEach((point, index) => {
+      const key = point.name.toLowerCase();
+      if (taken.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index, "name"],
+          message: `El nombre ${point.name} ya está en uso`,
+        });
+      }
+      taken.add(key);
+    });
+  });
+
 export const earthquakeSchema = z.object({
   magnitude: number("la magnitud", "7.5")
     .min(6.5, "La magnitud mínima es 6.5 Mw")
@@ -46,6 +95,7 @@ export const earthquakeSchema = z.object({
   datetime: z
     .string({ error: "Indique la fecha y hora del evento" })
     .refine(isRealDatetime, "Indique la fecha y hora del evento"),
+  points: pointsSchema.default([]),
 });
 
 /** "YYYY-MM-DDTHH:MM" naming a moment that exists: no month 99, no 31 February. */
@@ -69,6 +119,7 @@ export const earthquakeInputSchema = z.object({
   lon0: z.number(),
   origin: z.iso.datetime({ offset: true }),
   mechanism: mechanismSchema.nullish(),
+  points: z.array(z.object({ name: z.string(), lat: z.number(), lon: z.number() })).optional(),
 });
 
 export type EarthquakeInput = z.infer<typeof earthquakeInputSchema>;
@@ -81,6 +132,7 @@ export function toEarthquakeInput(values: EarthquakeForm): EarthquakeInput {
     lat0: values.latitude,
     lon0: values.longitude,
     origin: `${values.datetime.slice(0, 16)}:00Z`,
+    ...(values.points.length > 0 && { points: values.points }),
   };
 }
 
@@ -95,6 +147,7 @@ export function defaultEarthquake(now = new Date()): EarthquakeForm {
     latitude: DEFAULT_EPICENTRE.lat,
     longitude: DEFAULT_EPICENTRE.lon,
     datetime: now.toISOString().slice(0, 16),
+    points: [],
   };
 }
 
@@ -106,6 +159,7 @@ export function earthquakeFromInput(input: EarthquakeInput): EarthquakeForm {
     latitude: input.lat0,
     longitude: input.lon0,
     datetime: new Date(input.origin).toISOString().slice(0, 16),
+    points: input.points ?? [],
   };
 }
 
@@ -117,6 +171,7 @@ export function earthquakeFromQuake(quake: Quake): EarthquakeForm {
     latitude: quake.lat,
     longitude: quake.lon,
     datetime: new Date(quake.origin).toISOString().slice(0, 16),
+    points: [],
   };
 }
 

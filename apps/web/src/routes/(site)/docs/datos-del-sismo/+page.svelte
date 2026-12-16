@@ -42,6 +42,25 @@
   ocurrió a las 23:40 UTC. Tsunami suma a esta hora el tiempo de viaje de la ola para dar la hora de llegada.
 </p>
 
+<h2 id="puntos-propios">Puntos propios</h2>
+<p>
+  Los resultados cubren siempre los puertos con mareógrafo. Si le interesa otro lugar, como una playa o una isla, agregue
+  hasta cinco puntos en el formulario con <strong>Agregar punto</strong>. Cada uno lleva un nombre y sus coordenadas.
+  Escríbalas o pulse <strong>Elegir en el mapa</strong> y toque el lugar.
+</p>
+<ul>
+  <li>El punto debe estar frente a la costa peruana: latitud de -19 a -3 y longitud de -82 a -70.</li>
+  <li>El nombre admite hasta 40 caracteres y no puede repetir el de un puerto ni el de otro punto.</li>
+  <li>
+    Elija un lugar en el mar o en la orilla. Si no hay mar cerca del punto, el modelo Pronóstico no puede leer la ola
+    allí y lo lista como <strong>Sin celda de mar cercana</strong>.
+  </li>
+</ul>
+<p>
+  Con el modelo Pronóstico, cada punto recibe hora de llegada, altura máxima y mareograma, como un puerto. No trae
+  marea, porque no tiene mareógrafo. Con el modelo DHN, el punto recibe solo la hora de llegada.
+</p>
+
 <h2>Lo que no se pide</h2>
 <p>
   El tamaño de la falla y su deslizamiento salen de la magnitud. La orientación de la falla sale de una tabla de

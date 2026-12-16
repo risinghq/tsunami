@@ -203,7 +203,7 @@ class TsunamiCalculator:
     ) -> TsunamiTravelResponse:
         arrival_times: dict[str, datetime] = {}
         distances: dict[str, float] = {}
-        for station in self.stations:
+        for station in [*self.stations, *data.points]:
             try:
                 distance, hours = self._calculate_travel_time(
                     data.lon0, data.lat0, station.lon, station.lat
