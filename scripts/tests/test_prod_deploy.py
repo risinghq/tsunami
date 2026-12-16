@@ -15,10 +15,9 @@ def host(tmp_path: Path) -> dict[str, str]:
     """A /srv/tsdhn layout whose docker prints its arguments."""
     repo_deploy = tmp_path / "srv" / "repo" / "deploy"
     repo_deploy.mkdir(parents=True)
-    for name in ("prod", "alpha", "zeta"):
-        (repo_deploy / f"compose.{name}.yml").write_text("services: {}\n")
+    (repo_deploy / "compose.prod.yml").write_text("services: {}\n")
     (tmp_path / "srv" / "images.env").write_text("API_IMAGE=x\n")
-    (tmp_path / "prod.env").write_text("ORIGIN=https://example.org\n")
+    (tmp_path / "prod.env").write_text("COMPUTE_API_TOKEN=t\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     docker = bin_dir / "docker"
@@ -32,53 +31,9 @@ def host(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def compose(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [DEPLOY / "prod-compose", *args],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-def compose_files(stdout: str) -> list[str]:
-    words = stdout.splitlines()
-    return [Path(words[i + 1]).name for i, w in enumerate(words) if w == "-f"]
-
-
 def test_prod_compose_reads_the_settings_then_the_release(
-    host: dict[str, str],
-) -> None:
-    result = compose(host, "ps")
-
-    assert result.returncode == 0, result.stderr
-    words = result.stdout.splitlines()
-    env_files = [words[i + 1] for i, w in enumerate(words) if w == "--env-file"]
-    assert env_files == [host["TSDHN_ENV_FILE"], f"{host['TSDHN_ROOT']}/images.env"]
-    assert compose_files(result.stdout) == ["compose.prod.yml"]
-    assert words[-1] == "ps"
-
-
-def test_prod_compose_adds_the_overlays_in_their_order(host: dict[str, str]) -> None:
-    with Path(host["TSDHN_ENV_FILE"]).open("a") as env_file:
-        env_file.write('TSDHN_COMPOSE_OVERLAYS="zeta alpha"\n')
-
-    result = compose(host, "up", "-d")
-
-    assert result.returncode == 0, result.stderr
-    assert compose_files(result.stdout) == [
-        "compose.prod.yml",
-        "compose.zeta.yml",
-        "compose.alpha.yml",
-    ]
-
-
-def test_prod_compose_runs_docker_in_the_deploy_directory(
     host: dict[str, str], tmp_path: Path
 ) -> None:
-    docker = Path(host["PATH"].split(":")[0]) / "docker"
-    docker.write_text("#!/bin/sh\npwd\n")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
 
@@ -92,33 +47,23 @@ def test_prod_compose_runs_docker_in_the_deploy_directory(
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == f"{host['TSDHN_ROOT']}/repo/deploy"
-
-
-@pytest.mark.parametrize("overlay", ["missing", "../prod"])
-def test_prod_compose_refuses_an_unknown_overlay(
-    host: dict[str, str], overlay: str
-) -> None:
-    with Path(host["TSDHN_ENV_FILE"]).open("a") as env_file:
-        env_file.write(f"TSDHN_COMPOSE_OVERLAYS={overlay}\n")
-
-    result = compose(host, "ps")
-
-    assert result.returncode == 1
-    assert overlay in result.stderr
-    assert result.stdout == ""
+    words = result.stdout.splitlines()
+    env_files = [words[i + 1] for i, w in enumerate(words) if w == "--env-file"]
+    assert env_files == [host["TSDHN_ENV_FILE"], f"{host['TSDHN_ROOT']}/images.env"]
+    compose_files = [words[i + 1] for i, w in enumerate(words) if w == "-f"]
+    assert compose_files == [f"{host['TSDHN_ROOT']}/repo/deploy/compose.prod.yml"]
+    assert words[-1] == "ps"
 
 
 # RELEASED lists the short commits whose images the registry holds; cosign runs
-# as `docker run` and fails when COSIGN_FAILS is set. The database schema is
-# SCHEMA_FILE, and starting a release migrates it when MIGRATES is set.
+# as `docker run` and fails when COSIGN_FAILS is set. Starting the stack fails
+# when UP_FAILS is set, as when a container never turns healthy.
 FAKE_DOCKER = """#!/bin/sh
 echo "$*" >> "$DOCKER_LOG"
-case "$*" in
-*" pg_dump "*"--schema-only"*) cat "$SCHEMA_FILE" ;;
-*" up -d "*) [ -z "$MIGRATES" ] || echo "ALTER TABLE jobs;" >> "$SCHEMA_FILE" ;;
-esac
 for last; do :; done
+case "$*" in
+*" up -d "*) [ -z "$UP_FAILS" ] || exit 1 ;;
+esac
 case "$1 $2" in
 "image inspect")
     name=${last##*/}
@@ -129,7 +74,6 @@ case "$1 $2" in
     [ -z "$COSIGN_FAILS" ] || { echo "no matching signatures"; exit 1; } ;;
 esac
 """
-FAKE_CURL = '#!/bin/sh\n[ -z "$CURL_FAILS" ]\n'
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
 
@@ -161,13 +105,11 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
     git(tmp_path, "clone", "-q", str(origin), str(root / "repo"))
     git(root / "repo", "checkout", "-q", "--detach", shas[0])
     (root / "images.env").write_text("API_IMAGE=old\n")
-    (tmp_path / "prod.env").write_text("ORIGIN=https://example.org\n")
-    (tmp_path / "schema.sql").write_text("CREATE TABLE jobs;\n")
+    (tmp_path / "prod.env").write_text("COMPUTE_API_TOKEN=t\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, text in (("docker", FAKE_DOCKER), ("curl", FAKE_CURL)):
-        (bin_dir / name).write_text(text)
-        (bin_dir / name).chmod(0o755)
+    (bin_dir / "docker").write_text(FAKE_DOCKER)
+    (bin_dir / "docker").chmod(0o755)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
@@ -175,7 +117,6 @@ def deploy_host(tmp_path: Path) -> tuple[dict[str, str], Path, list[str]]:
         "TSDHN_ROOT": str(root),
         "TSDHN_ENV_FILE": str(tmp_path / "prod.env"),
         "DOCKER_LOG": str(tmp_path / "docker.log"),
-        "SCHEMA_FILE": str(tmp_path / "schema.sql"),
     }
     return env, root, shas
 
@@ -192,7 +133,12 @@ def deploy(
     )
 
 
-def test_deploy_pins_the_promoted_images_and_moves_the_clone(
+def ups(env: dict[str, str]) -> int:
+    log = Path(env["DOCKER_LOG"]).read_text().splitlines()
+    return sum(" up -d " in f"{line} " for line in log)
+
+
+def test_deploy_pins_the_promoted_image_and_moves_the_clone(
     deploy_host: tuple[dict[str, str], Path, list[str]],
 ) -> None:
     env, root, shas = deploy_host
@@ -202,53 +148,26 @@ def test_deploy_pins_the_promoted_images_and_moves_the_clone(
     assert result.returncode == 0, result.stderr
     assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
     pins = (root / "images.env").read_text().splitlines()
-    assert [line.split("=")[0] for line in pins] == ["API_IMAGE", "BACKUP_IMAGE"]
+    assert len(pins) == 1
     assert pins[0].startswith("API_IMAGE=ghcr.io/risinghq/tsdhn-api@sha256:")
     assert (root / "images.env.previous").read_text() == "API_IMAGE=old\n"
-    assert (root / "backups" / f"tsdhn-prod-pre-{shas[1][:7]}.dump").exists()
     log = Path(env["DOCKER_LOG"]).read_text()
     assert f"pull --quiet ghcr.io/risinghq/tsdhn-api:sha-{shas[1][:7]}" in log
+    assert "--remove-orphans" in log
 
 
-def test_deploy_restores_the_previous_release_when_the_site_fails(
+def test_deploy_restores_the_previous_release_when_the_stack_fails(
     deploy_host: tuple[dict[str, str], Path, list[str]],
 ) -> None:
     env, root, shas = deploy_host
 
-    result = deploy({**env, "CURL_FAILS": "1"}, root, shas[1])
+    result = deploy({**env, "UP_FAILS": "1"}, root, shas[1])
 
     assert result.returncode == 3
     assert f"restoring {shas[0]}" in result.stderr
     assert git(root / "repo", "rev-parse", "HEAD") == shas[0]
     assert (root / "images.env").read_text() == "API_IMAGE=old\n"
-    ups = [
-        line
-        for line in Path(env["DOCKER_LOG"]).read_text().splitlines()
-        if " up -d " in f"{line} "
-    ]
-    assert len(ups) == 2
-
-
-def test_a_failed_deploy_that_migrated_the_schema_keeps_the_new_release(
-    deploy_host: tuple[dict[str, str], Path, list[str]],
-) -> None:
-    env, root, shas = deploy_host
-
-    result = deploy({**env, "CURL_FAILS": "1", "MIGRATES": "1"}, root, shas[1])
-
-    assert result.returncode == 3
-    assert git(root / "repo", "rev-parse", "HEAD") == shas[1]
-    assert (
-        (root / "images.env")
-        .read_text()
-        .startswith("API_IMAGE=ghcr.io/risinghq/tsdhn-api@sha256:")
-    )
-    ups = [
-        line
-        for line in Path(env["DOCKER_LOG"]).read_text().splitlines()
-        if " up -d " in f"{line} "
-    ]
-    assert len(ups) == 1
+    assert ups(env) == 2
 
 
 def test_deploy_does_nothing_for_a_commit_the_host_already_runs(
@@ -275,19 +194,6 @@ def test_deploy_refuses_a_commit_that_is_not_on_master(
     assert git(root / "repo", "rev-parse", "HEAD") != "f" * 40
 
 
-def test_first_deploy_skips_the_dump(
-    deploy_host: tuple[dict[str, str], Path, list[str]],
-) -> None:
-    env, root, shas = deploy_host
-    (root / "images.env").unlink()
-
-    result = deploy(env, root, shas[1])
-
-    assert result.returncode == 0, result.stderr
-    assert not (root / "backups").exists()
-    assert "pg_dump" not in Path(env["DOCKER_LOG"]).read_text()
-
-
 def test_deploy_refuses_an_image_the_release_workflow_did_not_sign(
     deploy_host: tuple[dict[str, str], Path, list[str]],
 ) -> None:
@@ -299,7 +205,7 @@ def test_deploy_refuses_an_image_the_release_workflow_did_not_sign(
     assert "not signed by the release workflow" in result.stderr
     assert git(root / "repo", "rev-parse", "HEAD") == shas[0]
     assert (root / "images.env").read_text() == "API_IMAGE=old\n"
-    assert " up -d " not in Path(env["DOCKER_LOG"]).read_text()
+    assert ups(env) == 0
 
 
 def pull_deploy(
@@ -345,7 +251,7 @@ def test_pull_deploy_does_not_retry_a_release_that_rolled_back(
     deploy_host: tuple[dict[str, str], Path, list[str]],
 ) -> None:
     env, root, shas = deploy_host
-    env = {**env, "CURL_FAILS": "1"}
+    env = {**env, "UP_FAILS": "1"}
 
     first = pull_deploy(env, root, shas[1])
     pulls_after_first = Path(env["DOCKER_LOG"]).read_text().count("pull --quiet")

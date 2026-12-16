@@ -8,7 +8,7 @@ from api.core.model_assets import require_model_assets
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.runtime import REQUIRED_MODEL_FILES
 
-MODULES = ["api.main", "api.worker"]
+MODULES = ["api.worker"]
 
 
 def start(module: str, model_dir: Path) -> subprocess.CompletedProcess[str]:

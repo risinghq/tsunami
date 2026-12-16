@@ -155,6 +155,5 @@ addopts = "-ra --strict-markers"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "golden: runs a full legacy simulation and checks its outputs; see mise run test:golden",
-    "integration: uses disposable databases on the mise-managed PostgreSQL cluster; see mise run test:integration",
     "jit: runs the flood solver on grids that need compiled Numba kernels; see mise run test:jit",
 ]

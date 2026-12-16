@@ -13,24 +13,19 @@ from fnmatch import fnmatch
 
 DOCS = ("*.md", "docs/*")
 
-# What the image jobs and the compose smoke build or run that a change to the
+# What the image jobs and the image smoke build or run that a change to the
 # packages cannot reach. Each group is read from the file that consumes it.
 # `*` in a pattern also matches `/`.
 IMAGE_INPUTS = (
     ".github/workflows/release.yml",
     ".github/release-notes.md",
     "deploy/*",
-    "docker-compose*.yml",
     ".dockerignore",
     "pyproject.toml",
     "uv.lock",
     # `COPY packages` and `uv sync --frozen`: the dependencies and entry points.
     "packages/*/pyproject.toml",
     "model/*",
-    "scripts/e2e/*",
-    # The smoke posts jobs to the API; the generated contract changes with
-    # every change to the request or response schema.
-    "libs/api-client/openapi.json",
 )
 
 

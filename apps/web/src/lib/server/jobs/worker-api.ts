@@ -18,7 +18,7 @@ import { enroll, recordSeen, requireWorker, type Worker } from "./workers.js";
 
 /**
  * The HTTP side of the worker protocol that packages/api/api/remote_worker.py speaks. Errors
- * carry `detail`, as FastAPI wrote them, since the worker reads it from a 409.
+ * carry `detail`, which the worker reads from a 409.
  */
 
 const CLAIM_HOLD_MS = 20_000;

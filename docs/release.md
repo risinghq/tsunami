@@ -1,14 +1,16 @@
 # Release
 
 The `Release` workflow, [`release.yml`](../.github/workflows/release.yml),
-builds the wheels, the model bundle and the two container images. It publishes
-them when you push a tag that matches `v*.*.*`. A push to master that changes
-more than documentation builds the images and tags them `sha-<short commit>`;
-the production host deploys them ([Deploys](deploy.md#deploys)).
+builds the wheels, the model bundle and the simulation host's container image.
+It publishes them when you push a tag that matches `v*.*.*`. A push to master
+that changes more than documentation builds the image and tags it
+`sha-<short commit>`; the production host deploys it
+([Deploys](deploy.md#deploys)).
 
 ## What a release ships
 
-- The `tsdhn-api` and `tsdhn-backup` images on GHCR, tagged with the version.
+- The `tsdhn-api` image on GHCR, tagged with the version. It runs the worker and
+  the quakes service.
 - A GitHub release with the model bundle, which `tsdhn assets install`
   downloads, and the `tsdhn-ttt` wheel and sdist.
 
@@ -23,9 +25,7 @@ Nothing goes to PyPI. `tsdhn` and `tsdhn-api` depend on the workspace packages
 
 1. Set the version in every package with `uv version <version> --project DIR`
    (the workspace root and each directory under `packages/`) and
-   `npm pkg set version=<version>` in `apps/web` and `libs/api-client`. Run
-   `uv lock` and `mise run gen:client`: the API reports its package version in
-   the OpenAPI schema.
+   `npm pkg set version=<version>` in `apps/web`. Run `uv lock`.
 2. Make the first line of `.github/release-notes.md` read
    `tsdhn <version> is out.` The rest of the file is the release body.
 3. Merge the change. The workflow runs on the pull request first (see
@@ -58,8 +58,8 @@ notes, which makes it a release pull request. The list of inputs is
 | `changes`            | Which jobs this run needs.                                 |
 | `build-sdist-wheels` | Every package builds. The notes match the package version. |
 | `build-model-assets` | The model bundle builds.                                   |
-| `build-app-images`   | The API and backup images build.                           |
-| `compose-smoke`      | The candidate images start and pass the smoke test.        |
+| `build-app-images`   | The image builds.                                          |
+| `image-smoke`        | The worker and quakes start and the compose files parse.   |
 | `promote-images`     | Every candidate image exists in the registry.              |
 | `release-notes`      | The notes file and the model bundle are present.           |
 

@@ -10,7 +10,7 @@ The service has no database access of its own.
 Each poll also runs `api.forecasts.poll`, which queues the tsunami forecast of
 large offshore earthquakes.
 
-Run one instance per deployment, on the main host.
+Run one instance per deployment, on one simulation host.
 """
 
 import json

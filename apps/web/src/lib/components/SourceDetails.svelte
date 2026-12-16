@@ -1,10 +1,9 @@
 <script lang="ts">
-  import type { components } from "@tsdhn/api-client";
   import type { ComponentProps } from "svelte";
 
-  import Disclosure from "./ui/Disclosure.svelte";
+  import type { Calculation } from "#lib/schema/compute.js";
 
-  type Calculation = components["schemas"]["CalculationResponse"];
+  import Disclosure from "./ui/Disclosure.svelte";
 
   let {
     calculation,

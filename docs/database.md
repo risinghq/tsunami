@@ -19,7 +19,3 @@ states, the lease columns and who may write them.
 
 D1 takes at most 100 bound parameters per query and has no `BEGIN`. A write that
 must be atomic goes through `db.batch()`, never Drizzle's `transaction()`.
-
-`packages/api` still holds the PostgreSQL queue of the FastAPI compute service.
-Production no longer runs it: simulation hosts and the forecasts and quakes
-services reach the Worker's routes instead.

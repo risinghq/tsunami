@@ -1,6 +1,6 @@
-import type { Calculation, TravelTimes } from "@tsdhn/api-client";
 import { z } from "zod";
 
+/** The source parameters of an earthquake, as src/lib/server/estimate/source.ts derives them. */
 export const calculationSchema = z.object({
   length: z.number(),
   width: z.number(),
@@ -13,14 +13,17 @@ export const calculationSchema = z.object({
   epicenter_location: z.string(),
   rectangle_parameters: z.record(z.string(), z.number()),
   rectangle_corners: z.array(z.record(z.string(), z.number())),
-}) satisfies z.ZodType<Calculation>;
+});
 
+export type Calculation = z.infer<typeof calculationSchema>;
+
+/** Arrival time and distance per port, keyed by port name. */
 export const travelTimesSchema = z.object({
   arrival_times: z.record(z.string(), z.iso.datetime({ offset: true })),
   distances: z.record(z.string(), z.number()),
-}) satisfies z.ZodType<TravelTimes>;
+});
 
-export type { Calculation, TravelTimes };
+export type TravelTimes = z.infer<typeof travelTimesSchema>;
 
 export const previewSchema = z.object({
   calculation: calculationSchema,

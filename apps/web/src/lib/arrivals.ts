@@ -1,6 +1,4 @@
-import type { components } from "@tsdhn/api-client";
-
-type TravelTimes = components["schemas"]["TsunamiTravelResponse"];
+import type { TravelTimes } from "#lib/schema/compute.js";
 
 export interface PortArrival {
   port: string;

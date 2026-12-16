@@ -1,1 +1,0 @@
-ALTER TABLE compute.jobs ALTER COLUMN model DROP DEFAULT;

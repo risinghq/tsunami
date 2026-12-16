@@ -3,8 +3,7 @@
 # runs. A systemd timer runs it as tsdhn-deploy (docs/deploy.md, "Deploys").
 #
 # The registry is the release record: the release workflow tags a master
-# commit's images `sha-<short>` only after its compose smoke passed, and it
-# promotes backup last, so a commit whose backup tag exists has both.
+# commit's image `sha-<short>` only after its smoke test passed.
 # The host only makes outbound requests; nothing outside it starts a deploy.
 set -euo pipefail
 
@@ -17,7 +16,7 @@ ROLLED_BACK=3
 BUSY=75
 
 released() {
-	docker manifest inspect "ghcr.io/risinghq/tsdhn-backup:sha-${1::7}" >/dev/null 2>&1
+	docker manifest inspect "ghcr.io/risinghq/tsdhn-api:sha-${1::7}" >/dev/null 2>&1
 }
 
 main() {

@@ -2,7 +2,6 @@
 python = "3.14.10"
 uv = "0.13.13"
 bun = "1.4.5"
-postgres = "18.7"
 
 # scripts/build-parity-tools.sh compiles the Fortran parity programs into TSDHN_TOOLS_DIR;
 # the parity cases that need them skip while it is empty.
@@ -61,9 +60,9 @@ run = "uv run mypy"
 # thread: with the default of one per core, the workers' threads fight for the
 # cores and small matrix calls take a hundred times longer.
 [tasks."test:py"]
-description = "Run the Python tests that need no services and record coverage data"
+description = "Run the Python tests and record coverage data"
 env = { NUMBA_DISABLE_JIT = "1", OPENBLAS_NUM_THREADS = "1" }
-run = "uv run pytest -n auto -m 'not integration and not golden and not jit' --cov --cov-report="
+run = "uv run pytest -n auto -m 'not golden and not jit' --cov --cov-report="
 
 # Tests that run the flood solver on real grids take minutes as pure Python, so
 # they run compiled. Coverage then sees the code around the kernels, not inside
@@ -73,10 +72,6 @@ run = "uv run pytest -n auto -m 'not integration and not golden and not jit' --c
 description = "Run the flood solver tests with compiled Numba kernels and record coverage data"
 env = { COVERAGE_FILE = ".coverage-jit", OPENBLAS_NUM_THREADS = "1" }
 run = "uv run pytest -m jit --cov --cov-report= --durations=5"
-
-[tasks."test:integration"]
-description = "Run the database-backed tests on a disposable database; pass -- --coverage to record coverage"
-run = "bash scripts/integration.sh"
 
 # Golden tests run the whole legacy pipeline on one real scenario.
 [tasks."test:golden"]
@@ -107,8 +102,8 @@ run = [
 ]
 
 [tasks.check]
-description = "Run every check that needs no services; the entry for CI and for a contributor before a push"
-depends = ["lint", "typecheck:py", "test:py", "test:jit", "build:py", "check:web", "check:client"]
+description = "Run every check; the entry for CI and for a contributor before a push"
+depends = ["lint", "typecheck:py", "test:py", "test:jit", "build:py", "check:web"]
 
 [tasks."coverage:merge"]
 description = "Combine the recorded Python coverage data into reports"
@@ -131,13 +126,11 @@ run = [
 ]
 
 [tasks.diff-coverage]
-description = "Run the unit and integration tests, then check coverage of the changed Python lines"
+description = "Run the Python tests, then check coverage of the changed Python lines"
 run = [
-  "mise run db:start",
   "mise run test:py",
   "mise run test:jit",
   "uv run coverage combine --append .coverage-jit",
-  "uv run coverage run --append -m pytest -m integration packages/api/tests",
   "uv run coverage xml",
   "mise run diff-coverage:py",
 ]
@@ -149,21 +142,6 @@ run = "uv audit --locked --preview-features audit-command --no-dev --no-group bu
 [tasks."audit:toolchain"]
 description = "Audit the development Python dependencies"
 run = "uv audit --locked --preview-features audit-command"
-
-[tasks."gen:client"]
-description = "Regenerate the TypeScript API client from the FastAPI schema"
-run = "bun run scripts/gen-client.ts"
-
-[tasks."check:client"]
-description = "Fail when the TypeScript API client does not match the FastAPI schema"
-run = """
-before=$(git diff --no-ext-diff libs/api-client | sha256sum)
-bun run scripts/gen-client.ts
-if [ "$(git diff --no-ext-diff libs/api-client | sha256sum)" != "$before" ]; then
-  echo "@tsdhn/api-client was stale. It is regenerated now; commit libs/api-client." >&2
-  exit 1
-fi
-"""
 
 [tasks."model:bathy"]
 description = "Download the forecast model's Pacific bathymetry into model/bathy"
@@ -178,25 +156,12 @@ echo "1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d988025  model/ba
 description = "Capture MATLAB checkpoints; see scripts/capture_matlab_fixtures.py"
 run = "uv run python scripts/capture_matlab_fixtures.py"
 
-[tasks.api]
-description = "Run the API against the local PostgreSQL"
-env = { _ = { file = ".env" } }
-run = "uv run tsdhn-api"
-
-[tasks.worker]
-description = "Run the simulation worker against the local PostgreSQL"
-env = { _ = { file = ".env" } }
-run = "uv run tsdhn-worker"
-
 [tasks."init:env"]
-description = "Create .env with generated local secrets"
+description = "Create .env with a generated local service token"
 run = "scripts/env-init.sh .env"
 
-[tasks.dev]
-description = "Start the local compute stack and wait until the API answers"
-run = "scripts/dev.sh"
-
-# The API's token comes from .env. The other values are fixed for a local run.
+# The service token comes from .env, so the quake watcher and the local site
+# agree on it. The other values are fixed for a local run.
 [tasks."dev:web"]
 description = "Serve the web app on local D1 and R2 at http://localhost:5173"
 env = { _ = { file = ".env" } }
@@ -204,6 +169,12 @@ run = [
   "bun --filter web db:migrate:local",
   "ORIGIN=http://localhost:5173 BETTER_AUTH_SECRET=local-development-only bun --filter web dev",
 ]
+
+# Enrol it with a code from the local site's admin page in TSDHN_ENROLLMENT_CODE.
+[tasks.worker]
+description = "Run the simulation worker against the local site from dev:web"
+env = { _ = { file = ".env" }, TSDHN_WORKER_API_URL = "http://localhost:5173/api/worker/", TSDHN_WORKER_CREDENTIAL_FILE = "{{config_root}}/.tsdhn/worker-credential.json", TSDHN_JOBS_DIR = "{{config_root}}/.tsdhn/jobs" }
+run = "uv run tsdhn-worker"
 
 [tasks."web:deploy"]
 description = "Migrate the production D1 database, then build and deploy the web Worker"
@@ -213,24 +184,6 @@ run = [
   "bun --filter web deploy:worker",
 ]
 
-[tasks."dev:down"]
-description = "Stop the local stack"
-run = """
-. scripts/dev-engine.sh
-docker compose down
-"""
-
-[tasks."dev:status"]
-description = "Show the state and health of the local stack containers"
-run = "scripts/dev-status.sh"
-
-[tasks."dev:logs"]
-description = "Follow the local stack logs"
-run = """
-. scripts/dev-engine.sh
-docker compose logs -f
-"""
-
 [tasks.doctor]
 description = "Print the versions of the Python toolchain"
 run = [
@@ -238,74 +191,4 @@ run = [
   "uv --version",
   "uv run ruff --version",
   "uv run mypy --version",
-]
-
-[tasks."db:init"]
-description = "Initialize the project-local PostgreSQL cluster"
-run = """
-data_dir="$PWD/.data/postgres"
-
-if [ ! -f "$data_dir/PG_VERSION" ]; then
-  mkdir -p "$data_dir"
-  mise x postgres -- initdb -D "$data_dir" -U tsdhn \
-    --auth-host=trust --auth-local=trust --no-instructions
-fi
-"""
-
-[tasks."db:start"]
-description = "Start the project-local PostgreSQL cluster"
-depends = ["db:init"]
-run = """
-data_dir="$PWD/.data/postgres"
-pg_port="${TSDHN_PG_PORT:-5432}"
-
-project_server_running=0
-if mise x postgres -- pg_ctl -D "$data_dir" status >/dev/null 2>&1; then
-  project_server_running=1
-fi
-
-port_open=0
-if nc -z -w 1 127.0.0.1 "$pg_port" >/dev/null 2>&1; then
-  port_open=1
-fi
-
-if [ "$project_server_running" -eq 0 ] && [ "$port_open" -eq 1 ]; then
-  echo "PostgreSQL port $pg_port is already in use by another server; set TSDHN_PG_PORT to an unused port." >&2
-  exit 1
-fi
-
-if [ "$project_server_running" -eq 0 ]; then
-  mise x postgres -- pg_ctl -D "$data_dir" \
-    -l "$data_dir/server.log" \
-    -o "-h 127.0.0.1 -p $pg_port -c fsync=off -c synchronous_commit=off -c full_page_writes=off" \
-    -w start
-fi
-
-if ! PGPASSWORD="${PGPASSWORD:-}" mise x postgres -- psql -w -h 127.0.0.1 -p "$pg_port" -U tsdhn -d tsdhn -qAtc "SELECT 1" >/dev/null 2>&1; then
-  PGPASSWORD="${PGPASSWORD:-}" mise x postgres -- createdb -w -h 127.0.0.1 -p "$pg_port" -U tsdhn tsdhn
-fi
-"""
-
-[tasks."db:stop"]
-description = "Stop the project-local PostgreSQL cluster"
-run = """
-data_dir="$PWD/.data/postgres"
-mise x postgres -- pg_ctl -D "$data_dir" stop -m fast -w 2>/dev/null || true
-"""
-
-[tasks."db:reset"]
-description = "Delete the project-local PostgreSQL cluster"
-run = """
-mise run db:stop
-rm -rf "$PWD/.data/postgres"
-"""
-
-[tasks."db:migrate"]
-description = "Apply compute and queue migrations to local PostgreSQL"
-depends = ["db:start"]
-env = { _ = { file = ".env" } }
-run = [
-  "uv run tsdhn-compute-migrate",
-  "uv run pgjob --database-url \"${COMPUTE_DATABASE_URL:-postgresql://tsdhn:tsdhn@127.0.0.1:${TSDHN_PG_PORT:-5432}/tsdhn}\" --schema \"${COMPUTE_QUEUE_SCHEMA:-task_queue}\" migrate",
-  "uv run tsdhn-queue-grants",
 ]

@@ -1,5 +1,4 @@
-import type { TravelTimes } from "@tsdhn/api-client";
-
+import type { TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 
 import type { ModelData, Place } from "./model-data.js";

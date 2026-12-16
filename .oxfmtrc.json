@@ -5,8 +5,6 @@
     "**/dist/**",
     "**/*.toml",
     "model/**",
-    "libs/api-client/src/generated/**",
-    "libs/api-client/openapi.json",
     "libs/mail/src/reset.html",
     "packages/tsdhn/tsdhn/data/tides.json"
   ],

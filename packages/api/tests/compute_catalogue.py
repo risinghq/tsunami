@@ -1,4 +1,4 @@
-"""The compute API's forecast routes and the site's quake routes, in memory.
+"""The site's forecast and quake routes, in memory.
 
 The quakes service reaches these routes over HTTP. Tests serve them from here,
 behind the real clients, so the service's requests and the stored rows are
@@ -9,8 +9,8 @@ import gzip
 import json
 from typing import Any
 
-COMPUTE = "http://api:8000/api/v1"
 SITE = "https://site.example"
+COMPUTE = f"{SITE}/api"
 
 
 class Answer:
