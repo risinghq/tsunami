@@ -26,7 +26,7 @@ function spec(
   return { name, filename: path.slice(path.lastIndexOf("/") + 1), contentType, required, storage };
 }
 
-export const OUTPUT_SPECS: readonly OutputSpec[] = [
+const OUTPUT_SPECS: readonly OutputSpec[] = [
   spec("input", "input.json", JSON_TYPE, true, "document"),
   spec("runtime", "runtime.json", JSON_TYPE, true, "document"),
   spec("calculation", "calculation.json", JSON_TYPE, true, "result"),
@@ -79,7 +79,7 @@ export function forecastKey(event: string, name: string): string {
 }
 
 /** Outputs are deleted this long after a run starts, by the bucket's lifecycle rule. */
-export const OUTPUT_RETENTION_DAYS = 90;
+const OUTPUT_RETENTION_DAYS = 90;
 
 export function outputsExpiredAt(startedAt: Date | null, now: Date): Date | null {
   if (!startedAt) return null;

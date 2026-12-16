@@ -9,7 +9,7 @@ import { enrollment, simulation, worker } from "#lib/server/db/schema.js";
  * random secrets shown once; only their SHA-256 digests are stored.
  */
 
-export const ENROLLMENT_DAYS = 7;
+const ENROLLMENT_DAYS = 7;
 export const INSTITUTION_MAX = 80;
 const DAY_MS = 86_400_000;
 const ONLINE_MS = 60_000;

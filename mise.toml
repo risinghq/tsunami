@@ -28,10 +28,11 @@ run = ["uv run ruff check --no-fix .", "uv run ruff format --check ."]
 
 # Type-aware lint reads the route types that svelte-kit sync generates.
 [tasks."lint:web"]
-description = "Check the web code, Markdown, YAML and JSON with oxlint and oxfmt"
+description = "Check the web code, Markdown, YAML and JSON with oxlint, fallow and oxfmt"
 run = [
   "bun run --cwd apps/web svelte-kit sync",
   "bunx oxlint --type-aware --deny-warnings",
+  "bunx fallow dead-code",
   "bunx oxfmt --check .",
 ]
 

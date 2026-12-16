@@ -161,7 +161,7 @@ export function regimeLabel(regime: string | null | undefined): string | null {
   return REGIMES[regime] ?? regime;
 }
 
-export const QUAKES_PER_PAGE = 50;
+const QUAKES_PER_PAGE = 50;
 
 /** IGP reports in Peru time, so the list groups and reads the clock there. */
 const PERU_TIME = "America/Lima";
