@@ -151,14 +151,13 @@ def test_an_igp_quake_runs_only_when_it_passes_every_threshold() -> None:
     world.usgs_lists = False
     coastal = world.quake(1, lon=-77.1, lat=-12.0)
     world.sea[coastal] = 12.34
-    for number, fields in {
-        2: {"lon": -77.2, "magnitude": 6.4},
-        3: {"lon": -77.3, "depth": 101_000.0},
-        4: {"lon": -77.4, "origin": "2026-11-26T20:00:00Z"},
-        5: {"lon": -70.0, "lat": -15.0},
-    }.items():
-        world.sea[world.quake(number, **fields)] = 0.0
-    world.sea.pop((-70.0, -15.0))
+    for offshore in (
+        world.quake(2, lon=-77.2, magnitude=6.4),
+        world.quake(3, lon=-77.3, depth=101_000.0),
+        world.quake(4, lon=-77.4, origin="2026-11-26T20:00:00Z"),
+    ):
+        world.sea[offshore] = 0.0
+    world.quake(5, lon=-70.0, lat=-15.0)
 
     _poll(world)
 
@@ -201,9 +200,7 @@ def test_usgs_takes_over_the_forecast_of_an_igp_quake_it_lists() -> None:
 
 def test_usgs_is_preferred_to_igp_for_one_earthquake() -> None:
     world = _World()
-    world.sea[
-        world.quake(8, origin="2026-11-30T03:08:00Z", lon=177.0, lat=51.7)
-    ] = 0.0
+    world.sea[world.quake(8, origin="2026-11-30T03:08:00Z", lon=177.0, lat=51.7)] = 0.0
 
     _poll(world)
 

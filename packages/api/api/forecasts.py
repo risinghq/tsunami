@@ -92,28 +92,11 @@ def poll(
     for source, event in _candidates(listed, site.quakes(), now):
         if stopping():
             return changed
-        known = _known(index.values(), event)
-        if known is None:
-            sea = coast(event.lon, event.lat)
-            if sea is None:
-                continue
-            mechanism = usgs.mechanism(event.id) if source == "usgs" else None
-            trigger = Trigger(
-                source=source,
-                magnitude=event.magnitude,
-                depth=event.depth,
-                sea=round(sea, 1),
-            )
-            entry = _queue(compute, event.id, event, mechanism, trigger)
-        elif known["fault"] == "table" and source == "usgs":
-            mechanism = usgs.mechanism(event.id)
-            if mechanism is None:
-                continue
-            previous = known.get("trigger")
-            trigger = None if previous is None else Trigger.model_validate(previous)
-            entry = _queue(compute, known["event"], event, mechanism, trigger)
-        else:
+        run = _run(usgs, coast, source, event, _known(index.values(), event))
+        if run is None:
             continue
+        key, mechanism, trigger = run
+        entry = _queue(compute, key, event, mechanism, trigger)
         publish(entry)
         logger.info(
             "queued the forecast of %s (M%.1f, %s) with the %s fault",
@@ -132,6 +115,41 @@ def poll(
         if followed != entry:
             publish(followed)
     return changed
+
+
+def _run(
+    usgs: Usgs,
+    coast: Coast,
+    source: Source,
+    event: Event,
+    known: dict[str, Any] | None,
+) -> tuple[str, Mechanism | None, Trigger | None] | None:
+    """Return the key, mechanism and trigger of the run `event` needs, or
+    None when it needs none.
+
+    A new event runs when it is near the sea. A forecast that ran on the
+    table fault runs again, under its own key, once USGS has a tensor.
+    """
+    if known is None:
+        sea = coast(event.lon, event.lat)
+        if sea is None:
+            return None
+        mechanism = usgs.mechanism(event.id) if source == "usgs" else None
+        trigger = Trigger(
+            source=source,
+            magnitude=event.magnitude,
+            depth=event.depth,
+            sea=round(sea, 1),
+        )
+        return event.id, mechanism, trigger
+    if known["fault"] != "table" or source != "usgs":
+        return None
+    mechanism = usgs.mechanism(event.id)
+    if mechanism is None:
+        return None
+    previous = known.get("trigger")
+    kept = None if previous is None else Trigger.model_validate(previous)
+    return known["event"], mechanism, kept
 
 
 def _candidates(
