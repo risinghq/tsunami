@@ -41,6 +41,8 @@ export default defineConfig({
         // Only a running Worker loads these; tests open their own D1 through test/d1.ts.
         "src/lib/server/db/index.ts",
         "src/lib/server/preview/database.ts",
+        // It reads the model's assets through `$app/server`; tests call estimate.ts.
+        "src/lib/server/estimate/index.ts",
         "src/hooks.server.ts",
       ],
     },
