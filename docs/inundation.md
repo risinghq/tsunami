@@ -126,45 +126,36 @@ On poseidon, four threads, the three runs took 73, 66 and 56 minutes.
 
 ### Our solver against GeoClaw
 
-`flood` on the Mw 8.8 uniform rupture with GLO-30 land, on GeoClaw's four
-levels, for three Manning coefficients:
+`flood` and GeoClaw on the Mw 8.8 uniform rupture of the Slab2 zone, with GLO-30
+land and n = 0.025. GeoClaw ran on zeus with six threads in 47 minutes.
 
-| Solver  | Manning n | Flooded (km²) | Deepest (m) | Reach (km) |
-| ------- | --------: | ------------: | ----------: | ---------: |
-| GeoClaw |     0.025 |          11.4 |        12.1 |        2.3 |
-| ours    |     0.015 |           7.8 |        10.6 |        1.3 |
-| ours    |     0.025 |           7.4 |        10.3 |        1.3 |
-| ours    |     0.060 |           5.9 |         8.4 |        1.0 |
+| Solver  | Flooded (km²) | Deepest (m) | Reach (km) | Flooded in the south (km²) | Reach in the south (km) |
+| ------- | ------------: | ----------: | ---------: | -------------------------: | ----------------------: |
+| GeoClaw |          0.80 |         4.7 |       0.31 |                       0.53 |                    0.31 |
+| ours    |          0.43 |         4.3 |       0.12 |                       0.25 |                    0.12 |
 
-- **The deepest water is in the same place**, the foot of the Costa Verde at
-  77.03 W, 12.14 S, in every run.
-- **Friction acts as Androsov et al. (2024) found for Lima.** Raising n from
-  0.015 to 0.06 shrinks their flooded area by 27%, from 30.0 to 21.9 km², and
-  ours by 25%.
-- **Ours floods about a third less and reaches about half as far.** Friction
-  does not close the gap: n = 0.015, smoother than any city, adds 5% area and no
-  reach.
+- **The deepest water is in the same place** in both runs: the foot of the Costa
+  Verde at 77.03 W, 12.14 S.
+- **The cells compare one to one.** `setup` centres GeoClaw's finest cells and
+  its fgmax points on the GLO-30 pixels, where ours already sit. Off the pixels,
+  each GeoClaw cell averaged four of them. In the matched cells the median
+  difference in the bed is 0.00 m.
+- **Ours floods half as much land in the south.** Almost all of the land only
+  GeoClaw floods is a flat plain 3.2 to 3.6 m high, at 12.21 to 12.23 S. The bed
+  there is the same in both runs, to a median of 0.1 m. GeoClaw covers it with a
+  median 0.36 m of water.
+- **The cause is the height of the water at the shore.** Ours' highest water is
+  0.13 to 0.16 m lower than GeoClaw's in the first 20 m of depth, and 0.07 m
+  lower from 20 to 200 m. On the plain that is half the depth GeoClaw puts
+  there. On the land both flood, GeoClaw's water is a median 0.20 m higher.
 
-Part of the gap opens before the wave reaches land. Both solvers lower the coast
-by about the same amount, 1.17 m in ours and 1.1 m in GeoClaw's, so the source
-and the uplift agree. Both schemes are of second order, but ours limits its
-slopes with minmod, the most dissipative limiter, and GeoClaw uses the MC
-limiter. Running our solver with MC slopes, at n = 0.025, tests that difference.
-The level is the 95th percentile at the nearshore cells of the south:
-
-| Solver       | Nearshore level (m) | Flooded (km²) | Deepest (m) | Reach (km) |
-| ------------ | ------------------: | ------------: | ----------: | ---------: |
-| GeoClaw      |                 8.0 |          11.4 |        12.1 |        2.3 |
-| ours, minmod |                 6.7 |           7.4 |        10.3 |        1.3 |
-| ours, MC     |                 7.7 |           8.1 |        11.3 |        1.3 |
-
-- **The limiter explains most of the height lost on the shelf.** MC recovers 1.0
-  of the 1.3 m missing near the shore, and half of the missing depth.
-- **It does not explain the land.** MC adds 10% of area and almost no reach, so
-  ours still floods 29% less than GeoClaw. The cause of the rest is not known.
-
-The solver keeps minmod, because MC overshoots the Monai valley run-up by 14%
-and the benchmark allows 10% ([Flood solver](flood.md#benchmarks)).
+Both solvers lower the coast by the same 0.55 m, so the source and the uplift
+agree, and the height is lost on the shelf. Both schemes are of second order,
+but ours limits its slopes with minmod, the most dissipative limiter, and
+GeoClaw uses the MC limiter. On the zone before Slab2, MC slopes recovered 1.0
+of the 1.3 m ours lost near the shore. The solver keeps minmod, because MC
+overshoots the Monai valley run-up by 14% and the benchmark allows 10%
+([Flood solver](flood.md#benchmarks)).
 
 Mas et al. (2014) cannot be rerun: their paper does not publish its slip, so
 this comparison with GeoClaw stands in for it.
