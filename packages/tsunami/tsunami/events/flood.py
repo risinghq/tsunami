@@ -244,13 +244,14 @@ def _clusters(
     clusters = []
     for label in dict.fromkeys(labels.tolist()):
         group = points[labels == label]
+        # MARGIN inside the coast's box, so the bay around it has room.
         reach: Box = (
-            max(box[0], float(group[:, 0].min()) - MARGIN),
-            min(box[1], float(group[:, 0].max()) + MARGIN),
-            max(box[2], float(group[:, 1].min()) - MARGIN),
-            min(box[3], float(group[:, 1].max()) + MARGIN),
+            max(box[0] + MARGIN, float(group[:, 0].min()) - MARGIN),
+            min(box[1] - MARGIN, float(group[:, 0].max()) + MARGIN),
+            max(box[2] + MARGIN, float(group[:, 1].min()) - MARGIN),
+            min(box[3] - MARGIN, float(group[:, 1].max()) + MARGIN),
         )
-        if not _covered(land, reach):
+        if reach[0] >= reach[1] or reach[2] >= reach[3] or not _covered(land, reach):
             continue
         first = loose[int(np.argmax(labels == label))].name.title()
         name, n = first, 1
@@ -293,12 +294,14 @@ def _nests(
     """
     harbour = coastal(land, coast.topography, *port.box)
     west, east, south, north = port.box
-    limit = coast.box
+    # A nest's sides are fed from the cells around them, so the bay stops at
+    # the coast grid's outer cell centres.
+    lon, lat = coast.topography.lon, coast.topography.lat
     reach: Box = (
-        max(limit[0], west - BAY),
-        min(limit[1], east + BAY),
-        max(limit[2], south - BAY),
-        min(limit[3], north + BAY),
+        max(float(lon[0]), west - BAY),
+        min(float(lon[-1]), east + BAY),
+        max(float(lat[0]), south - BAY),
+        min(float(lat[-1]), north + BAY),
     )
     bay = refine(coast.topography.dlon / BAY_RATIO, *reach, coast.topography, harbour)
     nests = []
