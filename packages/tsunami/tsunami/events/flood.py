@@ -29,7 +29,7 @@ from scipy.interpolate import RegularGridInterpolator
 from tsunami.domain import Grid, read_elevation
 from tsunami.events.catalogue import EVENTS, Event, Port
 from tsunami.events.run import SOURCES, observed, subfaults
-from tsunami.flood import Feed, Flood, cascade
+from tsunami.flood import Feed, Flood, cascade, open_sea
 from tsunami.flood import Grid as Bed
 from tsunami.initial import seafloor, surface
 from tsunami.inundation.geotiff import read_geotiff
@@ -249,7 +249,7 @@ def _initial(topography: Grid, quake: _Source) -> tuple[Bed, Array]:
         float(topography.lat[0]),
         spherical=True,
     )
-    return grid, np.where(elevation < 0.0, sea, bed)
+    return grid, np.where(open_sea(elevation), sea, bed)
 
 
 def _tile(path: Path, box: tuple[float, float, float, float]) -> Grid:
