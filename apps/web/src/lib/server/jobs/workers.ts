@@ -41,10 +41,14 @@ function newSecret(prefix: string): string {
 }
 
 /**
- * Who asks for a code, whether the worker it enrolls may claim runs without review, and, when set,
- * how many unused codes and unapproved workers the account may hold at once.
+ * Who a code's worker belongs to. A code from the admin page enrolls one of our machines: it has
+ * no owner, runs without review and may recompute lent machines' runs. A code from the machines
+ * page enrolls a machine the account lends, approved at once only for an admin, and `pendingMax`
+ * caps the account's unused codes plus machines awaiting approval.
  */
-export type Issuer = { userId: string; approved: boolean; pendingMax?: number };
+export type Issuer =
+  | { userId: null; approved: true }
+  | { userId: string; approved: boolean; pendingMax: number };
 
 /** The account's unused, unexpired codes plus its workers still waiting for an admin. */
 function pendingCount(userId: string, now: Date) {
@@ -53,7 +57,7 @@ function pendingCount(userId: string, now: Date) {
 }
 
 /**
- * Issue a code that enrolls one worker for `institution` within a week. With `pendingMax`, the
+ * Issue a code that enrolls one worker for `institution` within a week. For a lent machine the
  * same statement counts and inserts, so concurrent requests cannot pass the cap; null when the
  * account is at it.
  */
@@ -70,7 +74,7 @@ export async function createEnrollment(institution: string, issuer: Issuer, now:
     createdBy: issuer.userId,
     approved: issuer.approved,
   };
-  if (issuer.pendingMax === undefined) {
+  if (issuer.userId === null) {
     await db.insert(enrollment).values(row);
   } else {
     const inserted = await db

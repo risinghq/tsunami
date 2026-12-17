@@ -39,15 +39,16 @@ have no owner and do not show in any researcher's list.
 
 A worker trades a one-time enrollment code for a token on its first start. An
 admin creates the code on `/admin`, and any signed-in user on `/machines`; it
-starts with `tse_` and lasts seven days. A user holds at most 3 unused codes.
-The code records who created it: a worker enrolled with an admin's code is
-approved, and one enrolled with another user's code waits for an admin to
-approve it on `/admin`. The worker's `owner_id` names that user, who can revoke
-it from `/machines`. `POST /api/worker/enroll` spends the code in the same
-update that checks it and answers 201 with a token that starts with `tsw_`, or
-403 for an unknown, used or expired code. D1 keeps only the SHA-256 of codes and
-tokens. The worker keeps its token in a credential file readable by its user
-only. Every later call sends it as a bearer token; a revoked token gets 401.
+starts with `tse_` and lasts seven days. A user holds at most 3 unused codes. A
+code from `/admin` enrolls one of our machines: approved, with no owner. A code
+from `/machines` enrolls a machine the user lends: the worker's `owner_id` names
+that user, who can revoke it there. It is approved at once when the user is an
+admin, and otherwise waits for an admin to approve it on `/admin`.
+`POST /api/worker/enroll` spends the code in the same update that checks it and
+answers 201 with a token that starts with `tsw_`, or 403 for an unknown, used or
+expired code. D1 keeps only the SHA-256 of codes and tokens. The worker keeps
+its token in a credential file readable by its user only. Every later call sends
+it as a bearer token; a revoked token gets 401.
 
 ### Claim
 
@@ -143,11 +144,11 @@ catches a dishonest result.
 
 ### Recompute
 
-A worker enrolled with an admin's code (no `owner_id`) is ours and verifies. A
-machine a user lent is sampled: its first 3 completed runs, then every 10th.
-When a sampled run completes, the site queues a copy of its input marked
-`check_of` the original. Only our workers claim a check; a lent machine never
-gets one.
+A worker enrolled from `/admin` (no `owner_id`) is ours and verifies. A machine
+lent from `/machines`, an admin's included, is sampled: its first 3 completed
+runs, then every 10th. When a sampled run completes, the site queues a copy of
+its input marked `check_of` the original. Only our workers claim a check; a lent
+machine never gets one.
 
 When the check completes, the site compares it with the original: the
 calculation, the arrival times, the list of outputs and every document except
