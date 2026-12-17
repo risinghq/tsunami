@@ -294,14 +294,15 @@ def _nests(
     """
     harbour = coastal(land, coast.topography, *port.box)
     west, east, south, north = port.box
-    # A nest's sides are fed from the cells around them, so the bay stops at
-    # the coast grid's outer cell centres.
-    lon, lat = coast.topography.lon, coast.topography.lat
+    # A nest's sides are fed half a cell past its outer cells, which must
+    # fall between the coast grid's cell centres: the bay stops a coast cell
+    # inside them.
+    grid = coast.topography
     reach: Box = (
-        max(float(lon[0]), west - BAY),
-        min(float(lon[-1]), east + BAY),
-        max(float(lat[0]), south - BAY),
-        min(float(lat[-1]), north + BAY),
+        max(float(grid.lon[0]) + grid.dlon, west - BAY),
+        min(float(grid.lon[-1]) - grid.dlon, east + BAY),
+        max(float(grid.lat[0]) + grid.dlat, south - BAY),
+        min(float(grid.lat[-1]) - grid.dlat, north + BAY),
     )
     bay = refine(coast.topography.dlon / BAY_RATIO, *reach, coast.topography, harbour)
     nests = []
