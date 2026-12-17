@@ -35,7 +35,7 @@ const bodySchema = z.object({ digest: z.string().regex(/^sha256:[0-9a-f]{64}$/u)
  * The commit a release-workflow token was issued for, or null when the token is not one. `keys`
  * defaults to GitHub's published key set.
  */
-export async function releaseCommit(
+async function releaseCommit(
   token: string,
   audience: string,
   keys: JWTVerifyGetKey = githubKeys,
