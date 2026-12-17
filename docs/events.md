@@ -218,17 +218,26 @@ python -m tsunami.events.flood pisco2007 --source jimenez \
     --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
               ETOPO_2022_v1_15s_S15W090_surface.nc \
     --dem Copernicus_DSM_COG_10_S12_00_W078_00_DEM.tif \
+          Copernicus_DSM_COG_10_S13_00_W077_00_DEM.tif \
           Copernicus_DSM_COG_10_S13_00_W078_00_DEM.tif \
-          Copernicus_DSM_COG_10_S14_00_W077_00_DEM.tif
+          Copernicus_DSM_COG_10_S14_00_W077_00_DEM.tif \
+          Copernicus_DSM_COG_10_S15_00_W077_00_DEM.tif
 ```
 
 With `--dem`, each port the coast lists (Callao, Chimbote and Paracas) gets two
 nested grids: a 3" bay reaching 0.15 degrees past the port, and a 1" harbour
 grid on the Copernicus GLO-30 cells, with ETOPO's depths where the DEM reads 0
 m. The coast feeds the bay and the bay feeds the harbour, every 5 seconds,
-through `Feed` sides. Each gauge and mark is scored on the finest grid that
-holds it, and the report names that grid. The DEM tiles must cover each port's
-box.
+through `Feed` sides. The DEM tiles must cover each port's box.
+
+The survey marks outside every port get nests of their own. Marks linked by a
+chain of marks at most 0.1 degrees apart form one cluster. Its harbour grid
+reaches 0.03 degrees past them and is named after the cluster's first mark.
+Where the DEM tiles do not cover a cluster, its marks stay on the coast grid.
+Each gauge and mark is scored on the finest grid that holds it, and the report
+names that grid. Pisco's survey forms eight clusters and Chimbote's eight; the
+example above lists the tiles Pisco's need, and Chimbote's need S09 to S11 at
+W079 and S09 at W080.
 
 The sea starts from the same filtered surface as the linear run, the bed moves
 with the uplift, the friction is Manning 0.025 and every side is open. A gauge
