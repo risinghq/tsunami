@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from tsunami.domain import Grid, read_elevation
-from tsunami.flood import Feed, Flood, Side, cascade
+from tsunami.flood import Feed, Flood, Side, cascade, open_sea
 from tsunami.flood import Grid as Bed
 from tsunami.greens import Greens
 from tsunami.hazard.__main__ import DOMAIN
@@ -255,7 +255,7 @@ def _flood(args: argparse.Namespace) -> None:
         runs.append(
             Flood(
                 grid,
-                np.where(elevation < 0.0, start, bed),
+                np.where(open_sea(elevation), start, bed),
                 manning=args.manning,
                 sides=sides,
             )

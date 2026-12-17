@@ -126,16 +126,20 @@ def _coast(path: Path, step: float, west: float, east: float) -> Path:
     """Write an ETOPO-style cut of a straight coast at 76.25 W.
 
     200 m of sea lie west of it, a plain 40 cm high runs 10 km inland, and a
-    60 m bluff lies beyond. The Pisco rectangle lifts the sea 70 km offshore
-    and sinks this coast 30 cm, so the plain stays dry until the wave comes.
+    60 m bluff lies beyond, with a hollow 5 m below sea level on it. The
+    Pisco rectangle lifts the sea 70 km offshore and sinks this coast 30 cm,
+    so the plain stays dry until the wave comes.
     """
     lon = np.arange(west, east, step) + step / 2
     lat = np.arange(-14.0, -12.8, step) + step / 2
     elevation = np.select([lon < -76.25, lon < -76.15], [-200.0, 0.4], 60.0)
+    elevation = elevation * np.ones((lat.size, 1))
+    hollow = (np.abs(lat + 13.4) < 0.02)[:, None] & (np.abs(lon + 76.03) < 0.02)
+    elevation[hollow] = -5.0
     with h5py.File(path, "w") as nc:
         nc["lon"] = lon
         nc["lat"] = lat
-        nc["z"] = (elevation * np.ones((lat.size, 1))).astype(np.float32)
+        nc["z"] = elevation.astype(np.float32)
     return path
 
 
@@ -282,8 +286,10 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     assert (plain["grid"], bluff["grid"]) == ("Pisco", "coast")
     assert plain["model"] > 0.0
     # No flooded land lies near the bluff, so it reads the nearest wet cell.
+    # The hollow beside it is not sea, so that cell is the sea past the plain.
     assert (bluff["name"], bluff["on_land"]) == ("BLUFF", False)
     assert bluff["distance"] > RADIUS
+    assert bluff["model"] > 0.0
     ratios = [plain["model"] / 3.0, bluff["model"] / 4.0]
     assert report["summary"]["marks"] == 2
     assert report["summary"]["median"] == pytest.approx(np.median(ratios))

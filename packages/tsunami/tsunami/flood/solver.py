@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
+from scipy import ndimage
 
 from tsunami.flood import kernel
 from tsunami.source.geo import EARTH_RADIUS, Array
@@ -77,6 +78,17 @@ class Grid:
 
     def y(self) -> Array:
         return self.y0 + self.dy * np.arange(self.shape[0], dtype=np.float64)
+
+
+def open_sea(elevation: Array) -> Array:
+    """The cells below sea level joined to an edge of the grid by sea.
+
+    A hollow inland below sea level is not sea. Filled at time zero, its
+    water would sit still and read as sea the wave never reached.
+    """
+    labels, _ = ndimage.label(elevation < 0.0)
+    edges = np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
+    return np.isin(labels, edges[edges > 0])
 
 
 @dataclass(frozen=True)
