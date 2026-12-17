@@ -10,7 +10,7 @@ import { runFile } from "#lib/server/run-files.js";
 
 const NOT_FOUND = "Pronóstico no encontrado";
 
-/** A USGS event id from a route parameter; anything else is a missing page. */
+/** A forecast's event key from a route parameter; anything else is a missing page. */
 export function forecastEvent(param: string): string {
   if (!FORECAST_EVENT.test(param)) error(404, NOT_FOUND);
   return param;

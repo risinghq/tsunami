@@ -18,6 +18,8 @@ interface Event {
   hoursAgo: number;
   job: SeededState;
   mechanism: ForecastSummary["mechanism"];
+  /** The reporting catalogue and the distance to the sea in kilometres. */
+  trigger: { source: "usgs" | "igp"; sea: number };
 }
 
 const EVENTS: Event[] = [
@@ -31,6 +33,7 @@ const EVENTS: Event[] = [
     hoursAgo: 5,
     job: { status: "completed", minutes: 4 },
     mechanism: { strike: 318, dip: 18, rake: 63 },
+    trigger: { source: "usgs", sea: 0 },
   },
   {
     event: "pv0000pr02",
@@ -42,6 +45,7 @@ const EVENTS: Event[] = [
     hoursAgo: 0.2,
     job: { status: "running", stepIndex: 1 },
     mechanism: null,
+    trigger: { source: "igp", sea: 0 },
   },
   {
     event: "pv0000pr03",
@@ -53,6 +57,7 @@ const EVENTS: Event[] = [
     hoursAgo: 30,
     job: { status: "failed", error: "Simulation failed at step 'tsunami' (RuntimeError)" },
     mechanism: null,
+    trigger: { source: "usgs", sea: 18 },
   },
 ];
 
@@ -100,6 +105,7 @@ function previewForecast(event: Event, now: number): PreviewForecast {
       travel_times: job.status === "completed" ? travelTimesFor(input) : null,
       files: (run.row.outputs ?? []).toSorted(),
       error: job.status === "failed" ? job.error : null,
+      trigger: { ...event.trigger, magnitude: event.magnitude, depth: event.depth },
       updated_at: new Date(now).toISOString(),
     },
     run,

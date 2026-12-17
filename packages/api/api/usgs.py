@@ -1,8 +1,7 @@
 """Read large earthquakes and their moment tensors from the USGS event service.
 
 The service is FDSN's event web service with GeoJSON answers:
-https://earthquake.usgs.gov/fdsnws/event/1/. An event's `tsunami` flag is 1
-when it is large and in an oceanic region, which is the test for "offshore".
+https://earthquake.usgs.gov/fdsnws/event/1/.
 """
 
 from dataclasses import dataclass
@@ -31,7 +30,6 @@ class Event:
     magnitude: float
     magnitude_type: str
     place: str
-    oceanic: bool
 
 
 class Usgs:
@@ -40,13 +38,17 @@ class Usgs:
     def __init__(self, http: urllib3.PoolManager) -> None:
         self._http = http
 
-    def events(self, since: datetime, min_magnitude: float) -> list[Event]:
-        """Return the events since `since` of at least `min_magnitude`."""
+    def events(
+        self, since: datetime, until: datetime, min_magnitude: float
+    ) -> list[Event]:
+        """Return the events between `since` and `until` of at least
+        `min_magnitude`."""
         return parse_events(
             self._get(
                 {
                     "format": "geojson",
-                    "starttime": since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
+                    "starttime": _stamp(since),
+                    "endtime": _stamp(until),
                     "minmagnitude": min_magnitude,
                     "orderby": "time",
                 }
@@ -83,10 +85,13 @@ def parse_events(feed: dict[str, Any]) -> list[Event]:
                 magnitude=float(properties["mag"]),
                 magnitude_type=properties.get("magType") or "",
                 place=properties.get("place") or "",
-                oceanic=properties.get("tsunami") == 1,
             )
         )
     return events
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def preferred_mechanism(detail: dict[str, Any]) -> Mechanism | None:
