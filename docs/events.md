@@ -174,8 +174,9 @@ in the source's near field, in cells a few metres deep:
 The observed arrivals are NCEI's for Chimbote and Jiménez's papers' for the
 others. Callao's cell is 3.4 m deep, where the linear equations amplify the wave
 three times past the record. Salaverry's nearest sea cell is 6.8 km from the
-gauge. Jiménez's own runs, on nested grids, give 133 cm at Callao at 32 minutes
-and Salaverry at 83 minutes. These events are the test for the nested harbour
+gauge. Jiménez's own runs give 133 cm at Callao at 32 minutes and Salaverry at
+83 minutes. His 2023 Lima run used one 3.33" grid, about 100 m, over GEBCO plus
+Navy soundings near the gauge. These events are the test for the nested harbour
 grids, not for the source.
 
 IOC's sea level archive holds no Peruvian record of 1974, 1996 or 2007. For
@@ -296,7 +297,13 @@ The marks split by the grid that scores them:
   at 52 minutes, against NCEI's 108 cm. San Juan stays on the coast grid and
   does not change. The Callao bay marks also read low, at 0.34, so the missing
   height is likely a wave the source or the coast grid does not carry to the
-  bay.
+  bay. The 59 cm is the first wave, at the gauge on every grid, and nothing
+  later rises higher. Published runs share the gap: Jiménez's 2014 linear run
+  fits Callao worst of his gauges, and Ioualalen and others (2013) fit it only
+  with a dispersive model on a 300 m grid over Navy charts. Without dispersion
+  their run also falls short from the second wave on. The record's spectrum
+  peaks at about 11 and 21 minutes, and their 300 m run carries both, so those
+  periods come from bay or shelf shapes a 300 m grid resolves.
 
 The run took 2 h 30 min on zeus, on about five cores, and peaked at 1.2 GB.
 
@@ -321,9 +328,17 @@ the linear runs above (heights in cm, peak times in minutes):
   marks give a median of 0.97, but only 42% fall within 1.5 times, because the
   coast grid floods none of its 15.
 - **Lima still reads three times high.** The harbour grid takes Callao from 319
-  cm to 268 cm, against NCEI's 92 cm and Jiménez's 133 cm. Our peak comes 40
-  minutes after his, so the excess is likely a later wave the bay traps, not the
-  first arrival. NCEI holds no run-up marks for Lima 1974, only tide gauges, and
+  cm to 268 cm, against NCEI's 92 cm and Jiménez's 133 cm. The 268 cm crest
+  comes at 72 minutes, but the first wave is already high: 214 cm at 28 minutes
+  on the 1" grid and 200 cm on the 15" coast, against 93 cm observed at 26
+  minutes. The timing holds and the height does not, on every grid, so the
+  harbour grid is not the cause. Two causes remain. The source lifts the
+  seafloor 2.23 m at most, against the 1.79 m Jiménez reports for the same
+  subfaults; no reading of the subfault corner closes that gap. And every
+  published fit at Callao used Navy soundings at 100 m or finer, which are not
+  public. Even with them, Jiménez reads 43% high and notes that the gauge sits
+  in a small artificial basin where reflections and resonance dominate after the
+  first period. NCEI holds no run-up marks for Lima 1974, only tide gauges, and
   Callao is the one in Peru, so the event scores no marks.
 
 Lima took 1 h 15 min and Chimbote 1 h 30 min, run side by side on zeus; each
