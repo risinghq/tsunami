@@ -8,14 +8,10 @@ from tsdhn.domain import Mechanism
 DATA = Path(__file__).parent / "data"
 
 
-def test_events_are_read_with_their_oceanic_flag() -> None:
+def test_events_are_read_from_the_feed() -> None:
     events = parse_events(json.loads((DATA / "usgs_feed.json").read_bytes()))
 
-    assert [(e.id, e.oceanic) for e in events] == [
-        ("us6000uee5", True),
-        ("us6000u43g", False),
-        ("us6000u18k", False),
-    ]
+    assert [e.id for e in events] == ["us6000uee5", "us6000u43g", "us6000u18k"]
     attu = events[0]
     assert (attu.lon, attu.lat, attu.depth) == (177.1494, 51.7693, 10.0)
     assert (attu.magnitude, attu.magnitude_type) == (7.4, "mww")

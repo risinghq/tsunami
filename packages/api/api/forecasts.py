@@ -1,11 +1,14 @@
-"""Run the tsunami forecast on its own for every large offshore earthquake.
+"""Run the tsunami forecast on its own for every large offshore or coastal
+earthquake.
 
-Every poll asks USGS for the earthquakes of at least MIN_MAGNITUDE in the last
-REVISIT that it flags as oceanic and whose forecast domain the bathymetry
-covers. Each one gets a forecast job through the compute API. The fault is the
-plane of USGS's preferred moment tensor; until USGS publishes one the job takes
-the mecfoc table's, and the event runs again once the tensor appears. So an
-event runs at most twice.
+Every poll takes the earthquakes of the last REVISIT that USGS or IGP lists,
+and keeps those of at least MIN_MAGNITUDE, at most MAX_DEPTH kilometres deep,
+whose forecast domain the bathymetry covers. An earthquake both list is
+USGS's. Each new one within COAST kilometres of the sea gets a forecast job
+through the compute API, and its summary records why. The fault is the plane
+of USGS's preferred moment tensor; until USGS publishes one the job takes the
+mecfoc table's, and the event runs again once the tensor appears. So an event
+runs at most twice.
 
 Each change of a forecast's summary goes to the site. The site keeps it, and
 when the summary first reports the job completed it copies the job's large
@@ -14,27 +17,47 @@ files to `forecasts/{event}/`, where they outlive the job's retention.
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from api.coast import kilometres
 from api.compute_client import Compute, ComputeError
-from api.schemas import Fault, ForecastSummary
+from api.schemas import Fault, ForecastSummary, Source, Trigger
+from api.site_client import Site
 from api.usgs import Event, Usgs
 from tsdhn.domain import EarthquakeInput, Mechanism
 from tsdhn.forecast import reaches
 
-__all__ = ["MIN_MAGNITUDE", "REVISIT", "poll", "simulation_id"]
+__all__ = [
+    "COAST",
+    "MAX_DEPTH",
+    "MIN_MAGNITUDE",
+    "REVISIT",
+    "poll",
+    "simulation_id",
+]
 
 logger = logging.getLogger(__name__)
 
-MIN_MAGNITUDE = 7.0
+MIN_MAGNITUDE = 6.5
+MAX_DEPTH = 100.0
+# About the rupture length of an M7, so an epicentre this close to the sea can
+# rupture under it.
+COAST = 50.0
 REVISIT = timedelta(days=3)
 FINAL = frozenset({"completed", "failed"})
+
+# Two listings are one earthquake when their origins and epicentres are this
+# close: the web's join of quakes and forecasts uses the same rule.
+SAME_SECONDS = 90.0
+SAME_KM = 150.0
 
 # Job ids are uuid5 names under this namespace, so a repeated poll asks for
 # the same job and the compute API returns it instead of queueing another.
 NAMESPACE = uuid.UUID("5d7c4b1e-2f0a-4c55-9a43-7c2b8e1f6a30")
+
+type Coast = Callable[[float, float], float | None]
 
 
 def simulation_id(event: str, fault: str) -> str:
@@ -43,14 +66,18 @@ def simulation_id(event: str, fault: str) -> str:
 
 def poll(
     usgs: Usgs,
+    site: Site,
     compute: Compute,
+    coast: Coast,
     now: datetime,
     stopping: Callable[[], bool] = lambda: False,
 ) -> int:
     """Queue the forecasts new events need, follow the open ones, and return
     how many forecasts changed.
 
-    Each change is stored as it happens, so a restart loses nothing.
+    `coast` gives an epicentre's distance to the sea in kilometres, or None
+    when the sea is further than COAST. Each change is stored as it happens,
+    so a restart loses nothing.
     """
     index = {forecast["event"]: forecast for forecast in compute.forecasts()}
     changed = 0
@@ -61,21 +88,39 @@ def poll(
         compute.put_forecast(entry)
         changed += 1
 
-    for event in _forecastable(usgs.events(now - REVISIT, MIN_MAGNITUDE)):
+    listed = usgs.events(now - REVISIT, now, MIN_MAGNITUDE)
+    for source, event in _candidates(listed, site.quakes(), now):
         if stopping():
             return changed
-        known = index.get(event.id)
-        if known is not None and known["fault"] == "usgs":
+        known = _known(index.values(), event)
+        if known is None:
+            sea = coast(event.lon, event.lat)
+            if sea is None:
+                continue
+            mechanism = usgs.mechanism(event.id) if source == "usgs" else None
+            trigger = Trigger(
+                source=source,
+                magnitude=event.magnitude,
+                depth=event.depth,
+                sea=round(sea, 1),
+            )
+            entry = _queue(compute, event.id, event, mechanism, trigger)
+        elif known["fault"] == "table" and source == "usgs":
+            mechanism = usgs.mechanism(event.id)
+            if mechanism is None:
+                continue
+            previous = known.get("trigger")
+            trigger = None if previous is None else Trigger.model_validate(previous)
+            entry = _queue(compute, known["event"], event, mechanism, trigger)
+        else:
             continue
-        mechanism = usgs.mechanism(event.id)
-        if known is not None and mechanism is None:
-            continue
-        publish(_queue(compute, event, mechanism))
+        publish(entry)
         logger.info(
-            "queued the forecast of %s (M%.1f) with the %s fault",
-            event.id,
+            "queued the forecast of %s (M%.1f, %s) with the %s fault",
+            entry["event"],
             event.magnitude,
-            "USGS" if mechanism else "table",
+            source.upper(),
+            entry["fault"],
         )
 
     for entry in list(index.values()):
@@ -89,20 +134,85 @@ def poll(
     return changed
 
 
-def _forecastable(events: list[Event]) -> list[Event]:
-    """Return the oceanic events the bathymetry covers, newest first."""
+def _candidates(
+    listed: list[Event], quakes: list[dict[str, Any]], now: datetime
+) -> list[tuple[Source, Event]]:
+    """Return the events that pass the thresholds, newest first.
+
+    An IGP quake that matches a USGS event is left out: USGS gives the moment
+    tensor and the magnitude type.
+    """
+    igp = [
+        event
+        for event in map(_igp, quakes)
+        if not any(_same(event, other.origin, other.lon, other.lat) for other in listed)
+    ]
+    sourced: list[tuple[Source, Event]] = [
+        *(("usgs", event) for event in listed),
+        *(("igp", event) for event in igp),
+    ]
     return sorted(
-        (e for e in events if e.oceanic and reaches(e.lon, e.lat)),
-        key=lambda event: event.origin,
+        (
+            (source, event)
+            for source, event in sourced
+            if now - REVISIT <= event.origin <= now
+            and event.magnitude >= MIN_MAGNITUDE
+            and event.depth <= MAX_DEPTH
+            and reaches(event.lon, event.lat)
+        ),
+        key=lambda pair: pair[1].origin,
         reverse=True,
     )
 
 
+def _igp(quake: dict[str, Any]) -> Event:
+    """Return an IGP quake summary as an event; IGP gives depth in metres."""
+    return Event(
+        id=f"igp{quake['number']}",
+        origin=datetime.fromisoformat(quake["origin"]),
+        lon=quake["lon"],
+        lat=quake["lat"],
+        depth=quake["depth"] / 1000.0,
+        magnitude=quake["magnitude"],
+        magnitude_type="",
+        place="",
+    )
+
+
+def _known(entries: Iterable[dict[str, Any]], event: Event) -> dict[str, Any] | None:
+    """Return the forecast of the same earthquake, the closest in time."""
+    same = [
+        entry
+        for entry in entries
+        if _same(event, _origin(entry), entry["lon"], entry["lat"])
+    ]
+    return min(
+        same,
+        key=lambda entry: abs((_origin(entry) - event.origin).total_seconds()),
+        default=None,
+    )
+
+
+def _origin(entry: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(entry["origin"])
+
+
+def _same(event: Event, origin: datetime, lon: float, lat: float) -> bool:
+    return (
+        abs((event.origin - origin).total_seconds()) <= SAME_SECONDS
+        and kilometres(event.lon, event.lat, lon, lat) <= SAME_KM
+    )
+
+
 def _queue(
-    compute: Compute, event: Event, mechanism: Mechanism | None
+    compute: Compute,
+    key: str,
+    event: Event,
+    mechanism: Mechanism | None,
+    trigger: Trigger | None,
 ) -> dict[str, Any]:
     fault: Fault = "table" if mechanism is None else "usgs"
-    job = simulation_id(event.id, fault)
+    job = simulation_id(key, fault)
     data = EarthquakeInput(
         Mw=event.magnitude,
         h=event.depth,
@@ -117,7 +227,7 @@ def _queue(
     except ComputeError as refused:
         status, error = "failed", str(refused)
     return ForecastSummary(
-        event=event.id,
+        event=key,
         origin=_stamp(event.origin),
         lon=event.lon,
         lat=event.lat,
@@ -130,6 +240,7 @@ def _queue(
         simulation_id=job,
         status=status,
         error=error,
+        trigger=trigger,
         updated_at=_stamp(datetime.now(UTC)),
     ).model_dump(mode="json")
 
