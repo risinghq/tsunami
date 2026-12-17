@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 // The answers of the calculator that a simulation uses.
 import references from "../../../../../../packages/tsdhn/tests/data/estimates.json" with { type: "json" };
-import { estimateFrom } from "./estimate.js";
+import { arrivalsFrom, estimateFrom } from "./estimate.js";
 import { type ModelData, readModelData } from "./model-data.js";
 
 const MODEL = new URL("../../../../../../model/", import.meta.url);
@@ -35,4 +35,14 @@ describe("the estimate", () => {
   it.each(references)("matches the engine's calculator: $name", ({ input, estimate }) => {
     expect(rounded(estimateFrom(input, model))).toEqual(rounded(estimate));
   });
+
+  it.each(references.filter(({ input }) => !("points" in input)))(
+    "times arrivals only from under the sea: $name",
+    ({ input: { lon0, lat0, origin }, estimate }) => {
+      const atSea = estimate.calculation.epicenter_location === "mar";
+      expect(rounded(arrivalsFrom({ lon: lon0, lat: lat0, origin }, model))).toEqual(
+        rounded(atSea ? estimate.travel_times : null),
+      );
+    },
+  );
 });

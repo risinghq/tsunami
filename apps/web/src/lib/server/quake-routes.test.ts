@@ -8,6 +8,19 @@ import { openTestDatabase } from "../../../test/d1.ts";
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 vi.mock("$app/env/private", () => ({ COMPUTE_API_TOKEN: "service-token" }));
+// The Worker reads the model through its asset store; the test reads the same files from disk.
+vi.mock("./estimate/index.js", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { arrivalsFrom } = await import("./estimate/estimate.js");
+  const { readModelData } = await import("./estimate/model-data.js");
+  const model = new URL("../../../../../model/", import.meta.url);
+  const data = await readModelData({
+    bathymetry: new Uint8Array(await readFile(new URL("pacifico.mat", model))).buffer,
+    coast: new Uint8Array(await readFile(new URL("maper1.mat", model))).buffer,
+    mechanisms: await readFile(new URL("mecfoc.dat", model), "utf8"),
+  });
+  return { arrivals: (epicentre: Epicentre) => arrivalsFrom(epicentre, data) };
+});
 
 import type { EventSummary } from "#lib/events.js";
 import { valueAt } from "#lib/forecast-grid.js";
@@ -20,6 +33,7 @@ import { PUT as putGrid } from "../../routes/api/quakes/[number]/files/[name]/+s
 import { load as loadEvent } from "../../routes/(data)/(map)/events/[id]/+page.server";
 import { load as loadList } from "../../routes/(data)/events/+page.server";
 import { GET as getFile } from "../../routes/files/quakes/[number]/[name]/+server";
+import type { Epicentre } from "./estimate/estimate.js";
 import type { EventDetail } from "./events.js";
 import { seedPreviewQuakes } from "./preview/database.js";
 
@@ -44,7 +58,7 @@ const list = (query = "") =>
   loadList({ url: new URL(`https://web.example/events${query}`) } as never);
 const shaking = async (id: string) => {
   const { event } = (await loadEvent({ params: { id } } as never)) as { event: EventDetail };
-  return { quake: event.quake as QuakeDetail };
+  return { quake: event.quake as QuakeDetail, estimate: event.estimate };
 };
 const file = (number: string, name: string) => getFile({ params: { number, name } } as never);
 
@@ -94,6 +108,12 @@ describe("quake pages", () => {
     expect(valueAt(layers[0].grid, detail.lon, detail.lat)).toBeGreaterThanOrEqual(
       detail.largest_intensity ?? Infinity,
     );
+  });
+
+  it("estimates arrivals for a quake under the sea with no forecast, none for one inland", async () => {
+    const { estimate } = await shaking("398");
+    expect(Object.keys(estimate?.arrival_times ?? {})).toContain("Talara");
+    expect((await shaking("405")).estimate).toBeNull();
   });
 
   it("serves a document from the row and refuses a file the quake does not list", async () => {
