@@ -33,6 +33,7 @@ from tsunami.stochastic import karhunen_loeve
 CHORRILLOS = (-77.07, -76.95, -12.25, -12.13)
 
 # Level ratios below ETOPO's 1' cells: 15", 3" and the DEM's 1".
+STEP = 1 / 60
 RATIOS = (4, 5, 3)
 
 # Degrees of 15" bathymetry around the box, where level 2 may refine.
@@ -183,18 +184,23 @@ def _describe(
 def _setup(args: argparse.Namespace) -> None:
     scenario, faults, peak = _scenario(args)
     domain, box = Box(*DOMAIN), Box(*args.box)
-    near = _grow(box, APPROACH)
     # A degree past the domain, so GeoClaw's coarsest topography covers it.
     coarse = read_elevation(args.etopo60, *dataclasses.astuple(_grow(domain, 1.0)))
     window, uplift = seafloor(coarse, faults)
-    approach = read_elevation(args.etopo15, *dataclasses.astuple(near))
+    approach = read_elevation(args.etopo15, *dataclasses.astuple(_grow(box, APPROACH)))
     fine = _fine(
         args.dem, args.terrain, _grow(box, PAD * (box.east - box.west)), approach
     )
+    # GeoClaw averages the topography over each cell. A finest cell centred
+    # between DEM pixels averages four of them and lowers every beach crest,
+    # so the domain and the fgmax box move under a cell onto the pixels.
+    cell = STEP / float(np.prod(RATIOS))
+    domain, box = (_on_pixels(b, fine, cell) for b in (domain, box))
+    near = _grow(box, APPROACH)
     finest = len(RATIOS) + 1
     layout = Layout(
         domain=domain,
-        step=1 / 60,
+        step=STEP,
         ratios=RATIOS,
         regions=(
             Region(domain, 1, 1),
@@ -308,6 +314,17 @@ def _fine(
 
 def _refine(step: float, box: Box, coarse: Grid, fine: Grid) -> Grid:
     return refine(step, box.west, box.east, box.south, box.north, coarse, fine)
+
+
+def _on_pixels(box: Box, pixels: Grid, cell: float) -> Box:
+    """The box moved by at most half a cell, so cells of `cell` degrees
+    counted from its corner have their centres on the pixels' lattice."""
+
+    def offset(edge: float, first: float) -> float:
+        return float((first - edge) % cell - cell / 2)
+
+    dx, dy = offset(box.west, pixels.lon[0]), offset(box.south, pixels.lat[0])
+    return Box(box.west + dx, box.east + dx, box.south + dy, box.north + dy)
 
 
 def _grow(box: Box, by: float) -> Box:
