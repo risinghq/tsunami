@@ -33,18 +33,15 @@
       <span class="place t-body-md muted">{place}</span>
     </h1>
     {#if quake && forecast}
-      <nav class="tabs t-label-md" aria-label="Vista del sismo">
-        <a
-          href="?vista=tsunami"
-          aria-current={tab === "tsunami" ? "page" : undefined}
-          data-sveltekit-replacestate
-          data-sveltekit-noscroll>Tsunami</a
-        >
-        <a
-          href="?vista={SHAKING}"
-          aria-current={tab === SHAKING ? "page" : undefined}
-          data-sveltekit-replacestate
-          data-sveltekit-noscroll>Sacudimiento</a
+      <nav
+        class="tabs t-label-md"
+        aria-label="Vista del sismo"
+        data-sveltekit-replacestate
+        data-sveltekit-reset="false"
+      >
+        <a href="?vista=tsunami" aria-current={tab === "tsunami" ? "page" : undefined}>Tsunami</a>
+        <a href="?vista={SHAKING}" aria-current={tab === SHAKING ? "page" : undefined}
+          >Sacudimiento</a
         >
       </nav>
     {/if}
