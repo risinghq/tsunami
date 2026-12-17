@@ -293,12 +293,41 @@ The marks split by the grid that scores them:
   against 2.19 m. The marks left on the coast grid still score at 0.50, the old
   result.
 - **The harbour gauge does not follow.** Callao rises from 48 to 59 cm, peaking
-  at 52 minutes, against NCEI's 108 cm and Jiménez's 133 cm at 32 minutes. San
-  Juan stays on the coast grid and does not change. Jiménez's peak comes 20
-  minutes earlier, so the missing height is likely a wave the source or the
-  coast grid does not carry to the bay, not the harbour grid.
+  at 52 minutes, against NCEI's 108 cm. San Juan stays on the coast grid and
+  does not change. The Callao bay marks also read low, at 0.34, so the missing
+  height is likely a wave the source or the coast grid does not carry to the
+  bay.
 
 The run took 2 h 30 min on zeus, on about five cores, and peaked at 1.2 GB.
+
+Lima 1974 and Chimbote 1996 from Jiménez's source, with the same nests, against
+the linear runs above (heights in cm, peak times in minutes):
+
+| Event, gauge        | NCEI | Linear | Nested | Grid        | Nested peak |
+| ------------------- | ---: | -----: | -----: | ----------- | ----------: |
+| Lima, Callao        |   92 |    319 |    268 | Callao, 1"  |          72 |
+| Chimbote, Chimbote  |  110 |    211 |     74 | Chimbote 1" |          67 |
+| Chimbote, Salaverry |   70 |    222 |    114 | Coast, 15"  |          88 |
+
+| Chimbote grid    | Marks | Median ratio | Within 1.5 times | On flooded land |
+| ---------------- | ----: | -----------: | ---------------: | --------------: |
+| Chimbote, 1"     |    10 |         1.09 |              90% |              10 |
+| Chimbote bay, 3" |    13 |         1.27 |              46% |              13 |
+| Coast, 15"       |    15 |         0.23 |               7% |               0 |
+
+- **Chimbote matches where the 1" grid reaches.** Nine of its ten marks fall
+  within 1.5 times of the survey. The gauge drops from 211 cm to 74 cm against
+  110 cm, and Salaverry, still on the coast grid, from 222 cm to 114 cm. All 38
+  marks give a median of 0.97, but only 42% fall within 1.5 times, because the
+  coast grid floods none of its 15.
+- **Lima still reads three times high.** The harbour grid takes Callao from 319
+  cm to 268 cm, against NCEI's 92 cm and Jiménez's 133 cm. Our peak comes 40
+  minutes after his, so the excess is likely a later wave the bay traps, not the
+  first arrival. NCEI holds no run-up marks for Lima 1974, only tide gauges, and
+  Callao is the one in Peru, so the event scores no marks.
+
+Lima took 1 h 15 min and Chimbote 1 h 30 min, run side by side on zeus; each
+peaked at 1.1 to 1.2 GB.
 
 ### Coriolis
 

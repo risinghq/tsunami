@@ -197,8 +197,11 @@ def flood(
 
 def summary(marks: Sequence[Scored]) -> dict[str, float]:
     """The median ratio of model to survey, the share within 1.5 times, and
-    the geometric mean ratio."""
+    the geometric mean ratio. A survey with no marks gives only the count,
+    since a ratio over nothing would be NaN, which strict JSON forbids."""
     ratio = np.array([m.model / m.observed for m in marks if m.observed > 0])
+    if not ratio.size:
+        return {"marks": 0}
     return {
         "marks": int(ratio.size),
         "median": float(np.median(ratio)),

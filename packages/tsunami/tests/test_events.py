@@ -11,7 +11,7 @@ from pisco_grid import pisco_ocean
 
 from tsunami.events.__main__ import main
 from tsunami.events.catalogue import EVENTS, Coast, Port
-from tsunami.events.flood import RADIUS
+from tsunami.events.flood import RADIUS, summary
 from tsunami.events.flood import main as flood_main
 from tsunami.events.run import run, sources
 
@@ -288,4 +288,5 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     assert report["summary"]["marks"] == 2
     assert report["summary"]["median"] == pytest.approx(np.median(ratios))
     assert report["summary"]["within"] == 0.0
+    assert summary([]) == {"marks": 0}
     assert "PISCO GAUGE (coast): model" in capsys.readouterr().out
