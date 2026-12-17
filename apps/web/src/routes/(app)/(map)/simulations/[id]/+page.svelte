@@ -37,6 +37,7 @@
   import { followJob } from "#lib/job-progress.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
   import { isFinished, milestonesOf } from "#lib/simulation-status.js";
+  import { mapPoints } from "#lib/stations.js";
 
   interface Job {
     status: string;
@@ -202,7 +203,7 @@
           faultCorners,
           grid: gridBase ? forecast.image : null,
           extent,
-          points: forecast.points,
+          points: mapPoints(params.points),
           interactive: false,
           zoom: 5,
           onpointer: (point: Corner | null) => (forecast.pointer = point),

@@ -111,17 +111,11 @@ describe("ForecastView", () => {
     view.pointer = CALLAO_WEST;
     expect(view.image).toBeNull();
     expect(view.readout).toBeNull();
-    expect(view.points).toEqual([]);
     cleanup();
   });
 
   it("paints the chosen grid and reads the value under the pointer", () => {
     const { view, cleanup } = mount({ records: RECORDS, grids: GRIDS, frames: null });
-    // A record that is no station is a point the user added, drawn apart.
-    expect(view.points).toEqual([
-      { name: "Callao", lat: -12.1, lon: -77.2, own: false },
-      { name: "Playa", lat: -12.5, lon: -77.5, own: true },
-    ]);
     expect(view.heightMax).toBeCloseTo(0.8);
     expect(view.arrivalTop).toBe(4800);
 

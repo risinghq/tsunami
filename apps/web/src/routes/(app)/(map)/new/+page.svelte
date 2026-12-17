@@ -24,7 +24,7 @@
   } from "#lib/schema/earthquake.js";
   import type { Model } from "#lib/schema/model.js";
   import { simulationSchema } from "#lib/schema/simulation.js";
-  import { STATIONS } from "#lib/stations.js";
+  import { mapPoints, STATIONS } from "#lib/stations.js";
 
   let { data } = $props();
 
@@ -189,10 +189,9 @@
       earthquakeSchema.safeParse({ ...$form, points: [] }).data ??
       null,
   );
-  const mapPoints = $derived([
-    ...STATIONS,
-    ...validPoints.map((p) => ({ name: p.name.trim(), lat: p.lat, lon: p.lon, own: true })),
-  ]);
+  const pointsOnMap = $derived(
+    mapPoints(validPoints.map((p) => ({ name: p.name.trim(), lat: p.lat, lon: p.lon }))),
+  );
 
   // A string, so a change of model alone leaves it equal and asks for no new estimate.
   const quakeKey = $derived(JSON.stringify(estimable));
@@ -236,7 +235,7 @@
           lat: $form.latitude,
           lon: $form.longitude,
           faultCorners,
-          points: mapPoints,
+          points: pointsOnMap,
           interactive: true,
           zoom: 4,
           onplace: place,
