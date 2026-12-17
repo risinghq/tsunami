@@ -17,6 +17,8 @@ import { GET as jobOutputs } from "../../routes/api/jobs/[id]/outputs/+server";
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 vi.mock("$app/env/private", () => ({ COMPUTE_API_TOKEN: "service-token" }));
+// It reads the model's files through SvelteKit; quake-routes.test.ts covers the estimate.
+vi.mock("#lib/server/estimate/index.js", () => ({ arrivals: () => null }));
 
 const { db, env, close } = await openTestDatabase();
 Object.assign(mocks.env, env);

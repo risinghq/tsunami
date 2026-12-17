@@ -69,8 +69,9 @@ const MAPPED: Event[] = [
 const FAILED: Event = {
   number: 398,
   hoursAgo: 130,
-  lon: -80.6,
-  lat: -5.1,
+  // Off Paita, under the sea: with no forecast, its page shows the estimated arrivals.
+  lon: -81.5,
+  lat: -5.2,
   depth: 30e3,
   magnitude: 5.2,
   regime: "crustal",

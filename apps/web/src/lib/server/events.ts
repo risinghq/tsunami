@@ -2,12 +2,10 @@ import { error } from "@sveltejs/kit";
 import { and, eq, gte, lte } from "drizzle-orm";
 
 import { type EventSummary, isQuakeId, joinEvents } from "#lib/events.js";
-import type { TravelTimes } from "#lib/schema/compute.js";
 import { FORECAST_EVENT, type ForecastDetail } from "#lib/schema/forecast.js";
 import type { QuakeDetail } from "#lib/schema/quake.js";
 import { db } from "#lib/server/db/index.js";
 import { forecast, quake } from "#lib/server/db/schema.js";
-import { arrivals } from "#lib/server/estimate/index.js";
 import { getForecast, listForecasts } from "#lib/server/forecasts.js";
 import { getQuake, listQuakes } from "#lib/server/quakes.js";
 
@@ -23,8 +21,6 @@ export interface EventDetail {
   id: string;
   quake: QuakeDetail | null;
   forecast: ForecastDetail | null;
-  /** The quick estimate of first-wave arrivals, for an event under the sea with no forecast. */
-  estimate: TravelTimes | null;
 }
 
 /** Every earthquake with a shaking map or a forecast, newest first. */
@@ -42,8 +38,7 @@ export async function getEvent(id: string): Promise<EventDetail> {
     event.quake ? getQuake(event.quake.number) : null,
     event.forecast ? getForecast(event.forecast.event) : null,
   ]);
-  const estimate = forecastDetail === null && quakeDetail ? await arrivals(quakeDetail) : null;
-  return { id: event.id, quake: quakeDetail, forecast: forecastDetail, estimate };
+  return { id: event.id, quake: quakeDetail, forecast: forecastDetail };
 }
 
 async function originOf(id: string): Promise<string> {

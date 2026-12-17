@@ -25,6 +25,7 @@ vi.mock("./estimate/index.js", async () => {
 import type { EventSummary } from "#lib/events.js";
 import { valueAt } from "#lib/forecast-grid.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
+import type { TravelTimes } from "#lib/schema/compute.js";
 import type { Quake, QuakeDetail } from "#lib/schema/quake.js";
 
 import { GET as listService } from "../../routes/api/quakes/+server";
@@ -57,8 +58,11 @@ async function expectHttpError(action: unknown, status: number) {
 const list = (query = "") =>
   loadList({ url: new URL(`https://web.example/events${query}`) } as never);
 const shaking = async (id: string) => {
-  const { event } = (await loadEvent({ params: { id } } as never)) as { event: EventDetail };
-  return { quake: event.quake as QuakeDetail, estimate: event.estimate };
+  const { event, estimate } = (await loadEvent({ params: { id } } as never)) as {
+    event: EventDetail;
+    estimate: TravelTimes | null;
+  };
+  return { quake: event.quake as QuakeDetail, estimate };
 };
 const file = (number: string, name: string) => getFile({ params: { number, name } } as never);
 
