@@ -5,7 +5,7 @@ import { openTestDatabase } from "../../../test/d1.ts";
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 
-import { GET } from "../../routes/(data)/quakes/feed.xml/+server";
+import { GET } from "../../routes/(data)/events/feed.xml/+server";
 import { putQuake } from "./quakes.js";
 
 const MAPPED = {
@@ -38,7 +38,7 @@ afterAll(close);
 beforeAll(() => Object.assign(mocks.env, env));
 
 function feed() {
-  return GET({ url: new URL("https://tsdhn.example/quakes/feed.xml") } as never);
+  return GET({ url: new URL("https://tsdhn.example/events/feed.xml") } as never);
 }
 
 describe("quake feed", () => {
@@ -50,9 +50,9 @@ describe("quake feed", () => {
 
     expect(response.headers.get("content-type")).toBe("application/atom+xml; charset=utf-8");
     expect(xml).toContain(
-      '<link rel="self" type="application/atom+xml" href="https://tsdhn.example/quakes/feed.xml"/>',
+      '<link rel="self" type="application/atom+xml" href="https://tsdhn.example/events/feed.xml"/>',
     );
-    expect(xml).toContain("<id>https://tsdhn.example/quakes/412</id>");
+    expect(xml).toContain("<id>https://tsdhn.example/events/412</id>");
     expect(xml).toContain("<title>Sismo M 5.2 · 12.1°S 77.1°O</title>");
     expect(xml).toContain(
       "<summary>48 km de profundidad · 12 estaciones · intensidad máxima V · PGA 12.3 cm/s². Fuente: Red Acelerográfica Nacional del IGP (ACELDAT)",
@@ -77,7 +77,7 @@ describe("quake feed", () => {
     const xml = await (await feed()).text();
 
     expect(xml.match(/<entry>/gu)).toHaveLength(50);
-    expect(xml).toContain("/quakes/49</id>");
-    expect(xml).not.toContain("/quakes/50</id>");
+    expect(xml).toContain("/events/49</id>");
+    expect(xml).not.toContain("/events/50</id>");
   });
 });

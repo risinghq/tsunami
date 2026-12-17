@@ -7,8 +7,7 @@
     {
       title: "Producto",
       links: [
-        { label: "Sismos", href: "/quakes" },
-        { label: "Pronósticos", href: "/forecasts" },
+        { label: "Sismos", href: "/events" },
         { label: "Documentación", href: "/docs" },
       ],
     },

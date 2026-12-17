@@ -306,7 +306,7 @@ public version.
 | ------------- | ------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | Duty operator | Yes     | Learn which ports a quake reaches, and when   | IGP quake → "Simular tsunami" → result, or `/new` for a quake not yet reported |
 | Researcher    | Yes     | Run scenarios, compare models, take the files | `/new` → result → repeat with changed values                                   |
-| Visitor       | No      | Learn when a wave would reach a port          | Landing → estimate, or `/quakes` → one quake                                   |
+| Visitor       | No      | Learn when a wave would reach a port          | Landing → estimate, or `/events` → one event                                   |
 
 The stories the screens must keep working:
 

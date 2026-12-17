@@ -1,6 +1,7 @@
 <p class="lead">
-  La página <a href="/forecasts">Pronósticos</a> muestra simulaciones que Tsunami corre solo, sin que nadie las pida,
-  para los sismos grandes en el mar de todo el Pacífico.
+  Tsunami corre simulaciones solo, sin que nadie las pida, para los sismos grandes en el mar de todo el Pacífico. Cada
+  pronóstico aparece en la página <a href="/events">Sismos</a>, junto al mapa de sacudimiento cuando el IGP también
+  registró el sismo.
 </p>
 
 <h2>Cuándo se crea uno</h2>

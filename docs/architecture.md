@@ -194,6 +194,7 @@ decides that it is unhealthy. A worker started without
 | Simulation view for pages                | `apps/web/src/lib/server/simulation-details.ts` |
 | Forecast pages                           | `apps/web/src/lib/server/forecasts.ts`          |
 | Quake storage and feed                   | `apps/web/src/lib/server/quakes.ts`             |
+| Quake and forecast join into events      | `apps/web/src/lib/server/events.ts`             |
 | Admin check                              | `apps/web/src/lib/server/admin.ts`              |
 | Service token check                      | `apps/web/src/lib/server/service-auth.ts`       |
 | Estimate of a source and its arrivals    | `apps/web/src/lib/server/estimate/`             |

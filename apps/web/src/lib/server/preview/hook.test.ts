@@ -26,23 +26,17 @@ async function visit(path: string, auth: typeof Auth) {
 }
 
 describe("preview handle", () => {
-  it("serves the quake pages signed out, as a reader sees them", async () => {
-    const { auth, getSession, signInEmail } = fakeAuth(null);
-    const { resolve } = await visit("/quakes/405", auth);
+  it.each(["/events/405", "/events/pv0000pr01", "/files/quakes/412/pga.json"])(
+    "serves %s signed out, as a reader sees it",
+    async (path) => {
+      const { auth, getSession, signInEmail } = fakeAuth(null);
+      const { resolve } = await visit(path, auth);
 
-    expect(resolve).toHaveBeenCalledOnce();
-    expect(getSession).not.toHaveBeenCalled();
-    expect(signInEmail).not.toHaveBeenCalled();
-  });
-
-  it("serves the forecast pages signed out, as a reader sees them", async () => {
-    const { auth, getSession, signInEmail } = fakeAuth(null);
-    const { resolve } = await visit("/forecasts/pv0000pr01", auth);
-
-    expect(resolve).toHaveBeenCalledOnce();
-    expect(getSession).not.toHaveBeenCalled();
-    expect(signInEmail).not.toHaveBeenCalled();
-  });
+      expect(resolve).toHaveBeenCalledOnce();
+      expect(getSession).not.toHaveBeenCalled();
+      expect(signInEmail).not.toHaveBeenCalled();
+    },
+  );
 
   it("serves the landing page signed out, as a visitor sees it", async () => {
     const { auth, signInEmail } = fakeAuth(null);

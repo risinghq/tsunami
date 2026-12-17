@@ -108,7 +108,7 @@
         <ul class="rows">
           {#each data.recentQuakes as quake (quake.number)}
             <li>
-              <a href="/quakes/{quake.number}" class="row">
+              <a href="/events/{quake.number}" class="row">
                 <span class="t-label-md num">M {formatMagnitude(quake.magnitude)}</span>
                 <span class="t-body-sm muted num grow">{formatCoordinates(quake.lat, quake.lon)}</span>
                 <time class="t-body-sm muted" datetime={quake.origin}>{formatWhen(new Date(quake.origin))}</time>
@@ -117,7 +117,7 @@
           {/each}
         </ul>
       {/if}
-      <a href="/quakes" class="t-label-md more">Todos los sismos <ArrowIcon /></a>
+      <a href="/events" class="t-label-md more">Todos los sismos <ArrowIcon /></a>
     </div>
     <div class="cell">
       <p class="t-mono-xs label">Pronóstico automático</p>
@@ -129,7 +129,7 @@
         {@const forecast = data.latestForecast[0]}
         <ul class="rows">
           <li>
-            <a href="/forecasts/{forecast.event}" class="row">
+            <a href="/events/{forecast.id}" class="row">
               <span class="t-label-md num">M {formatMagnitude(forecast.magnitude)}</span>
               <span class="t-body-sm muted grow">{forecast.place}</span>
               <time class="t-body-sm muted" datetime={forecast.origin}>{formatWhen(new Date(forecast.origin))}</time>
@@ -137,7 +137,7 @@
           </li>
         </ul>
       {/if}
-      <a href="/forecasts" class="t-label-md more">Los pronósticos <ArrowIcon /></a>
+      <a href="/events" class="t-label-md more">Todos los sismos <ArrowIcon /></a>
     </div>
   </div>
 </section>

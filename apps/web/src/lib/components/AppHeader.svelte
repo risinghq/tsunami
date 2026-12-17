@@ -20,8 +20,7 @@
 
   const links = $derived([
     ...(user ? [{ label: "Simulaciones", href: "/simulations" }] : []),
-    { label: "Sismos", href: "/quakes" },
-    { label: "Pronósticos", href: "/forecasts" },
+    { label: "Sismos", href: "/events" },
   ]);
 
   // Account pages sit in the avatar menu on every width; the bar keeps places a user visits daily.

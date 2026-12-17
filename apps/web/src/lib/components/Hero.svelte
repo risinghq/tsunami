@@ -29,7 +29,7 @@
     </div>
 
     {#if latest}
-      <a class="badge t-body-sm" href="/quakes/{latest.number}">
+      <a class="badge t-body-sm" href="/events/{latest.number}">
         <span class="dot" aria-hidden="true"></span>
         Último sismo · <span class="num">M {formatMagnitude(latest.magnitude)}</span> ·
         {formatWhen(new Date(latest.origin))}
