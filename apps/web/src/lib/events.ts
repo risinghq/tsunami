@@ -42,7 +42,7 @@ function secondsApart(a: Located, b: Located): number {
 }
 
 /** Whether two records locate the same earthquake. */
-export function sameEvent(a: Located, b: Located): boolean {
+function sameEvent(a: Located, b: Located): boolean {
   return secondsApart(a, b) <= SAME_EVENT_SECONDS && distanceKm(a, b) <= SAME_EVENT_KM;
 }
 
