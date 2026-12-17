@@ -224,7 +224,7 @@ def _clusters(
     """A port over each cluster of marks inside the coast and outside its ports.
 
     A cluster the DEM tiles do not cover is left out, so its marks score on
-    the coast grid. Each takes the title-cased name of its first mark.
+    the coast grid. Each takes the name of its first mark.
     """
     loose = [
         mark
@@ -253,7 +253,7 @@ def _clusters(
         )
         if reach[0] >= reach[1] or reach[2] >= reach[3] or not _covered(land, reach):
             continue
-        first = loose[int(np.argmax(labels == label))].name.title()
+        first = loose[int(np.argmax(labels == label))].name
         name, n = first, 1
         while name in taken:
             n += 1

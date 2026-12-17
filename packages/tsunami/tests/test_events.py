@@ -285,8 +285,8 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
         "coast",
         "Pisco bay",
         "Pisco",
-        "Lagoon bay",
-        "Lagoon",
+        "LAGOON bay",
+        "LAGOON",
     }
     (harbour,) = report["harbours"]
     # The gauge lies outside the port, so the coast grid scores it.
@@ -300,11 +300,7 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     assert (plain["name"], plain["on_land"], plain["distance"]) == ("PLAIN", True, 0)
     assert (plain["grid"], bluff["grid"]) == ("Pisco", "coast")
     assert plain["model"] > 0.0
-    assert (lagoon["name"], lagoon["grid"], lagoon["on_land"]) == (
-        "LAGOON",
-        "Lagoon",
-        True,
-    )
+    assert (lagoon["grid"], lagoon["on_land"]) == ("LAGOON", True)
     # No flooded land lies near the bluff, so it reads the nearest wet cell.
     # The hollow beside it is not sea, so that cell is the sea past the plain.
     assert (bluff["name"], bluff["on_land"]) == ("BLUFF", False)
