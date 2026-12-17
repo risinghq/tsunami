@@ -11,8 +11,11 @@ import { enrollment, simulation, user, worker } from "#lib/server/db/schema.js";
 
 const ENROLLMENT_DAYS = 7;
 export const INSTITUTION_MAX = 80;
-/** Unused codes one account may hold on its own page; admins issue theirs without a cap. */
-export const OPEN_CODES_MAX = 3;
+/**
+ * Unused codes plus machines awaiting approval that one account may hold on its own page; admins
+ * issue theirs from /admin without a cap.
+ */
+export const PENDING_MAX = 3;
 const DAY_MS = 86_400_000;
 const ONLINE_MS = 60_000;
 const RECENT_JOBS = 20;
@@ -37,22 +40,48 @@ function newSecret(prefix: string): string {
   );
 }
 
-/** Who asks for a code, and whether the worker it enrolls may claim runs without review. */
-export type Issuer = { userId: string; approved: boolean };
+/**
+ * Who asks for a code, whether the worker it enrolls may claim runs without review, and, when set,
+ * how many unused codes and unapproved workers the account may hold at once.
+ */
+export type Issuer = { userId: string; approved: boolean; pendingMax?: number };
 
-/** Issue a code that enrolls one worker for `institution` within a week. */
+/** The account's unused, unexpired codes plus its workers still waiting for an admin. */
+function pendingCount(userId: string, now: Date) {
+  return sql`(select count(*) from ${enrollment} where ${enrollment.createdBy} = ${userId} and ${enrollment.workerId} is null and ${enrollment.expiresAt} > ${now.getTime()})
+    + (select count(*) from ${worker} where ${worker.ownerId} = ${userId} and ${worker.approvedAt} is null and ${worker.revokedAt} is null)`;
+}
+
+/**
+ * Issue a code that enrolls one worker for `institution` within a week. With `pendingMax`, the
+ * same statement counts and inserts, so concurrent requests cannot pass the cap; null when the
+ * account is at it.
+ */
 export async function createEnrollment(institution: string, issuer: Issuer, now: Date) {
   const code = newSecret("tse_");
   const expiresAt = new Date(now.getTime() + ENROLLMENT_DAYS * DAY_MS);
-  await db.insert(enrollment).values({
+  const row = {
     id: crypto.randomUUID(),
     codeHash: await digest(code),
     institution,
     createdAt: now,
     expiresAt,
+    workerId: null,
     createdBy: issuer.userId,
     approved: issuer.approved,
-  });
+  };
+  if (issuer.pendingMax === undefined) {
+    await db.insert(enrollment).values(row);
+  } else {
+    const inserted = await db
+      .insert(enrollment)
+      .select(
+        sql`select ${row.id}, ${row.codeHash}, ${institution}, ${now.getTime()}, ${expiresAt.getTime()}, null, ${issuer.userId}, ${issuer.approved ? 1 : 0}
+          where ${pendingCount(issuer.userId, now)} < ${issuer.pendingMax}`,
+      )
+      .returning({ id: enrollment.id });
+    if (inserted.length === 0) return null;
+  }
   return { code, institution, expires_at: expiresAt.toISOString() };
 }
 
