@@ -9,8 +9,14 @@ import { haversineKm } from "./ports.js";
  * falls with distance by one attenuation law; it shows the page, not a map.
  */
 
-const HALF_SPAN_DEGREES = 4;
 const STEP_DEGREES = 0.05;
+// The worker's rule for a map's extent: it reaches as far as the median PGA stays above about
+// intensity 2, searched in 5 km steps and kept between 100 and 1000 km.
+const FLOOR = 0.014;
+const RADIUS_STEP_KM = 5;
+const NEAREST_KM = 100;
+const FARTHEST_KM = 1000;
+const KM_PER_DEGREE = 111.2;
 const NODATA = 65535;
 const ACCELERATION_SCALE = 0.001;
 const INTENSITY_SCALE = 0.01;
@@ -83,9 +89,22 @@ const STATIONS: [string, number, number][] = [
   ["PIU01", -5.19, -80.63],
 ];
 
-/** Median PGA in m/s² at a hypocentral distance in kilometres. */
+/**
+ * Median PGA in m/s² at a hypocentral distance in kilometres. The anelastic term brings the floor
+ * near where the worker's Zhao (2006) law puts it: 355 km for event 412, 265 km for 405.
+ */
 function pga(magnitude: number, km: number): number {
-  return G * 10 ** (0.3 * magnitude - 1.4 * Math.log10(km + 15) - 0.3);
+  return G * 10 ** (0.3 * magnitude - 1.4 * Math.log10(km + 15) - 0.00217 * km - 0.3);
+}
+
+/** Degrees from the epicentre to the map's edge. */
+function halfSpan(event: Event): number {
+  let reach = 0;
+  for (let km = 0; km <= FARTHEST_KM; km += RADIUS_STEP_KM) {
+    if (pga(event.magnitude, Math.hypot(km, event.depth / 1000)) >= FLOOR) reach = km;
+  }
+  const km = Math.min(FARTHEST_KM, Math.max(NEAREST_KM, reach));
+  return Math.ceil(km / KM_PER_DEGREE / STEP_DEGREES) * STEP_DEGREES;
 }
 
 /** Intensity from PGA by Worden and others (2012). */
@@ -110,8 +129,8 @@ function residual(code: string, period: number): number {
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
 
 function header(event: Event, size: number, scale: number, unit: "MMI" | "m/s²" | "ln") {
-  const west = round(event.lon - HALF_SPAN_DEGREES, 2);
-  const north = round(event.lat + HALF_SPAN_DEGREES, 2);
+  const west = round(event.lon - halfSpan(event), 2);
+  const north = round(event.lat + halfSpan(event), 2);
   return {
     west,
     east: round(west + (size - 1) * STEP_DEGREES, 2),
@@ -143,7 +162,7 @@ function fillGrid(event: Event, size: number, at: (km: number) => number, scale:
 
 /** The stations near enough to record the event, with what each saw at a period. */
 function stationsOf(event: Event, period: number, factor: number) {
-  const reach = HALF_SPAN_DEGREES * 111;
+  const reach = halfSpan(event) * KM_PER_DEGREE;
   const features = STATIONS.flatMap(([code, lat, lon]) => {
     const km = hypocentralKm(event, lat, lon);
     if (km > reach) return [];
@@ -169,7 +188,7 @@ function stationsOf(event: Event, period: number, factor: number) {
 }
 
 function filesOf(event: Event): Record<string, CannedFile> {
-  const size = Math.round((2 * HALF_SPAN_DEGREES) / STEP_DEGREES) + 1;
+  const size = Math.round((2 * halfSpan(event)) / STEP_DEGREES) + 1;
   const sigma = new Uint16Array(size * size).fill(encode(SIGMA_LN, SIGMA_SCALE));
   const files: Record<string, CannedFile> = {};
   for (const { name, period, factor } of PERIODS) {
