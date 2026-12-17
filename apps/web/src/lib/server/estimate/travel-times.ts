@@ -58,7 +58,10 @@ function hoursBetween(
 }
 
 /** The first wave's arrival at each port and point, to the second, and its distance in km. */
-export function travelTimesOf(input: EarthquakeInput, model: ModelData): TravelTimes {
+export function travelTimesOf(
+  input: Pick<EarthquakeInput, "lon0" | "lat0" | "origin" | "points">,
+  model: ModelData,
+): TravelTimes {
   const epicenter = { name: "epicenter", lon: input.lon0, lat: input.lat0 };
   const origin = Date.parse(input.origin);
   const ports = [...model.ports, ...(input.points ?? [])].flatMap((port) => {

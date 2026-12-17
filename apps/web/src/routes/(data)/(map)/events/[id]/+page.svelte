@@ -51,7 +51,7 @@
 {#if forecast && tab === "tsunami"}
   <ForecastDetails {forecast} {title} />
 {:else if quake}
-  <ShakingDetails {quake} {title} />
+  <ShakingDetails {quake} estimate={data.estimate} {title} />
 {/if}
 
 <style>

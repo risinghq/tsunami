@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
 
+  import ArrivalTable from "#lib/components/ArrivalTable.svelte";
   import QuakeKey from "#lib/components/QuakeKey.svelte";
   import QuakeSource from "#lib/components/QuakeSource.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
@@ -21,11 +22,19 @@
     type QuakeLayerData,
     regimeLabel,
   } from "#lib/quakes.js";
+  import type { TravelTimes } from "#lib/schema/compute.js";
   import { canSimulate, earthquakeFromQuake } from "#lib/schema/earthquake.js";
   import type { QuakeDetail } from "#lib/schema/quake.js";
 
-  /** `title` renders the event's heading, shared with the forecast tab. */
-  let { quake, title }: { quake: QuakeDetail; title: Snippet } = $props();
+  /**
+   * `title` renders the event's heading, shared with the forecast tab. `estimate` holds the quick
+   * first-wave arrivals of an earthquake under the sea that has no forecast.
+   */
+  let {
+    quake,
+    estimate,
+    title,
+  }: { quake: QuakeDetail; estimate: TravelTimes | null; title: Snippet } = $props();
 
   const base = $derived(`/files/quakes/${quake.number}`);
   const layers = $derived(layersOf(quake.files));
@@ -140,6 +149,17 @@
       </Alert>
     {/if}
 
+    {#if estimate}
+      <section aria-labelledby="estimate-title" class="part">
+        <h2 id="estimate-title" class="t-label-lg">Llegada estimada de una ola</h2>
+        <p class="t-body-sm muted">
+          El epicentro está bajo el mar y no se simuló un tsunami para este sismo. Estos tiempos son una estimación
+          rápida de cuánto tardaría la primera ola en llegar a cada puerto si el sismo formara un tsunami. No son
+          una alerta.
+        </p>
+        <ArrivalTable travelTimes={estimate} origin={quake.origin} limit={5} />
+      </section>
+    {/if}
     {#if layer}
       <section aria-labelledby="stations-title" class="part">
         <h2 id="stations-title" class="t-label-lg">Estaciones</h2>
