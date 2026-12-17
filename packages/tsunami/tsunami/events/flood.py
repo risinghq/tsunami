@@ -5,8 +5,9 @@ a harbour cell is a few metres deep and the wave is amplified past the record.
 This run carries the wave over ETOPO 2022 at 15 arc-seconds with wetting and
 drying, and scores it at the event's tide gauges and post-tsunami survey marks.
 Given a coastal DEM, it nests a 3 arc-second bay and a 1 arc-second harbour
-grid over each of the coast's ports, and scores each gauge and mark on the
-finest grid that holds it.
+grid over each of the coast's ports and over each cluster of survey marks the
+ports leave out, where the DEM covers it, and scores each gauge and mark on
+the finest grid that holds it.
 
     python -m tsunami.events.flood pisco2007 --source jimenez \
         --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc \
@@ -24,6 +25,7 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.interpolate import RegularGridInterpolator
 
 from tsunami.domain import Grid, read_elevation
@@ -63,6 +65,11 @@ EARTH = 6_371_000.0
 # 15 and the DEM's 1.
 BAY = 0.15
 BAY_RATIO = 5
+# Survey marks outside every port share a nest when a chain of marks links
+# them at most GAP degrees apart. Its harbour grid reaches MARGIN degrees past
+# them, so each stretch of surveyed shore is scored at 1 arc-second.
+GAP = 0.1
+MARGIN = 0.03
 
 
 @dataclass(frozen=True)
@@ -154,7 +161,9 @@ def flood(
     layers = [_Layer("coast", fine, run, start, box)]
     feeds: list[Feed] = []
     land = [read_geotiff(path) for path in dem]
-    for port in coast.ports if land else ():
+    survey = read_survey(cache / "runups.json")
+    ports = (*coast.ports, *_clusters(survey, coast.ports, land, box)) if land else ()
+    for port in ports:
         for layer, feed in _nests(port, land, layers[0], quake):
             layers.append(layer)
             feeds.append(feed)
@@ -185,7 +194,6 @@ def flood(
                 minutes=times[peak] / 60.0,
             )
         )
-    survey = read_survey(cache / "runups.json")
     marks = [
         _score(mark, holder)
         for mark in survey
@@ -210,6 +218,71 @@ def summary(marks: Sequence[Scored]) -> dict[str, float]:
     }
 
 
+def _clusters(
+    survey: Sequence[Mark], ports: Sequence[Port], land: Sequence[Grid], box: Box
+) -> list[Port]:
+    """A port over each cluster of marks inside the coast and outside its ports.
+
+    A cluster the DEM tiles do not cover is left out, so its marks score on
+    the coast grid. Each takes the title-cased name of its first mark.
+    """
+    loose = [
+        mark
+        for mark in survey
+        if _inside(box, mark.lon, mark.lat)
+        and not any(_inside(port.box, mark.lon, mark.lat) for port in ports)
+    ]
+    if not loose:
+        return []
+    points = np.array([(mark.lon, mark.lat) for mark in loose])
+    if len(loose) == 1:
+        labels = np.ones(1, dtype=int)
+    else:
+        tree = linkage(points, method="single", metric="chebyshev")
+        labels = fcluster(tree, GAP, criterion="distance")
+    taken = {port.name for port in ports}
+    clusters = []
+    for label in dict.fromkeys(labels.tolist()):
+        group = points[labels == label]
+        reach: Box = (
+            max(box[0], float(group[:, 0].min()) - MARGIN),
+            min(box[1], float(group[:, 0].max()) + MARGIN),
+            max(box[2], float(group[:, 1].min()) - MARGIN),
+            min(box[3], float(group[:, 1].max()) + MARGIN),
+        )
+        if not _covered(land, reach):
+            continue
+        first = loose[int(np.argmax(labels == label))].name.title()
+        name, n = first, 1
+        while name in taken:
+            n += 1
+            name = f"{first} {n}"
+        taken.add(name)
+        clusters.append(Port(name, reach))
+    return clusters
+
+
+def _inside(box: Box, lon: float, lat: float) -> bool:
+    return box[0] < lon < box[1] and box[2] < lat < box[3]
+
+
+def _covered(land: Sequence[Grid], box: Box) -> bool:
+    """Whether every corner of the box lies on one of the tiles.
+
+    A box under a degree wide touches at most the four tiles at its corners.
+    """
+    west, east, south, north = box
+    return all(
+        any(
+            tile.lon[0] - tile.dlon / 2 <= lon <= tile.lon[-1] + tile.dlon / 2
+            and tile.lat[0] - tile.dlat / 2 <= lat <= tile.lat[-1] + tile.dlat / 2
+            for tile in land
+        )
+        for lon in (west, east)
+        for lat in (south, north)
+    )
+
+
 def _nests(
     port: Port, land: Sequence[Grid], coast: _Layer, quake: _Source
 ) -> list[tuple[_Layer, Feed]]:
@@ -220,7 +293,13 @@ def _nests(
     """
     harbour = coastal(land, coast.topography, *port.box)
     west, east, south, north = port.box
-    reach: Box = (west - BAY, east + BAY, south - BAY, north + BAY)
+    limit = coast.box
+    reach: Box = (
+        max(limit[0], west - BAY),
+        min(limit[1], east + BAY),
+        max(limit[2], south - BAY),
+        min(limit[3], north + BAY),
+    )
     bay = refine(coast.topography.dlon / BAY_RATIO, *reach, coast.topography, harbour)
     nests = []
     outer = coast
@@ -285,11 +364,7 @@ def _onto(source: Grid, values: Array, target: Grid, outside: float) -> Array:
 
 def _innermost(layers: Sequence[_Layer], lon: float, lat: float) -> _Layer | None:
     """The finest grid whose box holds the point, or None outside the coast."""
-    holding = [
-        layer
-        for layer in layers
-        if layer.box[0] < lon < layer.box[1] and layer.box[2] < lat < layer.box[3]
-    ]
+    holding = [layer for layer in layers if _inside(layer.box, lon, lat)]
     return min(holding, key=lambda layer: layer.topography.dlon, default=None)
 
 
@@ -372,7 +447,8 @@ def main(argv: list[str] | None = None) -> None:
         type=Path,
         nargs="+",
         default=[],
-        help="Copernicus GLO-30 tiles covering the ports; without them no nests run",
+        help="Copernicus GLO-30 tiles covering the ports; survey marks off "
+        "them score on the coast grid, and without tiles no nests run",
     )
     parser.add_argument("--cache", type=Path, default=Path("observations"))
     parser.add_argument("--out", type=Path, default=Path("results"))

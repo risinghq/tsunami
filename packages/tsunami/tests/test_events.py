@@ -229,6 +229,13 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
         },
         {
             **survey,
+            "locationName": "LAGOON",
+            "longitude": -76.24,
+            "latitude": -13.32,
+            "runupHt": 2.5,
+        },
+        {
+            **survey,
             "locationName": "UNMEASURED",
             "longitude": -76.24,
             "latitude": -13.3,
@@ -262,7 +269,7 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
             str(tile),
             str(elsewhere),
             "--dem",
-            str(_dem(tmp_path / "dem.tif", -76.31, -76.21, -13.43, -13.37)),
+            str(_dem(tmp_path / "dem.tif", -76.31, -76.20, -13.43, -13.28)),
             "--cache",
             str(tmp_path / "observations"),
             "--out",
@@ -272,7 +279,15 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
 
     out = tmp_path / "results" / "pisco2007-rectangle-flood.json"
     report = json.loads(out.read_text())
-    assert set(report["grids"]) == {"coast", "Pisco bay", "Pisco"}
+    # The DEM covers the lagoon mark, so it gets a nest; it ends short of the
+    # bluff mark, which stays on the coast grid.
+    assert set(report["grids"]) == {
+        "coast",
+        "Pisco bay",
+        "Pisco",
+        "Lagoon bay",
+        "Lagoon",
+    }
     (harbour,) = report["harbours"]
     # The gauge lies outside the port, so the coast grid scores it.
     assert (harbour["name"], harbour["grid"]) == ("PISCO GAUGE", "coast")
@@ -281,18 +296,24 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     assert harbour["model"] > 0.0
     assert 0.0 < harbour["minutes"] <= 30.0
     # A mark without a height and one outside the coast are not scored.
-    plain, bluff = report["marks"]
+    plain, bluff, lagoon = report["marks"]
     assert (plain["name"], plain["on_land"], plain["distance"]) == ("PLAIN", True, 0)
     assert (plain["grid"], bluff["grid"]) == ("Pisco", "coast")
     assert plain["model"] > 0.0
+    assert (lagoon["name"], lagoon["grid"], lagoon["on_land"]) == (
+        "LAGOON",
+        "Lagoon",
+        True,
+    )
     # No flooded land lies near the bluff, so it reads the nearest wet cell.
     # The hollow beside it is not sea, so that cell is the sea past the plain.
     assert (bluff["name"], bluff["on_land"]) == ("BLUFF", False)
     assert bluff["distance"] > RADIUS
     assert bluff["model"] > 0.0
-    ratios = [plain["model"] / 3.0, bluff["model"] / 4.0]
-    assert report["summary"]["marks"] == 2
+    ratios = [plain["model"] / 3.0, bluff["model"] / 4.0, lagoon["model"] / 2.5]
+    assert report["summary"]["marks"] == 3
     assert report["summary"]["median"] == pytest.approx(np.median(ratios))
-    assert report["summary"]["within"] == 0.0
+    close = [1 / 1.5 < ratio < 1.5 for ratio in ratios]
+    assert report["summary"]["within"] == pytest.approx(np.mean(close))
     assert summary([]) == {"marks": 0}
     assert "PISCO GAUGE (coast): model" in capsys.readouterr().out
