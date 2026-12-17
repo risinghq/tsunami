@@ -263,8 +263,42 @@ points at the grid. A 460 m cell does not resolve a harbour basin or the last
 kilometre of a beach, and most survey marks have no flooded cell within 2 km, so
 they are scored on the sea offshore, before the shoaling that raises the wave at
 the shore. Talcahuano is the exception: its bay rings at the 15" scale and the
-model overshoots. These runs set the bar a nested coastal grid has to clear; the
-Chorrillos run in [Inundation](inundation.md) is the first.
+model overshoots. These runs set the bar the harbour grids below have to clear.
+
+### Harbours
+
+Pisco 2007 from Jiménez's source, with `--dem` and the Callao and Paracas nests,
+against the same run on the 15" coast alone:
+
+| Pisco, Jiménez   | Coast | Nested |
+| ---------------- | ----: | -----: |
+| Callao gauge     |    48 |     59 |
+| San Juan gauge   |    30 |     30 |
+| Median ratio     |  0.59 |   0.77 |
+| Within 1.5 times |   40% |    54% |
+| Geometric mean   |  0.59 |   0.71 |
+
+The marks split by the grid that scores them:
+
+| Grid            | Marks | Median ratio | Within 1.5 times | On flooded land |
+| --------------- | ----: | -----------: | ---------------: | --------------: |
+| Paracas, 1"     |    38 |         0.95 |              84% |              38 |
+| Paracas bay, 3" |     4 |         0.42 |               0% |               4 |
+| Callao, 1"      |     1 |         1.51 |               0% |               1 |
+| Callao bay, 3"  |     3 |         0.34 |               0% |               3 |
+| Coast, 15"      |    24 |         0.50 |              25% |               4 |
+
+- **The 1" grid fixes the run-up.** Every Paracas mark lies on land the run
+  flooded, and their heights match the survey: Pisco's own mark reads 2.24 m
+  against 2.19 m. The marks left on the coast grid still score at 0.50, the old
+  result.
+- **The harbour gauge does not follow.** Callao rises from 48 to 59 cm, peaking
+  at 52 minutes, against NCEI's 108 cm and Jiménez's 133 cm at 32 minutes. San
+  Juan stays on the coast grid and does not change. Jiménez's peak comes 20
+  minutes earlier, so the missing height is likely a wave the source or the
+  coast grid does not carry to the bay, not the harbour grid.
+
+The run took 2 h 30 min on zeus, on about five cores, and peaked at 1.2 GB.
 
 ### Coriolis
 
