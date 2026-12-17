@@ -148,10 +148,18 @@ def test_setup_writes_a_run_for_the_scenario_highest_at_the_port(
     assert chosen["mw"] == 9.0
     assert chosen["peak"] == pytest.approx(0.1 * chosen["slip"])
     settings = json.loads((run / "run.json").read_text())
-    assert settings["finest"] == pytest.approx(1 / 3600)
-    assert settings["fgmax"] == dict(
-        zip(["west", "east", "south", "north"], map(float, box), strict=True)
-    )
+    cell = settings["finest"]
+    assert cell == pytest.approx(1 / 3600)
+    fgmax = settings["fgmax"]
+    asked = dict(zip(["west", "east", "south", "north"], map(float, box), strict=True))
+    assert fgmax == pytest.approx(asked, abs=cell / 2)
+    # GeoClaw's finest cells, from the domain's corner and in fgmax, centre
+    # on the DEM's pixels, so no cell averages a crest with its neighbours.
+    pixels, _ = _read_topotype3(run / settings["topo"][-1])
+    for corner, first in (("west", "xllcenter"), ("south", "yllcenter")):
+        for edge in (settings["domain"][corner], fgmax[corner]):
+            offset = (edge + cell / 2 - pixels[first]) / cell
+            assert offset == pytest.approx(round(offset), abs=1e-6)
     levels = [(r["min_level"], r["max_level"]) for r in settings["regions"]]
     assert levels == [(1, 1), (1, 2), (1, 3), (4, 4)]
     assert (run / "setrun.py").exists()
