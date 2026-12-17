@@ -10,7 +10,7 @@ export const FORECAST_EVENT = /^[a-z0-9]{2,24}$/u;
  * magnitude, its depth in kilometres, and the epicentre's distance to the sea in kilometres, 0
  * under the sea.
  */
-export const triggerSchema = z.object({
+const triggerSchema = z.object({
   source: z.enum(["usgs", "igp"]),
   magnitude: z.number(),
   depth: z.number(),
