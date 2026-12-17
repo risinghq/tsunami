@@ -8,7 +8,7 @@ the site: its grids first, then its summary, grid headers and station files.
 The service has no database access of its own.
 
 Each poll also runs `api.forecasts.poll`, which queues the tsunami forecast of
-large offshore earthquakes.
+large offshore or coastal earthquakes.
 
 Run one instance per deployment, on one simulation host.
 """
@@ -16,6 +16,7 @@ Run one instance per deployment, on one simulation host.
 import json
 import logging
 import signal
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -28,6 +29,7 @@ import numpy as np
 import urllib3
 
 from api import forecasts
+from api.coast import Coast
 from api.compute_client import Compute, ComputeError
 from api.core.errors import TransientInfraError
 from api.core.settings import (
@@ -41,6 +43,8 @@ from api.core.settings import (
 from api.schemas import QuakeSummary
 from api.site_client import Site, SiteError
 from api.usgs import Usgs
+from tsdhn.forecast import BATHYMETRY
+from tsdhn.runtime import resolve_model_dir
 from tsunami.strongmotion import (
     EVENTS,
     LARGER,
@@ -282,6 +286,17 @@ def main() -> None:  # pragma: no cover
     usgs = Usgs(http)
     compute = Compute(http, COMPUTE_URL, COMPUTE_TOKEN)
     site = Site(http, SITE_URL, COMPUTE_TOKEN)
+    model_dir, _ = resolve_model_dir()
+    coast = Coast(model_dir / BATHYMETRY, forecasts.COAST)
+
+    def forecast(now: datetime) -> int:
+        return forecasts.poll(usgs, site, compute, coast, now, checkpoint)
+
+    if len(sys.argv) > 1:
+        # `tsdhn-quakes REPLAY_AT` runs one forecast poll as at that ISO
+        # instant and exits, to replay a past earthquake.
+        forecast(datetime.fromisoformat(sys.argv[1]))
+        return
     logger.info(
         "mapping ACELDAT events and forecasting large offshore ones every %d s",
         QUAKE_POLL_SECONDS,
@@ -297,7 +312,7 @@ def main() -> None:  # pragma: no cover
         if not stop.is_set():
             _attempt(
                 "USGS",
-                lambda: forecasts.poll(usgs, compute, datetime.now(UTC), checkpoint),
+                lambda: forecast(datetime.now(UTC)),
             )
         _beat()
         stop.wait(QUAKE_POLL_SECONDS)

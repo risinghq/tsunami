@@ -17,6 +17,8 @@ __all__ = [
     "ForecastSummary",
     "HeartbeatResponse",
     "QuakeSummary",
+    "Source",
+    "Trigger",
     "UploadTarget",
     "UploadTargets",
 ]
@@ -48,16 +50,31 @@ class QuakeSummary(BaseModel):
 
 
 Fault = Literal["usgs", "table"]
+Source = Literal["usgs", "igp"]
+
+
+class Trigger(BaseModel):
+    """Why the forecast ran: the catalogue that listed the earthquake, and the
+    magnitude, depth in kilometres and distance to the sea in kilometres it
+    passed the thresholds with. `sea` is 0 for an epicentre under the sea.
+    """
+
+    source: Source
+    magnitude: float
+    depth: float
+    sea: float
 
 
 class ForecastSummary(BaseModel):
-    """The tsunami forecast run on its own for a large offshore earthquake.
+    """The tsunami forecast run on its own for a large offshore or coastal
+    earthquake.
 
-    `event` is the USGS event id. Depth is in kilometres. `fault` says where
-    the fault plane came from: `usgs` for the moment tensor in `mechanism`,
-    `table` for the mecfoc table's, used until USGS publishes one.
-    `simulation_id` names the compute job. `files` names the forecast's
-    outputs once the job completes; `error` says why a job failed.
+    `event` is the USGS event id, or `igp{number}` for an earthquake only IGP
+    lists. Depth is in kilometres. `fault` says where the fault plane came
+    from: `usgs` for the moment tensor in `mechanism`, `table` for the mecfoc
+    table's, used until USGS publishes one. `simulation_id` names the compute
+    job. `files` names the forecast's outputs once the job completes; `error`
+    says why a job failed. Forecasts stored before triggers have none.
     """
 
     event: str
@@ -76,6 +93,7 @@ class ForecastSummary(BaseModel):
     travel_times: TsunamiTravelResponse | None = None
     files: list[str] = []
     error: str | None = None
+    trigger: Trigger | None = None
     updated_at: str
 
 

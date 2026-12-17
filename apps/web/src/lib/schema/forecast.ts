@@ -2,8 +2,22 @@ import { z } from "zod";
 
 import { calculationSchema, travelTimesSchema } from "./compute.js";
 
-/** A USGS event id. */
+/** A USGS event id, or `igp` and IGP's quake number. */
 export const FORECAST_EVENT = /^[a-z0-9]{2,24}$/u;
+
+/**
+ * Why the quakes service queued a forecast: the catalogue that reported the earthquake, its
+ * magnitude, its depth in kilometres, and the epicentre's distance to the sea in kilometres, 0
+ * under the sea.
+ */
+const triggerSchema = z.object({
+  source: z.enum(["usgs", "igp"]),
+  magnitude: z.number(),
+  depth: z.number(),
+  sea: z.number().min(0),
+});
+
+export type Trigger = z.infer<typeof triggerSchema>;
 
 /** A fault plane in degrees, as packages/tsdhn/tsdhn/domain.py Mechanism checks it. */
 export const mechanismSchema = z.object({
@@ -13,10 +27,10 @@ export const mechanismSchema = z.object({
 });
 
 /**
- * The forecasts service's summary of one large offshore earthquake, as
+ * The forecasts service's summary of one large earthquake near the sea, as
  * packages/api/api/schemas.py ForecastSummary writes it. Depth is in kilometres. `fault` is
  * `usgs` for the moment tensor in `mechanism`, `table` for the mecfoc table's. `files` names the
- * run's outputs once it completes.
+ * run's outputs once it completes. Forecasts queued before triggers were recorded have none.
  */
 export const forecastSummarySchema = z.object({
   event: z.string().regex(FORECAST_EVENT),
@@ -38,6 +52,7 @@ export const forecastSummarySchema = z.object({
     .max(32)
     .default([]),
   error: z.string().max(4000).nullish(),
+  trigger: triggerSchema.nullish(),
   updated_at: z.iso.datetime({ offset: true }),
 });
 
