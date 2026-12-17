@@ -29,6 +29,13 @@
       "when": 1797448138739,
       "tag": "0003_lent_workers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797491886001,
+      "tag": "0004_worker_trust",
+      "breakpoints": true
     }
   ]
 }

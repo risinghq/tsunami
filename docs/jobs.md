@@ -39,15 +39,16 @@ have no owner and do not show in any researcher's list.
 
 A worker trades a one-time enrollment code for a token on its first start. An
 admin creates the code on `/admin`, and any signed-in user on `/machines`; it
-starts with `tse_` and lasts seven days. A user holds at most 3 unused codes.
-The code records who created it: a worker enrolled with an admin's code is
-approved, and one enrolled with another user's code waits for an admin to
-approve it on `/admin`. The worker's `owner_id` names that user, who can revoke
-it from `/machines`. `POST /api/worker/enroll` spends the code in the same
-update that checks it and answers 201 with a token that starts with `tsw_`, or
-403 for an unknown, used or expired code. D1 keeps only the SHA-256 of codes and
-tokens. The worker keeps its token in a credential file readable by its user
-only. Every later call sends it as a bearer token; a revoked token gets 401.
+starts with `tse_` and lasts seven days. A user holds at most 3 unused codes. A
+code from `/admin` enrolls one of our machines: approved, with no owner. A code
+from `/machines` enrolls a machine the user lends: the worker's `owner_id` names
+that user, who can revoke it there. It is approved at once when the user is an
+admin, and otherwise waits for an admin to approve it on `/admin`.
+`POST /api/worker/enroll` spends the code in the same update that checks it and
+answers 201 with a token that starts with `tsw_`, or 403 for an unknown, used or
+expired code. D1 keeps only the SHA-256 of codes and tokens. The worker keeps
+its token in a credential file readable by its user only. Every later call sends
+it as a bearer token; a revoked token gets 401.
 
 ### Claim
 
@@ -116,6 +117,46 @@ documents are exactly the listed document outputs, and that R2 holds every
 listed object. A missing piece answers 422 and the run stays `running`. When all
 hold, one update marks the run `completed`, stores the result and clears the
 lease. The worker then removes its workspace.
+
+## Trust
+
+A worker's results reach users without a person checking them, so the site
+checks two things: what a worker runs, and what it returns.
+
+### Signed images
+
+The release workflow bakes the commit into the image as `TSDHN_REVISION`, and
+the worker sends it with every claim. After it signs a master or tag build, the
+workflow's `register-release` job posts the image digest to `POST /api/releases`
+with the job's GitHub OIDC token. The site accepts only a token from
+`release.yml` in this repository, on master or a version tag, and records the
+token's own commit; the request cannot name another.
+
+In production (`REQUIRE_RELEASE=1`), a claim whose revision is missing or not
+registered answers 426 with the reason. The worker logs it and asks again after
+30 seconds, doubling up to 10 minutes, so a machine on an old image idles until
+its owner updates it. A worker run from a checkout sets `TSDHN_REVISION` to a
+registered commit by hand.
+
+The revision is a statement, not a proof: a machine can send any commit. It
+keeps stale and home-made builds off honest machines. The recompute below
+catches a dishonest result.
+
+### Recompute
+
+A worker enrolled from `/admin` (no `owner_id`) is ours and verifies. A machine
+lent from `/machines`, an admin's included, is sampled: its first 3 completed
+runs, then every 10th. When a sampled run completes, the site queues a copy of
+its input marked `check_of` the original. Only our workers claim a check; a lent
+machine never gets one.
+
+When the check completes, the site compares it with the original: the
+calculation, the arrival times, the list of outputs and every document except
+`runtime`. Numbers agree within 1e-3 of the larger value. Grids and files in R2
+are not compared; the arrival times and documents derive from them. The verdict
+lands on the original run, shown as "Coincide" or "No coincide" on `/admin`. A
+mismatch also withdraws the lent machine's approval, so it gets no run until an
+admin approves it again.
 
 ## Failure and recovery
 

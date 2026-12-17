@@ -13,6 +13,8 @@ export const variables = defineEnvVars({
   BETTER_AUTH_SECRET: { schema: schema("tsdhn-build-secret") },
   COMPUTE_API_TOKEN: { schema: schema("tsdhn-build-token") },
   TSDHN_PREVIEW: { schema: z.string().optional() },
+  // "1" refuses claims from a worker whose commit the release workflow did not register.
+  REQUIRE_RELEASE: { schema: z.string().optional() },
   // A sign-in provider is offered only when both its client id and secret are set.
   GOOGLE_CLIENT_ID: { schema: z.string().optional() },
   GOOGLE_CLIENT_SECRET: { schema: z.string().optional() },

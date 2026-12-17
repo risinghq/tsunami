@@ -10,7 +10,9 @@ that changes more than documentation builds the image and tags it
 ## What a release ships
 
 - The `tsdhn-api` image on GHCR, tagged with the version. It runs the worker and
-  the quakes service.
+  the quakes service. A master or tag build registers its commit and digest with
+  the site, which gives runs only to registered commits
+  ([Trust](jobs.md#trust)).
 - A GitHub release with the model bundle, which `tsdhn assets install`
   downloads, and the `tsdhn-ttt` wheel and sdist.
 

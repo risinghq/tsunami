@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 export const actions: Actions = {
   enroll: async ({ request, locals }) => {
-    const admin = requireAdmin(locals.user);
+    requireAdmin(locals.user);
 
     const institution = formText(await request.formData(), "institution").trim();
     if (institution === "" || institution.length > INSTITUTION_MAX) {
@@ -35,8 +35,8 @@ export const actions: Actions = {
         enrollError: `Escriba el nombre de la institución, hasta ${INSTITUTION_MAX} caracteres.`,
       });
     }
-    const issuer = { userId: admin.id, approved: true };
-    return { enrollment: await createEnrollment(institution, issuer, new Date()) };
+    const ours = { userId: null, approved: true } as const;
+    return { enrollment: await createEnrollment(institution, ours, new Date()) };
   },
 
   approve: async ({ request, locals }) => {

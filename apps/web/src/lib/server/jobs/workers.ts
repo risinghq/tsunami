@@ -41,10 +41,12 @@ function newSecret(prefix: string): string {
 }
 
 /**
- * Who asks for a code, whether the worker it enrolls may claim runs without review, and, when set,
- * how many unused codes and unapproved workers the account may hold at once.
+ * A code's worker is ours (no owner, approved, rechecks lent machines) or lent by `userId`, whose
+ * unused codes plus machines awaiting approval stay under `pendingMax`.
  */
-export type Issuer = { userId: string; approved: boolean; pendingMax?: number };
+export type Issuer =
+  | { userId: null; approved: true }
+  | { userId: string; approved: boolean; pendingMax: number };
 
 /** The account's unused, unexpired codes plus its workers still waiting for an admin. */
 function pendingCount(userId: string, now: Date) {
@@ -53,7 +55,7 @@ function pendingCount(userId: string, now: Date) {
 }
 
 /**
- * Issue a code that enrolls one worker for `institution` within a week. With `pendingMax`, the
+ * Issue a code that enrolls one worker for `institution` within a week. For a lent machine the
  * same statement counts and inserts, so concurrent requests cannot pass the cap; null when the
  * account is at it.
  */
@@ -70,7 +72,7 @@ export async function createEnrollment(institution: string, issuer: Issuer, now:
     createdBy: issuer.userId,
     approved: issuer.approved,
   };
-  if (issuer.pendingMax === undefined) {
+  if (issuer.userId === null) {
     await db.insert(enrollment).values(row);
   } else {
     const inserted = await db
@@ -134,10 +136,15 @@ export async function requireWorker(request: Request): Promise<Worker> {
   return found;
 }
 
-export async function recordSeen(workerId: string, host: string | null, now: Date): Promise<void> {
+/** Note a signal from a worker, with the host and image commit a claim reports. */
+export async function recordSeen(
+  workerId: string,
+  { host, revision }: { host?: string | null; revision?: string | null },
+  now: Date,
+): Promise<void> {
   await db
     .update(worker)
-    .set({ lastSeenAt: now, ...(host !== null && host !== "" ? { lastHost: host } : {}) })
+    .set({ lastSeenAt: now, lastHost: host ?? undefined, revision })
     .where(eq(worker.id, workerId));
 }
 
@@ -196,6 +203,7 @@ async function workerList(now: Date, ownerId?: string) {
     approved_at: iso(row.approvedAt),
     last_seen_at: iso(row.lastSeenAt),
     revoked_at: iso(row.revokedAt),
+    revision: row.revision,
     online: row.revokedAt === null && lastSeen(row) > now.getTime() - ONLINE_MS,
     jobs: running
       .filter((run) => run.workerId === row.id)
@@ -279,6 +287,8 @@ export async function adminOverview(now: Date) {
       model: run.model,
       step: run.step,
       error: run.error,
+      check_of: run.checkOf,
+      verdict: run.verdict,
       worker_id: run.workerId,
       worker_name: run.workerId === null ? null : (names.get(run.workerId) ?? null),
       created_at: run.createdAt.toISOString(),

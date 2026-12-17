@@ -35,6 +35,8 @@
 
   type Worker = (typeof overview.workers)[number];
 
+  const VERDICT_LABEL = { match: "Coincide", mismatch: "No coincide" } as const;
+
   const pending = (worker: Worker) => !worker.revoked_at && !worker.approved_at;
 
   function presence(worker: Worker): string {
@@ -133,6 +135,11 @@
                     <span class="dot" class:online={worker.online} class:pending={pending(worker)} aria-hidden="true"
                     ></span>{presence(worker)} · {worker.institution}
                   </p>
+                  {#if worker.revision}
+                    <p class="t-body-sm muted">
+                      Versión <span class="t-mono-xs" title={worker.revision}>{worker.revision.slice(0, 7)}</span>
+                    </p>
+                  {/if}
                   {#if worker.owner_email}
                     <p class="t-body-sm muted ellipsis">Aportado por {worker.owner_email}</p>
                   {/if}
@@ -200,15 +207,23 @@
                 job.status === "running" ? stepLabel(job.step ?? null) : null,
                 job.worker_name ? `en ${job.worker_name}` : null,
                 ran,
+                job.verdict ? VERDICT_LABEL[job.verdict] : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
               <li class="row gutter">
                 <div class="main">
                   <p class="t-label-lg ellipsis">
+                    {job.check_of ? "Comprobación de" : ""}
                     {modelLabel(job.model)}
                     <span class="t-mono-xs muted" title={job.simulation_id}>{shortId(job.simulation_id)}</span>
                   </p>
+                  {#if job.check_of}
+                    <p class="t-body-sm muted">
+                      Repite <span class="t-mono-xs" title={job.check_of}>{shortId(job.check_of)}</span> en un equipo
+                      propio
+                    </p>
+                  {/if}
                   {#if detail}<p class="t-body-sm muted">{detail}</p>{/if}
                   {#if job.error}
                     <Disclosure summary="Ver el error" variant="inset">

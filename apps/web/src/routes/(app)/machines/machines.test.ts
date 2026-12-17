@@ -2,6 +2,7 @@ import { isHttpError } from "@sveltejs/kit";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
+import { release } from "#lib/server/db/schema.js";
 import { enqueue } from "#lib/server/jobs/runs.js";
 
 import { POST as enrollRoute } from "../../api/worker/enroll/+server";
@@ -9,11 +10,16 @@ import { POST as claimRoute } from "../../api/worker/jobs/claim/+server";
 import { actions as adminActions } from "../admin/+page.server";
 import { actions, load } from "./+page.server";
 
-const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
+const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown>, requireRelease: "" }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
-vi.mock("$app/env/private", () => ({ ADMIN_EMAILS: "ops@example.com" }));
+vi.mock("$app/env/private", () => ({
+  ADMIN_EMAILS: "ops@example.com",
+  get REQUIRE_RELEASE() {
+    return mocks.requireRelease;
+  },
+}));
 
-const { env, addUser, close } = await openTestDatabase();
+const { db, env, addUser, close } = await openTestDatabase();
 Object.assign(mocks.env, env);
 afterAll(close);
 
@@ -62,12 +68,12 @@ async function lend(user: object, name: string) {
   return (await enrolled.json()) as { worker_id: string; token: string };
 }
 
-const claim = (token: string) =>
+const claim = (token: string, revision?: string) =>
   claimRoute({
     request: new Request(`${ORIGIN}/api/worker/jobs/claim`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      body: JSON.stringify({ host: "node" }),
+      body: JSON.stringify({ host: "node", revision }),
     }),
   } as never);
 
@@ -100,6 +106,31 @@ describe("machines page", () => {
       approved: machine.worker_id,
     });
     expect(await (await claim(machine.token)).json()).toMatchObject({ job_id: "run-1" });
+  });
+
+  it("hands runs only to a machine on a registered release when releases are required", async () => {
+    const signer = { id: "signer", email: "rosa@example.com", emailVerified: true };
+    await addUser(signer.id);
+    const machine = await lend(signer, "aula-signed");
+    await adminActions.approve(form(admin, { worker_id: machine.worker_id }));
+    await enqueue(
+      { id: "run-signed", userId: "admin", params: INPUT, model: "forecast" },
+      new Date(),
+    );
+    const registered = "a".repeat(40);
+    await db
+      .insert(release)
+      .values({ revision: registered, digest: "sha256:1", createdAt: new Date() });
+    mocks.requireRelease = "1";
+    try {
+      expect((await claim(machine.token)).status).toBe(426);
+      expect((await claim(machine.token, "b".repeat(40))).status).toBe(426);
+      expect(await (await claim(machine.token, registered)).json()).toMatchObject({
+        job_id: "run-signed",
+      });
+    } finally {
+      mocks.requireRelease = "";
+    }
   });
 
   it("enrolls an admin's own machine already approved", async () => {

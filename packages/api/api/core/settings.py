@@ -10,6 +10,7 @@ __all__ = [
     "NUMBA_THREADS",
     "QUAKE_HEARTBEAT_FILE",
     "QUAKE_POLL_SECONDS",
+    "REVISION",
     "SITE_URL",
     "WORKER_API_URL",
     "WORKER_CONCURRENCY",
@@ -41,6 +42,9 @@ WORKER_API_URL = os.environ.get("TSDHN_WORKER_API_URL", "").rstrip("/")
 # WORKER_CREDENTIAL_FILE, so later starts ignore it.
 ENROLLMENT_CODE = os.environ.get("TSDHN_ENROLLMENT_CODE", "")
 WORKER_NAME = os.environ.get("TSDHN_WORKER_NAME", "")
+# The commit the image was built from; the release build sets it. The site
+# refuses claims from a commit its release workflow did not register.
+REVISION: str | None = os.environ.get("TSDHN_REVISION") or None
 WORKER_CREDENTIAL_FILE = Path(
     os.environ.get(
         "TSDHN_WORKER_CREDENTIAL_FILE", "/var/lib/tsdhn/worker-credential.json"

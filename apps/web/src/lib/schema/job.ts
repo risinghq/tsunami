@@ -26,7 +26,14 @@ export const POINTS_PROTOCOL = 2;
 export const claimRequestSchema = z.object({
   host: z.string().trim().max(200).nullish(),
   protocol: z.int().min(1).default(1),
+  // The commit the worker's image was built from; older images and source checkouts send none.
+  revision: z.string().trim().max(64).nullish(),
 });
+
+/** What the check copy of a run found when a verifier ran it again. */
+export const VERDICTS = ["match", "mismatch"] as const;
+
+export type Verdict = (typeof VERDICTS)[number];
 
 export const leaseHeldSchema = z.object({ lease_token: leaseToken });
 

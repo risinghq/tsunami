@@ -26,13 +26,15 @@ const ROW: Simulation = {
   leaseToken: "secret-lease",
   leaseExpiresAt: new Date("2026-01-01T00:02:00Z"),
   workerId: "worker-1",
+  checkOf: null,
+  verdict: "match",
   createdAt: new Date("2025-12-31T23:59:00Z"),
   startedAt: STARTED,
   finishedAt: null,
 };
 
 describe("toSimulationDetails", () => {
-  it("never shows the user the lease, the worker or the owner", () => {
+  it("never shows the user the lease, the worker, its check or the owner", () => {
     const details = toSimulationDetails(ROW, STARTED);
 
     for (const hidden of [
@@ -43,6 +45,8 @@ describe("toSimulationDetails", () => {
       "leaseToken",
       "leaseExpiresAt",
       "workerId",
+      "checkOf",
+      "verdict",
     ]) {
       expect(details, hidden).not.toHaveProperty(hidden);
     }

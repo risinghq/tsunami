@@ -4,7 +4,7 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { ForecastSummary } from "#lib/schema/forecast.js";
-import { JOB_STATUSES } from "#lib/schema/job.js";
+import { JOB_STATUSES, VERDICTS } from "#lib/schema/job.js";
 import { MODELS } from "#lib/schema/model.js";
 import type { Quake } from "#lib/schema/quake.js";
 
@@ -46,6 +46,9 @@ export const simulation = sqliteTable(
       .notNull(),
     startedAt: integer("started_at", { mode: "timestamp_ms" }),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+    // A check row runs run `checkOf` again on a verifier; no user owns it. verify.ts owns both.
+    checkOf: text("check_of"),
+    verdict: text("verdict", { enum: VERDICTS }),
   },
   (table) => [
     index("simulation_user_created_at_idx").on(table.userId, table.createdAt),
@@ -97,6 +100,18 @@ export const worker = sqliteTable("worker", {
   lastHost: text("last_host"),
   ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }),
   approvedAt: integer("approved_at", { mode: "timestamp_ms" }),
+  // The commit its image was built from, as its last claim gave it.
+  revision: text("revision"),
+});
+
+/**
+ * A commit whose worker image the release workflow built and signed. A worker claims runs only
+ * with a listed revision; releases.ts owns the rows.
+ */
+export const release = sqliteTable("release", {
+  revision: text("revision").primaryKey(),
+  digest: text("digest").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
 /**

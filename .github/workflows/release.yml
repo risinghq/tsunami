@@ -213,6 +213,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.cache_scope }}
           cache-to: ${{ github.ref == 'refs/heads/master' && format('type=gha,mode=max,scope={0}', matrix.cache_scope) || '' }}
           platforms: linux/amd64
+          build-args: TSDHN_REVISION=${{ github.sha }}
           provenance: true
           sbom: true
 
@@ -350,6 +351,49 @@ jobs:
                   "${IMAGE_REGISTRY}/${image}:${CANDIDATE_TAG}"
               cosign sign --yes "$sha_ref" "$branch_ref"
           done
+
+  # The site gives runs only to workers whose commit this job registered
+  # (apps/web/src/lib/server/jobs/releases.ts). It proves itself with the job's
+  # OIDC token, whose audience is the site. The site's own deploy may land a
+  # few minutes after this job starts, so the POST retries.
+  register-release:
+    name: Register the release with the site
+    needs: promote-images
+    if: >-
+      ${{ !cancelled() && needs.promote-images.result == 'success'
+      && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      packages: read
+    env:
+      SITE: https://tsunami.rising.sh
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Register the signed image
+        run: |
+          set -euo pipefail
+          digest=$(docker buildx imagetools inspect \
+              "${IMAGE_REGISTRY}/tsdhn-api:${CANDIDATE_TAG}" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          # A token lives minutes, so each attempt asks for a new one.
+          for attempt in $(seq 1 15); do
+              token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${SITE}" | jq -r .value)
+              if curl -fsS -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+                  -d "{\"digest\":\"$digest\"}" "${SITE}/api/releases"; then
+                  exit 0
+              fi
+              echo "attempt $attempt failed; the site may not serve /api/releases yet"
+              sleep 60
+          done
+          exit 1
 
   # A pull request that builds no images (no image input changed, or a fork)
   # skips promote-images; the notes check still runs. A run that builds images,

@@ -16,7 +16,7 @@ import { actions, load } from "./+page.server";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
-vi.mock("$app/env/private", () => ({ ADMIN_EMAILS: "ops@example.com" }));
+vi.mock("$app/env/private", () => ({ ADMIN_EMAILS: "ops@example.com", REQUIRE_RELEASE: "" }));
 
 const { db, env, addUser, close } = await openTestDatabase();
 Object.assign(mocks.env, env);
