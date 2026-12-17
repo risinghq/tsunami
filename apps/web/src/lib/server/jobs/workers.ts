@@ -41,10 +41,8 @@ function newSecret(prefix: string): string {
 }
 
 /**
- * Who a code's worker belongs to. A code from the admin page enrolls one of our machines: it has
- * no owner, runs without review and may recompute lent machines' runs. A code from the machines
- * page enrolls a machine the account lends, approved at once only for an admin, and `pendingMax`
- * caps the account's unused codes plus machines awaiting approval.
+ * A code's worker is ours (no owner, approved, rechecks lent machines) or lent by `userId`, whose
+ * unused codes plus machines awaiting approval stay under `pendingMax`.
  */
 export type Issuer =
   | { userId: null; approved: true }
