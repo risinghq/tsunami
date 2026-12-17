@@ -9,11 +9,13 @@ import numpy as np
 import pytest
 from pisco_grid import pisco_ocean
 
+from tsunami.domain import Grid
 from tsunami.events.__main__ import main
 from tsunami.events.catalogue import EVENTS, Coast, Port
-from tsunami.events.flood import RADIUS, summary
+from tsunami.events.flood import RADIUS, _clusters, summary
 from tsunami.events.flood import main as flood_main
 from tsunami.events.run import run, sources
+from tsunami.observations.ncei import Mark
 
 DATA = Path(__file__).parent / "data"
 
@@ -183,6 +185,31 @@ def _dem(path: Path, west: float, east: float, south: float, north: float) -> Pa
         + pixels
     )
     return path
+
+
+def test_marks_off_the_ports_get_a_nest_per_cluster_on_the_dem() -> None:
+    coast = (-77.0, -76.0, -14.0, -13.0)
+    port = Port("PISCO", (-76.30, -76.22, -13.42, -13.38))
+    # One tile over the coast's western half.
+    axis = np.linspace(-76.995, -76.505, 50)
+    tile = Grid(axis, np.linspace(-13.995, -13.005, 100), np.zeros((100, 50)))
+    survey = [
+        Mark("PISCO", -76.26, -13.40, 3.0),  # in the port
+        Mark("PISCO", -76.90, -13.80, 2.0),
+        Mark("LAGUNA", -76.88, -13.78, 2.5),  # joins the mark above
+        Mark("PISCO", -76.60, -13.30, 4.0),  # a cluster alone
+        Mark("PARACAS", -76.20, -13.85, 1.0),  # off the tile
+        Mark("FAR", -75.50, -13.50, 1.0),  # off the coast
+    ]
+
+    nests = _clusters(survey, (port,), (tile,), coast)
+
+    assert [nest.name for nest in nests] == ["PISCO 2", "PISCO 3"]
+    np.testing.assert_allclose(
+        [nest.box for nest in nests],
+        [(-76.93, -76.85, -13.83, -13.75), (-76.63, -76.57, -13.33, -13.27)],
+    )
+    assert _clusters(survey[:1], (port,), (tile,), coast) == []
 
 
 @pytest.mark.jit

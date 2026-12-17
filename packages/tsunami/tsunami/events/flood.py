@@ -232,14 +232,13 @@ def _clusters(
         if _inside(box, mark.lon, mark.lat)
         and not any(_inside(port.box, mark.lon, mark.lat) for port in ports)
     ]
-    if not loose:
-        return []
-    points = np.array([(mark.lon, mark.lat) for mark in loose])
-    if len(loose) == 1:
-        labels = np.ones(1, dtype=int)
-    else:
-        tree = linkage(points, method="single", metric="chebyshev")
-        labels = fcluster(tree, GAP, criterion="distance")
+    points = np.array([(mark.lon, mark.lat) for mark in loose]).reshape(-1, 2)
+    # linkage needs two points; fewer form one cluster or none.
+    labels = (
+        fcluster(linkage(points, "single", "chebyshev"), GAP, criterion="distance")
+        if len(loose) > 1
+        else np.ones(len(loose), dtype=int)
+    )
     taken = {port.name for port in ports}
     clusters = []
     for label in dict.fromkeys(labels.tolist()):
