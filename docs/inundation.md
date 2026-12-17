@@ -149,13 +149,13 @@ land and n = 0.025. GeoClaw ran on zeus with six threads in 47 minutes.
   lower from 20 to 200 m. On the plain that is half the depth GeoClaw puts
   there. On the land both flood, GeoClaw's water is a median 0.20 m higher.
 
-Both solvers lower the coast by the same 0.55 m, so the source and the uplift
-agree, and the height is lost on the shelf. Both schemes are of second order,
-but ours limits its slopes with minmod, the most dissipative limiter, and
-GeoClaw uses the MC limiter. On the zone before Slab2, MC slopes recovered 1.0
-of the 1.3 m ours lost near the shore. The solver keeps minmod, because MC
-overshoots the Monai valley run-up by 14% and the benchmark allows 10%
-([Flood solver](flood.md#benchmarks)).
+This rupture raises the southern coast by 0.55 m, and the matched beds show both
+solvers raise it alike, so the height is lost on the shelf. Both schemes are of
+second order, but ours limits its slopes with minmod, the most dissipative
+limiter, and GeoClaw uses the MC limiter. On the zone before Slab2, MC slopes
+recovered 1.0 of the 1.3 m ours lost near the shore. The solver keeps minmod,
+because MC overshoots the Monai valley run-up by 14% and the benchmark allows
+10% ([Flood solver](flood.md#benchmarks)).
 
 Mas et al. (2014) cannot be rerun: their paper does not publish its slip, so
 this comparison with GeoClaw stands in for it.
