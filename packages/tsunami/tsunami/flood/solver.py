@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
+import numpy.typing as npt
 from scipy import ndimage
 
 from tsunami.flood import kernel
@@ -80,7 +81,7 @@ class Grid:
         return self.y0 + self.dy * np.arange(self.shape[0], dtype=np.float64)
 
 
-def open_sea(elevation: Array) -> Array:
+def open_sea(elevation: Array) -> npt.NDArray[np.bool_]:
     """The cells below sea level joined to an edge of the grid by sea.
 
     A hollow inland below sea level is not sea. Filled at time zero, its
