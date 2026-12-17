@@ -29,8 +29,8 @@
   import { formatPeak, type StationRecord } from "#lib/station-records.js";
   import { mapPoints } from "#lib/stations.js";
 
-  /** `header` renders the event's title, shared with the shaking tab. */
-  let { forecast: event, header }: { forecast: ForecastDetail; header: Snippet } = $props();
+  /** `title` renders the event's heading, shared with the shaking tab. */
+  let { forecast: event, title }: { forecast: ForecastDetail; title: Snippet } = $props();
 
   const base = $derived(`/files/forecasts/${event.event}`);
   const files = $derived([...event.files].sort());
@@ -131,7 +131,7 @@
 
 {#snippet side()}
   <aside class="side" aria-labelledby="event-title">
-    {@render header()}
+    {@render title()}
     <div class="meta">
       <p class="t-body-sm muted">
         Registro del USGS: {formatInstant(new Date(event.origin))} UTC · {formatCoordinates(event.lat, event.lon)}

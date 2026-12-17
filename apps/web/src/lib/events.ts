@@ -62,16 +62,16 @@ export function joinEvents(
       quakes.filter((quake) => sameEvent(forecast, quake)).map((quake) => ({ forecast, quake })),
     )
     .toSorted((a, b) => secondsApart(a.forecast, a.quake) - secondsApart(b.forecast, b.quake));
-  const partner = new Map<ForecastSummary | Quake, ForecastSummary | Quake>();
+  const forecastOf = new Map<Quake, ForecastSummary>();
+  const joined = new Set<ForecastSummary>();
   for (const { forecast, quake } of pairs) {
-    if (partner.has(forecast) || partner.has(quake)) continue;
-    partner.set(forecast, quake).set(quake, forecast);
+    if (joined.has(forecast) || forecastOf.has(quake)) continue;
+    forecastOf.set(quake, forecast);
+    joined.add(forecast);
   }
   const events = [
-    ...quakes.map((quake) =>
-      quakeEvent(quake, (partner.get(quake) as ForecastSummary | undefined) ?? null),
-    ),
-    ...forecasts.filter((forecast) => !partner.has(forecast)).map(forecastEvent),
+    ...quakes.map((quake) => quakeEvent(quake, forecastOf.get(quake) ?? null)),
+    ...forecasts.filter((forecast) => !joined.has(forecast)).map(forecastEvent),
   ];
   return events.toSorted((a, b) => Date.parse(b.origin) - Date.parse(a.origin));
 }

@@ -42,7 +42,7 @@ async function expectHttpError(action: unknown, status: number) {
 
 const list = (query = "") =>
   loadList({ url: new URL(`https://web.example/events${query}`) } as never);
-const quake = async (id: string) => {
+const shaking = async (id: string) => {
   const { event } = (await loadEvent({ params: { id } } as never)) as { event: EventDetail };
   return { quake: event.quake as QuakeDetail };
 };
@@ -72,12 +72,12 @@ describe("quake pages", () => {
 
   it("answers a page beyond the list, a non-number and a missing quake with not found", async () => {
     await expectHttpError(list("?page=99"), 404);
-    await expectHttpError(quake("7x"), 404);
-    await expectHttpError(quake("1"), 404);
+    await expectHttpError(shaking("7x"), 404);
+    await expectHttpError(shaking("1"), 404);
   });
 
   it("serves every layer of a mapped quake, strongest at the epicentre", async () => {
-    const { quake: detail } = (await quake("412")) as { quake: QuakeDetail };
+    const { quake: detail } = await shaking("412");
     const follow = (url: RequestInfo | URL) => {
       const href = url instanceof Request ? url.url : url;
       const name = new URL(href, "https://web.example").pathname.split("/").at(-1) ?? "";
@@ -109,7 +109,7 @@ describe("quake publishing", () => {
   const grid = new Uint8Array([1, 2, 3, 4]);
   let detail: QuakeDetail;
   beforeAll(async () => {
-    const { quake: mapped } = (await quake("412")) as { quake: QuakeDetail };
+    const { quake: mapped } = await shaking("412");
     detail = { ...mapped, number: 500, origin: "2026-12-15T01:00:00-05:00", files: ["pga.u16"] };
   });
 

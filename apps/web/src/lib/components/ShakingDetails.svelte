@@ -24,8 +24,8 @@
   import { canSimulate, earthquakeFromQuake } from "#lib/schema/earthquake.js";
   import type { QuakeDetail } from "#lib/schema/quake.js";
 
-  /** `header` renders the event's title, shared with the forecast tab. */
-  let { quake, header }: { quake: QuakeDetail; header: Snippet } = $props();
+  /** `title` renders the event's heading, shared with the forecast tab. */
+  let { quake, title }: { quake: QuakeDetail; title: Snippet } = $props();
 
   const base = $derived(`/files/quakes/${quake.number}`);
   const layers = $derived(layersOf(quake.files));
@@ -104,7 +104,7 @@
 
 {#snippet side()}
   <aside class="side" aria-labelledby="event-title">
-    {@render header()}
+    {@render title()}
     <p class="t-body-sm muted">
       Registro del IGP: {formatInstant(new Date(quake.origin))} UTC · {formatDepth(quake.depth)} de profundidad{regime
         ? ` · ${regime}`

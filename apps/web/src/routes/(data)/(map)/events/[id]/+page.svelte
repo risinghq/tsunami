@@ -24,7 +24,7 @@
   <title>M {formatMagnitude(magnitude)} · Sismos · Tsunami</title>
 </svelte:head>
 
-{#snippet header()}
+{#snippet title()}
   <header class="head">
     <a href="/events" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Sismos</a>
     <h1 id="event-title" class="t-h4">
@@ -52,9 +52,9 @@
 {/snippet}
 
 {#if forecast && tab === "tsunami"}
-  <ForecastDetails {forecast} {header} />
+  <ForecastDetails {forecast} {title} />
 {:else if quake}
-  <ShakingDetails {quake} {header} />
+  <ShakingDetails {quake} {title} />
 {/if}
 
 <style>
