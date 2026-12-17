@@ -8,12 +8,19 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from api.remote_worker import PROTOCOL, ComputeApi, sweep_stale_workspaces
+from api.remote_worker import (
+    PROTOCOL,
+    ComputeApi,
+    ReleaseRefused,
+    sweep_stale_workspaces,
+)
 from api.workspace import WORK_DIR_TTL
 
 
 @pytest.mark.asyncio
-async def test_a_claim_names_the_protocol_so_the_api_can_hold_back_newer_runs() -> None:
+async def test_a_claim_names_the_protocol_and_the_commit_the_image_was_built_from() -> (
+    None
+):
     sent: list[dict[str, object]] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
@@ -24,9 +31,24 @@ async def test_a_claim_names_the_protocol_so_the_api_can_hold_back_newer_runs() 
     async with httpx2.AsyncClient(
         transport=transport, base_url="https://api.test/"
     ) as http:
-        assert await ComputeApi(http, "token").claim("zeus") is None
+        assert await ComputeApi(http, "token", "abc123").claim("zeus") is None
 
-    assert sent == [{"host": "zeus", "protocol": PROTOCOL}]
+    assert sent == [{"host": "zeus", "protocol": PROTOCOL, "revision": "abc123"}]
+
+
+@pytest.mark.asyncio
+async def test_a_claim_the_api_refuses_for_an_unsigned_image_carries_its_reason() -> (
+    None
+):
+    reason = "This worker runs an image the release workflow did not sign."
+    transport = httpx2.MockTransport(
+        lambda _: httpx2.Response(426, json={"detail": reason})
+    )
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="https://api.test/"
+    ) as http:
+        with pytest.raises(ReleaseRefused, match=reason):
+            await ComputeApi(http, "token").claim("zeus")
 
 
 def test_the_sweep_removes_only_stale_workspaces(tmp_path: Path) -> None:

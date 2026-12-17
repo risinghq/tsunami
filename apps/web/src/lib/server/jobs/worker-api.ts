@@ -1,3 +1,4 @@
+import { REQUIRE_RELEASE } from "$app/env/private";
 import { env } from "cloudflare:workers";
 import type { z } from "zod";
 
@@ -14,7 +15,9 @@ import {
 } from "#lib/schema/job.js";
 
 import { contentEncoding, outputKey, outputSpec, REQUIRED_OUTPUTS } from "./output-specs.js";
+import { released } from "./releases.js";
 import * as runs from "./runs.js";
+import { afterComplete, verifies } from "./verify.js";
 import { enroll, recordSeen, requireWorker, type Worker } from "./workers.js";
 
 /**
@@ -52,11 +55,21 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-async function claimBefore(workerId: string, deadline: number, accepts: { points: boolean }) {
+async function claimBefore(workerId: string, deadline: number, accepts: runs.Accepts) {
   const run = await runs.claim(workerId, new Date(), accepts);
   if (run || Date.now() + CLAIM_POLL_MS >= deadline) return run;
   await wait(CLAIM_POLL_MS);
   return claimBefore(workerId, deadline, accepts);
+}
+
+/** Why a worker on `revision` may not run jobs, or null when it may. */
+async function releaseProblem(revision: string | null | undefined): Promise<string | null> {
+  if (REQUIRE_RELEASE !== "1") return null;
+  if (revision && (await released(revision))) return null;
+  return (
+    `This worker runs an image the release workflow did not sign (${revision ?? "no revision"}). ` +
+    "Update it with the command on the machines page."
+  );
 }
 
 /** Lease the next run, holding the request up to 20 s while the queue is empty. */
@@ -64,7 +77,13 @@ export async function claimJob(request: Request): Promise<Response> {
   const caller = await requireWorker(request);
   const body = await parse(request, claimRequestSchema);
   if (body instanceof Response) return body;
-  await recordSeen(caller.id, body.host ?? null, new Date());
+  await recordSeen(
+    caller.id,
+    { host: body.host ?? null, revision: body.revision ?? null },
+    new Date(),
+  );
+  const problem = await releaseProblem(body.revision);
+  if (problem !== null) return refuse(426, problem);
   // A worker that waits for an admin is held like one facing an empty queue, so it keeps
   // polling at the same pace and starts work on the first claim after approval.
   const run =
@@ -72,6 +91,7 @@ export async function claimJob(request: Request): Promise<Response> {
       ? await wait(CLAIM_HOLD_MS).then(() => null)
       : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS, {
           points: body.protocol >= POINTS_PROTOCOL,
+          checks: verifies(caller),
         });
   if (!run) return new Response(null, { status: 204 });
   return Response.json({
@@ -93,7 +113,7 @@ const ACTIONS: Record<string, Action> = {
     const body = await parse(request, leaseHeldSchema);
     if (body instanceof Response) return body;
     const now = new Date();
-    await recordSeen(caller.id, null, now);
+    await recordSeen(caller.id, {}, now);
     if (!(await runs.heartbeat(id, caller.id, body.lease_token, now)))
       return refuse(409, LEASE_GONE);
     return Response.json({ cancel_requested: false, lease_seconds: runs.LEASE_SECONDS });
@@ -134,7 +154,10 @@ const ACTIONS: Record<string, Action> = {
     if (body instanceof Response) return body;
     const problem = completionProblem(body) ?? (await missingObjects(id, body.outputs));
     if (problem !== null) return refuse(422, problem);
-    if (!(await runs.complete(id, caller.id, body, new Date()))) return refuse(409, LEASE_GONE);
+    const now = new Date();
+    const run = await runs.complete(id, caller.id, body, now);
+    if (run === null) return refuse(409, LEASE_GONE);
+    await afterComplete(run, caller, now);
     return new Response(null, { status: 204 });
   },
   fail: async (id, caller, request) => {

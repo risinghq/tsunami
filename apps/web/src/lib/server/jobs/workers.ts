@@ -134,10 +134,19 @@ export async function requireWorker(request: Request): Promise<Worker> {
   return found;
 }
 
-export async function recordSeen(workerId: string, host: string | null, now: Date): Promise<void> {
+/** Note a signal from a worker, with the host and image commit a claim reports. */
+export async function recordSeen(
+  workerId: string,
+  { host, revision }: { host?: string | null; revision?: string | null },
+  now: Date,
+): Promise<void> {
   await db
     .update(worker)
-    .set({ lastSeenAt: now, ...(host !== null && host !== "" ? { lastHost: host } : {}) })
+    .set({
+      lastSeenAt: now,
+      ...(host ? { lastHost: host } : {}),
+      ...(revision === undefined ? {} : { revision }),
+    })
     .where(eq(worker.id, workerId));
 }
 
@@ -196,6 +205,7 @@ async function workerList(now: Date, ownerId?: string) {
     approved_at: iso(row.approvedAt),
     last_seen_at: iso(row.lastSeenAt),
     revoked_at: iso(row.revokedAt),
+    revision: row.revision,
     online: row.revokedAt === null && lastSeen(row) > now.getTime() - ONLINE_MS,
     jobs: running
       .filter((run) => run.workerId === row.id)
@@ -279,6 +289,8 @@ export async function adminOverview(now: Date) {
       model: run.model,
       step: run.step,
       error: run.error,
+      check_of: run.checkOf,
+      verdict: run.verdict,
       worker_id: run.workerId,
       worker_name: run.workerId === null ? null : (names.get(run.workerId) ?? null),
       created_at: run.createdAt.toISOString(),

@@ -22,8 +22,11 @@ export default defineConfig(({ mode }) => ({
       // sign-in providers and ADMIN_EMAILS stay undeclared.
       BETTER_AUTH_SECRET: bindings.secret(),
       COMPUTE_API_TOKEN: bindings.secret(),
-      // Development takes it from its environment.
-      ...(mode === "production" && { ORIGIN: bindings.text("https://tsunami.rising.sh") }),
+      // Development takes these from its environment, so a local worker needs no release.
+      ...(mode === "production" && {
+        ORIGIN: bindings.text("https://tsunami.rising.sh"),
+        REQUIRE_RELEASE: bindings.text("1"),
+      }),
     },
   },
 }));

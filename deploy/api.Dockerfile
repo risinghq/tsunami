@@ -44,9 +44,13 @@ ADD --chmod=444 --checksum=sha256:1da9f43d10387b0bb6f9f24d23f6174750484ae7065842
     https://github.com/risinghq/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc \
     /app/model/bathy/pacific-etopo-60s.nc
 
+# The release build passes the commit; a local build leaves it empty and the
+# worker sends no revision.
+ARG TSDHN_REVISION=
 ENV PATH=/app/.venv/bin:$PATH \
     TSDHN_MODEL_DIR=/app/model \
-    TSDHN_JOBS_DIR=/var/tmp/jobs
+    TSDHN_JOBS_DIR=/var/tmp/jobs \
+    TSDHN_REVISION=$TSDHN_REVISION
 
 USER appuser
 

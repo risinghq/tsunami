@@ -20,8 +20,8 @@ const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11
 
 const row = async () => (await db.select().from(simulation).where(eq(simulation.id, "run")))[0];
 
-/** A worker that speaks the current protocol. */
-const ANY = { points: true };
+/** A worker of ours that speaks the current protocol. */
+const ANY = { points: true, checks: true };
 
 async function claimed(workerId: string, seconds: number) {
   const run = await claim(workerId, at(seconds), ANY);
@@ -110,7 +110,7 @@ describe("a run with custom points", () => {
   });
 
   it("waits for a worker that reports points", async () => {
-    expect(await claim("old", at(0), { points: false })).toBeNull();
+    expect(await claim("old", at(0), { ...ANY, points: false })).toBeNull();
     expect(await claim("new", at(0), ANY)).toMatchObject({ workerId: "new" });
   });
 });

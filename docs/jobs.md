@@ -117,6 +117,46 @@ listed object. A missing piece answers 422 and the run stays `running`. When all
 hold, one update marks the run `completed`, stores the result and clears the
 lease. The worker then removes its workspace.
 
+## Trust
+
+A worker's results reach users without a person checking them, so the site
+checks two things: what a worker runs, and what it returns.
+
+### Signed images
+
+The release workflow bakes the commit into the image as `TSDHN_REVISION`, and
+the worker sends it with every claim. After it signs a master or tag build, the
+workflow's `register-release` job posts the image digest to `POST /api/releases`
+with the job's GitHub OIDC token. The site accepts only a token from
+`release.yml` in this repository, on master or a version tag, and records the
+token's own commit; the request cannot name another.
+
+In production (`REQUIRE_RELEASE=1`), a claim whose revision is missing or not
+registered answers 426 with the reason. The worker logs it and asks again after
+30 seconds, doubling up to 10 minutes, so a machine on an old image idles until
+its owner updates it. A worker run from a checkout sets `TSDHN_REVISION` to a
+registered commit by hand.
+
+The revision is a statement, not a proof: a machine can send any commit. It
+keeps stale and home-made builds off honest machines. The recompute below
+catches a dishonest result.
+
+### Recompute
+
+A worker enrolled with an admin's code (no `owner_id`) is ours and verifies. A
+machine a user lent is sampled: its first 3 completed runs, then every 10th.
+When a sampled run completes, the site queues a copy of its input marked
+`check_of` the original. Only our workers claim a check; a lent machine never
+gets one.
+
+When the check completes, the site compares it with the original: the
+calculation, the arrival times, the list of outputs and every document except
+`runtime`. Numbers agree within 1e-3 of the larger value. Grids and files in R2
+are not compared; the arrival times and documents derive from them. The verdict
+lands on the original run, shown as "Coincide" or "No coincide" on `/admin`. A
+mismatch also withdraws the lent machine's approval, so it gets no run until an
+admin approves it again.
+
 ## Failure and recovery
 
 A worker reports a failure with `POST .../fail`, naming the error type and

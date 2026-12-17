@@ -25,6 +25,7 @@ when a variable is unset.
 | `TSDHN_WORKER_CREDENTIAL_FILE` | `/var/lib/tsdhn/worker-credential.json` | File that keeps a worker's token                                                     |
 | `TSDHN_WORKER_CONCURRENCY`     | `1`                                     | Simulations a worker runs at once                                                    |
 | `TSDHN_WORKER_HEARTBEAT_FILE`  | empty                                   | File the worker touches while the site's worker routes answer                        |
+| `TSDHN_REVISION`               | set by the release build                | Commit the worker reports on each claim ([Trust](jobs.md#trust))                     |
 | `TSDHN_JOBS_DIR`               | `jobs`                                  | Directory that holds one workspace per simulation                                    |
 | `TSDHN_NUMBA_THREADS`          | all visible CPUs                        | Threads for the solver                                                               |
 | `TSDHN_QUAKE_POLL_SECONDS`     | `300`                                   | Seconds between two [quake](quakes.md) polls of ACELDAT                              |
@@ -372,7 +373,9 @@ machines from `/machines` with **Retirar**, which revokes the token.
 The command runs the `tsdhn-api:master` image, which every master build moves.
 `/machines` also shows the update command: pull the image, remove the container
 and run it again without the code, since the worker reuses the token in its
-volume.
+volume. The site gives runs only to an image the release workflow registered,
+and recomputes a sample of a lent machine's runs on a host of ours
+([Trust](jobs.md#trust)).
 
 ### Issue an enrollment code
 

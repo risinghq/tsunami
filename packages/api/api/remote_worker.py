@@ -43,6 +43,7 @@ __all__ = [
     "Credential",
     "EnrollmentRefused",
     "LeaseGone",
+    "ReleaseRefused",
     "WorkerRevoked",
     "obtain_credential",
     "run_job",
@@ -56,6 +57,10 @@ logger = logging.getLogger(__name__)
 HTTP_TIMEOUT = httpx2.Timeout(30.0, read=60.0)
 RETRY_FIRST_SECONDS = 1.0
 RETRY_MAX_SECONDS = 60.0
+# An image the release workflow did not register waits for an update; asking
+# often changes nothing.
+REFUSED_FIRST_SECONDS = 30.0
+REFUSED_MAX_SECONDS = 600.0
 SWEEP_INTERVAL_SECONDS = 3600.0
 # The protocol this image speaks. 2 reports custom points; the API keeps runs
 # with points from a worker that sends less (apps/web/src/lib/schema/job.ts).
@@ -76,6 +81,10 @@ class EnrollmentRefused(Exception):
 
 class LeaseGone(Exception):
     """The API answered 409: this worker no longer holds the job."""
+
+
+class ReleaseRefused(Exception):
+    """The API answered 426: it gives runs only to a registered release."""
 
 
 @dataclass(frozen=True)
@@ -145,9 +154,12 @@ async def _send(
 class ComputeApi:
     """The worker routes, called with this worker's token."""
 
-    def __init__(self, http: httpx2.AsyncClient, token: str) -> None:
+    def __init__(
+        self, http: httpx2.AsyncClient, token: str, revision: str | None = None
+    ) -> None:
         self._http = http
         self._auth = {"Authorization": f"Bearer {token}"}
+        self._revision = revision
 
     async def _post(self, path: str, body: dict[str, Any]) -> httpx2.Response:
         response = await _send(self._http, "POST", path, json=body, headers=self._auth)
@@ -158,6 +170,8 @@ class ComputeApi:
             )
         if response.status_code == 409:
             raise LeaseGone(response.json().get("detail", "lease lost"))
+        if response.status_code == 426:
+            raise ReleaseRefused(response.json().get("detail", "update this worker"))
         response.raise_for_status()
         return response
 
@@ -170,7 +184,10 @@ class ComputeApi:
         )
 
     async def claim(self, host: str) -> ClaimedJob | None:
-        response = await self._post("jobs/claim", {"host": host, "protocol": PROTOCOL})
+        response = await self._post(
+            "jobs/claim",
+            {"host": host, "protocol": PROTOCOL, "revision": self._revision},
+        )
         if response.status_code == 204:
             return None
         return ClaimedJob.model_validate(response.json())
@@ -366,6 +383,7 @@ async def _serve_jobs(
 ) -> None:
     """Claim and run jobs one at a time, backing off while the API is unreachable."""
     delay = RETRY_FIRST_SECONDS
+    refused = REFUSED_FIRST_SECONDS
     while True:
         try:
             job = await api.claim(host)
@@ -374,7 +392,13 @@ async def _serve_jobs(
             await asyncio.sleep(delay)
             delay = min(delay * 2, RETRY_MAX_SECONDS)
             continue
+        except ReleaseRefused as e:
+            logger.warning("claim refused: %s Asking again in %.0f s", e, refused)
+            await asyncio.sleep(refused)
+            refused = min(refused * 2, REFUSED_MAX_SECONDS)
+            continue
         delay = RETRY_FIRST_SECONDS
+        refused = REFUSED_FIRST_SECONDS
         _touch(heartbeat_file)
         if job is not None:
             logger.info("running job %s (attempt %d)", job.job_id, job.attempt)
@@ -387,6 +411,7 @@ async def serve(
     credential_file: Path,
     enrollment_code: str,
     name: str,
+    revision: str | None,
     jobs_dir: Path,
     concurrency: int,
     heartbeat_file: Path | None,
@@ -399,7 +424,7 @@ async def serve(
     credential = await obtain_credential(
         http, credential_file, code=enrollment_code, name=name
     )
-    api = ComputeApi(http, credential.token)
+    api = ComputeApi(http, credential.token, revision)
     host = socket.gethostname()
     logger.info("remote worker %s serving %d job slot(s)", credential.name, concurrency)
     try:

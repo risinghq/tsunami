@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 
 import type { CompletionReport, FailureReport, ProgressReport } from "#lib/schema/job.js";
 import { db } from "#lib/server/db/index.js";
@@ -27,7 +27,7 @@ function retryBackoffSeconds(attempt: number): number {
 
 /** Queue a run. It is claimable at once. */
 export async function enqueue(
-  row: Pick<NewSimulation, "id" | "userId" | "params" | "model">,
+  row: Pick<NewSimulation, "id" | "userId" | "params" | "model" | "checkOf">,
   now: Date,
 ): Promise<void> {
   await db
@@ -56,14 +56,17 @@ async function failLapsed(now: Date): Promise<void> {
     );
 }
 
+/** What a worker may take: runs with custom points, and checks that recompute another's run. */
+export type Accepts = { points: boolean; checks: boolean };
+
 /**
  * Lease the oldest claimable run to `workerId`, or return null when none is. A worker that cannot
- * report custom points skips the runs that have them.
+ * report custom points skips the runs that have them; one that may not verify skips checks.
  */
 export async function claim(
   workerId: string,
   now: Date,
-  { points }: { points: boolean },
+  { points, checks }: Accepts,
 ): Promise<Simulation | null> {
   await failLapsed(now);
   const next = db
@@ -82,6 +85,7 @@ export async function claim(
         points
           ? undefined
           : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
+        checks ? undefined : isNull(simulation.checkOf),
       ),
     )
     .orderBy(asc(simulation.createdAt))
@@ -172,13 +176,13 @@ export async function progress(
   return rows.length > 0;
 }
 
-/** Record the finished run and end the lease. False when the worker no longer holds it. */
+/** Record the finished run and end the lease. Null when the worker no longer holds it. */
 export async function complete(
   id: string,
   workerId: string,
   report: CompletionReport,
   now: Date,
-): Promise<boolean> {
+): Promise<Simulation | null> {
   const rows = await db
     .update(simulation)
     .set({
@@ -193,8 +197,8 @@ export async function complete(
       leaseExpiresAt: null,
     })
     .where(held(id, workerId, report.lease_token))
-    .returning({ id: simulation.id });
-  return rows.length > 0;
+    .returning();
+  return rows.at(0) ?? null;
 }
 
 /**
