@@ -65,23 +65,23 @@ the row and a grid body from R2.
 
 ## Web pages
 
-An IGP quake and a USGS forecast of the same earthquake are one event. They join
-when their origins differ by at most 90 seconds and their epicentres by at most
-150 km (`apps/web/src/lib/events.ts`); the pair closest in time joins first, and
-the event takes the IGP number as its id.
+An IGP quake and a forecast of the same earthquake are one event. They join when
+their origins differ by at most 90 seconds and their epicentres by at most 150
+km (`apps/web/src/lib/events.ts`); the pair closest in time joins first, and the
+event takes the IGP number as its id.
 
 `/events` lists the events, newest first. `/events/{id}` shows one event by its
-IGP number or its USGS id. An event with both records has two tabs, Tsunami and
-Sacudimiento, kept in the `vista` query; Tsunami opens first. The shaking view
-holds the largest intensity and PGA, a map with one layer per grid, and each
-station's recorded and predicted value. A failed map shows its `error` and the
-epicentre. The tsunami view is described in [Forecasts](forecasts.md#web-pages).
-The pages and the files under `/files` are public and sit in the `(data)` route
-group. `/events/feed.xml` is an Atom feed of the newest 50 events, which the
-list page advertises in its head. Simulations sit in the `(app)` route group,
-whose layout sends a signed-out visitor to sign in. The preview server
-(`bun --filter web serve:preview`) serves three synthetic quakes, one of them
-failed; quake 412 joins the completed preview forecast.
+IGP number or its forecast's key. An event with both records has two tabs,
+Tsunami and Sacudimiento, kept in the `vista` query; Tsunami opens first. The
+shaking view holds the largest intensity and PGA, a map with one layer per grid,
+and each station's recorded and predicted value. A failed map shows its `error`
+and the epicentre. The tsunami view is described in
+[Forecasts](forecasts.md#web-pages). The pages and the files under `/files` are
+public and sit in the `(data)` route group. `/events/feed.xml` is an Atom feed
+of the newest 50 events, which the list page advertises in its head. Simulations
+sit in the `(app)` route group, whose layout sends a signed-out visitor to sign
+in. The preview server (`bun --filter web serve:preview`) serves three synthetic
+quakes, one of them failed; quake 412 joins the completed preview forecast.
 
 ## Data use
 

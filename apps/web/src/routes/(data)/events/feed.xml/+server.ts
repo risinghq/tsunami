@@ -1,4 +1,4 @@
-import type { EventSummary } from "#lib/events.js";
+import { type EventSummary, triggerReason } from "#lib/events.js";
 import { formatCoordinates, formatMagnitude } from "#lib/format.js";
 import { formatAcceleration, formatDepth, formatIntensity } from "#lib/quakes.js";
 import type { ForecastSummary } from "#lib/schema/forecast.js";
@@ -39,7 +39,8 @@ function shaking(quake: Quake): string[] {
 }
 
 function tsunami(forecast: ForecastSummary): string {
-  return FORECAST_STATE[forecast.status] ?? "pronóstico de tsunami";
+  const state = FORECAST_STATE[forecast.status] ?? "pronóstico de tsunami";
+  return forecast.trigger ? `${state}: ${triggerReason(forecast.trigger)}` : state;
 }
 
 function summary({ quake, forecast }: EventSummary): string {

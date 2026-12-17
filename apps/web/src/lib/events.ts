@@ -1,4 +1,5 @@
-import type { ForecastSummary } from "#lib/schema/forecast.js";
+import { formatMagnitude } from "#lib/format.js";
+import type { ForecastSummary, Trigger } from "#lib/schema/forecast.js";
 import type { Quake } from "#lib/schema/quake.js";
 
 /**
@@ -17,7 +18,7 @@ interface Located {
 
 /** One earthquake as the site shows it: IGP's shaking map, a tsunami forecast, or both. */
 export interface EventSummary {
-  /** IGP's number when IGP mapped it, else the forecast's USGS id. */
+  /** IGP's number when IGP mapped it, else the forecast's key. */
   id: string;
   origin: string;
   lat: number;
@@ -84,4 +85,13 @@ function quakeEvent(quake: Quake, forecast: ForecastSummary | null): EventSummar
 function forecastEvent(forecast: ForecastSummary): EventSummary {
   const { origin, lat, lon, magnitude } = forecast;
   return { id: forecast.event, origin, lat, lon, magnitude, quake: null, forecast };
+}
+
+/** The catalogue that reported an earthquake, as a sentence names it. */
+const CATALOGUE: Record<Trigger["source"], string> = { usgs: "el USGS", igp: "el IGP" };
+
+/** Why a forecast ran, as a clause: "el IGP registró un sismo M 6.8 a 30 km de profundidad y a 12 km del mar". */
+export function triggerReason({ source, magnitude, depth, sea }: Trigger): string {
+  const where = sea === 0 ? "bajo el mar" : `a ${Math.max(1, Math.round(sea))} km del mar`;
+  return `${CATALOGUE[source]} registró un sismo M ${formatMagnitude(magnitude)} a ${Math.round(depth)} km de profundidad y ${where}`;
 }

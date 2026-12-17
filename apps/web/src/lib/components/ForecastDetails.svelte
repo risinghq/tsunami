@@ -21,6 +21,7 @@
     loadGrids,
     readRecords,
   } from "#lib/forecast.js";
+  import { triggerReason } from "#lib/events.js";
   import { ForecastView } from "#lib/forecast-view.svelte.js";
   import { formatCoordinates, formatInstant, formatMagnitude } from "#lib/format.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
@@ -134,10 +135,14 @@
     {@render title()}
     <div class="meta">
       <p class="t-body-sm muted">
-        Registro del USGS: {formatInstant(new Date(event.origin))} UTC · {formatCoordinates(event.lat, event.lon)}
+        Registro del {event.trigger?.source === "igp" ? "IGP" : "USGS"}: {formatInstant(new Date(event.origin))} UTC · {formatCoordinates(event.lat, event.lon)}
       </p>
       <Status status={event.status} />
     </div>
+
+    {#if event.trigger}
+      <p class="t-body-md">Se simuló porque {triggerReason(event.trigger)}.</p>
+    {/if}
 
     <Alert tone="info">
       Pronóstico automático; no es una alerta oficial. Las alertas de tsunami en el Perú las emite la DHN.

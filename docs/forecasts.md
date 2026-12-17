@@ -1,21 +1,42 @@
 # Forecasts
 
 The `quakes` service also runs the tsunami forecast on its own for every large
-offshore earthquake that USGS lists. Anyone can read the result in the web app
-on the event pages under `/events`. A forecast is not an official warning: DHN
-issues tsunami alerts for Peru, and every forecast page says so.
+earthquake near the sea that IGP or USGS reports. Anyone can read the result in
+the web app on the event pages under `/events`. A forecast is not an official
+warning: DHN issues tsunami alerts for Peru, and every forecast page says so.
 
 ## The poll
 
-Each quake poll ends with a forecast poll (`api/forecasts.py`). It asks the USGS
-event feed for the earthquakes of magnitude 7 or more in the last three days,
-and keeps those that USGS flags as oceanic (`tsunami=1`) and whose epicentre
-lies inside the forecast domain. Going newest first:
+Each quake poll ends with a forecast poll (`api/forecasts.py`). It reads two
+catalogues: the USGS event feed and the IGP quakes the Worker already holds. It
+keeps the earthquakes of the last three days that meet every threshold:
 
-1. An event with no forecast is queued.
-2. An event whose forecast used the provisional fault is queued again once USGS
-   publishes a moment tensor.
-3. Any other event is left alone.
+| Threshold | Value                                                          |
+| --------- | -------------------------------------------------------------- |
+| Magnitude | 6.5 or more                                                    |
+| Depth     | 100 km or less                                                 |
+| Coast     | Under the sea, or within 50 km of a sea cell of the ETOPO grid |
+| Domain    | Epicentre inside the forecast domain                           |
+
+The 50 km is about the rupture length of a magnitude 7, so a coastal epicentre
+can still lift the sea floor. The coast test reads the bathymetry grid the image
+ships (`api/coast.py`); land below sea level counts as sea.
+
+When both catalogues report one earthquake (origins 90 seconds apart and
+epicentres 150 km apart at most, the rule the event pages use), the USGS record
+wins. Going newest first:
+
+1. An earthquake with no forecast is queued. A USGS earthquake keys its forecast
+   by the USGS id, an IGP one by `igp` and its number.
+2. A forecast that used the provisional fault is queued again, under the same
+   key, once USGS lists the earthquake with a moment tensor. An IGP forecast
+   moves to the USGS fault this way.
+3. Any other earthquake is left alone.
+
+Each forecast records its `trigger`: the catalogue that reported it, the
+magnitude, the depth and the distance to the sea in kilometres (0 under the
+sea). The event page and the Atom feed say why the forecast ran. Forecasts from
+before the trigger have none.
 
 Then the poll follows every forecast whose run has not finished. It records a
 completed run's outputs and a failed run's `error`.
@@ -28,6 +49,13 @@ the second run replaces the first.
 
 If USGS or the Worker does not answer, the poll stops and the next one starts
 again.
+
+`tsdhn-quakes INSTANT` runs one forecast poll as at that ISO instant and exits.
+It replays a past earthquake through the live rules:
+
+```sh
+docker exec tsdhn-prod-quakes-1 tsdhn-quakes 2024-06-28T06:00:00Z
+```
 
 ## Jobs
 
@@ -49,10 +77,11 @@ A forecast run's row has no owner, so it appears in no member's list.
 
 A run's own outputs under `simulations/` expire after 90 days
 ([Jobs](jobs.md#expired-outputs)); the copies do not. The service sends each
-change of the summary to `PUT /api/forecasts/{event}`, where `event` is the USGS
-event id. The first summary that reports the run completed makes the Worker copy
-the run's large outputs in R2 before it stores the summary, so the Worker never
-lists a file it has not copied. The service holds no storage credentials.
+change of the summary to `PUT /api/forecasts/{event}`, where `event` is the
+forecast's key. The first summary that reports the run completed makes the
+Worker copy the run's large outputs in R2 before it stores the summary, so the
+Worker never lists a file it has not copied. The service holds no storage
+credentials.
 
 ## API
 
@@ -71,8 +100,9 @@ and R2 directly.
 
 `/events` lists each forecast with its status beside the quakes
 ([Quakes](quakes.md#web-pages) has the join rule). On `/events/{id}` the Tsunami
-view shows the fault and, once the job completes, the forecast map, the station
-records, the first-wave arrivals and the source parameters. An open page reloads
-every 30 seconds until the job finishes. Both pages and their files are public.
-The preview server (`bun --filter web serve:preview`) serves three synthetic
-forecasts: one completed with a USGS fault, one running and one failed.
+view shows why the forecast ran, the fault and, once the job completes, the
+forecast map, the station records, the first-wave arrivals and the source
+parameters. An open page reloads every 30 seconds until the job finishes. Both
+pages and their files are public. The preview server
+(`bun --filter web serve:preview`) serves three synthetic forecasts: one
+completed with a USGS fault, one running and one failed.

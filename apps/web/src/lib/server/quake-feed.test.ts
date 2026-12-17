@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 
 import { GET } from "../../routes/(data)/events/feed.xml/+server";
+import { putForecast } from "./forecasts.js";
 import { putQuake } from "./quakes.js";
 
 const MAPPED = {
@@ -63,6 +64,31 @@ describe("quake feed", () => {
     expect(xml).toContain("<rights>Fuente: Red Acelerográfica Nacional del IGP (ACELDAT)");
     expect(xml).toContain("<published>2026-12-01T03:04:05.000Z</published>");
     expect(xml).toContain("<updated>2026-12-01T03:20:00.000Z</updated>\n  <rights>");
+  });
+
+  it("says why a forecast ran", async () => {
+    await putForecast({
+      event: "igp413",
+      origin: "2026-12-02T05:00:00+00:00",
+      lon: -77.5,
+      lat: -12.3,
+      depth: 31.6,
+      magnitude: 6.84,
+      magnitude_type: "",
+      place: "",
+      fault: "table",
+      simulation_id: "00000000-0000-5000-8000-000000000413",
+      status: "running",
+      files: [],
+      trigger: { source: "igp", magnitude: 6.84, depth: 31.6, sea: 12.4 },
+      updated_at: "2026-12-02T05:02:00+00:00",
+    });
+
+    const xml = await (await feed()).text();
+
+    expect(xml).toContain(
+      "<summary>32 km de profundidad · pronóstico de tsunami en curso: el IGP registró un sismo M 6.8 a 32 km de profundidad y a 12 km del mar.</summary>",
+    );
   });
 
   it("keeps the newest fifty", async () => {
