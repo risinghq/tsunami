@@ -6,7 +6,7 @@ import {
   createEnrollment,
   INSTITUTION_MAX,
   lentBy,
-  OPEN_CODES_MAX,
+  PENDING_MAX,
   revoke,
 } from "#lib/server/jobs/workers.js";
 
@@ -34,17 +34,15 @@ export const actions: Actions = {
       });
     }
 
-    const now = new Date();
-    const { open_enrollments } = await lentBy(user.id, now);
-    if (open_enrollments.length >= OPEN_CODES_MAX) {
+    const issuer = { userId: user.id, approved: isAdmin(user), pendingMax: PENDING_MAX };
+    const created = await createEnrollment(institution, issuer, new Date());
+    if (created === null) {
       return fail(429, {
         institution,
-        createError: `Ya tiene ${OPEN_CODES_MAX} comandos sin usar. Úselos o espere a que venzan.`,
+        createError: `Ya tiene ${PENDING_MAX} comandos sin usar o equipos sin aprobar. Espere la aprobación, retire un equipo o deje que los comandos venzan.`,
       });
     }
-
-    const issuer = { userId: user.id, approved: isAdmin(user) };
-    return { enrollment: await createEnrollment(institution, issuer, now) };
+    return { enrollment: created };
   },
 
   remove: async ({ request, locals }) => {

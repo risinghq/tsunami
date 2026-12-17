@@ -27,6 +27,7 @@
   import { getMapStage } from "#lib/map-stage.svelte.js";
   import { isInFlight } from "#lib/simulation-status.js";
   import { formatPeak, type StationRecord } from "#lib/station-records.js";
+  import { mapPoints } from "#lib/stations.js";
 
   let { data } = $props();
 
@@ -84,7 +85,7 @@
     return { header, load: () => loadFrames(fetch, frameBase, header) };
   });
 
-  const forecast = new ForecastView(() => ({ records, grids, frames }));
+  const forecast = new ForecastView(() => ({ grids, frames }));
 
   onDestroy(
     getMapStage().show({
@@ -95,7 +96,7 @@
           faultCorners,
           grid: forecastBase ? forecast.image : null,
           extent,
-          points: forecast.points,
+          points: mapPoints(),
           interactive: false,
           zoom: 5,
           onpointer: (point: Corner | null) => (forecast.pointer = point),

@@ -1,7 +1,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type ForecastGrids, readRecords } from "./forecast";
+import type { ForecastGrids } from "./forecast";
 import { parseGrid } from "./forecast-grid";
 import { ForecastView, type ForecastSource } from "./forecast-view.svelte";
 import { type Frames, parseFrames, parseFramesHeader } from "./surface-frames";
@@ -28,33 +28,6 @@ const GRIDS: ForecastGrids = {
   height: grid(0.01, "m", [10, 20, NODATA, 30, 40, 50, 60, 70, 80]),
   arrival: grid(60, "s", [10, 20, NODATA, 30, 40, 50, 60, 70, 80]),
 };
-
-const RECORDS = readRecords({
-  station_records: {
-    time: [0, 60],
-    stations: [
-      {
-        name: "Callao",
-        lon: -77.2,
-        lat: -12.1,
-        cell: { lon: -77.25, lat: -12.1, depth: 12, distance: 4.1 },
-        arrival: 60,
-        peak: 0.2,
-        series: [0, 0.2],
-      },
-      {
-        name: "Playa",
-        lon: -77.5,
-        lat: -12.5,
-        cell: { lon: -77.5, lat: -12.5, depth: 30, distance: 0.5 },
-        arrival: 120,
-        peak: 0.1,
-        series: [0, 0.1],
-      },
-    ],
-    skipped: [],
-  },
-});
 
 // Two frames of the 2×2 grid at 280..281 E, 0..1 S: calm, then a 4 m crest at the north-west
 // cell and a trough at the south-west one. The north-east cell is land.
@@ -107,21 +80,15 @@ afterEach(() => {
 
 describe("ForecastView", () => {
   it("draws nothing and reads nothing while the grids download", () => {
-    const { view, cleanup } = mount({ records: null, grids: null, frames: null });
+    const { view, cleanup } = mount({ grids: null, frames: null });
     view.pointer = CALLAO_WEST;
     expect(view.image).toBeNull();
     expect(view.readout).toBeNull();
-    expect(view.points).toEqual([]);
     cleanup();
   });
 
   it("paints the chosen grid and reads the value under the pointer", () => {
-    const { view, cleanup } = mount({ records: RECORDS, grids: GRIDS, frames: null });
-    // A record that is no station is a point the user added, drawn apart.
-    expect(view.points).toEqual([
-      { name: "Callao", lat: -12.1, lon: -77.2, own: false },
-      { name: "Playa", lat: -12.5, lon: -77.5, own: true },
-    ]);
+    const { view, cleanup } = mount({ grids: GRIDS, frames: null });
     expect(view.heightMax).toBeCloseTo(0.8);
     expect(view.arrivalTop).toBe(4800);
 
@@ -141,7 +108,7 @@ describe("ForecastView", () => {
 
   it("keeps the height scale open on a sea the wave leaves calm", () => {
     const calm = { ...GRIDS, height: grid(0.01, "m", [0, 0, NODATA, 0, 0, 0, 0, 0, 0]) };
-    const { view, cleanup } = mount({ records: null, grids: calm, frames: null });
+    const { view, cleanup } = mount({ grids: calm, frames: null });
     expect(view.heightTop).toBe(0.01);
     cleanup();
   });
@@ -152,7 +119,6 @@ describe("ForecastView", () => {
     const surface = Promise.resolve(FRAMES);
     const load = vi.fn(() => surface);
     const { view, cleanup } = mount({
-      records: null,
       grids: GRIDS,
       frames: { header: FRAMES_HEADER, load },
     });
@@ -193,7 +159,6 @@ describe("ForecastView", () => {
   it("reports frames that fail to load", async () => {
     const failure = Promise.reject(new Error("surface_frames: 404"));
     const { view, cleanup } = mount({
-      records: null,
       grids: GRIDS,
       frames: { header: FRAMES_HEADER, load: (): Promise<Frames> => failure },
     });

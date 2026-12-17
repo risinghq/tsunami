@@ -126,10 +126,21 @@ describe("machines page", () => {
     expect((await page(lender)).lent.workers[0]?.revoked_at).toBeNull();
   });
 
-  it("caps an account at three unused codes", async () => {
-    const create = () => actions.create(form(lender, { institution: "Colegio Andino" }));
-    const allowed = await Promise.all([create(), create(), create()]);
-    for (const created of allowed) expect(created).toHaveProperty("enrollment");
+  it("caps an account at three codes or machines awaiting approval, under concurrent requests", async () => {
+    const pending = { id: "pending", email: "eva@example.com", emailVerified: true };
+    await addUser(pending.id);
+    const create = () => actions.create(form(pending, { institution: "Colegio Andino" }));
+
+    const waiting = await lend(pending, "aula-9");
+    const results = await Promise.all([create(), create(), create(), create()]);
+    expect(results.filter((created) => "enrollment" in (created as object))).toHaveLength(2);
+    expect(
+      results.filter((created) => (created as { status?: number }).status === 429),
+    ).toHaveLength(2);
+    expect((await page(pending)).lent.open_enrollments).toHaveLength(2);
+
+    await actions.remove(form(pending, { worker_id: waiting.worker_id }));
+    expect(await create()).toHaveProperty("enrollment");
     expect(await create()).toMatchObject({ status: 429 });
   });
 });

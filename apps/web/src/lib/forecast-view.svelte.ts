@@ -2,7 +2,7 @@ import { prefersReducedMotion } from "svelte/motion";
 
 import { formatDuration } from "#lib/arrivals.js";
 import type { Corner, GridImage } from "#lib/forecast-grid.js";
-import type { ForecastGrids, ForecastRecords } from "#lib/forecast.js";
+import type { ForecastGrids } from "#lib/forecast.js";
 import {
   ARRIVAL_RAMP,
   gridCorners,
@@ -22,15 +22,10 @@ import {
   paintFrame,
   topMetres,
 } from "#lib/surface-frames.js";
-import { STATIONS } from "#lib/stations.js";
-
-const STATION_NAMES = new Set(STATIONS.map((station) => station.name));
 
 export type ForecastLayer = "height" | "arrival" | "surface";
 
 export interface ForecastSource {
-  /** The forecast model's station records; a DHN run has none, and the map draws no stations. */
-  records: ForecastRecords | null;
   /** Null while the grids download. */
   grids: ForecastGrids | null;
   /** The run's sea-surface snapshots, fetched only when the reader opens them. Null when the run kept none. */
@@ -108,10 +103,6 @@ export class ForecastView {
     }
   }
 
-  get records() {
-    return this.#source().records;
-  }
-
   get grids() {
     return this.#source().grids;
   }
@@ -168,15 +159,6 @@ export class ForecastView {
       corners: gridCorners(grid.header),
     };
   });
-
-  readonly points = $derived(
-    this.records?.stations.stations.map((s) => ({
-      name: s.name,
-      lat: s.lat,
-      lon: s.lon,
-      own: !STATION_NAMES.has(s.name),
-    })) ?? [],
-  );
 
   readonly readout = $derived.by(() => {
     const pointer = this.pointer;

@@ -37,6 +37,7 @@
   import { followJob } from "#lib/job-progress.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
   import { isFinished, milestonesOf } from "#lib/simulation-status.js";
+  import { mapPoints } from "#lib/stations.js";
 
   interface Job {
     status: string;
@@ -189,7 +190,7 @@
     return { header, load: () => loadFrames(fetch, base, header) };
   });
 
-  const forecast = new ForecastView(() => ({ records, grids, frames }));
+  const forecast = new ForecastView(() => ({ grids, frames }));
 
   // The key's card is kept from the first frame of a finished run, so the view does not shift
   // when the grids arrive.
@@ -202,7 +203,7 @@
           faultCorners,
           grid: gridBase ? forecast.image : null,
           extent,
-          points: forecast.points,
+          points: mapPoints(params.points),
           interactive: false,
           zoom: 5,
           onpointer: (point: Corner | null) => (forecast.pointer = point),
