@@ -85,7 +85,7 @@
     return { header, load: () => loadFrames(fetch, frameBase, header) };
   });
 
-  const forecast = new ForecastView(() => ({ records, grids, frames }));
+  const forecast = new ForecastView(() => ({ grids, frames }));
 
   onDestroy(
     getMapStage().show({

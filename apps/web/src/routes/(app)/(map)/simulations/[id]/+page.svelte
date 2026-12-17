@@ -190,7 +190,7 @@
     return { header, load: () => loadFrames(fetch, base, header) };
   });
 
-  const forecast = new ForecastView(() => ({ records, grids, frames }));
+  const forecast = new ForecastView(() => ({ grids, frames }));
 
   // The key's card is kept from the first frame of a finished run, so the view does not shift
   // when the grids arrive.

@@ -2,7 +2,7 @@ import { prefersReducedMotion } from "svelte/motion";
 
 import { formatDuration } from "#lib/arrivals.js";
 import type { Corner, GridImage } from "#lib/forecast-grid.js";
-import type { ForecastGrids, ForecastRecords } from "#lib/forecast.js";
+import type { ForecastGrids } from "#lib/forecast.js";
 import {
   ARRIVAL_RAMP,
   gridCorners,
@@ -26,8 +26,6 @@ import {
 export type ForecastLayer = "height" | "arrival" | "surface";
 
 export interface ForecastSource {
-  /** The forecast model's station records; a DHN run has none, and the map draws no stations. */
-  records: ForecastRecords | null;
   /** Null while the grids download. */
   grids: ForecastGrids | null;
   /** The run's sea-surface snapshots, fetched only when the reader opens them. Null when the run kept none. */
@@ -103,10 +101,6 @@ export class ForecastView {
     } catch (failure) {
       this.surfaceError = failure instanceof Error ? failure.message : String(failure);
     }
-  }
-
-  get records() {
-    return this.#source().records;
   }
 
   get grids() {
