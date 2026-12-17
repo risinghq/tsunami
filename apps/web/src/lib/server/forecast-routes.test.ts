@@ -115,6 +115,7 @@ describe("the forecasts service publishes a forecast", () => {
     expect(events).toMatchObject({ quakes: [{ id: EVENT, quake: null, forecast: summary() }] });
     expect(await loadForecast(EVENT)).toEqual({
       event: { id: EVENT, quake: null, forecast: { ...summary(), documents: { input: INPUT } } },
+      estimate: null,
     });
 
     const map = await file(EVENT, "max_height_map");
