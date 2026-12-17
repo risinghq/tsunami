@@ -4,11 +4,15 @@ The linear run of `tsunami.events` stops at a 1 arc-minute cell offshore, where
 a harbour cell is a few metres deep and the wave is amplified past the record.
 This run carries the wave over ETOPO 2022 at 15 arc-seconds with wetting and
 drying, and scores it at the event's tide gauges and post-tsunami survey marks.
+Given a coastal DEM, it nests a 3 arc-second bay and a 1 arc-second harbour
+grid over each of the coast's ports, and scores each gauge and mark on the
+finest grid that holds it.
 
     python -m tsunami.events.flood pisco2007 --source jimenez \
         --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc \
         --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
-                  ETOPO_2022_v1_15s_S15W090_surface.nc
+                  ETOPO_2022_v1_15s_S15W090_surface.nc \
+        --dem Copernicus_DSM_COG_10_S12_00_W078_00_DEM.tif ...
 """
 
 import argparse
@@ -23,12 +27,13 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
 from tsunami.domain import Grid, read_elevation
-from tsunami.events.catalogue import EVENTS, Event
+from tsunami.events.catalogue import EVENTS, Event, Port
 from tsunami.events.run import SOURCES, observed, subfaults
-from tsunami.flood import Flood
+from tsunami.flood import Feed, Flood, cascade
 from tsunami.flood import Grid as Bed
 from tsunami.initial import seafloor, surface
-from tsunami.inundation.topography import mosaic
+from tsunami.inundation.geotiff import read_geotiff
+from tsunami.inundation.topography import coastal, mosaic, refine
 from tsunami.observations import (
     Kind,
     Mark,
@@ -50,8 +55,14 @@ GAUGE_DEPTH = 2.0
 RADIUS = 2000.0
 # Water thinner than this on a cell does not count as flooding it.
 FILM = 0.05
-SAMPLE = 10.0
+# Each nest's sides are fed from the grid around it at this interval.
+SAMPLE = 5.0
 EARTH = 6_371_000.0
+# A port's bay grid reaches this many degrees past the port and has cells
+# this many times finer than the coast's, the 3 arc-seconds between ETOPO's
+# 15 and the DEM's 1.
+BAY = 0.15
+BAY_RATIO = 5
 
 
 @dataclass(frozen=True)
@@ -59,6 +70,7 @@ class Harbour:
     """A tide gauge's peak, NaN where there is no record."""
 
     name: str
+    grid: str
     ncei: float
     record: float
     model: float
@@ -74,6 +86,7 @@ class Scored:
     """
 
     name: str
+    grid: str
     lon: float
     lat: float
     observed: float
@@ -84,11 +97,34 @@ class Scored:
 
 @dataclass(frozen=True)
 class Coastal:
+    """The scores, and the rows and columns of each grid that ran."""
+
     event: str
     source: str
-    shape: tuple[int, int]
+    grids: dict[str, tuple[int, ...]]
     harbours: list[Harbour]
     marks: list[Scored]
+
+
+@dataclass(frozen=True)
+class _Layer:
+    """One grid of the run, the level it started from and the box it scores."""
+
+    name: str
+    topography: Grid
+    run: Flood
+    start: Array
+    box: Box
+
+
+@dataclass(frozen=True)
+class _Source:
+    """The sea surface and seafloor lift the earthquake leaves at time zero."""
+
+    coarse: Grid
+    sea: Array
+    part: Grid
+    lift: Array
 
 
 def flood(
@@ -97,11 +133,13 @@ def flood(
     bathymetry: Path,
     tiles: Sequence[Path],
     cache: Path,
+    dem: Sequence[Path] = (),
 ) -> Coastal:
     """Run the source over the event's coast and score its gauges and marks."""
     if event.coast is None:
         raise ValueError(f"{event.name} has no coast to flood")
-    box = event.coast.box
+    coast = event.coast
+    box = coast.box
     faults = subfaults(event, source, cache)
     fine = mosaic([_tile(path, box) for path in tiles if _overlaps(path, box)], *box)
     west, east, south, north = box
@@ -109,40 +147,38 @@ def flood(
         bathymetry, west - 0.5, east + 0.5, south - 0.5, north + 0.5
     )
     part, lift = seafloor(coarse, faults)
-    sea = _onto(coarse, surface(coarse, faults), fine, 0.0)
-    elevation = -fine.depth
-    bed = elevation + _onto(part, lift, fine, 0.0)
-    level = np.where(elevation < 0.0, sea, bed)
-    grid = Bed(
-        bed,
-        fine.dlon,
-        fine.dlat,
-        float(fine.lon[0]),
-        float(fine.lat[0]),
-        spherical=True,
-    )
+    quake = _Source(coarse, surface(coarse, faults), part, lift)
+    grid, start = _initial(fine, quake)
     # On a 460 m cell a film under a centimetre is rounding, not flooding.
-    run = Flood(grid, level, manning=MANNING, sides="open", dry=1e-5, wet=1e-2)
+    run = Flood(grid, start, manning=MANNING, sides="open", dry=1e-5, wet=1e-2)
+    layers = [_Layer("coast", fine, run, start, box)]
+    feeds: list[Feed] = []
+    land = [read_geotiff(path) for path in dem]
+    for port in coast.ports if land else ():
+        for layer, feed in _nests(port, land, layers[0], quake):
+            layers.append(layer)
+            feeds.append(feed)
 
     readings = read_readings(fetch(runups_url(event.ncei), cache / "runups.json"))
-    gauges = _gauges(readings, fine, run.depth, box)
+    gauges = _gauges(readings, layers)
     series: dict[str, list[float]] = {name: [] for name in gauges}
     times = []
     t = 0.0
-    while t < event.coast.hours * 3600.0:
+    while t < coast.hours * 3600.0:
         t += SAMPLE
-        run.run(t)
+        cascade([layer.run for layer in layers], feeds, t, SAMPLE)
         times.append(t)
-        for name, (_, cell) in gauges.items():
-            series[name].append(float(run.level[cell] - level[cell]))
+        for name, (_, layer, cell) in gauges.items():
+            series[name].append(float(layer.run.level[cell] - layer.start[cell]))
 
     harbours = []
-    for name, (reading, _) in gauges.items():
+    for name, (reading, layer, _) in gauges.items():
         model = np.array(series[name])
         peak = int(model.argmax())
         harbours.append(
             Harbour(
                 name=name,
+                grid=layer.name,
                 ncei=reading.height,
                 record=_recorded(event, name, cache),
                 model=float(model[peak]),
@@ -150,8 +186,13 @@ def flood(
             )
         )
     survey = read_survey(cache / "runups.json")
-    marks = _score(survey, fine, bed, run.max_surface, box)
-    return Coastal(event.name, source, bed.shape, harbours, marks)
+    marks = [
+        _score(mark, holder)
+        for mark in survey
+        if (holder := _innermost(layers, mark.lon, mark.lat)) is not None
+    ]
+    grids = {layer.name: layer.run.grid.z.shape for layer in layers}
+    return Coastal(event.name, source, grids, harbours, marks)
 
 
 def summary(marks: Sequence[Scored]) -> dict[str, float]:
@@ -164,6 +205,48 @@ def summary(marks: Sequence[Scored]) -> dict[str, float]:
         "within": float(np.mean((ratio > 1 / 1.5) & (ratio < 1.5))),
         "geometric": float(np.exp(np.log(ratio).mean())),
     }
+
+
+def _nests(
+    port: Port, land: Sequence[Grid], coast: _Layer, quake: _Source
+) -> list[tuple[_Layer, Feed]]:
+    """The port's bay grid fed by the coast and its harbour grid fed by the bay.
+
+    The bay carries the DEM's shore where it overlaps the harbour grid, so
+    both see the same coastline at their shared sides.
+    """
+    harbour = coastal(land, coast.topography, *port.box)
+    west, east, south, north = port.box
+    reach: Box = (west - BAY, east + BAY, south - BAY, north + BAY)
+    bay = refine(coast.topography.dlon / BAY_RATIO, *reach, coast.topography, harbour)
+    nests = []
+    outer = coast
+    for name, topography, box in (
+        (f"{port.name} bay", bay, reach),
+        (port.name, harbour, port.box),
+    ):
+        grid, start = _initial(topography, quake)
+        feed = Feed(outer.run, grid)
+        run = Flood(grid, start, manning=MANNING, sides=feed.sides())
+        outer = _Layer(name, topography, run, start, box)
+        nests.append((outer, feed))
+    return nests
+
+
+def _initial(topography: Grid, quake: _Source) -> tuple[Bed, Array]:
+    """The lifted bed and the sea level at time zero on the topography's cells."""
+    elevation = -topography.depth
+    bed = elevation + _onto(quake.part, quake.lift, topography, 0.0)
+    sea = _onto(quake.coarse, quake.sea, topography, 0.0)
+    grid = Bed(
+        bed,
+        topography.dlon,
+        topography.dlat,
+        float(topography.lon[0]),
+        float(topography.lat[0]),
+        spherical=True,
+    )
+    return grid, np.where(elevation < 0.0, sea, bed)
 
 
 def _tile(path: Path, box: tuple[float, float, float, float]) -> Grid:
@@ -197,26 +280,42 @@ def _onto(source: Grid, values: Array, target: Grid, outside: float) -> Array:
     return pick((lat, lon))
 
 
+def _innermost(layers: Sequence[_Layer], lon: float, lat: float) -> _Layer | None:
+    """The finest grid whose box holds the point, or None outside the coast."""
+    holding = [
+        layer
+        for layer in layers
+        if layer.box[0] < lon < layer.box[1] and layer.box[2] < lat < layer.box[3]
+    ]
+    return min(holding, key=lambda layer: layer.topography.dlon, default=None)
+
+
 def _gauges(
-    readings: Sequence[Reading], fine: Grid, depth: Array, box: Box
-) -> dict[str, tuple[Reading, tuple[int, int]]]:
-    west, east, south, north = box
-    sea = np.argwhere(depth > GAUGE_DEPTH)
-    gauges: dict[str, tuple[Reading, tuple[int, int]]] = {}
+    readings: Sequence[Reading], layers: Sequence[_Layer]
+) -> dict[str, tuple[Reading, _Layer, tuple[int, int]]]:
+    gauges: dict[str, tuple[Reading, _Layer, tuple[int, int]]] = {}
     for reading in readings:
         if reading.kind != Kind.TIDE_GAUGE or reading.name in gauges:
             continue
-        if not (west < reading.lon < east and south < reading.lat < north):
+        layer = _innermost(layers, reading.lon, reading.lat)
+        if layer is None:
             continue
-        here = np.array(
-            [
-                (reading.lat - fine.lat[0]) / fine.dlat,
-                (reading.lon - fine.lon[0]) / fine.dlon,
-            ]
-        )
-        row, col = sea[np.argmin(((sea - here) ** 2).sum(axis=1))]
-        gauges[reading.name] = (reading, (int(row), int(col)))
+        gauges[reading.name] = (reading, layer, _sea_cell(layer, reading))
     return gauges
+
+
+def _sea_cell(layer: _Layer, reading: Reading) -> tuple[int, int]:
+    """The cell nearest the gauge that is at least GAUGE_DEPTH deep."""
+    grid = layer.topography
+    sea = np.argwhere(layer.run.depth > GAUGE_DEPTH)
+    here = np.array(
+        [
+            (reading.lat - grid.lat[0]) / grid.dlat,
+            (reading.lon - grid.lon[0]) / grid.dlon,
+        ]
+    )
+    row, col = sea[np.argmin(((sea - here) ** 2).sum(axis=1))]
+    return int(row), int(col)
 
 
 def _recorded(event: Event, name: str, cache: Path) -> float:
@@ -229,42 +328,49 @@ def _recorded(event: Event, name: str, cache: Path) -> float:
     return float(np.nanmax(wave.height[keep])) if keep.any() else math.nan
 
 
-def _score(
-    survey: Sequence[Mark], fine: Grid, bed: Array, top: Array, box: Box
-) -> list[Scored]:
-    west, east, south, north = box
-    lat, lon = np.meshgrid(fine.lat, fine.lon, indexing="ij")
+def _score(mark: Mark, layer: _Layer) -> Scored:
+    grid = layer.topography
+    bed = layer.run.grid.z
+    top = layer.run.max_surface
+    lat, lon = np.meshgrid(grid.lat, grid.lon, indexing="ij")
     wet = top - bed > FILM
     flooded = wet & (bed > 0.0)
-    scored = []
-    for mark in survey:
-        if not (west < mark.lon < east and south < mark.lat < north):
-            continue
-        metres = EARTH * np.hypot(
-            np.radians(lon - mark.lon) * math.cos(math.radians(mark.lat)),
-            np.radians(lat - mark.lat),
-        )
-        near = flooded & (metres < RADIUS)
-        if near.any():
-            model, on_land, distance = float(top[near].max()), True, 0.0
-        else:
-            cell = np.unravel_index(
-                np.where(wet, metres, np.inf).argmin(), metres.shape
-            )
-            model, on_land, distance = float(top[cell]), False, float(metres[cell])
-        scored.append(
-            Scored(mark.name, mark.lon, mark.lat, mark.height, model, on_land, distance)
-        )
-    return scored
+    metres = EARTH * np.hypot(
+        np.radians(lon - mark.lon) * math.cos(math.radians(mark.lat)),
+        np.radians(lat - mark.lat),
+    )
+    near = flooded & (metres < RADIUS)
+    if near.any():
+        model, on_land, distance = float(top[near].max()), True, 0.0
+    else:
+        cell = np.unravel_index(np.where(wet, metres, np.inf).argmin(), metres.shape)
+        model, on_land, distance = float(top[cell]), False, float(metres[cell])
+    return Scored(
+        mark.name,
+        layer.name,
+        mark.lon,
+        mark.lat,
+        mark.height,
+        model,
+        on_land,
+        distance,
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
-    coastal = [name for name, event in EVENTS.items() if event.coast is not None]
+    coasts = [name for name, event in EVENTS.items() if event.coast is not None]
     parser = argparse.ArgumentParser(prog="python -m tsunami.events.flood")
-    parser.add_argument("event", choices=coastal)
+    parser.add_argument("event", choices=coasts)
     parser.add_argument("--source", choices=SOURCES, default="usgs")
     parser.add_argument("--bathymetry", type=Path, required=True, help="ETOPO 60s")
     parser.add_argument("--etopo15", type=Path, nargs="+", required=True)
+    parser.add_argument(
+        "--dem",
+        type=Path,
+        nargs="+",
+        default=[],
+        help="Copernicus GLO-30 tiles covering the ports; without them no nests run",
+    )
     parser.add_argument("--cache", type=Path, default=Path("observations"))
     parser.add_argument("--out", type=Path, default=Path("results"))
     args = parser.parse_args(argv)
@@ -275,6 +381,7 @@ def main(argv: list[str] | None = None) -> None:
         args.bathymetry,
         args.etopo15,
         args.cache / args.event,
+        args.dem,
     )
     args.out.mkdir(parents=True, exist_ok=True)
     report = {**asdict(result), "summary": summary(result.marks)}
@@ -282,7 +389,7 @@ def main(argv: list[str] | None = None) -> None:
     path.write_text(json.dumps(report, indent=2) + "\n")
     for h in result.harbours:
         print(
-            f"{h.name}: model {h.model:.2f} m at {h.minutes:.0f} min, "
+            f"{h.name} ({h.grid}): model {h.model:.2f} m at {h.minutes:.0f} min, "
             f"NCEI {h.ncei:.2f} m, record {h.record:.2f} m"
         )
     print(json.dumps(report["summary"]))

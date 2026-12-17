@@ -116,6 +116,48 @@ def merge(
     return Grid(lon=land.lon, lat=land.lat, depth=merged)
 
 
+def coastal(
+    land: Sequence[Grid],
+    sea: Grid,
+    west: float,
+    east: float,
+    south: float,
+    north: float,
+    terrain: Sequence[Grid] = (),
+) -> Grid:
+    """The DEM tiles' land and the sea's depths over the bounds, on the DEM's cells."""
+    cut = mosaic(land, west, east, south, north)
+    ground = mosaic(terrain, west, east, south, north) if terrain else None
+    return merge(cut, sea, ground)
+
+
+def refine(
+    step: float,
+    west: float,
+    east: float,
+    south: float,
+    north: float,
+    coarse: Grid,
+    fine: Grid,
+) -> Grid:
+    """A grid of `step` degrees over the bounds: fine where it reaches, coarse beyond.
+
+    It is the level between a coarse grid and a fine one nested inside it,
+    so the fine grid's shore and harbour carry into the level that feeds it.
+    """
+    lon = np.arange(west + step / 2, east, step)
+    lat = np.arange(south + step / 2, north, step)
+    depth = bilinear(coarse, lon[None, :], lat[:, None])
+    inside = (
+        (lon[None, :] >= fine.lon[0])
+        & (lon[None, :] <= fine.lon[-1])
+        & (lat[:, None] >= fine.lat[0])
+        & (lat[:, None] <= fine.lat[-1])
+    )
+    depth = np.where(inside, bilinear(fine, lon[None, :], lat[:, None]), depth)
+    return Grid(lon=lon, lat=lat, depth=depth)
+
+
 def write_topo(path: Path, grid: Grid) -> Path:
     """Write the grid's elevation as GeoClaw topotype 3, in metres up.
 

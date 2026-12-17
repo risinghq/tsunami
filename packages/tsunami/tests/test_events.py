@@ -1,5 +1,6 @@
 import json
 import shutil
+import struct
 from dataclasses import replace
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 from pisco_grid import pisco_ocean
 
 from tsunami.events.__main__ import main
-from tsunami.events.catalogue import EVENTS, Coast
+from tsunami.events.catalogue import EVENTS, Coast, Port
 from tsunami.events.flood import RADIUS
 from tsunami.events.flood import main as flood_main
 from tsunami.events.run import run, sources
@@ -138,6 +139,48 @@ def _coast(path: Path, step: float, west: float, east: float) -> Path:
     return path
 
 
+def _dem(path: Path, west: float, east: float, south: float, north: float) -> Path:
+    """Write a 1 arc-second GeoTIFF of the same coast, with its sea at 0 m.
+
+    The bounds are pixel corners. It is an uncompressed float32 strip, the
+    least a Copernicus reader needs.
+    """
+    step = 1 / 3600
+    lon = west + (np.arange(round((east - west) / step)) + 0.5) * step
+    rows = round((north - south) / step)
+    elevation = np.select([lon < -76.25, lon < -76.15], [0.0, 0.4], 60.0)
+    pixels = np.tile(elevation, (rows, 1)).astype("<f4").tobytes()
+    count = 11
+    extra = 8 + 2 + 12 * count + 4
+    scale, tiepoint = extra, extra + 24
+    start = tiepoint + 48
+    entries = [
+        (256, 4, 1, struct.pack("<I", lon.size)),
+        (257, 4, 1, struct.pack("<I", rows)),
+        (258, 3, 1, struct.pack("<HH", 32, 0)),
+        (259, 3, 1, struct.pack("<HH", 1, 0)),
+        (273, 4, 1, struct.pack("<I", start)),
+        (277, 3, 1, struct.pack("<HH", 1, 0)),
+        (278, 4, 1, struct.pack("<I", rows)),
+        (279, 4, 1, struct.pack("<I", len(pixels))),
+        (339, 3, 1, struct.pack("<HH", 3, 0)),
+        (33550, 12, 3, struct.pack("<I", scale)),
+        (33922, 12, 6, struct.pack("<I", tiepoint)),
+    ]
+    ifd = struct.pack("<H", count)
+    ifd += b"".join(struct.pack("<HHI", t, k, n) + v for t, k, n, v in entries)
+    ifd += struct.pack("<I", 0)
+    path.write_bytes(
+        b"II"
+        + struct.pack("<HI", 42, 8)
+        + ifd
+        + struct.pack("<3d", step, step, 0.0)
+        + struct.pack("<6d", 0.0, 0.0, 0.0, west, north, 0.0)
+        + pixels
+    )
+    return path
+
+
 @pytest.mark.jit
 def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     tmp_path: Path,
@@ -145,7 +188,10 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     box = (-76.7, -76.0, -13.6, -13.2)
-    pisco = replace(EVENTS["pisco2007"], coast=Coast(box=box, hours=0.5), records={})
+    # The port's bay reaches 0.15 degrees past it, still inside the coast.
+    port = Port("Pisco", (-76.30, -76.22, -13.42, -13.38))
+    coast = Coast(box=box, hours=0.5, ports=(port,))
+    pisco = replace(EVENTS["pisco2007"], coast=coast, records={})
     monkeypatch.setitem(EVENTS, "pisco2007", pisco)
     cache = tmp_path / "observations" / "pisco2007"
     cache.mkdir(parents=True)
@@ -211,6 +257,8 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
             "--etopo15",
             str(tile),
             str(elsewhere),
+            "--dem",
+            str(_dem(tmp_path / "dem.tif", -76.31, -76.21, -13.43, -13.37)),
             "--cache",
             str(tmp_path / "observations"),
             "--out",
@@ -220,8 +268,10 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
 
     out = tmp_path / "results" / "pisco2007-rectangle-flood.json"
     report = json.loads(out.read_text())
+    assert set(report["grids"]) == {"coast", "Pisco bay", "Pisco"}
     (harbour,) = report["harbours"]
-    assert harbour["name"] == "PISCO GAUGE"
+    # The gauge lies outside the port, so the coast grid scores it.
+    assert (harbour["name"], harbour["grid"]) == ("PISCO GAUGE", "coast")
     assert harbour["ncei"] == 1.5
     assert np.isnan(harbour["record"])
     assert harbour["model"] > 0.0
@@ -229,6 +279,7 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     # A mark without a height and one outside the coast are not scored.
     plain, bluff = report["marks"]
     assert (plain["name"], plain["on_land"], plain["distance"]) == ("PLAIN", True, 0)
+    assert (plain["grid"], bluff["grid"]) == ("Pisco", "coast")
     assert plain["model"] > 0.0
     # No flooded land lies near the bluff, so it reads the nearest wet cell.
     assert (bluff["name"], bluff["on_land"]) == ("BLUFF", False)
@@ -237,4 +288,4 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
     assert report["summary"]["marks"] == 2
     assert report["summary"]["median"] == pytest.approx(np.median(ratios))
     assert report["summary"]["within"] == 0.0
-    assert "PISCO GAUGE: model" in capsys.readouterr().out
+    assert "PISCO GAUGE (coast): model" in capsys.readouterr().out

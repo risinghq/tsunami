@@ -24,7 +24,7 @@ from tsunami.initial import seafloor, surface
 from tsunami.inundation.fgmax import Maxima, flooding, read_fgmax
 from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.run import Box, Layout, Region, write_run
-from tsunami.inundation.topography import bilinear, merge, mosaic
+from tsunami.inundation.topography import bilinear, coastal, refine
 from tsunami.source import Subfault
 from tsunami.source.scaling import RIGIDITY
 from tsunami.stochastic import karhunen_loeve
@@ -232,7 +232,7 @@ def _flood(args: argparse.Namespace) -> None:
     levels = [
         read_elevation(args.etopo60, *dataclasses.astuple(domain)),
         approach,
-        _bay(_grow(box, BAY), approach, fine),
+        _refine(approach.dlon / RATIOS[1], _grow(box, BAY), approach, fine),
         fine,
     ]
     runs: list[Flood] = []
@@ -292,29 +292,22 @@ def _flood(args: argparse.Namespace) -> None:
     )
 
 
-def _bay(box: Box, approach: Grid, fine: Grid) -> Grid:
-    """The 3" level: the DEM where it reaches, the approach bathymetry beyond."""
-    step = approach.dlon / RATIOS[1]
-    lon = np.arange(box.west + step / 2, box.east, step)
-    lat = np.arange(box.south + step / 2, box.north, step)
-    depth = bilinear(approach, lon[None, :], lat[:, None])
-    inside = (
-        (lon[None, :] >= fine.lon[0])
-        & (lon[None, :] <= fine.lon[-1])
-        & (lat[:, None] >= fine.lat[0])
-        & (lat[:, None] <= fine.lat[-1])
-    )
-    depth = np.where(inside, bilinear(fine, lon[None, :], lat[:, None]), depth)
-    return Grid(lon=lon, lat=lat, depth=depth)
-
-
 def _fine(
     dem: Sequence[Path], terrain: Sequence[Path] | None, box: Box, sea: Grid
 ) -> Grid:
-    def cut(tiles: Sequence[Path]) -> Grid:
-        return mosaic([read_geotiff(path) for path in tiles], *dataclasses.astuple(box))
+    return coastal(
+        [read_geotiff(path) for path in dem],
+        sea,
+        box.west,
+        box.east,
+        box.south,
+        box.north,
+        terrain=[read_geotiff(path) for path in terrain or ()],
+    )
 
-    return merge(cut(dem), sea, cut(terrain) if terrain else None)
+
+def _refine(step: float, box: Box, coarse: Grid, fine: Grid) -> Grid:
+    return refine(step, box.west, box.east, box.south, box.north, coarse, fine)
 
 
 def _grow(box: Box, by: float) -> Box:
