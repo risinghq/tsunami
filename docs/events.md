@@ -215,8 +215,19 @@ scores the tide gauges NCEI lists there and the post-tsunami survey marks.
 python -m tsunami.events.flood pisco2007 --source jimenez \
     --bathymetry ETOPO_2022_v1_60s_N90W180_bed.nc \
     --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
-              ETOPO_2022_v1_15s_S15W090_surface.nc
+              ETOPO_2022_v1_15s_S15W090_surface.nc \
+    --dem Copernicus_DSM_COG_10_S12_00_W078_00_DEM.tif \
+          Copernicus_DSM_COG_10_S13_00_W078_00_DEM.tif \
+          Copernicus_DSM_COG_10_S14_00_W077_00_DEM.tif
 ```
+
+With `--dem`, each port the coast lists (Callao, Chimbote and Paracas) gets two
+nested grids: a 3" bay reaching 0.15 degrees past the port, and a 1" harbour
+grid on the Copernicus GLO-30 cells, with ETOPO's depths where the DEM reads 0
+m. The coast feeds the bay and the bay feeds the harbour, every 5 seconds,
+through `Feed` sides. Each gauge and mark is scored on the finest grid that
+holds it, and the report names that grid. The DEM tiles must cover each port's
+box.
 
 The sea starts from the same filtered surface as the linear run, the bed moves
 with the uplift, the friction is Manning 0.025 and every side is open. A gauge

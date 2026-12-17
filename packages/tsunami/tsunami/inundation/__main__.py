@@ -232,12 +232,7 @@ def _flood(args: argparse.Namespace) -> None:
     levels = [
         read_elevation(args.etopo60, *dataclasses.astuple(domain)),
         approach,
-        refine(
-            approach.dlon / RATIOS[1],
-            *dataclasses.astuple(_grow(box, BAY)),
-            approach,
-            fine,
-        ),
+        _refine(approach.dlon / RATIOS[1], _grow(box, BAY), approach, fine),
         fine,
     ]
     runs: list[Flood] = []
@@ -303,9 +298,16 @@ def _fine(
     return coastal(
         [read_geotiff(path) for path in dem],
         sea,
-        *dataclasses.astuple(box),
+        box.west,
+        box.east,
+        box.south,
+        box.north,
         terrain=[read_geotiff(path) for path in terrain or ()],
     )
+
+
+def _refine(step: float, box: Box, coarse: Grid, fine: Grid) -> Grid:
+    return refine(step, box.west, box.east, box.south, box.north, coarse, fine)
 
 
 def _grow(box: Box, by: float) -> Box:

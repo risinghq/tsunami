@@ -66,8 +66,10 @@ puts water on the hill. Velocities are weighted by depth. Where no outer cell is
 wet, the side gets a level far below the bed and is dry. The outer grid must
 cover the inner one with a cell to spare. `cascade` advances each run in turn,
 outer first, by `every` seconds, and each feed records after its outer run, so
-the inner run always reads a record at or after its own time. A chain of more
-grids takes one feed per pair.
+the inner run always reads a record at or after its own time. The runs form a
+tree: each feed's outer run is one of the runs before its inner one, so one
+coarse run can feed several boxes and each box can feed a finer one. Pass one
+feed per run after the first.
 
 Do not nest through held levels. A held level sends every wave from inside back
 upside down, so each fine box keeps its own coast's reflections and the error

@@ -187,9 +187,9 @@ def flood(
         )
     survey = read_survey(cache / "runups.json")
     marks = [
-        _score(mark, layer)
+        _score(mark, holder)
         for mark in survey
-        if (layer := _innermost(layers, mark.lon, mark.lat)) is not None
+        if (holder := _innermost(layers, mark.lon, mark.lat)) is not None
     ]
     grids = {layer.name: layer.run.grid.z.shape for layer in layers}
     return Coastal(event.name, source, grids, harbours, marks)
