@@ -18,15 +18,34 @@ USGS = "https://earthquake.usgs.gov/product/finite-fault"
 
 
 @dataclass(frozen=True)
+class Port:
+    """A harbour the nonlinear run nests a 1 arc-second grid over.
+
+    box is (west, east, south, north) in degrees and must lie inside the
+    coast's box and the DEM tiles the run is given.
+    """
+
+    name: str
+    box: tuple[float, float, float, float]
+
+
+CALLAO = Port("Callao", (-77.22, -77.08, -12.12, -11.98))
+CHIMBOTE = Port("Chimbote", (-78.66, -78.48, -9.22, -9.02))
+PARACAS = Port("Paracas", (-76.36, -76.17, -13.92, -13.68))
+
+
+@dataclass(frozen=True)
 class Coast:
     """The stretch of coast the nonlinear run floods at 15 arc-seconds.
 
     box is (west, east, south, north) in degrees and holds the harbours and
-    survey marks the run is scored on.
+    survey marks the run is scored on. Each port gets a finer nest when the
+    run is given a DEM.
     """
 
     box: tuple[float, float, float, float]
     hours: float
+    ports: tuple[Port, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,7 +98,9 @@ EVENTS = {
             domain=(-88.0, -69.0, -24.0, -8.0),
             hours=4.0,
             records={"D32401 BPR, W-SW OF ARICA, CHILE": "dart:32401"},
-            coast=Coast(box=(-78.5, -75.0, -15.6, -11.7), hours=3.0),
+            coast=Coast(
+                box=(-78.5, -75.0, -15.6, -11.7), hours=3.0, ports=(CALLAO, PARACAS)
+            ),
         ),
         # Jimenez et al. (2023), JDR 18(8) 825: Mw 8.1 and the 330/17/90
         # plane of their joint inversion. The USGS lists Ms 7.6.
@@ -99,6 +120,7 @@ EVENTS = {
             domain=(-84.0, -74.0, -18.0, -8.0),
             hours=3.0,
             records={},
+            coast=Coast(box=(-79.0, -76.0, -13.8, -10.8), hours=2.0, ports=(CALLAO,)),
         ),
         # Jimenez, Calvo and Tavera (2015), RIF 18: the GCMT plane, and the
         # 20 GPa rigidity of a slow tsunami earthquake on the shallow
@@ -120,6 +142,7 @@ EVENTS = {
             hours=3.0,
             records={},
             rigidity=2e10,
+            coast=Coast(box=(-80.5, -77.8, -10.8, -7.8), hours=2.5, ports=(CHIMBOTE,)),
         ),
         Event(
             name="maule2010",

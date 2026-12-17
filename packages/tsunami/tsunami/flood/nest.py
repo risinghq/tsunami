@@ -32,6 +32,10 @@ class Feed:
         self._seas: list[list[tuple[Array, Array, Array]]] = [[] for _ in range(4)]
         self.record()
 
+    @property
+    def outer(self) -> Flood:
+        return self._outer
+
     def record(self) -> None:
         """Sample the outer run at its current time."""
         if self._times and self._outer.t <= self._times[-1]:
@@ -83,21 +87,29 @@ class Feed:
 def cascade(
     runs: Sequence[Flood], feeds: Sequence[Feed], until: float, every: float
 ) -> None:
-    """Advance nested runs together, outermost first, recording each feed.
+    """Advance a tree of nested runs together, recording each feed.
 
-    feeds[i] carries runs[i] into runs[i + 1]. Every step of `every` seconds
-    advances each run in turn, so an inner run never steps past what its
-    outer run has recorded.
+    runs[0] is the outermost run, and each later run is fed by one feed from
+    a run listed before it, so one outer run may feed several inner ones.
+    Every step of `every` seconds advances each run in turn, so an inner run
+    never steps past what its outer run has recorded.
     """
     if len(feeds) != len(runs) - 1:
-        raise ValueError("each run but the innermost feeds the next")
+        raise ValueError("each run but the outermost takes one feed")
+    order = {id(run): i for i, run in enumerate(runs)}
+    fed: list[list[Feed]] = [[] for _ in runs]
+    for feed in feeds:
+        at = order.get(id(feed.outer))
+        if at is None:
+            raise ValueError("a feed's outer run is not in the cascade")
+        fed[at].append(feed)
     t = runs[0].t
     while t < until:
         t = min(t + every, until)
-        for i, run in enumerate(runs):
+        for run, outgoing in zip(runs, fed, strict=True):
             run.run(t)
-            if i < len(feeds):
-                feeds[i].record()
+            for feed in outgoing:
+                feed.record()
 
 
 def _faces(inner: Grid) -> list[tuple[Array, Array]]:
