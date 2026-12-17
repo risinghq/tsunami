@@ -65,7 +65,7 @@ async function claimBefore(workerId: string, deadline: number, accepts: runs.Acc
 /** Why a worker on `revision` may not run jobs, or null when it may. */
 async function releaseProblem(revision: string | null | undefined): Promise<string | null> {
   if (REQUIRE_RELEASE !== "1") return null;
-  if (revision && (await released(revision))) return null;
+  if (revision !== null && revision !== undefined && (await released(revision))) return null;
   return (
     `This worker runs an image the release workflow did not sign (${revision ?? "no revision"}). ` +
     "Update it with the command on the machines page."

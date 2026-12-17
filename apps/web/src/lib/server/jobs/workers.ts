@@ -142,11 +142,7 @@ export async function recordSeen(
 ): Promise<void> {
   await db
     .update(worker)
-    .set({
-      lastSeenAt: now,
-      ...(host ? { lastHost: host } : {}),
-      ...(revision === undefined ? {} : { revision }),
-    })
+    .set({ lastSeenAt: now, lastHost: host ?? undefined, revision })
     .where(eq(worker.id, workerId));
 }
 

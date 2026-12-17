@@ -63,7 +63,7 @@ async function addWorker(id: string, ownerId: string | null): Promise<Worker> {
 /** `by` claims the next run it accepts and completes it with `distance`, as the API does. */
 async function run(by: Worker, distance: number, checks = by.ownerId === null) {
   const claimed = await claim(by.id, T0, { ...ACCEPTS, checks });
-  if (claimed?.leaseToken == null) throw new Error(`${by.id} claimed nothing`);
+  if (claimed === null || claimed.leaseToken === null) throw new Error(`${by.id} claimed nothing`);
   const done = await complete(
     claimed.id,
     by.id,

@@ -38,7 +38,7 @@ function token(claims: Record<string, unknown>, audience = AUDIENCE) {
     .sign(privateKey);
 }
 
-async function register(bearer: string, digest = DIGEST) {
+function register(bearer: string, digest = DIGEST) {
   const request = new Request(`${AUDIENCE}/api/releases`, {
     method: "POST",
     headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },

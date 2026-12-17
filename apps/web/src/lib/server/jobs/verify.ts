@@ -44,11 +44,11 @@ export function agrees(a: unknown, b: unknown): boolean {
     );
   }
   if (typeof a === "object" && typeof b === "object" && a !== null && b !== null) {
-    const keys = Object.keys(a).sort();
-    const other = Object.keys(b).sort();
+    const left = new Map<string, unknown>(Object.entries(a));
+    const right = new Map<string, unknown>(Object.entries(b));
     return (
-      JSON.stringify(keys) === JSON.stringify(other) &&
-      keys.every((key) => agrees(a[key as keyof typeof a], b[key as keyof typeof b]))
+      left.size === right.size &&
+      [...left].every(([key, value]) => right.has(key) && agrees(value, right.get(key)))
     );
   }
   return a === b;
