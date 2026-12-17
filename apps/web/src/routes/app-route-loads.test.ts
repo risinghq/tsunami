@@ -140,7 +140,7 @@ describe("app layout load", () => {
   it("lets a signed-out visitor through to the public pages", () => {
     const result = appLayoutLoad({
       locals: { user: null },
-      url: new URL("https://web.example/quakes"),
+      url: new URL("https://web.example/events"),
     } as never);
 
     expect(result).toEqual({ user: null });

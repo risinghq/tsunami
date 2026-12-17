@@ -2,8 +2,8 @@
 
 The `quakes` service also runs the tsunami forecast on its own for every large
 offshore earthquake that USGS lists. Anyone can read the result in the web app
-under `/forecasts`. A forecast is not an official warning: DHN issues tsunami
-alerts for Peru, and every forecast page says so.
+on the event pages under `/events`. A forecast is not an official warning: DHN
+issues tsunami alerts for Peru, and every forecast page says so.
 
 ## The poll
 
@@ -69,10 +69,10 @@ and R2 directly.
 
 ## Web pages
 
-`/forecasts` lists the forecasts with their status, newest first, and reloads
-every minute. `/forecasts/{event}` shows the event, its fault, and, once the job
-completes, the forecast map, the station records, the first-wave arrivals and
-the source parameters. An open page reloads every 30 seconds until the job
-finishes. Both pages and their files are public. The preview server
-(`bun --filter web serve:preview`) serves three synthetic forecasts: one
-completed with a USGS fault, one running and one failed.
+`/events` lists each forecast with its status beside the quakes
+([Quakes](quakes.md#web-pages) has the join rule). On `/events/{id}` the Tsunami
+view shows the fault and, once the job completes, the forecast map, the station
+records, the first-wave arrivals and the source parameters. An open page reloads
+every 30 seconds until the job finishes. Both pages and their files are public.
+The preview server (`bun --filter web serve:preview`) serves three synthetic
+forecasts: one completed with a USGS fault, one running and one failed.

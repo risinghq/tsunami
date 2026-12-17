@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 vi.mock("$app/env/private", () => ({ COMPUTE_API_TOKEN: "service-token" }));
 
+import type { EventSummary } from "#lib/events.js";
 import { valueAt } from "#lib/forecast-grid.js";
 import { layersOf, loadQuakeLayer, QUAKE_LAYERS } from "#lib/quakes.js";
 import type { Quake, QuakeDetail } from "#lib/schema/quake.js";
@@ -16,9 +17,10 @@ import type { Quake, QuakeDetail } from "#lib/schema/quake.js";
 import { GET as listService } from "../../routes/api/quakes/+server";
 import { PUT as putQuake } from "../../routes/api/quakes/[number]/+server";
 import { PUT as putGrid } from "../../routes/api/quakes/[number]/files/[name]/+server";
-import { load as loadQuake } from "../../routes/(data)/(map)/quakes/[number]/+page.server";
-import { GET as getFile } from "../../routes/(data)/(map)/quakes/[number]/files/[name]/+server";
-import { load as loadList } from "../../routes/(data)/quakes/+page.server";
+import { load as loadEvent } from "../../routes/(data)/(map)/events/[id]/+page.server";
+import { load as loadList } from "../../routes/(data)/events/+page.server";
+import { GET as getFile } from "../../routes/files/quakes/[number]/[name]/+server";
+import type { EventDetail } from "./events.js";
 import { seedPreviewQuakes } from "./preview/database.js";
 
 const { env, close } = await openTestDatabase();
@@ -39,8 +41,11 @@ async function expectHttpError(action: unknown, status: number) {
 }
 
 const list = (query = "") =>
-  loadList({ url: new URL(`https://web.example/quakes${query}`) } as never);
-const quake = (number: string) => loadQuake({ params: { number } } as never);
+  loadList({ url: new URL(`https://web.example/events${query}`) } as never);
+const quake = async (id: string) => {
+  const { event } = (await loadEvent({ params: { id } } as never)) as { event: EventDetail };
+  return { quake: event.quake as QuakeDetail };
+};
 const file = (number: string, name: string) => getFile({ params: { number, name } } as never);
 
 function service(method: string, body?: BodyInit, token = "service-token") {
@@ -51,8 +56,10 @@ function service(method: string, body?: BodyInit, token = "service-token") {
 
 describe("quake pages", () => {
   it("lists quakes newest first, one of them unmapped", async () => {
-    const { quakes, page } = (await list()) as { quakes: Quake[]; page: number };
+    const { quakes: events, page } = (await list()) as { quakes: EventSummary[]; page: number };
     expect(page).toBe(1);
+    const quakes = events.flatMap(({ quake }) => (quake ? [quake] : []));
+    expect(quakes).toHaveLength(events.length);
     const origins = quakes.map(({ origin }) => Date.parse(origin));
     expect(origins).toEqual(origins.toSorted((a, b) => b - a));
     expect(

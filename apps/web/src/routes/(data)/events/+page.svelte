@@ -16,7 +16,14 @@
 
   let { data } = $props();
 
-  // The quake service maps an event soon after IGP lists it, so the list
+  const FORECAST_BADGE: Record<string, string> = {
+    queued: "Pronóstico en cola",
+    running: "Pronóstico en curso",
+    completed: "Pronóstico listo",
+    failed: "Pronóstico fallido",
+  };
+
+  // IGP maps and USGS forecasts arrive minutes after the earthquake, so the list
   // refreshes itself for a reader who leaves it open.
   $effect(() => {
     const timer = setInterval(() => void invalidateAll(), 60_000);
@@ -26,59 +33,70 @@
 
 <svelte:head>
   <title>Sismos · Tsunami</title>
-  <link rel="alternate" type="application/atom+xml" title="Sismos · Tsunami" href="/quakes/feed.xml" />
+  <link rel="alternate" type="application/atom+xml" title="Sismos · Tsunami" href="/events/feed.xml" />
 </svelte:head>
 
 <PageHeader compact>
   {#snippet title()}Sismos{/snippet}
   {#snippet description()}
-    Sismos que registró la red acelerográfica del IGP, con su mapa de sacudimiento, en hora de Perú. Los marcados
-    como simulables están en el rango del modelo de tsunami.
-    <a href="/quakes/feed.xml" class="feed" type="application/atom+xml">Suscribirse al feed</a>
+    Sismos con mapa de sacudimiento de la red acelerográfica del IGP y sismos grandes en el mar con pronóstico de
+    tsunami automático, en hora de Perú. Los marcados como simulables están en el rango del modelo de tsunami.
+    <a href="/events/feed.xml" class="feed" type="application/atom+xml">Suscribirse al feed</a>
   {/snippet}
 </PageHeader>
 
 <div class="page-content">
   {#if data.quakes.length === 0}
     <p class="t-body-md muted gutter empty">
-      Aún no hay sismos con mapa. La lista se actualiza sola cuando el IGP publica uno.
+      Aún no hay sismos. La lista se actualiza sola cuando el IGP publica uno.
     </p>
   {:else}
     {#each groupByDay(data.quakes) as group (group.day)}
       <section aria-labelledby="day-{group.day}">
         <h2 id="day-{group.day}" class="t-label-md gutter day">{group.label}</h2>
         <ul>
-          {#each group.quakes as quake (quake.number)}
-            {@const origin = new Date(quake.origin)}
+          {#each group.quakes as event (event.id)}
+            {@const origin = new Date(event.origin)}
+            {@const { quake, forecast } = event}
             <li>
-              <a href="/quakes/{quake.number}" class="row gutter">
+              <a href="/events/{event.id}" class="row gutter">
                 <div class="main">
                   <p class="t-label-lg num title">
-                    M {formatMagnitude(quake.magnitude)}
-                    <span class="muted coords">· {formatCoordinates(quake.lat, quake.lon)}</span>
-                    {#if canSimulate(earthquakeFromQuake(quake))}
+                    M {formatMagnitude(event.magnitude)}
+                    <span class="muted coords">
+                      · {quake ? formatCoordinates(event.lat, event.lon) : forecast?.place}
+                    </span>
+                    {#if forecast}
+                      <span class="t-label-xs in-range" title="Pronóstico de tsunami automático">
+                        {FORECAST_BADGE[forecast.status] ?? "Pronóstico"}
+                      </span>
+                    {:else if quake && canSimulate(earthquakeFromQuake(quake))}
                       <span class="t-label-xs in-range" title="El modelo de tsunami acepta este sismo">
                         Simulable
                       </span>
                     {/if}
                   </p>
-              <p class="t-body-sm muted detail num">
-                {formatDepth(quake.depth)} de profundidad · {quake.stations}
-                {quake.stations === 1 ? "estación" : "estaciones"}
-                {#if quake.error}
-                  · <span class="warn">Sin mapa</span>
-                {:else if quake.largest_pga !== null && quake.largest_pga !== undefined}
-                  · PGA {formatAcceleration(quake.largest_pga)}
-                {/if}
-              </p>
+                  <p class="t-body-sm muted detail num">
+                    {#if quake}
+                      {formatDepth(quake.depth)} de profundidad · {quake.stations}
+                      {quake.stations === 1 ? "estación" : "estaciones"}
+                      {#if quake.error}
+                        · <span class="warn">Sin mapa</span>
+                      {:else if quake.largest_pga !== null && quake.largest_pga !== undefined}
+                        · PGA {formatAcceleration(quake.largest_pga)}
+                      {/if}
+                    {:else if forecast}
+                      {formatDepth(forecast.depth * 1000)} de profundidad · sin registro del IGP
+                    {/if}
+                  </p>
                 </div>
                 <div class="side">
-                  {#if quake.largest_intensity !== null && quake.largest_intensity !== undefined}
+                  {#if quake?.largest_intensity !== null && quake?.largest_intensity !== undefined}
                     <span class="t-label-md degree" title="Mayor intensidad registrada">
                       {formatIntensity(quake.largest_intensity)}
                     </span>
                   {/if}
-                  <time class="t-body-sm muted num" datetime={quake.origin} title={formatWhen(origin)}>
+                  <time class="t-body-sm muted num" datetime={event.origin} title={formatWhen(origin)}>
                     {formatPeruClock(origin)}
                   </time>
                 </div>
@@ -92,13 +110,13 @@
     {#if data.pages > 1}
       <nav class="pages gutter t-body-sm" aria-label="Páginas de sismos">
         {#if data.page > 1}
-          <a href={data.page === 2 ? "/quakes" : `/quakes?page=${data.page - 1}`} rel="prev">← Más recientes</a>
+          <a href={data.page === 2 ? "/events" : `/events?page=${data.page - 1}`} rel="prev">← Más recientes</a>
         {:else}
           <span></span>
         {/if}
         <span class="muted num">Página {data.page} de {data.pages}</span>
         {#if data.page < data.pages}
-          <a href="/quakes?page={data.page + 1}" rel="next">Anteriores →</a>
+          <a href="/events?page={data.page + 1}" rel="next">Anteriores →</a>
         {:else}
           <span></span>
         {/if}

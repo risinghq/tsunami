@@ -1,6 +1,11 @@
 <p class="lead">
-  La página <a href="/quakes">Sismos</a> muestra cada sismo que registra la red de acelerógrafos del Instituto Geofísico
+  La página <a href="/events">Sismos</a> muestra cada sismo que registra la red de acelerógrafos del Instituto Geofísico
   del Perú (IGP), con un mapa de cuánto se sacudió el suelo.
+</p>
+<p>
+  Cuando un sismo también tiene <a href="/docs/pronosticos">pronóstico de tsunami</a>, su página tiene dos pestañas:
+  Tsunami y Sacudimiento. Tsunami reconoce el mismo sismo cuando el IGP y el USGS lo ubican a menos de 90 segundos y
+  150 km de distancia.
 </p>
 
 <h2>De dónde salen</h2>

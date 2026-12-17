@@ -46,12 +46,13 @@ interface Event {
 
 const MAPPED: Event[] = [
   {
+    // The IGP's record of the forecast pv0000pr01: same origin, 35 km away, so the two join.
     number: 412,
     hoursAgo: 5,
-    lon: -77.4,
-    lat: -12.3,
-    depth: 45e3,
-    magnitude: 6.1,
+    lon: -76.7,
+    lat: -13.6,
+    depth: 40e3,
+    magnitude: 7.9,
     regime: "interface",
   },
   {
@@ -91,7 +92,7 @@ const STATIONS: [string, number, number][] = [
 
 /**
  * Median PGA in m/s² at a hypocentral distance in kilometres. The anelastic term brings the floor
- * near where the worker's Zhao (2006) law puts it: 355 km for event 412, 265 km for 405.
+ * near where the worker's Zhao (2006) law puts it: 265 km for event 405.
  */
 function pga(magnitude: number, km: number): number {
   return G * 10 ** (0.3 * magnitude - 1.4 * Math.log10(km + 15) - 0.00217 * km - 0.3);

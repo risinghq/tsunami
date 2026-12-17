@@ -1,13 +1,12 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
-  import { onDestroy } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
 
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
   import ForecastKey from "#lib/components/ForecastKey.svelte";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import StationRecords from "#lib/components/StationRecords.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
-  import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
@@ -25,14 +24,15 @@
   import { ForecastView } from "#lib/forecast-view.svelte.js";
   import { formatCoordinates, formatInstant, formatMagnitude } from "#lib/format.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
+  import type { ForecastDetail } from "#lib/schema/forecast.js";
   import { isInFlight } from "#lib/simulation-status.js";
   import { formatPeak, type StationRecord } from "#lib/station-records.js";
   import { mapPoints } from "#lib/stations.js";
 
-  let { data } = $props();
+  /** `header` renders the event's title, shared with the shaking tab. */
+  let { forecast: event, header }: { forecast: ForecastDetail; header: Snippet } = $props();
 
-  const event = $derived(data.forecast);
-  const base = $derived(`/forecasts/${event.event}/files`);
+  const base = $derived(`/files/forecasts/${event.event}`);
   const files = $derived([...event.files].sort());
   const arrivals = $derived(event.travel_times ? portArrivals(event.travel_times, event.origin) : []);
   const faultCorners = $derived(
@@ -125,30 +125,19 @@
   const hasArrivals = $derived(!records && arrivals.length > 0 && !!event.travel_times);
 </script>
 
-<svelte:head>
-  <title>M {formatMagnitude(event.magnitude)} · Pronósticos · Tsunami</title>
-</svelte:head>
-
 {#snippet key()}
   <ForecastKey view={forecast} error={gridError} />
 {/snippet}
 
 {#snippet side()}
-  <aside class="side" aria-labelledby="forecast-title">
-    <header class="head">
-      <a href="/forecasts" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Pronósticos</a>
-      <div class="title-row">
-        <h1 id="forecast-title" class="t-h4">
-          M {formatMagnitude(event.magnitude)}
-          <span class="sr-only">en</span>
-          <span class="coords t-body-md muted">{event.place}</span>
-        </h1>
-        <Status status={event.status} />
-      </div>
+  <aside class="side" aria-labelledby="event-title">
+    {@render header()}
+    <div class="meta">
       <p class="t-body-sm muted">
-        {formatInstant(new Date(event.origin))} UTC · {formatCoordinates(event.lat, event.lon)}
+        Registro del USGS: {formatInstant(new Date(event.origin))} UTC · {formatCoordinates(event.lat, event.lon)}
       </p>
-    </header>
+      <Status status={event.status} />
+    </div>
 
     <Alert tone="info">
       Pronóstico automático; no es una alerta oficial. Las alertas de tsunami en el Perú las emite la DHN.
@@ -269,31 +258,7 @@
     gap: 24px;
   }
 
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .back {
-    display: inline-flex;
-    align-self: flex-start;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    color: var(--ink-alpha-64);
-    transition: color 0.2s;
-  }
-
-  .back:hover {
-    color: var(--ink);
-  }
-
-  .back :global(.back-arrow) {
-    rotate: 180deg;
-  }
-
-  .title-row {
+  .meta {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -302,12 +267,6 @@
 
   .muted {
     color: var(--ink-alpha-64);
-  }
-
-  .coords {
-    display: block;
-    margin-top: 2px;
-    font-weight: 400;
   }
 
   .part {

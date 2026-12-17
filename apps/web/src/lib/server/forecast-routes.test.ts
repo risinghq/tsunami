@@ -5,9 +5,9 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
-import { load as loadForecast } from "../../routes/(data)/(map)/forecasts/[event]/+page.server";
-import { GET as getFile } from "../../routes/(data)/(map)/forecasts/[event]/files/[name]/+server";
-import { load as loadList } from "../../routes/(data)/forecasts/+page.server";
+import { load as loadEvent } from "../../routes/(data)/(map)/events/[id]/+page.server";
+import { load as loadList } from "../../routes/(data)/events/+page.server";
+import { GET as getFile } from "../../routes/files/forecasts/[event]/[name]/+server";
 import { GET as listService } from "../../routes/api/forecasts/+server";
 import { PUT as putForecast } from "../../routes/api/forecasts/[event]/+server";
 import { POST as submit } from "../../routes/api/jobs/+server";
@@ -60,7 +60,7 @@ const summary = (event = EVENT) => ({
   updated_at: "2026-12-01T12:30:00Z",
 });
 
-const page = (event: string) => ({ params: { event }, locals: { user: null } }) as never;
+const loadForecast = (id: string) => loadEvent({ params: { id }, locals: { user: null } } as never);
 const file = (event: string, name: string) =>
   getFile({ params: { event, name }, locals: { user: null } } as never);
 
@@ -109,11 +109,10 @@ describe("the forecasts service publishes a forecast", () => {
 
     const listed = await listService({ request: service("GET") } as never);
     expect(await listed.json()).toEqual({ forecasts: [summary()] });
-    expect(await loadList({ locals: { user: null } } as never)).toEqual({
-      forecasts: [summary()],
-    });
-    expect(await loadForecast(page(EVENT))).toEqual({
-      forecast: { ...summary(), documents: { input: INPUT } },
+    const events = await loadList({ url: new URL("https://tsunami.test/events") } as never);
+    expect(events).toMatchObject({ quakes: [{ id: EVENT, quake: null, forecast: summary() }] });
+    expect(await loadForecast(EVENT)).toEqual({
+      event: { id: EVENT, quake: null, forecast: { ...summary(), documents: { input: INPUT } } },
     });
 
     const map = await file(EVENT, "max_height_map");
@@ -132,8 +131,8 @@ describe("the forecasts service publishes a forecast", () => {
   });
 
   it.each([
-    ["an id USGS would not issue", () => loadForecast(page("../index"))],
-    ["an event with no forecast", () => loadForecast(page("us0000none"))],
+    ["an id USGS would not issue", () => loadForecast("../index")],
+    ["an event with no forecast", () => loadForecast("us0000none")],
     ["a file the forecast does not list", () => file(EVENT, "arrival_time_map")],
   ])("answers not found for %s", async (_, call) => {
     expect(await statusOf(call as () => Promise<Response>)).toBe(404);

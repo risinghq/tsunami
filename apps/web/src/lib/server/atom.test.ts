@@ -5,8 +5,8 @@ import { atomFeed, type AtomEntry } from "./atom.js";
 const FEED = {
   title: "Sismos",
   subtitle: "Eventos",
-  self: "https://tsdhn.example/quakes/feed.xml",
-  alternate: "https://tsdhn.example/quakes",
+  self: "https://tsdhn.example/events/feed.xml",
+  alternate: "https://tsdhn.example/events",
   rights: "Fuente: IGP",
 };
 

@@ -2,7 +2,7 @@
 
 The `quakes` service maps the shaking of every earthquake that IGP's
 accelerometer network records. Researchers and DHN operators read the maps in
-the web app under `/quakes`. The science is in the
+the web app under `/events`. The science is in the
 [strong-motion section](../packages/tsunami/readme.md#shaking-maps) of the
 `tsunami` package. The same service runs the tsunami forecast of large offshore
 earthquakes; see [Forecasts](forecasts.md).
@@ -60,20 +60,28 @@ The site's service routes take the compute token as a bearer.
 | `PUT /api/quakes/{number}`              | Stores a summary and its small files; 204      |
 | `PUT /api/quakes/{number}/files/{name}` | Stores one gzipped `.u16` grid body in R2; 204 |
 
-The public file route, `/quakes/{number}/files/{name}`, serves a small file from
+The public file route, `/files/quakes/{number}/{name}`, serves a small file from
 the row and a grid body from R2.
 
 ## Web pages
 
-`/quakes` lists the events, newest first. `/quakes/{number}` shows one event:
-its largest intensity and PGA, a map with one layer per grid, and each station's
-recorded and predicted value. A failed map shows its `error` and the epicentre.
-Both pages and their files are public and sit in the `(site)` route group with
-the landing page. `/quakes/feed.xml` is an Atom feed of the newest 50 events,
-which the list page advertises in its head. Simulations sit in the `(app)` route
-group, whose layout sends a signed-out visitor to sign in. The preview server
-(`bun --filter web serve:preview`) serves three synthetic events, one of them
-failed.
+An IGP quake and a USGS forecast of the same earthquake are one event. They join
+when their origins differ by at most 90 seconds and their epicentres by at most
+150 km (`apps/web/src/lib/events.ts`); the pair closest in time joins first, and
+the event takes the IGP number as its id.
+
+`/events` lists the events, newest first. `/events/{id}` shows one event by its
+IGP number or its USGS id. An event with both records has two tabs, Tsunami and
+Sacudimiento, kept in the `vista` query; Tsunami opens first. The shaking view
+holds the largest intensity and PGA, a map with one layer per grid, and each
+station's recorded and predicted value. A failed map shows its `error` and the
+epicentre. The tsunami view is described in [Forecasts](forecasts.md#web-pages).
+The pages and the files under `/files` are public and sit in the `(data)` route
+group. `/events/feed.xml` is an Atom feed of the newest 50 events, which the
+list page advertises in its head. Simulations sit in the `(app)` route group,
+whose layout sends a signed-out visitor to sign in. The preview server
+(`bun --filter web serve:preview`) serves three synthetic quakes, one of them
+failed; quake 412 joins the completed preview forecast.
 
 ## Data use
 

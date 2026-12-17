@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
 
   import QuakeKey from "#lib/components/QuakeKey.svelte";
   import QuakeSource from "#lib/components/QuakeSource.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
-  import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import type { Corner } from "#lib/forecast-grid.js";
-  import { formatCoordinates, formatInstant, formatMagnitude } from "#lib/format.js";
+  import { formatInstant } from "#lib/format.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
   import { QuakeView } from "#lib/quake-view.svelte.js";
   import {
@@ -23,11 +22,12 @@
     regimeLabel,
   } from "#lib/quakes.js";
   import { canSimulate, earthquakeFromQuake } from "#lib/schema/earthquake.js";
+  import type { QuakeDetail } from "#lib/schema/quake.js";
 
-  let { data } = $props();
+  /** `header` renders the event's title, shared with the forecast tab. */
+  let { quake, header }: { quake: QuakeDetail; header: Snippet } = $props();
 
-  const quake = $derived(data.quake);
-  const base = $derived(`/quakes/${quake.number}/files`);
+  const base = $derived(`/files/quakes/${quake.number}`);
   const layers = $derived(layersOf(quake.files));
   const regime = $derived(regimeLabel(quake.regime));
   const simulable = $derived(canSimulate(earthquakeFromQuake(quake)));
@@ -96,10 +96,6 @@
   }
 </script>
 
-<svelte:head>
-  <title>M {formatMagnitude(quake.magnitude)} · Sismos · Tsunami</title>
-</svelte:head>
-
 {#snippet key()}
   {#if layer}
     <QuakeKey view={shaking} {layers} bind:layer={() => layer, (next) => (chosen = next)} error={loadError} />
@@ -107,20 +103,13 @@
 {/snippet}
 
 {#snippet side()}
-  <aside class="side" aria-labelledby="quake-title">
-    <header class="head">
-      <a href="/quakes" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Sismos</a>
-      <h1 id="quake-title" class="t-h4">
-        M {formatMagnitude(quake.magnitude)}
-        <span class="sr-only">en</span>
-        <span class="coords t-body-md muted">{formatCoordinates(quake.lat, quake.lon)}</span>
-      </h1>
-      <p class="t-body-sm muted">
-        {formatInstant(new Date(quake.origin))} UTC · {formatDepth(quake.depth)} de profundidad{regime
-          ? ` · ${regime}`
-          : ""}
-      </p>
-    </header>
+  <aside class="side" aria-labelledby="event-title">
+    {@render header()}
+    <p class="t-body-sm muted">
+      Registro del IGP: {formatInstant(new Date(quake.origin))} UTC · {formatDepth(quake.depth)} de profundidad{regime
+        ? ` · ${regime}`
+        : ""}
+    </p>
 
     <dl class="facts t-body-md">
       <div>
@@ -219,38 +208,8 @@
     gap: 24px;
   }
 
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .back {
-    display: inline-flex;
-    align-self: flex-start;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    color: var(--ink-alpha-64);
-    transition: color 0.2s;
-  }
-
-  .back:hover {
-    color: var(--ink);
-  }
-
-  .back :global(.back-arrow) {
-    rotate: 180deg;
-  }
-
   .muted {
     color: var(--ink-alpha-64);
-  }
-
-  .coords {
-    display: block;
-    margin-top: 2px;
-    font-weight: 400;
   }
 
   .part {
