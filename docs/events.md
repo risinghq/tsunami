@@ -335,23 +335,44 @@ poseidon's four cores.
 Lima 1974 and Chimbote 1996 from Jiménez's source, with the same nests, against
 the linear runs above (heights in cm, peak times in minutes):
 
-| Event, gauge        | NCEI | Linear | Nested | Grid        | Nested peak |
-| ------------------- | ---: | -----: | -----: | ----------- | ----------: |
-| Lima, Callao        |   92 |    319 |    268 | Callao, 1"  |          72 |
-| Chimbote, Chimbote  |  110 |    211 |     74 | Chimbote 1" |          67 |
-| Chimbote, Salaverry |   70 |    222 |    114 | Coast, 15"  |          88 |
+| Event, gauge        | NCEI | Linear | Nested | Grid            | Nested peak |
+| ------------------- | ---: | -----: | -----: | --------------- | ----------: |
+| Lima, Callao        |   92 |    319 |    268 | Callao, 1"      |          72 |
+| Chimbote, Chimbote  |  110 |    211 |     74 | Chimbote 1"     |          67 |
+| Chimbote, Salaverry |   70 |    222 |    130 | Las Delicias 3" |          88 |
 
-| Chimbote grid    | Marks | Median ratio | Within 1.5 times | On flooded land |
-| ---------------- | ----: | -----------: | ---------------: | --------------: |
-| Chimbote, 1"     |    10 |         1.09 |              90% |              10 |
-| Chimbote bay, 3" |    13 |         1.27 |              46% |              13 |
-| Coast, 15"       |    15 |         0.23 |               7% |               0 |
+With the cluster nests every Chimbote mark is scored on a 1" grid:
 
-- **Chimbote matches where the 1" grid reaches.** Nine of its ten marks fall
-  within 1.5 times of the survey. The gauge drops from 211 cm to 74 cm against
-  110 cm, and Salaverry, still on the coast grid, from 222 cm to 114 cm. All 38
-  marks give a median of 0.97, but only 42% fall within 1.5 times, because the
-  coast grid floods none of its 15.
+|                  | Ports | Clusters |
+| ---------------- | ----: | -------: |
+| Median ratio     |  0.97 |     1.08 |
+| Within 1.5 times |   42% |      58% |
+| Geometric mean   |       |     0.92 |
+| On flooded land  |    23 |       36 |
+
+| Grid                             | Marks | Median ratio | Within 1.5 times | On flooded land |
+| -------------------------------- | ----: | -----------: | ---------------: | --------------: |
+| Chimbote                         |    10 |         1.09 |              90% |              10 |
+| Coishco III, Street, Fish Market |    10 |         1.79 |              40% |              10 |
+| Playa Chimus                     |     6 |         0.96 |              83% |               6 |
+| Huarmey                          |     4 |         0.57 |              25% |               4 |
+| Bocana de Chao II                |     2 |         1.13 |             100% |               2 |
+| Las Delicias II                  |     2 |         0.58 |               0% |               2 |
+| La Posa Huanchaco                |     2 |         0.14 |               0% |               0 |
+| Balnearia Tomborero              |     1 |         0.24 |               0% |               1 |
+| El Carmelo I                     |     1 |         1.06 |             100% |               1 |
+
+- **Chimbote matches where the 1" grid reaches.** Nine of the port's ten marks
+  fall within 1.5 times of the survey. The gauge drops from 211 cm to 74 cm
+  against 110 cm. In the ports run the coast grid flooded none of its 15 marks;
+  on the cluster nests 36 of all 38 marks lie on flooded land, and the median
+  moves from 0.97 to 1.08.
+- **The clusters err both ways.** Coishco, north of Chimbote bay, reads high at
+  1.79. Huarmey and Las Delicias read low, near 0.58, and the two La Posa
+  Huanchaco marks see no flood at all. Salaverry's gauge now sits on the Las
+  Delicias nest and rises from 114 cm to 130 cm, against 70 cm observed; its
+  nearest sea cell was 6.8 km away on the coast grid, so neither number is a
+  fair read of the gauge.
 - **Lima still reads three times high.** The harbour grid takes Callao from 319
   cm to 268 cm, against NCEI's 92 cm and Jiménez's 133 cm. The 268 cm crest
   comes at 72 minutes, but the first wave is already high: 214 cm at 28 minutes
@@ -366,8 +387,9 @@ the linear runs above (heights in cm, peak times in minutes):
   first period. NCEI holds no run-up marks for Lima 1974, only tide gauges, and
   Callao is the one in Peru, so the event scores no marks.
 
-Lima took 1 h 15 min and Chimbote 1 h 30 min, run side by side on zeus; each
-peaked at 1.1 to 1.2 GB.
+Lima took 1 h 15 min and Chimbote's ports run 1 h 30 min, run side by side on
+zeus; each peaked at 1.1 to 1.2 GB. Chimbote's clusters run took 3 h 31 min on
+about six of zeus's cores and peaked at 3.6 GB.
 
 ### Coriolis
 
