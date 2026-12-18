@@ -77,52 +77,66 @@ land.
 
 ## Results
 
-The offshore peak is the linear model's at the 1′ cell. The other columns come
-from GeoClaw. The south is the part of the box below 12.18 S.
+The ruptures lie on the Slab2 zone ([Hazard](hazard.md)). The offshore peak is
+the linear model's at the 1′ cell. The other columns come from GeoClaw. The
+south is the part of the box below 12.18 S.
 
-|  Mw | Slip (m) | Offshore peak (m) | Flooded (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
-| --: | -------: | ----------------: | ------------: | ----------: | ---------: | -----------------------: |
-| 8.8 |      7.7 |               7.0 |          11.4 |        12.1 |        2.3 |                     10.3 |
-| 8.9 |      9.3 |               7.5 |          12.9 |        13.7 |        2.4 |                     12.2 |
-| 9.0 |     10.8 |               7.9 |          12.1 |        12.0 |        2.3 |                      9.7 |
+|  Mw | Slip (m) | Offshore peak (m) | Flooded (km²) | Flooded in the south (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
+| --: | -------: | ----------------: | ------------: | -------------------------: | ----------: | ---------: | -----------------------: |
+| 8.8 |      7.7 |               6.1 |          0.80 |                       0.53 |         4.7 |        0.3 |                      3.6 |
+| 8.9 |      9.3 |               6.7 |           6.6 |                        6.2 |         8.0 |        2.0 |                      6.4 |
+| 9.0 |     10.8 |               7.3 |           9.0 |                        8.5 |        10.0 |        2.2 |                      8.1 |
 
-About 95% of the flooded area is in the south, and the water reaches farthest
-inland there. The deepest water of the whole box is at the foot of the Costa
-Verde cliffs, in the north.
+The flood grows eightfold from Mw 8.8 to 8.9, and the reach sixfold. At Mw 8.8
+the water stops at the edge of the flat southern plain, 3.2 to 3.6 m high at
+12.21 to 12.23 S. At Mw 8.9 it crosses the plain, and 94% of the flood is in the
+south. The deepest water of Mw 8.8 is at the foot of the Costa Verde cliffs, at
+77.03 W, 12.14 S. Mw 8.9 and 9.0 put it at 77.03 W, 12.17 S, on the shore north
+of the Morro Solar.
 
-The flood does not grow with magnitude, because each rupture also lowers the
-coast by a different amount. The water level off the southern shore is the 90th
-percentile of the nearshore cells:
+Each rupture also raises the southern coast. The nearshore cells are those 0 to
+20 m deep before the event, in the south. The table gives their median uplift
+and the 90th percentile of their highest water:
 
-|  Mw | Coast lowered by (m) | Water above sea level (m) | Water above the lowered ground (m) |
-| --: | -------------------: | ------------------------: | ---------------------------------: |
-| 8.8 |                  1.1 |                       8.0 |                                9.1 |
-| 8.9 |                  1.6 |                       9.2 |                               10.8 |
-| 9.0 |                  0.5 |                       8.7 |                                9.1 |
+|  Mw | Coast raised by (m) | Water above sea level (m) | Water above the raised ground (m) |
+| --: | ------------------: | ------------------------: | --------------------------------: |
+| 8.8 |                0.63 |                       3.9 |                               3.3 |
+| 8.9 |                0.26 |                       6.3 |                               6.0 |
+| 9.0 |                0.28 |                       7.6 |                               7.3 |
+
+Mw 8.8 lifts the coast more than twice as much as the larger ruptures, which
+reach deeper under the shore, and its water stands 3.3 m above the raised
+ground: just below the plain.
 
 ### Bare ground and random slip
 
 The same Mw 8.8 rupture, with DeltaDTM land. Random slip keeps the moment and
 moves it into patches, so the largest slip grows while the average stays 7.7 m.
 
-| Ground   | Slip                    | Largest slip (m) | Offshore peak (m) | Flooded (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
-| -------- | ----------------------- | ---------------: | ----------------: | ------------: | ----------: | ---------: | -----------------------: |
-| GLO-30   | uniform                 |              7.7 |               7.0 |          11.4 |        12.1 |        2.3 |                     10.3 |
-| DeltaDTM | uniform                 |              7.7 |               7.0 |          12.6 |        12.1 |        2.3 |                     10.2 |
-| DeltaDTM | random, 50th percentile |             16.3 |               7.9 |          13.6 |        13.8 |        2.3 |                     11.0 |
-| DeltaDTM | random, 98th percentile |             20.1 |              11.3 |          14.4 |        14.6 |        2.5 |                     10.4 |
+| Ground   | Slip                    | Largest slip (m) | Offshore peak (m) | Coast raised by (m) | Flooded (km²) | Deepest (m) | Reach (km) | Deepest in the south (m) |
+| -------- | ----------------------- | ---------------: | ----------------: | ------------------: | ------------: | ----------: | ---------: | -----------------------: |
+| GLO-30   | uniform                 |              7.7 |               6.1 |                0.63 |          0.80 |         4.7 |        0.3 |                      3.6 |
+| DeltaDTM | uniform                 |              7.7 |               6.1 |                0.63 |          0.86 |         4.7 |        0.4 |                      3.6 |
+| DeltaDTM | random, 50th percentile |             15.0 |               6.2 |                0.10 |           4.4 |         5.7 |        2.0 |                      4.6 |
+| DeltaDTM | random, 98th percentile |             18.1 |              10.8 |                0.10 |          12.5 |        11.6 |        2.3 |                      8.1 |
 
-- **Bare ground** floods 10% more area and changes no depth or reach by more
-  than 0.15 m. On land up to 15 m high in the south it lies a mean of 0.2 m
-  below GLO-30, and only 15% of that land drops by more than 1 m.
-- **Random slip** floods up to 15% more than uniform slip on the same ground.
-  The 98th percentile raises the offshore peak by 61%, but the reach by 9% and
-  the depth in the south by 3%: the flat southern plain spreads the extra water
-  sideways.
-- **The deepest water stays at the Costa Verde** in every run, at 77.03 W, 12.13
-  S, where the wave stands against the cliffs.
+- **Bare ground** floods 0.86 km² against 0.80, with the same depth. The reach
+  grows from 0.31 to 0.37 km.
+- **Random slip at the 50th percentile** floods five times the area of uniform
+  slip on the same ground, with nearly the same offshore peak. It raises the
+  coast by 0.10 m instead of 0.63 m, so its water stands 4.4 m above the raised
+  ground and crosses the plain.
+- **The 98th percentile** floods 12.5 km², more than Mw 9.0 with uniform slip,
+  and reaches 2.3 km.
+- **The deepest water stays at the Costa Verde** in every Mw 8.8 run, at 77.03
+  W, 12.13 to 12.14 S, where the wave stands against the cliffs.
 
-On poseidon, four threads, the three runs took 73, 66 and 56 minutes.
+The flood at Chorrillos depends on the uplift under the coast as much as on the
+offshore peak: a few tenths of a metre decide whether the water crosses the
+plain.
+
+On zeus, four threads each, two runs at a time took 88 to 92 minutes; the 98th
+percentile alone took 56 minutes.
 
 ### Our solver against GeoClaw
 
@@ -149,7 +163,7 @@ land and n = 0.025. GeoClaw ran on zeus with six threads in 47 minutes.
   lower from 20 to 200 m. On the plain that is half the depth GeoClaw puts
   there. On the land both flood, GeoClaw's water is a median 0.20 m higher.
 
-This rupture raises the southern coast by 0.55 m, and the matched beds show both
+This rupture raises the southern coast by 0.6 m, and the matched beds show both
 solvers raise it alike, so the height is lost on the shelf. Both schemes are of
 second order, but ours limits its slopes with minmod, the most dissipative
 limiter, and GeoClaw uses the MC limiter. On the zone before Slab2, MC slopes
@@ -166,14 +180,14 @@ Davila et al. flood Chorrillos with TUNAMI-N2 on grids nested down to 15 m. The
 third scenario of their rupture 36 reaches 10.1 m deep and 2.5 km inland, and
 the south of Chorrillos floods deepest.
 
-- **Reach:** 2.3 to 2.4 km here, for all three magnitudes, and 2.5 km for the
-  98th percentile of random slip.
-- **Depth in the south:** 9.7 to 12.2 m. Mw 8.8 and 9.0 are within 0.4 m of
-  theirs, and Mw 8.9 is 2.1 m deeper.
-- **Where it is deepest:** the Costa Verde here, not the south. Neither bare
-  ground nor random slip moves it. Their 15 m grid may not resolve the narrow
-  beach below the cliffs, or their measure may leave it out; the paper does not
-  say which.
+- **Reach:** 2.0 and 2.2 km here for Mw 8.9 and 9.0, and 2.3 km for the 98th
+  percentile of random slip. Uniform slip at Mw 8.8 reaches 0.3 km.
+- **Depth in the south:** at most 8.1 m here, for Mw 9.0 and the 98th
+  percentile, 2.0 m below theirs.
+- **Where it is deepest:** the Costa Verde or the shore north of the Morro Solar
+  here, not the south. Neither bare ground nor random slip moves it south. Their
+  15 m grid may not resolve the narrow beach below the cliffs, or their measure
+  may leave it out; the paper does not say which.
 
 The slip and the ground model differ between the two studies, so the agreement
 does not validate either one.
@@ -188,7 +202,7 @@ does not validate either one.
 - Friction is one Manning coefficient on land and sea: 0.025 in every GeoClaw
   run, and three values in ours.
 - The rupture is instantaneous.
-- Between 40 and 47 flooded cells lie on the edge of the box, so the flood
+- Up to 17 of the flooded cells lie on the edge of the box, so the flood
   continues a little past it.
 
 ## References
