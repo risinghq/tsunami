@@ -277,36 +277,50 @@ model overshoots. These runs set the bar the harbour grids below have to clear.
 
 ### Harbours
 
-Pisco 2007 from Jiménez's source, with `--dem` and the Callao and Paracas nests,
-against the same run on the 15" coast alone:
+Pisco 2007 from Jiménez's source, with `--dem`, against the same run on the 15"
+coast alone. "Ports" nests Callao and Paracas only; "Clusters" adds the eight
+cluster nests:
 
-| Pisco, Jiménez   | Coast | Nested |
-| ---------------- | ----: | -----: |
-| Callao gauge     |    48 |     59 |
-| San Juan gauge   |    30 |     30 |
-| Median ratio     |  0.59 |   0.77 |
-| Within 1.5 times |   40% |    54% |
-| Geometric mean   |  0.59 |   0.71 |
+| Pisco, Jiménez   | Coast | Ports | Clusters |
+| ---------------- | ----: | ----: | -------: |
+| Callao gauge     |    48 |    59 |       59 |
+| San Juan gauge   |    30 |    30 |       30 |
+| Median ratio     |  0.59 |  0.77 |     0.87 |
+| Within 1.5 times |   40% |   54% |      59% |
+| Geometric mean   |  0.59 |  0.71 |     0.79 |
+| On flooded land  |       |    50 |       65 |
 
-The marks split by the grid that scores them:
+With the cluster nests every mark is scored on a 1" grid. They split by grid:
 
-| Grid            | Marks | Median ratio | Within 1.5 times | On flooded land |
-| --------------- | ----: | -----------: | ---------------: | --------------: |
-| Paracas, 1"     |    38 |         0.95 |              84% |              38 |
-| Paracas bay, 3" |     4 |         0.42 |               0% |               4 |
-| Callao, 1"      |     1 |         1.51 |               0% |               1 |
-| Callao bay, 3"  |     3 |         0.34 |               0% |               3 |
-| Coast, 15"      |    24 |         0.50 |              25% |               4 |
+| Grid                  | Marks | Median ratio | Within 1.5 times | On flooded land |
+| --------------------- | ----: | -----------: | ---------------: | --------------: |
+| Paracas               |    38 |         0.95 |              84% |              38 |
+| Rancherio             |    10 |         0.55 |              30% |              10 |
+| Chincha - Playa Lurín |     6 |         0.76 |              17% |               6 |
+| Playa Pulpos          |     5 |         0.29 |               0% |               2 |
+| Playa Sarapampa       |     4 |         0.69 |              50% |               4 |
+| Cerro Azul            |     2 |         1.00 |             100% |               2 |
+| Playa Chilca          |     2 |         0.63 |              50% |               0 |
+| Callao                |     1 |         1.51 |               0% |               1 |
+| Playa La Catedral     |     1 |         0.57 |               0% |               1 |
+| Playa Iguana          |     1 |         0.38 |               0% |               1 |
 
-- **The 1" grid fixes the run-up.** Every Paracas mark lies on land the run
-  flooded, and their heights match the survey: Pisco's own mark reads 2.24 m
-  against 2.19 m. The marks left on the coast grid still score at 0.50, the old
-  result.
+- **The 1" grid fixes the run-up near Paracas.** Every Paracas mark lies on land
+  the run flooded, and their heights match the survey: Pisco's own mark reads
+  2.24 m against 2.19 m.
+- **The cluster nests lift the rest, but not to Paracas's level.** In the ports
+  run, 24 marks sat on the coast grid at a median of 0.50, and only 4 of them on
+  flooded land. On their own 1" grids, 27 of the 32 marks outside Paracas lie on
+  flooded land. The run still reads low at Rancherio, at 0.55, and at Playa
+  Pulpos, at 0.29. Playa Pulpos holds the marks along Lima's southern beaches,
+  from Chorrillos to Lurín, and three of its five see no flooded cell within 2
+  km. The coast grid carries the wave to these nests, so a height it loses
+  offshore is not recovered on the 1" grid.
 - **The harbour gauge does not follow.** Callao rises from 48 to 59 cm, peaking
   at 52 minutes, against NCEI's 108 cm. San Juan stays on the coast grid and
-  does not change. The Callao bay marks also read low, at 0.34, so the missing
-  height is likely a wave the source or the coast grid does not carry to the
-  bay. The 59 cm is the first wave, at the gauge on every grid, and nothing
+  does not change. The marks along Lima's southern beaches also read low, so the
+  missing height is likely a wave the source or the coast grid does not carry to
+  the bay. The 59 cm is the first wave, at the gauge on every grid, and nothing
   later rises higher. Published runs share the gap: Jiménez's 2014 linear run
   fits Callao worst of his gauges, and Ioualalen and others (2013) fit it only
   with a dispersive model on a 300 m grid over Navy charts. Without dispersion
@@ -314,28 +328,51 @@ The marks split by the grid that scores them:
   peaks at about 11 and 21 minutes, and their 300 m run carries both, so those
   periods come from bay or shelf shapes a 300 m grid resolves.
 
-The run took 2 h 30 min on zeus, on about five cores, and peaked at 1.2 GB.
+The ports run took 2 h 30 min on zeus, on about five cores, and peaked at 1.2
+GB. The clusters run, with ten nests of two grids each, took about 11 hours on
+poseidon's four cores.
 
 Lima 1974 and Chimbote 1996 from Jiménez's source, with the same nests, against
 the linear runs above (heights in cm, peak times in minutes):
 
-| Event, gauge        | NCEI | Linear | Nested | Grid        | Nested peak |
-| ------------------- | ---: | -----: | -----: | ----------- | ----------: |
-| Lima, Callao        |   92 |    319 |    268 | Callao, 1"  |          72 |
-| Chimbote, Chimbote  |  110 |    211 |     74 | Chimbote 1" |          67 |
-| Chimbote, Salaverry |   70 |    222 |    114 | Coast, 15"  |          88 |
+| Event, gauge        | NCEI | Linear | Nested | Grid            | Nested peak |
+| ------------------- | ---: | -----: | -----: | --------------- | ----------: |
+| Lima, Callao        |   92 |    319 |    268 | Callao, 1"      |          72 |
+| Chimbote, Chimbote  |  110 |    211 |     74 | Chimbote 1"     |          67 |
+| Chimbote, Salaverry |   70 |    222 |    130 | Las Delicias 3" |          88 |
 
-| Chimbote grid    | Marks | Median ratio | Within 1.5 times | On flooded land |
-| ---------------- | ----: | -----------: | ---------------: | --------------: |
-| Chimbote, 1"     |    10 |         1.09 |              90% |              10 |
-| Chimbote bay, 3" |    13 |         1.27 |              46% |              13 |
-| Coast, 15"       |    15 |         0.23 |               7% |               0 |
+With the cluster nests every Chimbote mark is scored on a 1" grid:
 
-- **Chimbote matches where the 1" grid reaches.** Nine of its ten marks fall
-  within 1.5 times of the survey. The gauge drops from 211 cm to 74 cm against
-  110 cm, and Salaverry, still on the coast grid, from 222 cm to 114 cm. All 38
-  marks give a median of 0.97, but only 42% fall within 1.5 times, because the
-  coast grid floods none of its 15.
+|                  | Ports | Clusters |
+| ---------------- | ----: | -------: |
+| Median ratio     |  0.97 |     1.08 |
+| Within 1.5 times |   42% |      58% |
+| Geometric mean   |       |     0.92 |
+| On flooded land  |    23 |       36 |
+
+| Grid                             | Marks | Median ratio | Within 1.5 times | On flooded land |
+| -------------------------------- | ----: | -----------: | ---------------: | --------------: |
+| Chimbote                         |    10 |         1.09 |              90% |              10 |
+| Coishco III, Street, Fish Market |    10 |         1.79 |              40% |              10 |
+| Playa Chimus                     |     6 |         0.96 |              83% |               6 |
+| Huarmey                          |     4 |         0.57 |              25% |               4 |
+| Bocana de Chao II                |     2 |         1.13 |             100% |               2 |
+| Las Delicias II                  |     2 |         0.58 |               0% |               2 |
+| La Posa Huanchaco                |     2 |         0.14 |               0% |               0 |
+| Balnearia Tomborero              |     1 |         0.24 |               0% |               1 |
+| El Carmelo I                     |     1 |         1.06 |             100% |               1 |
+
+- **Chimbote matches where the 1" grid reaches.** Nine of the port's ten marks
+  fall within 1.5 times of the survey. The gauge drops from 211 cm to 74 cm
+  against 110 cm. In the ports run the coast grid flooded none of its 15 marks;
+  on the cluster nests 36 of all 38 marks lie on flooded land, and the median
+  moves from 0.97 to 1.08.
+- **The clusters err both ways.** Coishco, north of Chimbote bay, reads high at
+  1.79. Huarmey and Las Delicias read low, near 0.58, and the two La Posa
+  Huanchaco marks see no flood at all. Salaverry's gauge now sits on the Las
+  Delicias nest and rises from 114 cm to 130 cm, against 70 cm observed; its
+  nearest sea cell was 6.8 km away on the coast grid, so neither number is a
+  fair read of the gauge.
 - **Lima still reads three times high.** The harbour grid takes Callao from 319
   cm to 268 cm, against NCEI's 92 cm and Jiménez's 133 cm. The 268 cm crest
   comes at 72 minutes, but the first wave is already high: 214 cm at 28 minutes
@@ -350,8 +387,9 @@ the linear runs above (heights in cm, peak times in minutes):
   first period. NCEI holds no run-up marks for Lima 1974, only tide gauges, and
   Callao is the one in Peru, so the event scores no marks.
 
-Lima took 1 h 15 min and Chimbote 1 h 30 min, run side by side on zeus; each
-peaked at 1.1 to 1.2 GB.
+Lima took 1 h 15 min and Chimbote's ports run 1 h 30 min, run side by side on
+zeus; each peaked at 1.1 to 1.2 GB. Chimbote's clusters run took 3 h 31 min on
+about six of zeus's cores and peaked at 3.6 GB.
 
 ### Coriolis
 
