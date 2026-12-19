@@ -391,6 +391,73 @@ Lima took 1 h 15 min and Chimbote's ports run 1 h 30 min, run side by side on
 zeus; each peaked at 1.1 to 1.2 GB. Chimbote's clusters run took 3 h 31 min on
 about six of zeus's cores and peaked at 3.6 GB.
 
+### Misfits
+
+Three results above stood out: Pisco's Callao gauge at about half the record,
+Coishco reading 1.79 times high, and Pisco's marks south of Paracas and along
+Lima's beaches reading low. This section records what each turned out to be.
+
+**Callao is the gauge cell, not missing height.** GeoClaw 5.14, from
+[clawpack](https://github.com/clawpack), ran Pisco from Jiménez's source over
+the same ETOPO and GLO-30 grids, with probes from the slope to the gauge. At
+five probes from 21 m to 1,500 m deep, our solver with GeoClaw's MC limiter
+reads within 8% of GeoClaw:
+
+| Probe            | Depth   | Ours, MC | GeoClaw | Linear |
+| ---------------- | ------- | -------: | ------: | -----: |
+| 77.25 W, 12.08 S | 21 m    |     0.75 |    0.76 |   0.81 |
+| 77.40 W, 12.10 S | 127 m   |     0.42 |    0.42 |   0.44 |
+| 77.60 W, 12.20 S | 272 m   |     0.28 |    0.27 |   0.29 |
+| 77.90 W, 12.40 S | 1,504 m |     0.18 |    0.18 |   0.19 |
+| 76.80 W, 13.20 S | 200 m   |     0.59 |    0.55 |   0.59 |
+
+Heights are peak metres; "Linear" is the linear solver on the same grids.
+GeoClaw reports sea level, which sits 1 to 5 cm under a reading from the
+starting level. The gap is at the gauge. NCEI places it on a cell 0.63 m deep in
+the 1" grid, where GeoClaw reads 0.91 m and ours 0.78 to 0.85 m. Our score reads
+the nearest cell at least 2 m deep, where GeoClaw reads 0.65 m and ours 0.59 m.
+The record peaks at 1.04 m, or 0.74 m with the swell removed, at about 54
+minutes, between the two cells. A 1" grid cannot place the pier, so the gauge
+depth is uncertain by metres and so is the model height.
+
+Two causes were ruled out on the way. Dispersion: GeoClaw without it already
+reaches 0.91 m at the gauge cell, so a Boussinesq run would not close a gap. The
+limiter: MC lifts our first-wave peaks by 1% to 9% over minmod, but fails the
+Monai valley run-up by one cell from θ = 1.5 up, and θ = 1.25 gains only 2% to
+5%. The solver keeps minmod and the gauge keeps its 2 m rule, since a shallower
+cell can dry in a trough.
+
+**Coishco is the 2 km radius.** A mark takes the highest flooded level within 2
+km. In the Coishco cluster that carries the 5.0 m peak at the Coishco wall onto
+Puerto Santa's marks 2 km north. The same run scored at a smaller radius:
+
+| Coishco cluster, 10 marks | Median ratio | Within 1.5 times |
+| ------------------------- | -----------: | ---------------: |
+| Within 2 km               |         1.79 |              40% |
+| Within 1 km               |         1.13 |              60% |
+| Within 300 m              |         1.01 |              67% |
+| Nearest flooded cell      |         0.92 |              70% |
+
+Within 300 m Puerto Santa reads 1.69 to 1.72 m against 1.68 to 2.68 m surveyed.
+Two street marks at Coishco, the fish market and the pumphouse, still read 4.4
+to 5.0 m against 2.2 to 2.6 m. They lie within 100 m of the wall mark, which the
+survey puts at 4.7 m and the model matches, so the survey varies twofold inside
+three 1" cells there.
+
+The radius moves other clusters the other way. Chimbote's own cluster reads 1.09
+at 2 km and 0.65 at 300 m, because its La Posa marks are run-up on slopes the 1"
+grid floods less far than the survey. Over all marks the share within 1.5 times
+barely moves:
+
+| All marks    | 2 km median | 2 km within 1.5 | 1 km median | 1 km within 1.5 |
+| ------------ | ----------: | --------------: | ----------: | --------------: |
+| Chimbote, 38 |        1.08 |             61% |        0.96 |             60% |
+| Pisco, 70    |        0.89 |             62% |        0.78 |             64% |
+
+Pisco's figures count the marks with flooded land in reach: 65 at 2 km and 61 at
+1 km. The score keeps 2 km. A smaller radius trades a high cluster for low ones
+and does not change how many marks fit.
+
 ### Coriolis
 
 The model leaves out the Coriolis force. Its effect grows with the Coriolis
