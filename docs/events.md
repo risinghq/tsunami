@@ -230,6 +230,10 @@ grid on the Copernicus GLO-30 cells, with ETOPO's depths where the DEM reads 0
 m. The coast feeds the bay and the bay feeds the harbour, every 5 seconds,
 through `Feed` sides. The DEM tiles must cover each port's box.
 
+`--terrain` takes bare-earth tiles on the same cells, DeltaDTM or FABDEM, and
+their ground replaces GLO-30's land in every harbour grid, as in
+[Inundation](inundation.md). GLO-30 measures the top of buildings and trees.
+
 The survey marks outside every port get nests of their own. Marks linked by a
 chain of marks at most 0.1 degrees apart form one cluster. Its harbour grid
 reaches 0.03 degrees past them and is named after the cluster's first mark.
