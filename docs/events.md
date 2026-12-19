@@ -396,6 +396,7 @@ about six of zeus's cores and peaked at 3.6 GB.
 Three results above stood out: Pisco's Callao gauge at about half the record,
 Coishco reading 1.79 times high, and Pisco's marks south of Paracas and along
 Lima's beaches reading low. This section records what each turned out to be.
+Each test ran once on a scratch copy and changed no code.
 
 **Callao is the gauge cell, not missing height.** GeoClaw 5.14, from
 [clawpack](https://github.com/clawpack), ran Pisco from Jiménez's source over
@@ -457,6 +458,28 @@ barely moves:
 Pisco's figures count the marks with flooded land in reach: 65 at 2 km and 61 at
 1 km. The score keeps 2 km. A smaller radius trades a high cluster for low ones
 and does not change how many marks fit.
+
+**Pisco's low marks stay low under an InSAR source.** Rancherio reads 0.55 on
+its own 1" nest, so the grid is not what holds it down. To test the source, the
+same run used Sladen et al. (2010)'s slip model, which InSAR, GPS and
+teleseismic waves constrain (104 slipping subfaults, 9.9 m peak, Mw 7.9 at 40
+GPa). Scored within 2 km:
+
+| Cluster           | Marks | Jiménez median | Sladen median | Sladen within 1.5 |
+| ----------------- | ----: | -------------: | ------------: | ----------------: |
+| Paracas           |    38 |           0.95 |          1.08 |               87% |
+| Rancherio         |    10 |           0.55 |          0.35 |               10% |
+| Playa La Catedral |     1 |           0.57 |          0.44 |                0% |
+| Playa Iguana      |     1 |           0.38 |          0.23 |                0% |
+| Playa Pulpos      |     2 |           0.27 |          0.24 |                0% |
+| All marks         |    63 |           0.89 |          0.80 |               59% |
+
+Sladen puts more slip south, near Paracas, and less under the coast to the
+north. Paracas improves a little and every cluster north of it falls, Callao's
+gauge from 0.59 m to 0.40 m. Neither published source lifts Rancherio, Tunga or
+Lima's beaches, so the run keeps Jiménez's. What both sources miss there is
+local: three of Playa Pulpos' five marks have no flooded cell within 2 km, so
+the 1" GLO-30 grid does not reach the surveyed run-up on those beaches.
 
 ### Coriolis
 
