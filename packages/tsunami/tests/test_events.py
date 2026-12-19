@@ -297,6 +297,9 @@ def test_a_coastal_run_scores_its_gauge_and_survey_marks(
             str(elsewhere),
             "--dem",
             str(_dem(tmp_path / "dem.tif", -76.31, -76.20, -13.43, -13.28)),
+            # Bare ground on the DEM's own cells, so every nest takes it.
+            "--terrain",
+            str(_dem(tmp_path / "ground.tif", -76.31, -76.20, -13.43, -13.28)),
             "--cache",
             str(tmp_path / "observations"),
             "--out",

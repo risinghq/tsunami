@@ -141,8 +141,13 @@ def flood(
     tiles: Sequence[Path],
     cache: Path,
     dem: Sequence[Path] = (),
+    terrain: Sequence[Path] = (),
 ) -> Coastal:
-    """Run the source over the event's coast and score its gauges and marks."""
+    """Run the source over the event's coast and score its gauges and marks.
+
+    `terrain` holds bare-earth tiles on the DEM's cells, such as DeltaDTM or
+    FABDEM, whose ground replaces the DEM's land in the nests.
+    """
     if event.coast is None:
         raise ValueError(f"{event.name} has no coast to flood")
     coast = event.coast
@@ -161,10 +166,11 @@ def flood(
     layers = [_Layer("coast", fine, run, start, box)]
     feeds: list[Feed] = []
     land = [read_geotiff(path) for path in dem]
+    ground = [read_geotiff(path) for path in terrain]
     survey = read_survey(cache / "runups.json")
     ports = (*coast.ports, *_clusters(survey, coast.ports, land, box)) if land else ()
     for port in ports:
-        for layer, feed in _nests(port, land, layers[0], quake):
+        for layer, feed in _nests(port, land, ground, layers[0], quake):
             layers.append(layer)
             feeds.append(feed)
 
@@ -284,14 +290,18 @@ def _covered(land: Sequence[Grid], box: Box) -> bool:
 
 
 def _nests(
-    port: Port, land: Sequence[Grid], coast: _Layer, quake: _Source
+    port: Port,
+    land: Sequence[Grid],
+    ground: Sequence[Grid],
+    coast: _Layer,
+    quake: _Source,
 ) -> list[tuple[_Layer, Feed]]:
     """The port's bay grid fed by the coast and its harbour grid fed by the bay.
 
     The bay carries the DEM's shore where it overlaps the harbour grid, so
     both see the same coastline at their shared sides.
     """
-    harbour = coastal(land, coast.topography, *port.box)
+    harbour = coastal(land, coast.topography, *port.box, terrain=ground)
     west, east, south, north = port.box
     # A nest's sides are fed half a cell past its outer cells, which must
     # fall between the coast grid's cell centres: the bay stops a coast cell
@@ -453,6 +463,14 @@ def main(argv: list[str] | None = None) -> None:
         help="Copernicus GLO-30 tiles covering the ports; survey marks off "
         "them score on the coast grid, and without tiles no nests run",
     )
+    parser.add_argument(
+        "--terrain",
+        type=Path,
+        nargs="+",
+        default=[],
+        help="bare-earth tiles on the DEM's cells (DeltaDTM, FABDEM) "
+        "covering every nest",
+    )
     parser.add_argument("--cache", type=Path, default=Path("observations"))
     parser.add_argument("--out", type=Path, default=Path("results"))
     args = parser.parse_args(argv)
@@ -464,6 +482,7 @@ def main(argv: list[str] | None = None) -> None:
         args.etopo15,
         args.cache / args.event,
         args.dem,
+        args.terrain,
     )
     args.out.mkdir(parents=True, exist_ok=True)
     report = {**asdict(result), "summary": summary(result.marks)}
