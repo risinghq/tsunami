@@ -26,6 +26,11 @@
       <tr><td>IGP, red de acelerógrafos</td><td>Los sismos del Perú y su sacudimiento</td><td>Cada 5 minutos</td></tr>
       <tr><td>USGS</td><td>Sismos M7+ en el Pacífico, para los pronósticos</td><td>Tras cada consulta al IGP</td></tr>
       <tr><td>ETOPO 2022 (NOAA)</td><td>La profundidad del mar para el modelo Pronóstico</td><td>Fija</td></tr>
+      <tr>
+        <td><a href="/docs/modelos#elevacion">DeltaDTM, GEM-15 y GLO-30</a></td>
+        <td>La altura del suelo para la inundación</td>
+        <td>Fija</td>
+      </tr>
       <tr><td>Global CMT</td><td>Rumbo y buzamiento de la falla</td><td>Fija</td></tr>
     </tbody>
   </table>
@@ -35,6 +40,10 @@
 <p>
   Cada equipo corre una simulación a la vez. Si hay más simulaciones que equipos, las demás esperan en la cola en el
   orden en que llegaron. La página muestra «En cola» hasta que un equipo la toma.
+</p>
+<p>
+  Las simulaciones con inundación tardan más de una hora, así que las toman equipos dedicados a ellas y no retrasan a
+  las demás.
 </p>
 
 <h2>Aportar un equipo</h2>

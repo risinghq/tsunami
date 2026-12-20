@@ -83,10 +83,18 @@ D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
 </ul>
 
 <h2>Lo que el modelo no incluye</h2>
+<p>En el océano, el cálculo deja fuera:</p>
 <ul>
-  <li>Inundación y altura de llegada en tierra: el cálculo se detiene en la costa.</li>
-  <li>Términos no lineales y dispersión, que importan en aguas poco profundas y en olas cortas.</li>
-  <li>Grillas finas en bahías y puertos: una celda de varios kilómetros no ve un muelle.</li>
+  <li>La llegada a tierra: se detiene en la costa.</li>
+  <li>Los términos no lineales, que importan en aguas poco profundas.</li>
+  <li>Las grillas finas en bahías y puertos: una celda de varios kilómetros no ve un muelle.</li>
+</ul>
+<p>
+  La <a href="/docs/modelos#inundacion">inundación de una costa</a> sí incluye las tres cosas, en el tramo que elija.
+</p>
+<p>Ninguna simulación incluye:</p>
+<ul>
+  <li>La dispersión, que importa en olas cortas.</li>
   <li>Una ruptura con deslizamiento variable: la falla es un rectángulo uniforme.</li>
 </ul>
 <p>Vea <a href="/docs/limites">Límites del cálculo</a> y <a href="/docs/validacion">Validación</a>.</p>

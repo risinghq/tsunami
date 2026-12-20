@@ -26,6 +26,7 @@
         { label: "DHN", href: "https://www.dhn.mil.pe" },
         { label: "Boyas DART", href: "https://www.ndbc.noaa.gov/dart/dart.shtml" },
         { label: "ETOPO 2022", href: "https://www.ncei.noaa.gov/products/etopo-global-relief-model" },
+        { label: "Modelos de elevación", href: "/docs/modelos#elevacion" },
       ],
     },
   ];

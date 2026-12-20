@@ -47,6 +47,10 @@
     <strong>Evolución</strong>: el mar cada pocos minutos, desde el sismo hasta el final de la simulación. Rojo es el mar
     sobre su nivel y azul, bajo él. Use el botón para reproducir o pausar y la barra para ir a un momento.
   </li>
+  <li>
+    <strong>Inundación</strong>: la mayor profundidad del agua sobre la tierra, en metros. Aparece solo si pidió la
+    inundación de una costa, y acerca el mapa a ella.
+  </li>
 </ul>
 <p>Toque el mar o pase el puntero sobre él para leer el valor de un punto. El punto azul marca el epicentro.</p>
 <p>
@@ -60,6 +64,17 @@
   Muestra la altura del mar en un puerto a lo largo del tiempo. Elija el puerto en la lista. La curva dice cuándo llega
   la primera ola, cuántas siguen y cuál es la mayor; la primera no siempre es la más alta. Puede sumar la marea prevista
   para ese momento o medir sobre la pleamar media.
+</p>
+<h3>Inundación</h3>
+<p>Si pidió la inundación de una costa, la página resume lo que pasó en tierra:</p>
+<ul>
+  <li><strong>Área inundada</strong>: la tierra que el agua cubrió en algún momento, en km².</li>
+  <li><strong>Profundidad máxima</strong>: la del punto donde el agua fue más honda.</li>
+  <li><strong>Alcance desde la orilla</strong>: la distancia entre la orilla y el punto mojado más lejano.</li>
+</ul>
+<p>
+  También dice qué <a href="/docs/modelos#elevacion">modelo de elevación</a> usó. Dos simulaciones del mismo sismo con
+  modelos distintos no dan la misma inundación.
 </p>
 
 <h2>Modelo DHN</h2>

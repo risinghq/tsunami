@@ -18,10 +18,18 @@
   tiempos cambian poco, pero las alturas pueden cambiar bastante.
 </p>
 
-<h2>Altura en mar abierto, no inundación</h2>
+<h2>Altura en mar abierto</h2>
 <p>
-  El mapa de altura máxima da la altura del mar sobre la malla del océano, de unos 7 km por celda. No dice cuánto entra
-  el agua en tierra ni la altura en una playa concreta. La ola crece al llegar a aguas poco profundas.
+  El mapa de altura máxima da la altura del mar sobre la malla del océano, con celdas de 1,8 km en el modelo Pronóstico
+  y de unos 7 km en el DHN. No dice cuánto entra el agua en tierra ni la altura en una playa concreta. La ola crece al
+  llegar a aguas poco profundas.
+</p>
+
+<h2>Inundación</h2>
+<p>
+  Solo se calcula si la pide, y solo en las <a href="/docs/modelos#inundacion">costas preparadas</a>. El resultado
+  depende mucho de la altura del suelo, y ningún levantamiento en estas costas ha comprobado los modelos de elevación.
+  Una celda de 30 metros no ve un muro ni una calle angosta. No use el resultado para trazar rutas de evacuación.
 </p>
 
 <h2>Tiempos de llegada</h2>
