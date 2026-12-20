@@ -52,10 +52,10 @@ The preview signs in the demo user on the first request to any page except
 `/login` and `/signup`. Those two pages show the signed-out forms, and
 `demo@tsdhn.test` with password `demo-preview` signs in through them.
 
-It holds six simulations: three completed, one of them on the forecast model,
-one running, one queued and one failed. A simulation you submit stays queued,
-since no worker claims it. Downloads return small canned files. The data resets
-on every start.
+It holds eight simulations: four completed, two of them on the forecast model
+and one of those with a flooded coast, two running, one queued and one failed. A
+simulation you submit stays queued, since no worker claims it. Downloads return
+small canned files. The data resets on every start.
 
 The map tiles load from the internet, so the map needs a network connection.
 

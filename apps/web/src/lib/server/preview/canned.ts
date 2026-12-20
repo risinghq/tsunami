@@ -3,6 +3,7 @@ import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { Model } from "#lib/schema/model.js";
 import { type OutputSpec, outputSpec } from "#lib/server/jobs/output-specs.js";
 
+import { floodFiles } from "./flood-files.js";
 import { forecastFiles } from "./forecast-files.js";
 import { haversineKm, PORTS, WAVE_KM_PER_HOUR } from "./ports.js";
 
@@ -13,8 +14,7 @@ export const DEMO_USER = {
   password: "demo-preview",
 };
 
-/** The steps the real worker reports for each model, in order. */
-export const STEPS: Record<Model, readonly string[]> = {
+const STEPS: Record<Model, readonly string[]> = {
   legacy: [
     "fault_plane",
     "uplift",
@@ -26,6 +26,11 @@ export const STEPS: Record<Model, readonly string[]> = {
   ],
   forecast: ["forecast"],
 };
+
+/** The steps the real worker reports for a run, in order. */
+export function stepsFor(model: Model, input: EarthquakeInput): readonly string[] {
+  return input.flood ? [...STEPS[model], "inundation"] : STEPS[model];
+}
 
 export interface CannedFile {
   filename: string;
@@ -79,7 +84,7 @@ const OUTPUTS: Record<string, CannedFile> = {
 export function filesFor(model: Model, input: EarthquakeInput): Record<string, CannedFile> {
   const common = Object.fromEntries(COMMON.map((name) => [name, OUTPUTS[name]]));
   const forecast = forecastFiles(input);
-  if (model === "forecast") return { ...common, ...forecast };
+  if (model === "forecast") return { ...common, ...forecast, ...floodFiles(input) };
   // A DHN run draws the same map grids and keeps no station records or tides.
   const { station_records: _records, tides: _tides, ...grids } = forecast;
   return { ...common, ...grids, ...Object.fromEntries(MAPS.map((name) => [name, OUTPUTS[name]])) };
