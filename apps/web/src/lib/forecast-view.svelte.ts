@@ -5,6 +5,7 @@ import type { Corner, GridImage } from "#lib/forecast-grid.js";
 import type { ForecastGrids } from "#lib/forecast.js";
 import {
   ARRIVAL_RAMP,
+  DEPTH_RAMP,
   gridCorners,
   gridMax,
   gridQuantile,
@@ -23,13 +24,15 @@ import {
   topMetres,
 } from "#lib/surface-frames.js";
 
-export type ForecastLayer = "height" | "arrival" | "surface";
+export type ForecastLayer = "height" | "arrival" | "surface" | "flood";
 
 export interface ForecastSource {
   /** Null while the grids download. */
   grids: ForecastGrids | null;
   /** The run's sea-surface snapshots, fetched only when the reader opens them. Null when the run kept none. */
   frames: { header: FramesHeader; load: () => Promise<Frames> } | null;
+  /** Whether the run brought water ashore. The flood is what its reader asked for, so it opens first. */
+  flooded?: boolean;
 }
 
 // About eight frames a second: a two-hour run of 5-minute frames plays in three seconds, a long
@@ -42,17 +45,18 @@ const FRAME_MS = 125;
  * page can place them apart. Construct it during a component's initialisation.
  */
 export class ForecastView {
-  layer = $state<ForecastLayer>("height");
   surface = $state<Frames | null>(null);
   surfaceError = $state<string | null>(null);
   frame = $state(0);
   playing = $state(false);
   heightTop = $state(0);
   arrivalTop = $state(0);
+  floodTop = $state(0);
   pointer = $state<Corner | null>(null);
 
   readonly #source: () => ForecastSource;
   #requested = false;
+  #chosen = $state<ForecastLayer | null>(null);
 
   constructor(source: () => ForecastSource) {
     this.#source = source;
@@ -91,6 +95,7 @@ export class ForecastView {
       if (!grids) return;
       this.heightTop = Math.max(gridQuantile(grids.height, 0.995), 0.01);
       this.arrivalTop = gridMax(grids.arrival);
+      this.floodTop = grids.flood ? Math.max(gridQuantile(grids.flood, 0.995), 0.01) : 0;
     });
   }
 
@@ -101,6 +106,18 @@ export class ForecastView {
     } catch (failure) {
       this.surfaceError = failure instanceof Error ? failure.message : String(failure);
     }
+  }
+
+  get layer(): ForecastLayer {
+    return this.#chosen ?? (this.flooded ? "flood" : "height");
+  }
+
+  set layer(layer: ForecastLayer) {
+    this.#chosen = layer;
+  }
+
+  get flooded() {
+    return this.#source().flooded ?? false;
   }
 
   get grids() {
@@ -114,6 +131,8 @@ export class ForecastView {
   readonly heightMax = $derived(this.grids ? gridMax(this.grids.height) : 0);
   readonly arrivalMax = $derived(this.grids ? gridMax(this.grids.arrival) : 0);
 
+  readonly floodMax = $derived(this.grids?.flood ? gridMax(this.grids.flood) : 0);
+
   readonly #surfaceRows = $derived(this.surface ? mercatorRows(this.surface.header) : null);
   readonly surfaceTime = $derived(this.surface ? this.surface.header.time[this.frame] : 0);
   readonly #frameTopByte = $derived(this.surface ? frameTop(this.surface, this.frame) : 2);
@@ -121,15 +140,25 @@ export class ForecastView {
     this.surface ? topMetres(this.surface.header, this.#frameTopByte) : 0,
   );
 
-  readonly grid = $derived(
-    this.grids && this.layer !== "surface"
-      ? this.layer === "height"
-        ? this.grids.height
-        : this.grids.arrival
-      : null,
+  readonly grid = $derived(this.grids && this.layer !== "surface" ? this.grids[this.layer] : null);
+  readonly top = $derived(
+    this.layer === "flood"
+      ? this.floodTop
+      : this.layer === "height"
+        ? this.heightTop
+        : this.arrivalTop,
   );
-  readonly top = $derived(this.layer === "height" ? this.heightTop : this.arrivalTop);
-  readonly ramp = $derived(this.layer === "height" ? HEIGHT_RAMP : ARRIVAL_RAMP);
+  /** The largest value of the layer, which its scale can be raised to. */
+  readonly max = $derived(
+    this.layer === "flood"
+      ? this.floodMax
+      : this.layer === "height"
+        ? this.heightMax
+        : this.arrivalMax,
+  );
+  readonly ramp = $derived(
+    this.layer === "flood" ? DEPTH_RAMP : this.layer === "height" ? HEIGHT_RAMP : ARRIVAL_RAMP,
+  );
 
   readonly image = $derived.by((): GridImage | null => {
     if (this.layer === "surface") {
@@ -150,10 +179,12 @@ export class ForecastView {
     // Seas the wave barely touches fade to clear, so 0 m does not paint the whole basin the
     // colour of a small wave.
     const fadeTo = Math.min(0.02, this.top / 4);
-    const pixels =
-      this.layer === "height"
-        ? paintGrid(grid, { ramp: this.ramp, top: this.top, fade: [fadeTo / 4, fadeTo] })
-        : paintGrid(grid, { ramp: this.ramp, top: this.top, clearAbove: true });
+    const pixels = paintGrid(grid, {
+      ramp: this.ramp,
+      top: this.top,
+      fade: this.layer === "height" ? [fadeTo / 4, fadeTo] : undefined,
+      clearAbove: this.layer === "arrival",
+    });
     return {
       image: new ImageData(pixels, grid.header.width, grid.header.height),
       corners: gridCorners(grid.header),
@@ -170,10 +201,11 @@ export class ForecastView {
     }
     if (!pointer || !this.grid) return null;
     const value = valueAt(this.grid, pointer.lon, pointer.lat);
-    return value === null ? "Sin dato" : this.show(value);
+    if (value === null) return this.layer === "flood" ? "Sin inundación" : "Sin dato";
+    return this.show(value);
   });
 
   show(value: number): string {
-    return this.layer === "height" ? formatHeight(value) : formatDuration(value / 60);
+    return this.layer === "arrival" ? formatDuration(value / 60) : formatHeight(value);
   }
 }

@@ -16,24 +16,29 @@
   import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
   import {
     type ForecastGrids,
+    type FloodSummary,
+    floodExtent,
     type ForecastRecords,
     framesHeader,
     gridExtent,
     isForecast,
     loadFrames,
     loadGrids,
+    readFlood,
     readRecords,
   } from "#lib/forecast.js";
   import { formatPeak, type StationRecord } from "#lib/station-records.js";
   import {
     formatCoordinates,
     formatDate,
+    formatHeight,
     formatInstant,
     formatMagnitude,
     formatWhen,
   } from "#lib/format.js";
   import type { Corner } from "#lib/forecast-grid.js";
   import { ForecastView } from "#lib/forecast-view.svelte.js";
+  import { coastById, terrainText } from "#lib/coasts.js";
   import { followJob } from "#lib/job-progress.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
   import { isFinished, milestonesOf } from "#lib/simulation-status.js";
@@ -83,6 +88,7 @@
       step: live.step,
       hasSource: live.calculation !== null,
       hasArrivals: live.travelTimes !== null,
+      floods: Boolean(params.flood),
     }),
   );
 
@@ -105,6 +111,9 @@
     arrival_time_grid_header: ["Cabecera de la grilla de arribo", "JSON"],
     surface_frames: ["Evolución de la superficie del mar", "i8"],
     surface_frames_header: ["Cabecera de la evolución", "JSON"],
+    flood_grid: ["Grilla de inundación", "u16"],
+    flood_grid_header: ["Cabecera de la grilla de inundación", "JSON"],
+    flood_summary: ["Resumen de la inundación", "JSON"],
     station_records: ["Registros por estación", "JSON"],
     tides: ["Marea por estación", "JSON"],
     calculation: ["Parámetros de la fuente", "JSON"],
@@ -152,15 +161,23 @@
 
   // The job row carries the records, so they render with the page. Only the grids, megabytes that
   // colour the map, are fetched; their files expire with retention while the records stay.
-  const read = $derived.by((): { records: ForecastRecords | null; error: string | null } => {
-    if (data.sim.documents.station_records === undefined) return { records: null, error: null };
+  interface Read {
+    records: ForecastRecords | null;
+    flood: FloodSummary | null;
+    error: string | null;
+  }
+  const read = $derived.by((): Read => {
+    const documents = data.sim.documents;
+    if (documents.station_records === undefined) return { records: null, flood: null, error: null };
     try {
-      return { records: readRecords(data.sim.documents), error: null };
+      return { records: readRecords(documents), flood: readFlood(documents), error: null };
     } catch (error) {
-      return { records: null, error: (error as Error).message };
+      return { records: null, flood: null, error: (error as Error).message };
     }
   });
   const records = $derived(read.records);
+  const flood = $derived(read.flood);
+  const floodedArea = $derived(floodExtent(data.sim.documents, flood));
   let grids = $state<ForecastGrids | null>(null);
   let gridError = $state<string | null>(null);
   const forecastError = $derived(read.error ?? gridError);
@@ -193,7 +210,7 @@
     return { header, load: () => loadFrames(fetch, base, header) };
   });
 
-  const forecast = new ForecastView(() => ({ grids, frames }));
+  const forecast = new ForecastView(() => ({ grids, frames, flooded: floodedArea !== null }));
 
   // The key's card is kept from the first frame of a finished run, so the view does not shift
   // when the grids arrive.
@@ -205,7 +222,8 @@
           lon: params.lon0,
           faultCorners,
           grid: gridBase ? forecast.image : null,
-          extent,
+          // The flood covers one bay, which is a dot on the ocean's map.
+          extent: gridBase && forecast.layer === "flood" ? floodedArea : extent,
           points: mapPoints(params.points),
           interactive: false,
           zoom: 5,
@@ -236,6 +254,9 @@
     records?.stations.stations.reduce<StationRecord | null>((a, b) => (a === null || b.peak > a.peak ? b : a), null) ??
       null,
   );
+
+  // Two decimals under 10, so a flood of a few blocks does not read as none.
+  const formatMeasure = (value: number) => value.toFixed(value < 10 ? 2 : 1);
 
   const showResults = $derived(live.status === "completed");
   const hasArrivals = $derived(!expectsForecast && arrivals.length > 0 && !!live.travelTimes);
@@ -293,7 +314,11 @@
           {/each}
         </ol>
         <p class="t-body-sm muted">
-          {data.sim.model === "forecast" ? "Tarda unos minutos." : "Tarda unos 15 minutos."}
+          {params.flood
+            ? "Tarda más de una hora, casi todo en la inundación."
+            : data.sim.model === "forecast"
+              ? "Tarda unos minutos."
+              : "Tarda unos 15 minutos."}
           Puede cerrar esta página: la simulación sigue y la encontrará en
           <a href="/simulations" class="link">Simulaciones</a>.
         </p>
@@ -339,6 +364,37 @@
         <Alert tone="error">No se pudieron leer los mapas: {forecastError}</Alert>
       {/if}
       <div><Button href="/new?from={data.sim.id}" variant="secondary">Repetir con otros datos</Button></div>
+    {/if}
+
+    {#if flood}
+      <section aria-labelledby="flood-title" class="part">
+        <div>
+          <h2 id="flood-title" class="t-label-lg">Inundación en {coastById(flood.coast)?.name ?? flood.coast}</h2>
+          <p class="t-body-sm muted">
+            Sobre el modelo de elevación
+            <a href="/docs/modelos#elevacion" class="link">{terrainText(flood.terrain).name}</a>,
+            en las primeras {formatDuration(flood.seconds / 60)} tras el sismo.
+          </p>
+        </div>
+        {#if flood.area > 0}
+          <div class="figures">
+            <div class="figure">
+              <span class="t-body-sm muted">Área inundada</span>
+              <span class="t-h4 num">{formatMeasure(flood.area)} km²</span>
+            </div>
+            <div class="figure">
+              <span class="t-body-sm muted">Profundidad máxima</span>
+              <span class="t-h4 num">{formatHeight(flood.deepest)}</span>
+            </div>
+            <div class="figure">
+              <span class="t-body-sm muted">Alcance desde la orilla</span>
+              <span class="t-h4 num">{formatMeasure(flood.reach)} km</span>
+            </div>
+          </div>
+        {:else}
+          <p class="t-body-md">El mar no entra a tierra en esta costa.</p>
+        {/if}
+      </section>
     {/if}
 
     {#if records}
@@ -514,10 +570,13 @@
 
   .link {
     color: var(--tide-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--ink-alpha-48);
   }
 
   .link:hover {
-    text-decoration: underline;
+    text-decoration-color: currentcolor;
   }
 
   .figures {

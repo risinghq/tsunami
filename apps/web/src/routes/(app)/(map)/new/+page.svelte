@@ -4,11 +4,13 @@
   import { zod4Client } from "sveltekit-superforms/adapters";
 
   import { formatDuration, portArrivals } from "#lib/arrivals.js";
+  import { coastById, COASTS, terrainText } from "#lib/coasts.js";
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
   import type { Corner } from "#lib/forecast-grid.js";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
+  import ChoiceCards from "#lib/components/ui/ChoiceCards.svelte";
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
   import ErrorSummary from "#lib/components/ui/ErrorSummary.svelte";
   import Field from "#lib/components/ui/Field.svelte";
@@ -75,7 +77,23 @@
     ...FIELDS.map((f) => ({ key: f.key, id: f.key })),
     { key: "datetime", id: "datetime" },
     { key: "model", id: "model-forecast" },
+    { key: "coast", id: "coast" },
+    // Every coast offers DeltaDTM.
+    { key: "terrain", id: "terrain-deltadtm" },
   ] as const;
+
+  const coast = $derived(coastById($form.coast));
+  const terrainChoices = $derived(
+    (coast?.terrains ?? []).map((id) => {
+      const { name, summary: text } = terrainText(id);
+      return { value: id, title: name, text };
+    }),
+  );
+
+  function chooseCoast(id: string | null) {
+    $form.coast = id;
+    $form.terrain = coastById(id)?.terrains[0] ?? null;
+  }
 
   const asText = (value: number | null | undefined) =>
     typeof value === "number" && Number.isFinite(value) ? String(value) : "";
@@ -300,21 +318,41 @@
 
     <fieldset class="group">
       <legend class="t-label-sm legend">Modelo</legend>
-      {#if $errors.model}
-        <p class="t-body-sm model-error">{$errors.model[0]}</p>
-      {/if}
-      <div class="models">
-        {#each MODEL_CHOICES as choice (choice.value)}
-          <label class="choice">
-            <input id="model-{choice.value}" type="radio" name="model" value={choice.value} bind:group={$form.model} />
-            <span class="choice-text">
-              <strong class="t-label-md">{choice.title}</strong>
-              <span class="t-body-sm muted">{choice.text}</span>
-            </span>
-          </label>
-        {/each}
-      </div>
+      <ChoiceCards name="model" choices={MODEL_CHOICES} bind:value={$form.model} error={$errors.model} />
     </fieldset>
+
+    {#if $form.model === "forecast"}
+      <fieldset class="group">
+        <legend class="t-label-sm legend">Inundación (opcional)</legend>
+        <p class="t-body-sm muted">
+          Elija una costa para ver hasta dónde entraría el agua. La simulación tarda entonces más de una hora.
+        </p>
+        <Field id="coast" label="Costa" error={$errors.coast}>
+          {#snippet children(props)}
+            <select {...props} bind:value={() => $form.coast, chooseCoast} class="control">
+              <option value={null}>Ninguna</option>
+              {#each COASTS as option (option.id)}
+                <option value={option.id}>{option.name}</option>
+              {/each}
+            </select>
+          {/snippet}
+        </Field>
+        {#if coast}
+          <fieldset class="terrain">
+            <legend class="t-label-md">Modelo de elevación del terreno</legend>
+            <ChoiceCards
+              name="terrain"
+              choices={terrainChoices}
+              bind:value={$form.terrain}
+              error={$errors.terrain}
+            />
+            <p class="t-body-sm muted">
+              <a href="/docs/modelos#elevacion">En qué se diferencian</a>
+            </p>
+          </fieldset>
+        {/if}
+      </fieldset>
+    {/if}
 
     <fieldset class="group">
       <legend class="t-label-sm legend">Puntos propios (opcional)</legend>
@@ -475,41 +513,15 @@
     max-width: 10rem;
   }
 
-  .model-error {
-    color: var(--danger);
-    font-weight: 450;
-  }
-
-  .models {
+  .terrain {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-width: 0;
   }
 
-  .choice {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px 14px;
-    border: 1px solid var(--border-faint);
-    border-radius: 8px;
-    cursor: pointer;
-  }
-
-  .choice:has(input:checked) {
-    border-color: var(--tide-100);
-    background: color-mix(in srgb, var(--tide-100) 5%, transparent);
-  }
-
-  .choice input {
-    margin-top: 3px;
-    accent-color: var(--tide-100);
-  }
-
-  .choice-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  .terrain legend {
+    margin-bottom: 8px;
   }
 
   .submit {

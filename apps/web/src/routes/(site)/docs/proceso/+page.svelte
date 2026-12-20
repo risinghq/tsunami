@@ -1,3 +1,7 @@
+<script lang="ts">
+  import ScrollRegion from "#lib/components/ScrollRegion.svelte";
+</script>
+
 <p class="lead">
   Desde que envía el formulario hasta que descarga los mapas, la simulación pasa por una cola y por un equipo de
   cálculo que corre el modelo. La página de la simulación muestra cada etapa mientras ocurre.
@@ -29,7 +33,7 @@
 
 <h2>Etapas del modelo DHN</h2>
 <p>La barra de avance de la página sigue estas etapas, en este orden:</p>
-<div class="scroll">
+<ScrollRegion label="Etapas del modelo DHN">
   <table>
     <thead><tr><th>Etapa</th><th>Qué hace</th><th>Archivo</th></tr></thead>
     <tbody>
@@ -42,7 +46,7 @@
       <tr><td>Mapa de tiempos de arribo</td><td>Dibuja las isócronas</td><td><code>ttt.pdf</code></td></tr>
     </tbody>
   </table>
-</div>
+</ScrollRegion>
 <p>El modelo Pronóstico tiene una sola etapa, la propagación, y dibuja sus mapas en la página en lugar de un PDF.</p>
 
 <h2>Cuánto tarda</h2>

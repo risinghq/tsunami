@@ -1,3 +1,7 @@
+<script lang="ts">
+  import ScrollRegion from "#lib/components/ScrollRegion.svelte";
+</script>
+
 <p class="lead">
   Un modelo se prueba contra lo que pasó. Tsunami se compara con el código original de la DHN, con soluciones de
   referencia y con lo que midieron las boyas en cuatro sismos reales.
@@ -25,7 +29,7 @@
   Las boyas DART miden el paso del tsunami en mar abierto, lejos de los efectos de la costa. La tabla compara la altura
   máxima medida con la simulada usando la falla única que corre el sitio.
 </p>
-<div class="scroll">
+<ScrollRegion label="Altura medida y simulada en las boyas DART">
   <table>
     <thead><tr><th>Sismo</th><th>Mw</th><th>Boya</th><th>Medida</th><th>Simulada</th></tr></thead>
     <tbody class="num">
@@ -36,7 +40,7 @@
       <tr><td>Illapel 2015</td><td>8.3</td><td>32402</td><td>13 cm</td><td>11 cm</td></tr>
     </tbody>
   </table>
-</div>
+</ScrollRegion>
 <p>
   La forma de la señal coincide bien (correlación de 0.48 a 0.75), y la altura acierta en orden de magnitud. Con el
   tensor de momento del USGS en lugar del rectángulo, Pisco 2007 sube a 5 cm.

@@ -10,7 +10,7 @@ import {
   documentsFor,
   filesFor,
   objectFiles,
-  STEPS,
+  stepsFor,
   travelTimesFor,
 } from "./canned.js";
 
@@ -69,6 +69,32 @@ const SEEDED: Seeded[] = [
     model: "forecast",
     job: { status: "completed", minutes: 4 },
   },
+  {
+    id: "00000000-0000-4000-8000-000000000008",
+    ago: 130,
+    input: {
+      Mw: 8.9,
+      h: 20,
+      lat0: -12.3,
+      lon0: -77.9,
+      flood: { coast: "callao", terrain: "deltadtm" },
+    },
+    model: "forecast",
+    job: { status: "completed", minutes: 85 },
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000009",
+    ago: 35,
+    input: {
+      Mw: 8.8,
+      h: 20,
+      lat0: -9.6,
+      lon0: -79.6,
+      flood: { coast: "chimbote", terrain: "glo30" },
+    },
+    model: "forecast",
+    job: { status: "running", stepIndex: 2 },
+  },
 ];
 
 /** A file a finished preview run keeps in R2. */
@@ -105,7 +131,7 @@ export function seededRun({ id, userId, input, model, createdAt, job }: RunSeed)
   };
   if (job.status === "queued") return { row: queued, objects: [] };
 
-  const steps = STEPS[model];
+  const steps = stepsFor(model, input);
   const after = (minutes: number) => new Date(createdAt.getTime() + minutes * MINUTE);
   const at = (stepIndex: number) => ({ step: steps[stepIndex - 1], stepIndex });
   const started = {

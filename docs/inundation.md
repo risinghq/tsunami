@@ -19,6 +19,10 @@ Invalid value: Value error, no coast nowhere; there is chimbote, callao,
 chorrillos, pisco
 ```
 
+On the site, the new-run form offers the same coasts and models, and a worker
+started with `TSDHN_WORKER_FLOODS` set to `also` or `only` takes those runs
+([Jobs](jobs.md#claim)).
+
 ## Coasts
 
 | Coast        | Elevation models             |
@@ -164,13 +168,12 @@ and imports nothing from tsunami. `report` reads GeoClaw's fgmax output and
 prints the flooded area, the deepest water on land and how far inland the water
 reached, as JSON. `--box W E S N` measures only that part of the run.
 
-The research runs cover the hazard domain, 83-72.5 W and 17.5-7 S, at level
-
-1. GeoClaw refines the same regions as the table in [Grids](#grids), and forces
-   level 4 over the box from minute 10. Its fgmax grid records the maximum depth
-   there at 1″, about 30 m. Refining the whole domain overflows GeoClaw's limit
-   of 10000 grids, because a near-field wave is tens of kilometres long. A
-   GeoClaw run of 2.5 hours takes about 2 hours on a four-core desk.
+The research runs cover the hazard domain, 83-72.5 W and 17.5-7 S, at level 1.
+GeoClaw refines the same regions as the table in [Grids](#grids), and forces
+level 4 over the box from minute 10. Its fgmax grid records the maximum depth
+there at 1″, about 30 m. Refining the whole domain overflows GeoClaw's limit of
+10000 grids, because a near-field wave is tens of kilometres long. A GeoClaw run
+of 2.5 hours takes about 2 hours on a four-core desk.
 
 `flood` runs the same scenario with our solver and prints the same JSON as
 `report`. It takes the `setup` inputs except `--out`, plus `--manning N`. With

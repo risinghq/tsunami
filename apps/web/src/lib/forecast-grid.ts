@@ -4,8 +4,9 @@ import { z } from "zod";
  * A grid as `tsunami.gridfile` writes it: little-endian u16 values in rows
  * from north to south, beside a JSON header. `value × scale` is in `unit`.
  * The forecast writes heights in metres and arrival times in seconds, where
- * `nodata` marks land and cells the wave never reached. A quake map writes
- * shaking in m/s², its ln sigma, and intensity in MMI.
+ * `nodata` marks land and cells the wave never reached. A flood writes depths
+ * over land in metres, where `nodata` marks the sea and the land that stayed
+ * dry. A quake map writes shaking in m/s², its ln sigma, and intensity in MMI.
  */
 const GRID_UNITS = ["m", "s", "MMI", "m/s²", "ln"] as const;
 
@@ -166,6 +167,17 @@ export const HEIGHT_RAMP: Ramp = {
     [255, 255, 191],
     [253, 174, 97],
     [215, 25, 28],
+  ],
+};
+
+// ColorBrewer YlGnBu without its palest stop, which a light basemap hides: deeper water is darker.
+export const DEPTH_RAMP: Ramp = {
+  stops: [
+    [199, 233, 180],
+    [127, 205, 187],
+    [65, 182, 196],
+    [34, 94, 168],
+    [8, 29, 88],
   ],
 };
 

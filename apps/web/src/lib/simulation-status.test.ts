@@ -26,7 +26,13 @@ describe("simulation status", () => {
 describe("milestones", () => {
   const states = (input: Parameters<typeof milestonesOf>[0]) =>
     milestonesOf(input).map((m) => m.state);
-  const start = { status: "queued", step: null, hasSource: false, hasArrivals: false };
+  const start = {
+    status: "queued",
+    step: null,
+    hasSource: false,
+    hasArrivals: false,
+    floods: false,
+  };
 
   it.each([
     [
@@ -41,16 +47,24 @@ describe("milestones", () => {
     ],
     [
       "a map step means the wave has crossed",
-      { status: "running", step: "max_height_map", hasSource: true, hasArrivals: true },
+      { ...start, status: "running", step: "max_height_map", hasSource: true, hasArrivals: true },
       ["done", "done", "done", "done", "current"],
     ],
     [
       "a completed job has every milestone",
-      { status: "completed", step: null, hasSource: true, hasArrivals: true },
+      { ...start, status: "completed", hasSource: true, hasArrivals: true },
       ["done", "done", "done", "done", "done"],
     ],
   ])("%s", (_name, input, expected) => {
     expect(states(input)).toEqual(expected);
+  });
+
+  it("ends a coast's run on its flood", () => {
+    const flooding = { ...start, status: "running", step: "inundation", floods: true };
+    expect(milestonesOf({ ...flooding, hasSource: true, hasArrivals: true }).at(-1)).toEqual({
+      label: "Inundación de la costa",
+      state: "current",
+    });
   });
 });
 

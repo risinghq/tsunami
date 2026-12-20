@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { type ForecastDocuments, isForecast, loadGrids, readRecords } from "./forecast";
+import {
+  floodExtent,
+  type ForecastDocuments,
+  isForecast,
+  loadGrids,
+  readFlood,
+  readRecords,
+} from "./forecast";
 
 const HEADER = {
   west: 280,
@@ -53,7 +60,26 @@ const DOCUMENTS: ForecastDocuments = {
   tides: TIDES,
 };
 
+// `flooding.json` as the engine writes it.
+const FLOOD = {
+  coast: "callao",
+  terrain: "deltadtm",
+  seconds: 10800,
+  area: 1.4,
+  deepest: 5.2,
+  deepest_at: [-77.15, -12.05],
+  reach: 0.6,
+  reach_at: [-77.14, -12.04],
+};
+
+const FLOODED: ForecastDocuments = {
+  ...DOCUMENTS,
+  flood_grid_header: { ...HEADER, unit: "m" },
+  flood_summary: FLOOD,
+};
+
 const GRIDS: Record<string, () => Response> = {
+  flood_grid: () => new Response(new Uint16Array([520, 65535, 65535, 65535]).buffer),
   max_height_grid: () => new Response(new Uint16Array([10, 20, 30, 65535]).buffer),
   arrival_time_grid: () => new Response(new Uint16Array([60, 120, 180, 65535]).buffer),
 };
@@ -78,6 +104,12 @@ describe("loadGrids", () => {
     ]);
     expect([...grids.height.values]).toEqual([10, 20, 30, 65535]);
     expect(grids.arrival.header.unit).toBe("s");
+    expect(grids.flood).toBeNull();
+  });
+
+  it("fetches the flood's grid for a run that flooded a coast", async () => {
+    const grids = await loadGrids(fakeFetch() as never, "/o", FLOODED);
+    expect([...grids.flood!.values]).toEqual([520, 65535, 65535, 65535]);
   });
 
   it("names the output that failed", async () => {
@@ -102,6 +134,25 @@ describe("readRecords", () => {
 
   it("fails when the job row has no station records", () => {
     expect(() => readRecords({})).toThrow(/station_records is missing/u);
+  });
+});
+
+describe("readFlood", () => {
+  it("reads the flood and frames its coast", () => {
+    const flood = readFlood(FLOODED);
+    expect(flood).toMatchObject({ coast: "callao", area: 1.4, reach: 0.6 });
+    expect(floodExtent(FLOODED, flood)).toHaveLength(4);
+  });
+
+  it("has nothing to frame when the sea stayed out", () => {
+    const dry = { ...FLOOD, area: 0, deepest: 0, reach: 0, deepest_at: null, reach_at: null };
+    const flood = readFlood({ ...FLOODED, flood_summary: dry });
+    expect(flood?.area).toBe(0);
+    expect(floodExtent(FLOODED, flood)).toBeNull();
+  });
+
+  it("has no flood for a run without a coast", () => {
+    expect(readFlood(DOCUMENTS)).toBeNull();
   });
 });
 

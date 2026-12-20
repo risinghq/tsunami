@@ -21,6 +21,7 @@
   <MapLayers
     name="forecast-layer"
     options={[
+      ...(view.flooded ? [{ value: "flood" as const, label: "Inundación" }] : []),
       { value: "height", label: "Altura" },
       { value: "arrival", label: "Arribo" },
       ...(view.frames ? [{ value: "surface", label: "Evolución" }] : []),
@@ -82,12 +83,23 @@
     <div class="legend">
       <div class="bar" style:background={rampGradient(view.ramp)}></div>
       <div class="ends t-mono-xs muted">
-        <span>{view.layer === "height" ? "0 m" : "0 min"}</span>
-        <span>{view.show(view.top)}{view.layer === "height" && view.top < view.heightMax ? " o más" : ""}</span>
+        <span>{view.layer === "arrival" ? "0 min" : "0 m"}</span>
+        <span>{view.show(view.top)}{view.layer !== "arrival" && view.top < view.max ? " o más" : ""}</span>
       </div>
     </div>
 
-    {#if view.layer === "height"}
+    {#if view.layer === "flood"}
+      <label class="scale t-body-sm">
+        <span>Tope de la escala</span>
+        <input
+          type="range"
+          min={0.01}
+          max={Math.max(view.floodMax, 0.01)}
+          step={Math.max(view.floodMax / 200, 0.01)}
+          bind:value={view.floodTop}
+        />
+      </label>
+    {:else if view.layer === "height"}
       <label class="scale t-body-sm">
         <span>Tope de la escala</span>
         <input
@@ -107,9 +119,11 @@
 
     <p class="readout t-body-sm muted" aria-live="polite">
       {view.readout ??
-        (view.layer === "height"
-          ? "La ola más alta en cada punto. Toque el mar para leer su altura."
-          : "Cuándo llega la primera ola. Toque el mar para leer cuándo.")}
+        {
+          flood: "El agua más profunda sobre la tierra. Toque la costa para leer su profundidad.",
+          height: "La ola más alta en cada punto. Toque el mar para leer su altura.",
+          arrival: "Cuándo llega la primera ola. Toque el mar para leer cuándo.",
+        }[view.layer]}
     </p>
   {:else if error}
     <p class="t-body-sm warn">No se pudieron leer los mapas: {error}</p>

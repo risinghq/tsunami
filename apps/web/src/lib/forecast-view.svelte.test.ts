@@ -27,6 +27,7 @@ const grid = (scale: number, unit: string, values: number[]) =>
 const GRIDS: ForecastGrids = {
   height: grid(0.01, "m", [10, 20, NODATA, 30, 40, 50, 60, 70, 80]),
   arrival: grid(60, "s", [10, 20, NODATA, 30, 40, 50, 60, 70, 80]),
+  flood: null,
 };
 
 // Two frames of the 2×2 grid at 280..281 E, 0..1 S: calm, then a 4 m crest at the north-west
@@ -110,6 +111,22 @@ describe("ForecastView", () => {
     const calm = { ...GRIDS, height: grid(0.01, "m", [0, 0, NODATA, 0, 0, 0, 0, 0, 0]) };
     const { view, cleanup } = mount({ grids: calm, frames: null });
     expect(view.heightTop).toBe(0.01);
+    cleanup();
+  });
+
+  it("opens on the flood of a run that has one, and reads dry land as dry", () => {
+    const flood = grid(0.01, "m", [250, NODATA, NODATA, 50, 0, NODATA, NODATA, NODATA, NODATA]);
+    const { view, cleanup } = mount({ grids: { ...GRIDS, flood }, frames: null, flooded: true });
+    expect(view.grid).toBe(flood);
+    expect(view.max).toBeCloseTo(2.5);
+
+    view.pointer = CALLAO_WEST;
+    expect(view.readout).toBe("2.50 m");
+    view.pointer = LAND;
+    expect(view.readout).toBe("Sin inundación");
+
+    view.layer = "height";
+    expect(view.grid).toBe(GRIDS.height);
     cleanup();
   });
 
