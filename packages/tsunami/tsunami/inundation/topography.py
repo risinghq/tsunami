@@ -9,10 +9,11 @@ shore over its 15" cells. `merge` takes each from where it is reliable, and
 from collections.abc import Sequence
 from pathlib import Path
 
+import h5py
 import numpy as np
 import numpy.typing as npt
 
-from tsunami.domain import Grid
+from tsunami.domain import Grid, read_elevation
 from tsunami.source.geo import Array
 
 _Index = npt.NDArray[np.intp]
@@ -50,6 +51,21 @@ def mosaic(
     if not covered.all():
         raise ValueError("the tiles do not cover the window")
     return Grid(lon=lon, lat=lat, depth=out)
+
+
+def read_tiles(
+    paths: Sequence[Path], west: float, east: float, south: float, north: float
+) -> Grid:
+    """Cut the bounds from ETOPO tiles, reading only those that overlap them."""
+    cuts = []
+    for path in paths:
+        with h5py.File(path, "r") as nc:
+            lon, lat = nc["lon"][:], nc["lat"][:]
+        w, e = max(west, lon[0]), min(east, lon[-1])
+        s, n = max(south, lat[0]), min(north, lat[-1])
+        if w < e and s < n:
+            cuts.append(read_elevation(path, w, e, s, n))
+    return mosaic(cuts, west, east, south, north)
 
 
 def _axis(start: float, step: float, low: float, high: float) -> Array:

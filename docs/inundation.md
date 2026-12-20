@@ -46,6 +46,29 @@ python -m tsunami.inundation report runs/mw88-ours --box -77.07 -76.95 -12.25 -1
 
 A `flood` run of 2.5 hours takes about 36 minutes on twenty threads.
 
+### Prepared coasts
+
+`coast` writes one HDF5 file with all the elevation a flood of one box needs
+near the shore: ETOPO at 15″ around it, and the box's ground on the GLO-30
+cells, once per elevation model. `Coast.read` opens it, and its `on` gives
+`inundate` the ground of one model. A machine that floods a prepared coast needs
+no tile, only the 1′ bathymetry.
+
+```sh
+python -m tsunami.inundation coast --box -77.07 -76.95 -12.25 -12.13 \
+  --etopo15 ETOPO_2022_v1_15s_N00W090_surface.nc \
+  --dem Copernicus_DSM_COG_10_S13_00_W077_00_DEM.tif \
+        Copernicus_DSM_COG_10_S13_00_W078_00_DEM.tif \
+  --terrain deltadtm DeltaDTM_v1_1_S13W077.tif DeltaDTM_v1_1_S13W078.tif \
+  --terrain gem15 GEM15_S13W077.tif GEM15_S13W078.tif \
+  --out chorrillos.h5
+```
+
+`--terrain NAME TILE...` repeats, once per bare-earth model. `--etopo15` takes
+every tile that 1.25° around the box touches. The command prints `changed`, the
+share of the land under 30 m whose height each model changes. A low share means
+gaps in the model or the wrong tiles.
+
 ## Grids
 
 The run covers the hazard domain, 83-72.5 W and 17.5-7 S, at four levels:

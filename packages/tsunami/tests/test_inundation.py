@@ -12,6 +12,10 @@ from tsunami.greens import Greens, geometry, write_greens
 from tsunami.hazard.__main__ import PORTS
 from tsunami.hazard.zone import zone
 from tsunami.inundation.__main__ import main
+from tsunami.inundation.box import Box
+from tsunami.inundation.coast import Coast
+from tsunami.inundation.geotiff import read_geotiff
+from tsunami.inundation.nested import Elevation, read_ground
 from tsunami.inundation.topography import bilinear, merge, mosaic, write_topo
 from tsunami.source.geo import EARTH_RADIUS
 
@@ -211,6 +215,35 @@ def test_flood_saves_maxima_that_report_reads_back(
     main(["report", str(run)])
 
     assert json.loads(capsys.readouterr().out) == flooded["flooding"]
+
+
+def test_coast_file_holds_the_ground_a_run_would_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    etopo, dem = _etopo(tmp_path / "etopo.nc"), DATA / "glo30-tiled.tif"
+    bare, out = DATA / "glo30-zstd.tif", tmp_path / "coast.h5"
+    tiles = ["--etopo15", str(etopo), "--dem", str(dem)]
+    terrain = ["--terrain", "bare", str(bare)]
+
+    main(["coast", *tiles, *terrain, "--box", *BOX, "--out", str(out)])
+
+    assert json.loads(capsys.readouterr().out)["models"] == ["glo30", "bare"]
+    coast = Coast.read(out)
+    box, domain = Box(*map(float, BOX)), Box(-80.0, -72.0, -16.0, -9.0)
+    assert coast.box == box
+    land, bare_land = [read_geotiff(dem)], [read_geotiff(bare)]
+    for model, over in (("glo30", []), ("bare", bare_land)):
+        read = read_ground(Elevation(etopo, [etopo], land, over), domain, box)
+        kept = coast.on(read.coarse, model)
+        for grid, expected in (
+            (kept.approach, read.approach),
+            (kept.fine, read.fine),
+        ):
+            np.testing.assert_array_equal(grid.lon, expected.lon)
+            np.testing.assert_array_equal(grid.lat, expected.lat)
+            np.testing.assert_allclose(grid.depth, expected.depth, atol=0.0051)
+    with pytest.raises(ValueError, match="no ground gem15"):
+        coast.on(read.coarse, "gem15")
 
 
 def _fgmax(run: Path, bed: np.ndarray, depth: np.ndarray, step: float) -> None:
