@@ -123,10 +123,11 @@ describe("a run that floods a coast", () => {
     });
   });
 
-  it("drops a step's share when the next step reports none", async () => {
+  it("keeps a step's share through a bare message, and drops it at the next step", async () => {
     const token = await claimed("w1", 0);
     const report = { lease_token: token, message: "Corriendo" };
     await progress("run", "w1", { ...report, step: "inundation", fraction: 0.42 });
+    await progress("run", "w1", report);
     expect(await row()).toMatchObject({ step: "inundation", stepFraction: 0.42 });
 
     await progress("run", "w1", { ...report, step: "outputs" });
