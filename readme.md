@@ -1,8 +1,9 @@
-# TSDHN
+# Tsunami
 
-TSDHN simulates tsunamis from earthquake source parameters. Researchers use it
+Tsunami simulates tsunamis from earthquake source parameters. Researchers use it
 to estimate source dimensions, port arrival times and wave propagation across
-the Pacific Ocean from the command line or a web app. The model grid covers the
+the Pacific Ocean, and to flood a coast of Peru on the elevation model they
+pick, from the `tsdhn` command line or a web app. The model grid covers the
 Pacific from 76°S to 61°N, and the 17 report ports are on the coast of Peru and
 at Arica.
 
@@ -63,35 +64,12 @@ uv run tsdhn calc --mw 8.0 --lat -20.5 --lon -70.5
 
 `calc` is an estimate that needs no services. `tsdhn run` runs the full
 pipeline: fault plane, seafloor deformation, wave propagation and the report
-maps. The web app and compute API run the same pipeline for many users.
-
-## Full pipeline
-
-`tsdhn run` draws its maps with [tidemap](https://github.com/risinghq/tidemap),
-which installs with the package as a wheel. Travel times come from the
-`tsdhn-ttt` package in the same process. `scripts/build-parity-tools.sh`
-installs Intel Fortran and compiles the parity tools, which only the parity
-suite uses. It prints its plan and asks before it changes anything. `--help`
-lists every option.
+maps, into `jobs/<timestamp>`. The web app and its workers run the same pipeline
+for many users.
 
 ```sh
 uv run tsdhn run --mw 8.0 --lat -20.5 --lon -70.5
 ```
-
-The run directory defaults to `jobs/<timestamp>`.
-
-## Services
-
-Serve the web app on a local D1 database, then run a simulation worker against
-it in a second terminal:
-
-```sh
-mise run dev:web
-mise run worker
-```
-
-[Deploy](docs/deploy.md#local-development) covers the worker's enrollment code
-and how to reset the local data.
 
 ## Features
 
@@ -99,6 +77,8 @@ and how to reset the local data.
   writes fixed-format maps, station reports and checkpoints.
 - The CLI installs versioned model data, checks external tools, previews a
   calculation and runs the pipeline.
+- A run can continue onto the land of Chimbote, Callao, Chorrillos or Pisco on
+  1″ cells, with our own nonlinear solver and a pickable elevation model.
 - The web app signs researchers in, queues their simulations, shows progress and
   serves output downloads.
 - Workers on any host claim simulations from the web app, resume interrupted
@@ -108,5 +88,5 @@ and how to reset the local data.
 
 ## Learn more
 
-- [Manual](docs/readme.md): architecture, operations, pipeline and tests.
+- [Manual](docs/readme.md): the science, flooding a coast, operations and tests.
 - [Contributing](.github/contributing.md): set up, check and change the code.

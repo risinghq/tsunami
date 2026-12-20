@@ -5,7 +5,8 @@ drying. It carries a wave from the shelf onto land and measures how far and how
 high it climbs. The leapfrog in `tsunami.propagation` stays the ocean model: it
 is linear and assumes the sea is much deeper than the wave. Near the shore
 neither holds, so a run hands the coastal sea to this solver.
-[Inundation](inundation.md) does the same job with GeoClaw for Chorrillos.
+[Inundation](inundation.md) runs it for one coast on nested grids, and
+[Chorrillos](chorrillos.md) compares it with GeoClaw.
 
 ## Use
 

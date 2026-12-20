@@ -45,10 +45,10 @@ smooths the seafloor uplift through the water column (Kajiura 1963), which
 matters when a source is narrow next to the water depth.
 
 `write_dtopo(path, lon, lat, uplift)` writes a seafloor uplift as a
-[GeoClaw](https://www.clawpack.org/dtopo.html) `dtopo_type 3` file, for
-inundation runs this package does not do. Pass the seafloor uplift, with the
-horizontal term if wanted, not the Kajiura-filtered surface: GeoClaw moves the
-water above the seafloor itself.
+[GeoClaw](https://www.clawpack.org/dtopo.html) `dtopo_type 3` file, for the
+GeoClaw runs [Chorrillos](../../docs/chorrillos.md) compares with. Pass the
+seafloor uplift, with the horizontal term if wanted, not the Kajiura-filtered
+surface: GeoClaw moves the water above the seafloor itself.
 
 ## Propagation
 
@@ -295,6 +295,13 @@ the legacy rectangle, and Pisco also from bodywave's slip inversion. It compares
 each with the NCEI readings and the recorded waveforms.
 [Worked events](../../docs/events.md) gives the results.
 
+## Inundation
+
+`tsunami.flood` solves the nonlinear shallow-water equations with wetting and
+drying, and `tsunami.inundation` nests it from the 1′ ocean down to 1″ cells of
+one coast's land. [Flood](../../docs/flood.md) covers the solver and
+[Inundation](../../docs/inundation.md) a coast's run.
+
 ## Checks
 
 The tests compare `okada` with Okada's (1985) Table 2 and with the uplift of the
@@ -306,13 +313,13 @@ that nothing comes back. It passes the two basic benchmarks of NOAA's tsunami
 model standards (Synolakis et al. 2007): a basin walled by land, with a shelf
 and an island, keeps its displaced volume to rounding over three hours, and
 halving the cell brings a Gaussian hump on a flat sea closer to its exact
-solution, within 2%. The analytical benchmarks run up a beach, which needs a
-moving shoreline; `write_dtopo` hands that work to GeoClaw, which passes them.
-`write_dtopo` writes a file that reads back as GeoClaw reads it, and
-`speed_ratio` gives Watada's 0.44% over 4 km and the elastic slowdown Abdolali
-et al. report from 5 to 180 minutes. The synthetic of three subfaults' Green's
-functions equals a run of their slip to 1e-9 of its peak, and `fit_slip`
-recovers that slip to 15 cm from records with 1% noise and a gap. The
-observation readers run on DART 32401's and the NCEI database's records of the
-2007 Pisco tsunami, and `detide` recovers a wave under a six-constituent tide to
-within 1 cm from 30 days of record and 2 cm from 3 days.
+solution, within 2%. The run-up benchmarks need a moving shoreline, which
+`tsunami.flood` gives ([Flood](../../docs/flood.md#benchmarks)). `write_dtopo`
+writes a file that reads back as GeoClaw reads it, and `speed_ratio` gives
+Watada's 0.44% over 4 km and the elastic slowdown Abdolali et al. report from 5
+to 180 minutes. The synthetic of three subfaults' Green's functions equals a run
+of their slip to 1e-9 of its peak, and `fit_slip` recovers that slip to 15 cm
+from records with 1% noise and a gap. The observation readers run on DART
+32401's and the NCEI database's records of the 2007 Pisco tsunami, and `detide`
+recovers a wave under a six-constituent tide to within 1 cm from 30 days of
+record and 2 cm from 3 days.
