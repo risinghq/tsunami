@@ -220,6 +220,31 @@ export async function complete(
 }
 
 /**
+ * Queue the run again for a worker that is shutting down. The attempt does not count, so deploys
+ * cannot use up a long run's attempts. Returns whether the worker still held the lease.
+ */
+export async function release(
+  id: string,
+  workerId: string,
+  token: string,
+  now: Date,
+): Promise<boolean> {
+  const rows = await db
+    .update(simulation)
+    .set({
+      status: "queued",
+      details: "Waiting for the worker to restart",
+      attempt: sql`${simulation.attempt} - 1`,
+      availableAt: now,
+      leaseToken: null,
+      leaseExpiresAt: null,
+    })
+    .where(held(id, workerId, token))
+    .returning({ id: simulation.id });
+  return rows.length > 0;
+}
+
+/**
  * End the attempt with an error. A transient error runs again after a backoff while attempts
  * last. Users see only the error type and the step, since messages carry server paths. Returns
  * null when the worker no longer holds the lease.

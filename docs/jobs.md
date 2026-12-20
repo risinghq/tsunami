@@ -184,6 +184,11 @@ The page shows "Simulation failed at step 'X' (Type)", or "Simulation failed
 (Type)" before the first step. The worker's message is never shown, since it
 carries server paths.
 
+A worker that is told to stop, as each deploy does, calls `POST .../release`.
+The run goes back to `queued` at once and the attempt does not count, so deploys
+cannot use up the attempts of a run that takes over an hour. The worker waits 5
+seconds for the answer, within the 10 that Docker gives a container to stop.
+
 A worker that dies stops heartbeating, and its lease lapses after at most 120
 seconds. The next claim takes the run over with the attempt that follows, or
 fails it with "Simulation stopped without reporting a result" when all three
@@ -192,8 +197,8 @@ attempts are spent.
 ### Workspace
 
 The engine runs in `TSDHN_JOBS_DIR/{simulation_id}` on the worker host. The
-tsunami solver saves its state there, so a retry on the same host continues the
-solver where it stopped and reruns only the short stages. See
+tsunami solver and the coast flood save their state there, so a retry on the
+same host continues where they stopped and reruns only the short stages. See
 [Pipeline](pipeline.md#resume-behavior). A retry that another host claims finds
 no checkpoint and starts over.
 

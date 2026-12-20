@@ -475,7 +475,9 @@ line of `/srv/tsdhn/images.env` into every worker env, then run `pull` and
 
 A running job writes checkpoints to the `jobs-data` volume of the host that runs
 it. They are not uploaded. A job that moves to another host starts over from the
-first step. A workspace left by a job the host lost is deleted after 24 hours.
+first step. A deploy stops the workers, which give their jobs back; the new
+containers claim them and continue from the checkpoints. A workspace left by a
+job the host lost is deleted after 24 hours.
 
 ### Remove a worker host
 
@@ -485,10 +487,10 @@ Stop it:
 tsdhn-worker down -v
 ```
 
-`-v` deletes the token and the workspaces. A job the host was running stays
-leased until its lease ends, 120 seconds after the last heartbeat. Then another
-worker takes the job and starts it over. Every take-over counts as an attempt,
-and a job fails after three.
+`-v` deletes the token and the workspaces. The worker gives back a job it was
+running, and another worker starts it over. A host that loses power or network
+gives nothing back: its job stays leased until 120 seconds after the last
+heartbeat, and the take-over counts as one of its three attempts.
 
 To end a host you do not control, select **Revocar** next to it on `/admin`. Its
 next call is refused: the worker logs that its token was revoked and exits, and

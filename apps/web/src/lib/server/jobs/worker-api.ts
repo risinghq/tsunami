@@ -162,6 +162,13 @@ const ACTIONS: Record<string, Action> = {
     await afterComplete(run, caller, now);
     return new Response(null, { status: 204 });
   },
+  release: async (id, caller, request) => {
+    const body = await parse(request, leaseHeldSchema);
+    if (body instanceof Response) return body;
+    if (!(await runs.release(id, caller.id, body.lease_token, new Date())))
+      return refuse(409, LEASE_GONE);
+    return new Response(null, { status: 204 });
+  },
   fail: async (id, caller, request) => {
     const body = await parse(request, failureReportSchema);
     if (body instanceof Response) return body;

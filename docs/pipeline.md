@@ -110,8 +110,17 @@ products.
 
 ## Resume behavior
 
-Only the tsunami stage saves state, because it is the only long one. Every 2,000
-solver steps it writes `tsunami.checkpoint.npz` in the run directory. The file
+The two long stages save their state in the run directory.
+
+A coast flood writes `inundation.checkpoint.npz` every five minutes: the state
+of each grid, the maxima so far and a fingerprint of the ground, the sea and the
+friction it started from. A resumed run continues from it and ends with the same
+numbers as a run that never stopped. A file that cannot be read, has another
+version or has another fingerprint is logged and the flood starts over. Bump
+`_VERSION` in `packages/tsunami/tsunami/flood/checkpoint.py` when the meaning of
+the saved state changes.
+
+The tsunami stage writes `tsunami.checkpoint.npz` every 2,000 solver steps. It
 holds a solver version, the last completed step `k`, the elevation buffers `z1`
 and `z2`, the momentum buffers `m1` and `m2`, the discharge buffers `n1` and
 `n2`, the sampled maximum `zmax`, and the gauge rows sampled so far. It is

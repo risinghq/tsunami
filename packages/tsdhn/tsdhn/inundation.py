@@ -15,6 +15,7 @@ from tsdhn.domain import EarthquakeInput, Flood
 from tsdhn.forecast import BATHYMETRY
 from tsunami import gridfile
 from tsunami.domain import read_elevation, spacing
+from tsunami.flood import Checkpoint
 from tsunami.gauges import Gauge
 from tsunami.inundation.coast import Coast
 from tsunami.inundation.nested import Inundation, inundate
@@ -25,6 +26,7 @@ __all__ = ["INUNDATION_DIR", "STAGE", "require_flood", "run_inundation"]
 
 STAGE = "inundation"
 INUNDATION_DIR = "inundation"
+CHECKPOINT = "inundation.checkpoint.npz"
 
 
 def require_flood(data: EarthquakeInput, flood: Flood, model_dir: Path) -> None:
@@ -46,7 +48,7 @@ def run_inundation(
     """Write the water on land and its summary under `INUNDATION_DIR`.
 
     on_fraction takes the share of the run done at each whole percent. The run
-    stops when it raises.
+    stops when it raises, and the next call in work_dir continues it.
     """
     coast = load_coasts()[flood.coast]
     bathymetry = model_dir / BATHYMETRY
@@ -74,7 +76,14 @@ def run_inundation(
             percent = done
             on_fraction(done / 100)
 
-    result = inundate([fault], ground, coast.box, seconds, on_sample=on_sample)
+    result = inundate(
+        [fault],
+        ground,
+        coast.box,
+        seconds,
+        on_sample=on_sample,
+        checkpoint=Checkpoint(work_dir / CHECKPOINT),
+    )
     _write(result, flood, seconds, work_dir / INUNDATION_DIR)
 
 

@@ -16,6 +16,7 @@ from tsdhn.domain import EarthquakeInput, Flood
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.inundation import require_flood, run_inundation
 from tsunami.domain import Grid
+from tsunami.flood import Checkpoint
 from tsunami.gridfile import NODATA
 from tsunami.inundation.box import Box
 from tsunami.inundation.coast import Coast
@@ -62,8 +63,11 @@ def _solver(depth: float, seen: dict[str, Any]) -> Callable[..., Inundation]:
         duration: float,
         *,
         on_sample: Callable[[float], None],
+        checkpoint: Checkpoint,
     ) -> Inundation:
-        seen.update(faults=faults, ground=ground, duration=duration)
+        seen.update(
+            faults=faults, ground=ground, duration=duration, kept=checkpoint.path
+        )
         for time in np.arange(0.0, duration + 1, duration / 400):
             on_sample(float(time))
         fine = ground.fine
@@ -91,6 +95,7 @@ def test_the_water_on_land_is_written_for_the_box(
 
     assert fractions == [percent / 100 for percent in range(1, 101)]
     assert seen["duration"] > 3 * 3600
+    assert seen["kept"] == tmp_path / "inundation.checkpoint.npz"
     assert seen["ground"].fine.depth.min() == pytest.approx(-3.0)
     folder = tmp_path / "inundation"
     summary = json.loads((folder / "flooding.json").read_text())

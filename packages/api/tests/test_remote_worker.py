@@ -1,9 +1,13 @@
 """The remote worker's local housekeeping and its claim call."""
 
+import asyncio
 import json
 import os
+import threading
 import time
+from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 import httpx2
 import pytest
@@ -14,9 +18,12 @@ from api.remote_worker import (
     ComputeApi,
     ReleaseRefused,
     _serve_jobs,
+    run_job,
     sweep_stale_workspaces,
 )
+from api.schemas import ClaimedJob
 from api.workspace import WORK_DIR_TTL
+from tsdhn.domain import EarthquakeInput
 
 
 @pytest.mark.asyncio
@@ -57,6 +64,71 @@ async def test_a_claim_the_api_refuses_for_an_unsigned_image_carries_its_reason(
     ) as http:
         with pytest.raises(ReleaseRefused, match=reason):
             await ComputeApi(http, "token").claim("zeus")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status",
+    [
+        pytest.param(204, id="given-back"),
+        pytest.param(404, id="a-site-without-the-route"),
+        pytest.param(503, id="a-site-that-is-down"),
+    ],
+)
+async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspace(
+    status: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    computing, stop = threading.Event(), threading.Event()
+
+    def simulate(_data: object, work_dir: Path, **_: object) -> None:
+        work_dir.mkdir()
+        computing.set()
+        stop.wait()
+
+    monkeypatch.setattr("api.workspace.run_simulation", simulate)
+    job = ClaimedJob(
+        job_id=uuid4(),
+        lease_token=uuid4(),
+        attempt=1,
+        lease_seconds=120,
+        compute_job_id=uuid4(),
+        simulation_id=uuid4(),
+        model="forecast",
+        input=EarthquakeInput(
+            Mw=8.4,
+            h=25,
+            lat0=-12.1,
+            lon0=-77.2,
+            origin=datetime(2026, 1, 23, tzinfo=UTC),
+        ),
+    )
+    calls: list[tuple[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        calls.append((request.url.path, json.loads(request.content)))
+        return httpx2.Response(status)
+
+    transport = httpx2.MockTransport(answer)
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="https://api.test/"
+    ) as http:
+        running = asyncio.create_task(
+            run_job(
+                ComputeApi(http, "token"), job, jobs_dir=tmp_path, heartbeat_file=None
+            )
+        )
+        try:
+            await asyncio.to_thread(computing.wait)
+            running.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await running
+        finally:
+            stop.set()
+
+    assert calls == [
+        (f"/jobs/{job.job_id}/release", {"lease_token": str(job.lease_token)})
+    ]
+    assert (tmp_path / str(job.simulation_id)).is_dir()
 
 
 class _Stopped(Exception):

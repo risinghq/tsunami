@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
-import { claim, enqueue, fail, heartbeat, LEASE_SECONDS, progress } from "./runs.js";
+import { claim, enqueue, fail, heartbeat, LEASE_SECONDS, progress, release } from "./runs.js";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -86,6 +86,17 @@ describe("a run's attempts", () => {
       attempt: 2,
       startedAt: T0,
     });
+  });
+
+  it("does not count an attempt its worker released, and only the holder may release", async () => {
+    const first = await claimed("w1", 0);
+    expect(await release("run", "w2", first, at(5))).toBe(false);
+    expect(await release("run", "w1", first, at(5))).toBe(true);
+    expect(await row()).toMatchObject({ status: "queued", attempt: 0, leaseToken: null });
+
+    await claimed("w2", 5);
+    expect(await release("run", "w1", first, at(6))).toBe(false);
+    expect(await row()).toMatchObject({ status: "running", workerId: "w2", attempt: 1 });
   });
 
   it("fails a run whose last attempt's lease lapsed", async () => {

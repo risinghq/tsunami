@@ -17,9 +17,9 @@ This solver is built for that. It is a cell-centred finite volume scheme:
 docs/flood.md gives the equations, the papers and the benchmarks it passes.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -170,6 +170,51 @@ def _pad_bed(z: Array, sides: np.ndarray) -> Array:
     if sides[3] == kernel.WALL:
         out[-n:, :] = out[-n - 1 : -2 * n - 1 : -1, :]
     return np.ascontiguousarray(out)
+
+
+@dataclass(frozen=True)
+class State:
+    """What a run changes as it steps, ghost cells included.
+
+    A run made from the same start and given this state steps on to the same
+    numbers as the run it came from.
+    """
+
+    t: float
+    steps: int
+    h: Array
+    w: Array
+    qx: Array
+    qy: Array
+    hmax: Array
+    wmax: Array
+
+    def fields(self) -> dict[str, Array]:
+        return {name: np.asarray(value) for name, value in vars(self).items()}
+
+    @classmethod
+    def load(
+        cls, data: Mapping[str, Array], prefix: str, shape: tuple[int, int]
+    ) -> Self:
+        """Read back the fields of a run on a grid of this shape."""
+        padded = tuple(n + 2 * _PAD for n in shape)
+
+        def field(name: str) -> Array:
+            value = data[prefix + name]
+            if value.shape != padded or value.dtype != np.float64:
+                raise ValueError(f"{prefix}{name} does not fit the grid")
+            return value
+
+        return cls(
+            t=float(data[prefix + "t"]),
+            steps=int(data[prefix + "steps"]),
+            h=field("h"),
+            w=field("w"),
+            qx=field("qx"),
+            qy=field("qy"),
+            hmax=field("hmax"),
+            wmax=field("wmax"),
+        )
 
 
 class Flood:
@@ -357,6 +402,30 @@ class Flood:
         while self.t < until:
             self.step(until - self.t)
         self.t = max(self.t, until)
+
+    def state(self) -> State:
+        """The run as it stands. Its arrays change with the next step."""
+        return State(
+            self.t,
+            self.steps,
+            self._h,
+            self._w,
+            self._qx,
+            self._qy,
+            self._hmax,
+            self._wmax,
+        )
+
+    def restore(self, state: State) -> None:
+        """Continue from the state of a run that had the same start."""
+        self.t, self.steps = state.t, state.steps
+        self._h[:] = state.h
+        self._w[:] = state.w
+        self._qx[:] = state.qx
+        self._qy[:] = state.qy
+        self._hmax[:] = state.hmax
+        self._wmax[:] = state.wmax
+        kernel.velocities(self._h, self._qx, self._qy, self._eps, self._u, self._v)
 
     @property
     def depth(self) -> Array:
