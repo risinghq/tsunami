@@ -17,7 +17,14 @@ from tsdhn.tides import load_tides, station_tides
 from tsunami.gauges import Gauge
 from tsunami.scenario import Scenario, forecast, window, write
 
-__all__ = ["BATHYMETRY", "FORECAST_DIR", "STAGES", "reaches", "run_forecast"]
+__all__ = [
+    "BATHYMETRY",
+    "FORECAST_DIR",
+    "STAGES",
+    "reaches",
+    "run_forecast",
+    "scenario_of",
+]
 
 STAGES = ("forecast",)
 
@@ -47,27 +54,13 @@ def reaches(lon: float, lat: float) -> bool:
     )
 
 
-def run_forecast(
-    data: EarthquakeInput,
-    calculation: CalculationResponse,
-    model_dir: Path,
-    work_dir: Path,
-    on_stage: Callable[[str], None],
-) -> None:
-    """Write the forecast grids and station records under `FORECAST_DIR`.
+def scenario_of(data: EarthquakeInput, calculation: CalculationResponse) -> Scenario:
+    """The earthquake both the forecast and a flood run.
 
     The strike and dip are the calculator's: the input's mechanism, or the
     mecfoc table's. The table gives no rake, so it thrusts.
     """
-    if not reaches(data.lon0, data.lat0):
-        raise ValueError(
-            f"the forecast bathymetry does not reach {data.lat0}, {data.lon0}"
-        )
-    bathymetry = model_dir / BATHYMETRY
-    if not bathymetry.is_file():
-        raise FileNotFoundError(f"Forecast bathymetry missing: {bathymetry}")
-    on_stage("forecast")
-    scenario = Scenario(
+    return Scenario(
         mw=data.Mw,
         lon=data.lon0,
         lat=data.lat0,
@@ -76,6 +69,24 @@ def run_forecast(
         dip=calculation.dip,
         rake=RAKE if data.mechanism is None else data.mechanism.rake,
     )
+
+
+def run_forecast(
+    data: EarthquakeInput,
+    scenario: Scenario,
+    model_dir: Path,
+    work_dir: Path,
+    on_stage: Callable[[str], None],
+) -> None:
+    """Write the forecast grids and station records under `FORECAST_DIR`."""
+    if not reaches(data.lon0, data.lat0):
+        raise ValueError(
+            f"the forecast bathymetry does not reach {data.lat0}, {data.lon0}"
+        )
+    bathymetry = model_dir / BATHYMETRY
+    if not bathymetry.is_file():
+        raise FileNotFoundError(f"Forecast bathymetry missing: {bathymetry}")
+    on_stage("forecast")
     stations = load_stations()
     places: list[Station | Point] = [*stations, *data.points]
     gauges = [Gauge(p.name, p.lon, p.lat) for p in places]

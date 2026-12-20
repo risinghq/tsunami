@@ -1,9 +1,16 @@
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, Field, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+from tsdhn.coasts import load_coasts
 from tsdhn.stations import load_stations
 
 # The legacy pipeline draws PDF maps. The forecast writes grids for a web map.
@@ -47,6 +54,26 @@ class Point(BaseModel):
         return v.strip() if isinstance(v, str) else v
 
 
+class Flood(BaseModel):
+    """A coast to flood after the forecast, and the elevation model of its land."""
+
+    coast: str
+    terrain: str
+
+    @model_validator(mode="after")
+    def in_catalogue(self) -> Self:
+        coasts = load_coasts()
+        if self.coast not in coasts:
+            raise ValueError(f"no coast {self.coast}; there is {', '.join(coasts)}")
+        terrains = coasts[self.coast].terrains
+        if self.terrain not in terrains:
+            raise ValueError(
+                f"{self.coast} has no terrain {self.terrain}; "
+                f"it has {', '.join(terrains)}"
+            )
+        return self
+
+
 class EarthquakeInput(BaseModel):
     Mw: float
     h: float
@@ -57,6 +84,7 @@ class EarthquakeInput(BaseModel):
     # from the mecfoc table and thrusts.
     mechanism: Mechanism | None = None
     points: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
+    flood: Flood | None = None
 
     @field_validator("lon0")
     @classmethod

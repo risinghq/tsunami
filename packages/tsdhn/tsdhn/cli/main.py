@@ -6,6 +6,7 @@ from typing import Annotated
 
 import numpy as np
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 from rich.logging import RichHandler
 from rich.panel import Panel
@@ -14,7 +15,8 @@ from rich.table import Table
 
 from tsdhn.assets import ModelStore, model_version_for_package
 from tsdhn.calculator import TsunamiCalculator
-from tsdhn.domain import EarthquakeInput, Model
+from tsdhn.coasts import load_coasts
+from tsdhn.domain import EarthquakeInput, Flood, Model
 from tsdhn.engine import run_simulation
 from tsdhn.runtime import RuntimeContext
 from tsdhn.stations import load_stations
@@ -103,6 +105,17 @@ def _build_input(
     if when.tzinfo is None:
         when = when.replace(tzinfo=UTC)
     return EarthquakeInput(Mw=mw, h=depth, lat0=lat, lon0=lon, origin=when)
+
+
+def _flood(coast: str, terrain: str | None) -> Flood:
+    """The flood of a coast, on its first elevation model unless one is named."""
+    known = load_coasts().get(coast)
+    if terrain is None and known is not None:
+        terrain = known.terrains[0]
+    try:
+        return Flood(coast=coast, terrain=terrain or "")
+    except ValidationError as e:
+        raise typer.BadParameter(str(e.errors()[0]["msg"])) from e
 
 
 def _calculation_table(calc: dict[str, object]) -> Table:
@@ -248,8 +261,22 @@ def run(
     model_dir: ModelDirOpt = None,
     model_version: ModelVersionOpt = None,
     model: ModelOpt = "forecast",
+    coast: Annotated[
+        str | None,
+        typer.Option(
+            "--coast", help=f"Also flood one coast: {', '.join(load_coasts())}."
+        ),
+    ] = None,
+    terrain: Annotated[
+        str | None,
+        typer.Option("--terrain", help="Elevation model of the coast's land."),
+    ] = None,
 ) -> None:
     data = _build_input(mw, depth, lat, lon, origin)
+    if coast is not None:
+        data = data.model_copy(update={"flood": _flood(coast, terrain)})
+    elif terrain is not None:
+        raise typer.BadParameter("--terrain needs --coast")
     if work_dir is None:
         work_dir = Path("jobs") / datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -275,6 +302,8 @@ def run(
                 message = (
                     f"[{details['step_index']}/{details['total_steps']}] {message}"
                 )
+            if "fraction" in details:
+                message = f"{message} {details['fraction']:.0%}"
             progress.update(task, description=message)
 
         try:

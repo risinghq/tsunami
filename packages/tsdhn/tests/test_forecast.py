@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from tsdhn.domain import CalculationResponse, EarthquakeInput
-from tsdhn.forecast import reaches, run_forecast
+from tsdhn.forecast import reaches, run_forecast, scenario_of
 
 
 @pytest.mark.parametrize(
@@ -42,7 +42,9 @@ def test_a_forecast_outside_the_bathymetry_is_refused(tmp_path: Path) -> None:
     data = EarthquakeInput(
         Mw=8.0, h=10.0, lat0=15.0, lon0=-65.0, origin=datetime.now(UTC)
     )
-    calculation = CalculationResponse.model_construct()
+    calculation = CalculationResponse.model_construct(azimuth=328.0, dip=18.0)
 
     with pytest.raises(ValueError, match="does not reach"):
-        run_forecast(data, calculation, tmp_path, tmp_path, lambda _: None)
+        run_forecast(
+            data, scenario_of(data, calculation), tmp_path, tmp_path, lambda _: None
+        )
