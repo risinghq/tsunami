@@ -69,25 +69,22 @@ export function milestonesOf(job: {
   step: string | null;
   hasSource: boolean;
   hasArrivals: boolean;
+  /** The run floods a coast once the wave has crossed, its last and longest step. */
+  floods: boolean;
 }): Milestone[] {
-  const done = [
-    job.status === "running" || job.status === "completed",
-    job.hasSource,
-    job.hasArrivals,
-    job.status === "completed" || (job.step !== null && AFTER_PROPAGATION.has(job.step)),
-    job.status === "completed",
+  const completed = job.status === "completed";
+  const crossed = completed || (job.step !== null && AFTER_PROPAGATION.has(job.step));
+  const milestones: [label: string, done: boolean][] = [
+    ["Recibida", completed || job.status === "running"],
+    ["Fuente del sismo", job.hasSource],
+    ["Llegada a los puertos", job.hasArrivals],
+    ["Propagación de la ola", crossed],
+    job.floods ? ["Inundación de la costa", completed] : ["Mapas y mareogramas", completed],
   ];
-  const labels = [
-    "Recibida",
-    "Fuente del sismo",
-    "Llegada a los puertos",
-    "Propagación de la ola",
-    "Mapas y mareogramas",
-  ];
-  const current = done.indexOf(false);
-  return labels.map((label, i) => ({
+  const current = milestones.findIndex(([, done]) => !done);
+  return milestones.map(([label, done], i) => ({
     label,
-    state: done[i] ? "done" : i === current ? "current" : "pending",
+    state: done ? "done" : i === current ? "current" : "pending",
   }));
 }
 
