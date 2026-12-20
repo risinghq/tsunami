@@ -253,17 +253,21 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The worker checks its model assets, then its settings. Refusing an empty
-      # site URL proves the image imports the worker and holds the assets.
+      # site URL proves the image imports the worker and holds the assets, the
+      # coasts included when it takes floods.
       - name: Start the worker without a site
         run: |
           set -euo pipefail
-          status=0
-          out=$(docker run --rm -e TSDHN_WORKER_API_URL= "$API_IMAGE" tsdhn-worker 2>&1) || status=$?
-          echo "$out"
-          if [ "$status" -ne 1 ] || ! grep -q "TSDHN_WORKER_API_URL is empty" <<<"$out"; then
-              echo "expected exit 1 and the empty-URL error, got exit $status"
-              exit 1
-          fi
+          for floods in none only; do
+              status=0
+              out=$(docker run --rm -e TSDHN_WORKER_API_URL= -e TSDHN_WORKER_FLOODS=$floods \
+                  "$API_IMAGE" tsdhn-worker 2>&1) || status=$?
+              echo "$out"
+              if [ "$status" -ne 1 ] || ! grep -q "TSDHN_WORKER_API_URL is empty" <<<"$out"; then
+                  echo "floods=$floods: expected exit 1 and the empty-URL error, got exit $status"
+                  exit 1
+              fi
+          done
 
       - name: Import the quake watcher
         run: docker run --rm "$API_IMAGE" python -c "import api.quakes"
