@@ -23,11 +23,20 @@ export const enrollRequestSchema = z.object({
  */
 export const POINTS_PROTOCOL = 2;
 
+/**
+ * Whether a worker process takes runs that flood a coast, which last over an hour: none of
+ * them, them too, or only them. Images built before floods send nothing and take none.
+ */
+const FLOOD_CLAIMS = ["none", "also", "only"] as const;
+
+export type FloodClaims = (typeof FLOOD_CLAIMS)[number];
+
 export const claimRequestSchema = z.object({
   host: z.string().trim().max(200).nullish(),
   protocol: z.int().min(1).default(1),
   // The commit the worker's image was built from; older images and source checkouts send none.
   revision: z.string().trim().max(64).nullish(),
+  floods: z.enum(FLOOD_CLAIMS).default("none"),
 });
 
 /** What the check copy of a run found when a verifier ran it again. */
@@ -43,6 +52,8 @@ export const progressReportSchema = z.object({
   step: z.string().max(64).nullish(),
   step_index: z.int().min(1).max(100).nullish(),
   total_steps: z.int().min(1).max(100).nullish(),
+  // The share of the step done. Only a step that takes many minutes reports it.
+  fraction: z.number().min(0).max(1).nullish(),
   calculation: calculationSchema.nullish(),
   travel_times: travelTimesSchema.nullish(),
 });

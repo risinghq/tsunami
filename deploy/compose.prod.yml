@@ -1,4 +1,5 @@
-# Simulation host stack: the worker that runs forecasts and the quake watcher.
+# Simulation host stack: the worker that runs forecasts, the one that runs
+# floods, and the quake watcher.
 # The site, its database and its files live on Cloudflare (docs/architecture.md),
 # so this host holds no user data. Settings and secrets come from an env file
 # kept outside the repository, and the image reference from images.env, which
@@ -15,11 +16,11 @@ x-logging: &logging
 
 services:
   # Claims runs from the site like any worker host; see docs/jobs.md.
-  worker:
+  worker: &worker
     image: ${API_IMAGE:?set API_IMAGE in images.env}
     restart: unless-stopped
     uts: host
-    environment:
+    environment: &worker-environment
       TSDHN_WORKER_API_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}/api/worker/
       # Read only on the first start; the credential it buys is kept in the
       # worker-credential volume.
@@ -42,6 +43,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+
+  # Claims only the runs that flood a coast. One takes over an hour, so it runs
+  # beside the worker and gives the CPU up to a forecast. It is the same worker
+  # to the site: it waits for the credential the worker above enrolls for.
+  floods:
+    <<: *worker
+    depends_on:
+      worker:
+        condition: service_healthy
+    cpu_shares: 128
+    environment:
+      <<: *worker-environment
+      TSDHN_WORKER_FLOODS: only
+      TSDHN_WORKER_CONCURRENCY: 1
 
   # Maps every earthquake IGP's accelerometers record; see docs/quakes.md.
   # It reads ACELDAT over the internet and publishes each map to the site. It

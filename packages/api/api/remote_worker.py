@@ -28,6 +28,7 @@ from typing import Any
 import httpx2
 
 from api.core.errors import TransientInfraError
+from api.core.settings import Floods
 from api.schemas import ClaimedJob, HeartbeatResponse, UploadTargets
 from api.workspace import (
     WORK_DIR_TTL,
@@ -68,7 +69,14 @@ PROTOCOL = 2
 
 # The progress fields the API accepts. The kernel also reports the list of
 # outputs at the end, which `complete` carries instead.
-_PROGRESS_FIELDS = ("step", "step_index", "total_steps", "calculation", "travel_times")
+_PROGRESS_FIELDS = (
+    "step",
+    "step_index",
+    "total_steps",
+    "fraction",
+    "calculation",
+    "travel_times",
+)
 
 
 class WorkerRevoked(Exception):
@@ -155,11 +163,16 @@ class ComputeApi:
     """The worker routes, called with this worker's token."""
 
     def __init__(
-        self, http: httpx2.AsyncClient, token: str, revision: str | None = None
+        self,
+        http: httpx2.AsyncClient,
+        token: str,
+        revision: str | None = None,
+        floods: Floods = "none",
     ) -> None:
         self._http = http
         self._auth = {"Authorization": f"Bearer {token}"}
         self._revision = revision
+        self._floods = floods
 
     async def _post(self, path: str, body: dict[str, Any]) -> httpx2.Response:
         response = await _send(self._http, "POST", path, json=body, headers=self._auth)
@@ -186,7 +199,12 @@ class ComputeApi:
     async def claim(self, host: str) -> ClaimedJob | None:
         response = await self._post(
             "jobs/claim",
-            {"host": host, "protocol": PROTOCOL, "revision": self._revision},
+            {
+                "host": host,
+                "protocol": PROTOCOL,
+                "revision": self._revision,
+                "floods": self._floods,
+            },
         )
         if response.status_code == 204:
             return None
@@ -412,6 +430,7 @@ async def serve(
     enrollment_code: str,
     name: str,
     revision: str | None,
+    floods: Floods,
     jobs_dir: Path,
     concurrency: int,
     heartbeat_file: Path | None,
@@ -424,7 +443,7 @@ async def serve(
     credential = await obtain_credential(
         http, credential_file, code=enrollment_code, name=name
     )
-    api = ComputeApi(http, credential.token, revision)
+    api = ComputeApi(http, credential.token, revision, floods)
     host = socket.gethostname()
     logger.info("remote worker %s serving %d job slot(s)", credential.name, concurrency)
     try:

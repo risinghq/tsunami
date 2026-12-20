@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
-import { claim, enqueue, fail, heartbeat, LEASE_SECONDS } from "./runs.js";
+import { claim, enqueue, fail, heartbeat, LEASE_SECONDS, progress } from "./runs.js";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -21,7 +21,7 @@ const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11
 const row = async () => (await db.select().from(simulation).where(eq(simulation.id, "run")))[0];
 
 /** A worker of ours that speaks the current protocol. */
-const ANY = { points: true, checks: true };
+const ANY = { points: true, checks: true, floods: "also" } as const;
 
 async function claimed(workerId: string, seconds: number) {
   const run = await claim(workerId, at(seconds), ANY);
@@ -99,6 +99,39 @@ describe("a run's attempts", () => {
       error: "Simulation stopped without reporting a result",
       leaseToken: null,
     });
+  });
+});
+
+describe("a run that floods a coast", () => {
+  const flood = { coast: "callao", terrain: "deltadtm" };
+
+  beforeEach(async () => {
+    await db.delete(simulation);
+    await enqueue({ id: "run", userId: null, params: { ...INPUT, flood }, model: "forecast" }, T0);
+  });
+
+  it("waits for a process that takes floods", async () => {
+    expect(await claim("forecasts", at(0), { ...ANY, floods: "none" })).toBeNull();
+    expect(await claim("floods", at(0), { ...ANY, floods: "only" })).toMatchObject({ id: "run" });
+  });
+
+  it("is all that a process of floods only takes", async () => {
+    await db.update(simulation).set({ params: INPUT });
+    expect(await claim("floods", at(0), { ...ANY, floods: "only" })).toBeNull();
+    expect(await claim("forecasts", at(0), { ...ANY, floods: "none" })).toMatchObject({
+      id: "run",
+    });
+  });
+
+  it("keeps a step's share through a bare message, and drops it at the next step", async () => {
+    const token = await claimed("w1", 0);
+    const report = { lease_token: token, message: "Corriendo" };
+    await progress("run", "w1", { ...report, step: "inundation", fraction: 0.42 });
+    await progress("run", "w1", report);
+    expect(await row()).toMatchObject({ step: "inundation", stepFraction: 0.42 });
+
+    await progress("run", "w1", { ...report, step: "outputs" });
+    expect(await row()).toMatchObject({ step: "outputs", stepFraction: null });
   });
 });
 

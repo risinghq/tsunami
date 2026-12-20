@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from api.core.model_assets import require_model_assets
+from tsdhn.coasts import load_coasts
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.runtime import REQUIRED_MODEL_FILES
 
@@ -77,7 +78,21 @@ def test_a_complete_model_directory_passes(
     root = model_dir(tmp_path, (*REQUIRED_MODEL_FILES, BATHYMETRY))
     monkeypatch.setenv("TSDHN_MODEL_DIR", str(root))
 
-    require_model_assets()
+    require_model_assets(floods=False)
+
+
+def test_a_worker_that_takes_floods_needs_every_coast(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first, *rest = (coast.file for coast in load_coasts().values())
+    root = model_dir(tmp_path, (*REQUIRED_MODEL_FILES, BATHYMETRY, *rest))
+    monkeypatch.setenv("TSDHN_MODEL_DIR", str(root))
+
+    with pytest.raises(SystemExit, match=first):
+        require_model_assets(floods=True)
+
+    model_dir(root, (first,))
+    require_model_assets(floods=True)
 
 
 def test_the_check_names_the_missing_forecast_bathymetry(
@@ -87,4 +102,4 @@ def test_the_check_names_the_missing_forecast_bathymetry(
     monkeypatch.setenv("TSDHN_MODEL_DIR", str(root))
 
     with pytest.raises(SystemExit, match=str(root / BATHYMETRY)):
-        require_model_assets()
+        require_model_assets(floods=False)

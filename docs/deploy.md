@@ -24,6 +24,7 @@ when a variable is unset.
 | `TSDHN_WORKER_NAME`            | the host name                           | Name a worker enrolls under                                                          |
 | `TSDHN_WORKER_CREDENTIAL_FILE` | `/var/lib/tsdhn/worker-credential.json` | File that keeps a worker's token                                                     |
 | `TSDHN_WORKER_CONCURRENCY`     | `1`                                     | Simulations a worker runs at once                                                    |
+| `TSDHN_WORKER_FLOODS`          | `none`                                  | Runs that flood a coast: `none`, `also` or `only` ([Claim](jobs.md#claim))           |
 | `TSDHN_WORKER_HEARTBEAT_FILE`  | empty                                   | File the worker touches while the site's worker routes answer                        |
 | `TSDHN_REVISION`               | set by the release build                | Commit the worker reports on each claim ([Trust](jobs.md#trust))                     |
 | `TSDHN_JOBS_DIR`               | `jobs`                                  | Directory that holds one workspace per simulation                                    |
@@ -152,13 +153,19 @@ the simulation's input in D1, so a lost file costs a rerun, not data.
 
 ## Simulation host
 
-[`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs two services on one
-host: the worker, which claims runs like the worker of any other host, and the
-quakes service, which maps IGP's accelerometer records and queues forecasts
-([Quakes](quakes.md)). It builds nothing: it pulls the image you name. Both
-services only make outbound requests: the worker and the quakes service to the
-site, the quakes service also to IGP's ACELDAT and the USGS event feed. No
-service publishes a port.
+[`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs three services on
+one host. It builds nothing: it pulls the image you name.
+
+| Service  | Does                                                                                |
+| -------- | ----------------------------------------------------------------------------------- |
+| `worker` | Claims runs like the worker of any other host                                       |
+| `floods` | Claims only the runs that flood a coast, and gives the CPU up to the other services |
+| `quakes` | Maps IGP's accelerometer records and queues forecasts ([Quakes](quakes.md))         |
+
+`floods` uses the credential that `worker` enrolls for, so the site sees one
+worker. The services only make outbound requests: all of them to the site, and
+`quakes` also to IGP's ACELDAT and the USGS event feed. No service publishes a
+port.
 
 ### Images
 
@@ -189,6 +196,19 @@ does not read it.
 
 To replace it, publish the new crop under a new `data-` tag and change the URL
 and checksum in `deploy/api.Dockerfile` and `mise.toml` together.
+
+### Flood coasts
+
+A run that floods a coast reads the coast's elevation from
+`model/coasts/{coast}.h5`, which [`tsunami.inundation coast`](inundation.md)
+writes. The four files are the assets of the
+[`data-flood-coasts`](https://github.com/risinghq/tsunami/releases/tag/data-flood-coasts)
+release, whose notes carry the credits their licences ask for. They reach the
+image and a checkout the same way as the bathymetry; the task is
+`mise run model:coasts`.
+
+A new coast needs an entry in `tsdhn/data/coasts.json` and its file in a new
+`data-` release.
 
 ### Host layout
 

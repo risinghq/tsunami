@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { isFinished, isInFlight, milestonesOf, progressOf, statusMeta } from "./simulation-status";
 
-const job = { status: "running", step: null, stepIndex: null, totalSteps: null };
+const job = {
+  status: "running",
+  step: null,
+  stepIndex: null,
+  totalSteps: null,
+  stepFraction: null,
+};
 
 describe("simulation status", () => {
   it("separates states that are watched from settled ones", () => {
@@ -61,6 +67,13 @@ describe("progress", () => {
     const progress = progressOf({ ...job, step: "fault_plane", stepIndex: 1, totalSteps: 8 });
 
     expect(progress.percent).toBeGreaterThan(0);
+  });
+
+  it("follows a step that reports its share", () => {
+    const at = (stepFraction: number) =>
+      progressOf({ ...job, step: "inundation", stepIndex: 2, totalSteps: 2, stepFraction }).percent;
+
+    expect([at(0), at(0.5), at(1)]).toEqual([50, 75, 100]);
   });
 
   it("explains waiting without a percentage", () => {

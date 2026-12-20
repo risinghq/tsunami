@@ -92,6 +92,8 @@ export async function claimJob(request: Request): Promise<Response> {
       : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS, {
           points: body.protocol >= POINTS_PROTOCOL,
           checks: verifies(caller),
+          // A lent machine's flood would need a recheck of over an hour, so only ours run them.
+          floods: verifies(caller) ? body.floods : "none",
         });
   if (!run) return new Response(null, { status: 204 });
   return Response.json({

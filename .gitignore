@@ -37,5 +37,6 @@ hypo.dat
 # Compiled parity programs (written by scripts/build-parity-tools.sh)
 .tsdhn/
 
-# Release asset; `mise run model:bathy` downloads it
+# Release assets; `mise run model:bathy` and `mise run model:coasts` download them
 model/bathy/pacific-etopo-60s.nc
+model/coasts/

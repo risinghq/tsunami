@@ -135,6 +135,8 @@ export const earthquakeInputSchema = z.object({
   origin: z.iso.datetime({ offset: true }),
   mechanism: mechanismSchema.nullish(),
   points: z.array(z.object({ name: z.string(), lat: z.number(), lon: z.number() })).optional(),
+  // A coast to flood after the forecast, and the elevation model of its land.
+  flood: z.object({ coast: z.string(), terrain: z.string() }).nullish(),
 });
 
 export type EarthquakeInput = z.infer<typeof earthquakeInputSchema>;

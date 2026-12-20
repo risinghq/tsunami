@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, or, type SQL, sql } from "drizzle-orm";
 
-import type { CompletionReport, FailureReport, ProgressReport } from "#lib/schema/job.js";
+import type {
+  CompletionReport,
+  FailureReport,
+  FloodClaims,
+  ProgressReport,
+} from "#lib/schema/job.js";
 import { db } from "#lib/server/db/index.js";
 import { type NewSimulation, type Simulation, simulation } from "#lib/server/db/schema.js";
 
@@ -56,8 +61,18 @@ async function failLapsed(now: Date): Promise<void> {
     );
 }
 
-/** What a worker may take: runs with custom points, and checks that recompute another's run. */
-export type Accepts = { points: boolean; checks: boolean };
+/**
+ * What a worker may take: runs with custom points, checks that recompute another's run, and runs
+ * that flood a coast.
+ */
+export type Accepts = { points: boolean; checks: boolean; floods: FloodClaims };
+
+const flood = sql`json_extract(${simulation.params}, '$.flood')`;
+const FLOOD_FILTER: Record<FloodClaims, SQL | undefined> = {
+  none: sql`${flood} is null`,
+  also: undefined,
+  only: sql`${flood} is not null`,
+};
 
 /**
  * Lease the oldest claimable run to `workerId`, or return null when none is. A worker that cannot
@@ -66,7 +81,7 @@ export type Accepts = { points: boolean; checks: boolean };
 export async function claim(
   workerId: string,
   now: Date,
-  { points, checks }: Accepts,
+  { points, checks, floods }: Accepts,
 ): Promise<Simulation | null> {
   await failLapsed(now);
   const next = db
@@ -86,6 +101,7 @@ export async function claim(
           ? undefined
           : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
         checks ? undefined : isNull(simulation.checkOf),
+        FLOOD_FILTER[floods],
       ),
     )
     .orderBy(asc(simulation.createdAt))
@@ -168,6 +184,8 @@ export async function progress(
       step: report.step ?? undefined,
       stepIndex: report.step_index ?? undefined,
       totalSteps: report.total_steps ?? undefined,
+      // A step that reports no share must not keep the share of the step before it.
+      stepFraction: typeof report.step === "string" ? (report.fraction ?? null) : undefined,
       ...(report.calculation ? { calculation: report.calculation } : {}),
       ...(report.travel_times ? { travelTimes: report.travel_times } : {}),
     })

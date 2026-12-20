@@ -1,6 +1,7 @@
 """How the worker process starts and ends."""
 
 import os
+import runpy
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ import pytest
 
 from api import remote_worker
 from api import worker as worker_module
+from api.core import settings
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.runtime import REQUIRED_MODEL_FILES
 
@@ -45,3 +47,13 @@ def test_main_ends_the_process_with_the_exit_code_of_its_settings(
 
     assert exits == [code]
     assert served == (["served"] if code == 0 else [])
+
+
+def test_a_mistyped_flood_setting_stops_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Read as "none", it would leave every coast flood in the queue unclaimed.
+    monkeypatch.setenv("TSDHN_WORKER_FLOODS", "onyl")
+
+    with pytest.raises(SystemExit, match="use none, also or only"):
+        runpy.run_path(settings.__file__)

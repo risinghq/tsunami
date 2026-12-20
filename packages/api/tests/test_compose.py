@@ -82,8 +82,19 @@ def test_the_worker_reaches_the_site_and_holds_no_service_token(
 def test_the_simulation_host_publishes_no_port(tmp_path: Path) -> None:
     services = _services(tmp_path, MAIN_ENV, "compose.prod.yml")
 
-    assert sorted(services) == ["quakes", "worker"]
+    assert sorted(services) == ["floods", "quakes", "worker"]
     assert [name for name, service in services.items() if service.get("ports")] == []
+
+
+def test_floods_run_apart_from_forecasts_as_the_same_worker(tmp_path: Path) -> None:
+    services = _services(tmp_path, MAIN_ENV, "compose.prod.yml")
+    worker, floods = services["worker"], services["floods"]
+
+    assert "TSDHN_WORKER_FLOODS" not in worker["environment"]
+    assert floods["environment"]["TSDHN_WORKER_FLOODS"] == "only"
+    assert floods["volumes"] == worker["volumes"]
+    # The worker spends the enrollment code; a second start with it would fail.
+    assert floods["depends_on"]["worker"]["condition"] == "service_healthy"
 
 
 @pytest.mark.parametrize(

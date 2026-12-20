@@ -1,0 +1,1 @@
+ALTER TABLE `simulation` ADD `step_fraction` real;

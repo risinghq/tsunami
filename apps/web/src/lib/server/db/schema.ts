@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
@@ -28,6 +28,8 @@ export const simulation = sqliteTable(
     step: text("step"),
     stepIndex: integer("step_index"),
     totalSteps: integer("total_steps"),
+    // The share of the step done, for the steps that report it.
+    stepFraction: real("step_fraction"),
     calculation: text("calculation", { mode: "json" }).$type<Calculation>(),
     travelTimes: text("travel_times", { mode: "json" }).$type<TravelTimes>(),
     outputs: text("outputs", { mode: "json" }).$type<string[]>().notNull().default([]),

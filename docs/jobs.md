@@ -26,7 +26,10 @@ A signed-in researcher submits the form. The Worker validates it, creates the
 run ID and inserts a `queued` row with `available_at` set to now. The browser
 opens `/simulations/{id}`. The model is `legacy` (the pipeline and its reports)
 or `forecast` (grids and station records,
-[Pipeline](pipeline.md#forecast-model)).
+[Pipeline](pipeline.md#forecast-model)). The input of a `forecast` run may name
+a `flood`: a coast and the elevation model of its land. The run then floods that
+coast after the forecast ([Inundation](inundation.md)), which takes over an
+hour.
 
 The forecasts service on zeus submits its runs through `POST /api/jobs` with the
 bearer `COMPUTE_API_TOKEN`. It names the run ID itself, so a repeated request
@@ -60,6 +63,13 @@ used its three attempts. It then takes the oldest `queued` run whose
 `available_at` has passed, or a `running` run whose lease lapsed with attempts
 left.
 
+The claim says in `floods` which runs the worker takes: `none` (the default)
+skips the runs that flood a coast, `only` takes nothing else, and `also` takes
+every run. The simulation host runs one worker of each of the first two kinds
+under one credential, so a flood never holds up a forecast. The site reads
+`floods` from our own workers only. A lent machine gets no flood, because its
+[recompute](#recompute) would cost over an hour.
+
 A claim writes a new `lease_token`, raises `attempt` by one, sets the lease to
 expire in 120 seconds and keeps the first `started_at`. The worker gets the run
 ID, lease token, attempt, lease length, model and input.
@@ -79,8 +89,9 @@ renews the lease, so a lease survives a few lost beats.
 ### Progress
 
 The engine reports its step, step index and total, and once known the
-calculation and arrival times. `POST .../progress` stores the fields it was
-given and leaves the others alone. The simulation page polls
+calculation and arrival times. A long step also reports the fraction of it that
+is done. `POST .../progress` stores the fields it was given and leaves the
+others alone; a new step clears the fraction. The simulation page polls
 `/simulations/{id}/status` every 2 seconds until the run finishes. A failed poll
 retries after 5 seconds, doubling up to a minute, and gives up after six
 failures.

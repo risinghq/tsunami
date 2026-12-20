@@ -16,6 +16,7 @@ const ROW: Simulation = {
   step: "simulate",
   stepIndex: 2,
   totalSteps: 5,
+  stepFraction: null,
   calculation: null,
   travelTimes: null,
   outputs: [],

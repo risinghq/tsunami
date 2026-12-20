@@ -20,9 +20,7 @@ from api.workspace import WORK_DIR_TTL
 
 
 @pytest.mark.asyncio
-async def test_a_claim_names_the_protocol_and_the_commit_the_image_was_built_from() -> (
-    None
-):
+async def test_a_claim_names_the_protocol_the_commit_and_whether_it_floods() -> None:
     sent: list[dict[str, object]] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
@@ -33,9 +31,17 @@ async def test_a_claim_names_the_protocol_and_the_commit_the_image_was_built_fro
     async with httpx2.AsyncClient(
         transport=transport, base_url="https://api.test/"
     ) as http:
-        assert await ComputeApi(http, "token", "abc123").claim("zeus") is None
+        api = ComputeApi(http, "token", "abc123", "only")
+        assert await api.claim("zeus") is None
 
-    assert sent == [{"host": "zeus", "protocol": PROTOCOL, "revision": "abc123"}]
+    assert sent == [
+        {
+            "host": "zeus",
+            "protocol": PROTOCOL,
+            "revision": "abc123",
+            "floods": "only",
+        }
+    ]
 
 
 @pytest.mark.asyncio

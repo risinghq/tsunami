@@ -43,6 +43,9 @@ const OUTPUT_SPECS: readonly OutputSpec[] = [
   spec("surface_frames_header", "forecast/frames.json", JSON_TYPE, false, "document"),
   spec("station_records", "forecast/stations.json", JSON_TYPE, false, "document"),
   spec("tides", "forecast/tides.json", JSON_TYPE, false, "document"),
+  spec("flood_grid", "inundation/flood.u16", BINARY, false),
+  spec("flood_grid_header", "inundation/flood.json", JSON_TYPE, false, "document"),
+  spec("flood_summary", "inundation/flooding.json", JSON_TYPE, false, "document"),
 ];
 
 const BY_NAME = new Map(OUTPUT_SPECS.map((output) => [output.name, output]));
