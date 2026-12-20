@@ -26,15 +26,13 @@ from pathlib import Path
 import h5py
 import numpy as np
 from scipy.cluster.hierarchy import fcluster, linkage
-from scipy.interpolate import RegularGridInterpolator
 
 from tsunami.domain import Grid, read_elevation
 from tsunami.events.catalogue import EVENTS, Event, Port
 from tsunami.events.run import SOURCES, observed, subfaults
-from tsunami.flood import Feed, Flood, cascade, open_sea
-from tsunami.flood import Grid as Bed
-from tsunami.initial import seafloor, surface
+from tsunami.flood import Feed, Flood, cascade
 from tsunami.inundation.geotiff import read_geotiff
+from tsunami.inundation.nested import MANNING, SAMPLE, Quake
 from tsunami.inundation.topography import coastal, mosaic, refine
 from tsunami.observations import (
     Kind,
@@ -49,7 +47,6 @@ from tsunami.source.geo import Array
 
 Box = tuple[float, float, float, float]
 
-MANNING = 0.025
 # A gauge reads the nearest cell at least this deep, so it stays wet in the
 # trough of the wave.
 GAUGE_DEPTH = 2.0
@@ -57,8 +54,6 @@ GAUGE_DEPTH = 2.0
 RADIUS = 2000.0
 # Water thinner than this on a cell does not count as flooding it.
 FILM = 0.05
-# Each nest's sides are fed from the grid around it at this interval.
-SAMPLE = 5.0
 EARTH = 6_371_000.0
 # A port's bay grid reaches this many degrees past the port and has cells
 # this many times finer than the coast's, the 3 arc-seconds between ETOPO's
@@ -124,16 +119,6 @@ class _Layer:
     box: Box
 
 
-@dataclass(frozen=True)
-class _Source:
-    """The sea surface and seafloor lift the earthquake leaves at time zero."""
-
-    coarse: Grid
-    sea: Array
-    part: Grid
-    lift: Array
-
-
 def flood(
     event: Event,
     source: str,
@@ -158,9 +143,8 @@ def flood(
     coarse = read_elevation(
         bathymetry, west - 0.5, east + 0.5, south - 0.5, north + 0.5
     )
-    part, lift = seafloor(coarse, faults)
-    quake = _Source(coarse, surface(coarse, faults), part, lift)
-    grid, start = _initial(fine, quake)
+    quake = Quake.of(coarse, faults)
+    grid, start = quake.on(fine)
     # On a 460 m cell a film under a centimetre is rounding, not flooding.
     run = Flood(grid, start, manning=MANNING, sides="open", dry=1e-5, wet=1e-2)
     layers = [_Layer("coast", fine, run, start, box)]
@@ -177,14 +161,15 @@ def flood(
     readings = read_readings(fetch(runups_url(event.ncei), cache / "runups.json"))
     gauges = _gauges(readings, layers)
     series: dict[str, list[float]] = {name: [] for name in gauges}
-    times = []
-    t = 0.0
-    while t < coast.hours * 3600.0:
-        t += SAMPLE
-        cascade([layer.run for layer in layers], feeds, t, SAMPLE)
+    times: list[float] = []
+
+    def read(t: float) -> None:
         times.append(t)
         for name, (_, layer, cell) in gauges.items():
             series[name].append(float(layer.run.level[cell] - layer.start[cell]))
+
+    runs = [layer.run for layer in layers]
+    cascade(runs, feeds, coast.hours * 3600.0, SAMPLE, read)
 
     harbours = []
     for name, (reading, layer, _) in gauges.items():
@@ -294,7 +279,7 @@ def _nests(
     land: Sequence[Grid],
     ground: Sequence[Grid],
     coast: _Layer,
-    quake: _Source,
+    quake: Quake,
 ) -> list[tuple[_Layer, Feed]]:
     """The port's bay grid fed by the coast and its harbour grid fed by the bay.
 
@@ -320,28 +305,12 @@ def _nests(
         (f"{port.name} bay", bay, reach),
         (port.name, harbour, port.box),
     ):
-        grid, start = _initial(topography, quake)
+        grid, start = quake.on(topography)
         feed = Feed(outer.run, grid)
         run = Flood(grid, start, manning=MANNING, sides=feed.sides())
         outer = _Layer(name, topography, run, start, box)
         nests.append((outer, feed))
     return nests
-
-
-def _initial(topography: Grid, quake: _Source) -> tuple[Bed, Array]:
-    """The lifted bed and the sea level at time zero on the topography's cells."""
-    elevation = -topography.depth
-    bed = elevation + _onto(quake.part, quake.lift, topography, 0.0)
-    sea = _onto(quake.coarse, quake.sea, topography, 0.0)
-    grid = Bed(
-        bed,
-        topography.dlon,
-        topography.dlat,
-        float(topography.lon[0]),
-        float(topography.lat[0]),
-        spherical=True,
-    )
-    return grid, np.where(open_sea(elevation), sea, bed)
 
 
 def _tile(path: Path, box: tuple[float, float, float, float]) -> Grid:
@@ -365,14 +334,6 @@ def _overlaps(path: Path, box: tuple[float, float, float, float]) -> bool:
 def _axes(path: Path) -> tuple[Array, Array]:
     with h5py.File(path, "r") as nc:
         return np.asarray(nc["lon"][:]), np.asarray(nc["lat"][:])
-
-
-def _onto(source: Grid, values: Array, target: Grid, outside: float) -> Array:
-    lat, lon = np.meshgrid(target.lat, target.lon, indexing="ij")
-    pick = RegularGridInterpolator(
-        (source.lat, source.lon), values, bounds_error=False, fill_value=outside
-    )
-    return pick((lat, lon))
 
 
 def _innermost(layers: Sequence[_Layer], lon: float, lat: float) -> _Layer | None:

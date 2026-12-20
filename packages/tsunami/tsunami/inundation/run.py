@@ -15,19 +15,12 @@ from pathlib import Path
 import numpy as np
 
 from tsunami.domain import Grid
+from tsunami.inundation.box import Box
 from tsunami.inundation.topography import write_topo
 from tsunami.source import write_dtopo
 from tsunami.source.geo import Array
 
 SETRUN = Path(__file__).with_name("setrun.py")
-
-
-@dataclass(frozen=True)
-class Box:
-    west: float
-    east: float
-    south: float
-    north: float
 
 
 @dataclass(frozen=True)

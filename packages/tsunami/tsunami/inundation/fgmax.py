@@ -8,12 +8,14 @@ reached hold a large negative fill.
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import numpy.typing as npt
 
 from tsunami.domain import Grid
-from tsunami.inundation.topography import bilinear
+from tsunami.inundation.box import Box
+from tsunami.inundation.topography import within
 from tsunami.source.geo import EARTH_RADIUS, Array, offsets
 
 # Water shallower than this, in metres, is dry: GeoClaw's dry tolerance.
@@ -35,6 +37,12 @@ class Maxima:
     bed: Array
     depth: Array
     arrival: Array
+
+    def within(self, box: Box) -> Self:
+        """The points inside the box."""
+        inside = (self.lon >= box.west) & (self.lon <= box.east)
+        inside &= (self.lat >= box.south) & (self.lat <= box.north)
+        return type(self)(**{name: held[inside] for name, held in vars(self).items()})
 
 
 @dataclass(frozen=True)
@@ -71,7 +79,7 @@ def flooding(maxima: Maxima, uplift: Grid) -> Flooding:
     and flooded counts as flooded land. The points must form a full
     rectangular grid, as a point_style 2 fgmax grid does.
     """
-    elevation = maxima.bed - bilinear(uplift, maxima.lon, maxima.lat)
+    elevation = maxima.bed - within(uplift, maxima.lon, maxima.lat)
     land = elevation > 0.0
     wet = land & (maxima.depth > DRY)
     if not wet.any():

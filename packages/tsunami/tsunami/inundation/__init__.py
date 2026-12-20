@@ -1,1 +1,1 @@
-"""Inundation on land: topography and run directories for GeoClaw, and its maxima."""
+"""Inundation on land: nested flood runs, their topography, and GeoClaw runs."""
