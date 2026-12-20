@@ -6,7 +6,7 @@ run takes them as Nest sides, so its waves leave through the sides while the
 outer sea comes in.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import numpy as np
 
@@ -85,7 +85,11 @@ class Feed:
 
 
 def cascade(
-    runs: Sequence[Flood], feeds: Sequence[Feed], until: float, every: float
+    runs: Sequence[Flood],
+    feeds: Sequence[Feed],
+    until: float,
+    every: float,
+    on_sample: Callable[[float], None] | None = None,
 ) -> None:
     """Advance a tree of nested runs together, recording each feed.
 
@@ -93,6 +97,7 @@ def cascade(
     a run listed before it, so one outer run may feed several inner ones.
     Every step of `every` seconds advances each run in turn, so an inner run
     never steps past what its outer run has recorded.
+    on_sample then takes the time they have all reached.
     """
     if len(feeds) != len(runs) - 1:
         raise ValueError("each run but the outermost takes one feed")
@@ -110,6 +115,8 @@ def cascade(
             run.run(t)
             for feed in outgoing:
                 feed.record()
+        if on_sample is not None:
+            on_sample(t)
 
 
 def _faces(inner: Grid) -> list[tuple[Array, Array]]:

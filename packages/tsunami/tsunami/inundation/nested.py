@@ -1,0 +1,178 @@
+"""An earthquake's flooding of one coast, on grids nested one way.
+
+`inundate` runs our solver from the open sea to a 1 arc-second box of land.
+A run that nests its own grids starts each of them with `Quake.on`.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Self
+
+import numpy as np
+
+from tsunami.domain import Grid, read_elevation
+from tsunami.flood import Feed, Flood, Side, cascade, open_sea
+from tsunami.flood import Grid as Bed
+from tsunami.initial import seafloor, surface
+from tsunami.inundation.box import Box
+from tsunami.inundation.fgmax import Flooding, Maxima, flooding
+from tsunami.inundation.topography import coastal, refine, within
+from tsunami.source import Subfault
+from tsunami.source.geo import Array
+
+MANNING = 0.025
+
+# Level ratios below ETOPO's 1' cells: 15", 3" and the DEM's 1".
+STEP = 1 / 60
+RATIOS = (4, 5, 3)
+
+# Degrees of 15" bathymetry around the box, where level 2 may refine.
+# Outside it the run stays at 1': a near-field wave is tens of kilometres
+# long, and refining the whole domain overflows GeoClaw's 10000 grids.
+APPROACH = 1.25
+
+# Degrees around the box where level 3 may refine. At 3" a wider bay
+# holds millions of cells, all flagged while the near-field wave passes.
+BAY = 0.3
+
+# The fine topography reaches past the box by this share of its size, so
+# the finest level never reads coarser topography at its edge.
+PAD = 0.1
+
+# Seconds between the samples one level passes to the next.
+SAMPLE = 5.0
+
+
+@dataclass(frozen=True)
+class Quake:
+    """The sea surface and the seafloor's rise at time zero, as depth fields."""
+
+    sea: Grid
+    uplift: Grid
+
+    @classmethod
+    def of(cls, coarse: Grid, faults: Sequence[Subfault]) -> Self:
+        window, lift = seafloor(coarse, faults)
+        return cls(
+            sea=Grid(lon=coarse.lon, lat=coarse.lat, depth=surface(coarse, faults)),
+            uplift=Grid(lon=window.lon, lat=window.lat, depth=lift),
+        )
+
+    def on(self, topography: Grid) -> tuple[Bed, Array]:
+        """The lifted bed and the water level at time zero on the topography's cells."""
+        lon, lat = topography.lon[None, :], topography.lat[:, None]
+        elevation = -topography.depth
+        bed = elevation + within(self.uplift, lon, lat)
+        grid = Bed(
+            bed,
+            topography.dlon,
+            topography.dlat,
+            float(topography.lon[0]),
+            float(topography.lat[0]),
+            spherical=True,
+        )
+        return grid, np.where(open_sea(elevation), within(self.sea, lon, lat), bed)
+
+
+@dataclass(frozen=True)
+class Elevation:
+    """Where a run reads its sea floor and ground.
+
+    coarse is ETOPO at 60 arc-seconds and approach at 15. The dem tiles are
+    at 1 arc-second. terrain holds bare-earth tiles on the DEM's cells, whose
+    ground replaces the DEM's land.
+    """
+
+    coarse: Path
+    approach: Path
+    dem: Sequence[Grid]
+    terrain: Sequence[Grid] = ()
+
+
+@dataclass(frozen=True)
+class Ground:
+    """The elevation read for one box, coarsest first."""
+
+    coarse: Grid
+    approach: Grid
+    fine: Grid
+
+
+def ground(elevation: Elevation, domain: Box, box: Box) -> Ground:
+    # A degree past the domain, so GeoClaw's coarsest topography covers it.
+    coarse = read_elevation(elevation.coarse, *domain.grow(1.0).bounds)
+    approach = read_elevation(elevation.approach, *box.grow(APPROACH).bounds)
+    around = box.grow(PAD * (box.east - box.west))
+    fine = coastal(elevation.dem, approach, *around.bounds, terrain=elevation.terrain)
+    return Ground(coarse, approach, fine)
+
+
+@dataclass(frozen=True)
+class Inundation:
+    """The finest level of a finished run.
+
+    bed is the ground after the earthquake, depth the deepest water each cell
+    held and level its highest water level, NaN where the cell stayed dry.
+    """
+
+    box: Box
+    quake: Quake
+    topography: Grid
+    bed: Array
+    depth: Array
+    level: Array
+
+    def maxima(self) -> Maxima:
+        lat, lon = np.meshgrid(self.topography.lat, self.topography.lon, indexing="ij")
+        return Maxima(
+            lon=lon.ravel(),
+            lat=lat.ravel(),
+            bed=self.bed.ravel(),
+            depth=self.depth.ravel(),
+            arrival=np.full(lon.size, np.nan),
+        )
+
+    def flooding(self) -> Flooding:
+        return flooding(self.maxima().within(self.box), self.quake.uplift)
+
+
+def inundate(
+    faults: Sequence[Subfault],
+    elevation: Elevation,
+    domain: Box,
+    box: Box,
+    duration: float,
+    *,
+    manning: float = MANNING,
+    on_sample: Callable[[float], None] | None = None,
+) -> Inundation:
+    """Run the earthquake over the domain and flood the box for duration seconds.
+
+    Each level is a fixed grid over the region GeoClaw lets that level refine,
+    and starts from the same sea surface. The outer one has open sides; each
+    other is fed by the level around it. on_sample takes the simulated time
+    every SAMPLE seconds, and the run stops when it raises.
+    """
+    read = ground(elevation, domain, box)
+    quake = Quake.of(read.coarse, faults)
+    bay = box.grow(BAY).bounds
+    levels = [
+        read_elevation(elevation.coarse, *domain.bounds),
+        read.approach,
+        refine(read.approach.dlon / RATIOS[1], *bay, read.approach, read.fine),
+        read.fine,
+    ]
+    runs: list[Flood] = []
+    feeds: list[Feed] = []
+    for level in levels:
+        grid, start = quake.on(level)
+        if runs:
+            feeds.append(Feed(runs[-1], grid))
+        sides: Sequence[Side] = feeds[-1].sides() if feeds else ["open"] * 4
+        runs.append(Flood(grid, start, manning=manning, sides=sides))
+    cascade(runs, feeds, duration, SAMPLE, on_sample)
+    finest = runs[-1]
+    return Inundation(
+        box, quake, read.fine, finest.grid.z, finest.max_depth, finest.max_surface
+    )

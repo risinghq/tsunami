@@ -85,6 +85,16 @@ def bilinear(grid: Grid, lon: Array, lat: Array) -> Array:
     return out
 
 
+def within(grid: Grid, lon: Array, lat: Array) -> Array:
+    """Interpolate like bilinear, and give 0 past the outer cell centres.
+
+    An uplift is known on a window; beyond it the ground did not move.
+    """
+    inside = (lon >= grid.lon[0]) & (lon <= grid.lon[-1])
+    inside = inside & (lat >= grid.lat[0]) & (lat <= grid.lat[-1])
+    return np.where(inside, bilinear(grid, lon, lat), 0.0)
+
+
 def merge(
     land: Grid, sea: Grid, terrain: Grid | None = None, *, shallowest: float = 1.0
 ) -> Grid:

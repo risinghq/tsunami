@@ -14,17 +14,26 @@ from pathlib import Path
 
 import numpy as np
 
-from tsunami.domain import Grid, read_elevation
-from tsunami.flood import Feed, Flood, Side, cascade, open_sea
-from tsunami.flood import Grid as Bed
+from tsunami.domain import Grid
 from tsunami.greens import Greens
 from tsunami.hazard.__main__ import DOMAIN
 from tsunami.hazard.zone import Scenario, read_zone_greens, scenarios, zone
-from tsunami.initial import seafloor, surface
+from tsunami.initial import seafloor
+from tsunami.inundation.box import Box
 from tsunami.inundation.fgmax import Maxima, flooding, read_fgmax
 from tsunami.inundation.geotiff import read_geotiff
-from tsunami.inundation.run import Box, Layout, Region, write_run
-from tsunami.inundation.topography import bilinear, coastal, refine
+from tsunami.inundation.nested import (
+    APPROACH,
+    BAY,
+    MANNING,
+    RATIOS,
+    STEP,
+    Elevation,
+    Inundation,
+    ground,
+    inundate,
+)
+from tsunami.inundation.run import Layout, Region, write_run
 from tsunami.source import Subfault
 from tsunami.source.scaling import RIGIDITY
 from tsunami.stochastic import karhunen_loeve
@@ -32,29 +41,9 @@ from tsunami.stochastic import karhunen_loeve
 # Chorrillos, from the Morro Solar to La Chira: Davila's flooded coast.
 CHORRILLOS = (-77.07, -76.95, -12.25, -12.13)
 
-# Level ratios below ETOPO's 1' cells: 15", 3" and the DEM's 1".
-STEP = 1 / 60
-RATIOS = (4, 5, 3)
-
-# Degrees of 15" bathymetry around the box, where level 2 may refine.
-# Outside it the run stays at 1': a near-field wave is tens of kilometres
-# long, and refining the whole domain overflows GeoClaw's 10000 grids.
-APPROACH = 1.25
-
-# Degrees around the box where level 3 may refine. At 3" a wider bay
-# holds millions of cells, all flagged while the near-field wave passes.
-BAY = 0.3
-
-# The fine topography reaches past the box by this share of its size, so
-# the forced level never reads coarser topography at its edge.
-PAD = 0.1
-
 # The random slips a percentile picks from.
 REALIZATIONS = 1000
 SEED = 2024
-
-# Seconds between the samples one level passes to the next in `flood`.
-SAMPLE = 5.0
 
 # Where flood --out saves our solver's maxima in a run directory.
 MAXIMA = "maxima.npz"
@@ -71,7 +60,7 @@ def main(argv: list[str] | None = None) -> None:
         "flood", help="run the scenario with our own solver and print its flooding"
     )
     _scenario_arguments(flood)
-    flood.add_argument("--manning", type=float, default=0.025)
+    flood.add_argument("--manning", type=float, default=MANNING)
     flood.add_argument(
         "--out", type=Path, help="also save the maxima here, for report to read"
     )
@@ -168,6 +157,15 @@ def _scenario(args: argparse.Namespace) -> tuple[Scenario, list[Subfault], float
     return scenario, faults, peak
 
 
+def _elevation(args: argparse.Namespace) -> Elevation:
+    return Elevation(
+        coarse=args.etopo60,
+        approach=args.etopo15,
+        dem=[read_geotiff(path) for path in args.dem],
+        terrain=[read_geotiff(path) for path in args.terrain or ()],
+    )
+
+
 def _describe(
     scenario: Scenario, faults: Sequence[Subfault], peak: float
 ) -> dict[str, object]:
@@ -184,19 +182,13 @@ def _describe(
 def _setup(args: argparse.Namespace) -> None:
     scenario, faults, peak = _scenario(args)
     domain, box = Box(*DOMAIN), Box(*args.box)
-    # A degree past the domain, so GeoClaw's coarsest topography covers it.
-    coarse = read_elevation(args.etopo60, *dataclasses.astuple(_grow(domain, 1.0)))
-    window, uplift = seafloor(coarse, faults)
-    approach = read_elevation(args.etopo15, *dataclasses.astuple(_grow(box, APPROACH)))
-    fine = _fine(
-        args.dem, args.terrain, _grow(box, PAD * (box.east - box.west)), approach
-    )
+    read = ground(_elevation(args), domain, box)
+    window, uplift = seafloor(read.coarse, faults)
     # GeoClaw averages the topography over each cell. A finest cell centred
     # between DEM pixels averages four of them and lowers every beach crest,
     # so the domain and the fgmax box move under a cell onto the pixels.
     cell = STEP / float(np.prod(RATIOS))
-    domain, box = (_on_pixels(b, fine, cell) for b in (domain, box))
-    near = _grow(box, APPROACH)
+    domain, box = (_on_pixels(b, read.fine, cell) for b in (domain, box))
     finest = len(RATIOS) + 1
     layout = Layout(
         domain=domain,
@@ -204,8 +196,8 @@ def _setup(args: argparse.Namespace) -> None:
         ratios=RATIOS,
         regions=(
             Region(domain, 1, 1),
-            Region(near, 1, 2),
-            Region(_grow(box, BAY), 1, 3),
+            Region(box.grow(APPROACH), 1, 2),
+            Region(box.grow(BAY), 1, 3),
             Region(box, finest, finest, args.start),
         ),
         fgmax=box,
@@ -213,107 +205,44 @@ def _setup(args: argparse.Namespace) -> None:
         duration=args.hours * 3600,
     )
     write_run(
-        args.out, layout, [coarse, approach, fine], (window.lon, window.lat, uplift)
+        args.out,
+        layout,
+        [read.coarse, read.approach, read.fine],
+        (window.lon, window.lat, uplift),
     )
     print(json.dumps({**_describe(scenario, faults, peak), "run": str(args.out)}))
 
 
 def _flood(args: argparse.Namespace) -> None:
-    """Run the scenario with our own solver on GeoClaw's levels, nested one way.
-
-    Each level is a fixed grid over the region GeoClaw lets that level
-    refine, and starts from the same sea surface. The outer one has open
-    sides; each other is fed by the level around it.
-    """
     scenario, faults, peak = _scenario(args)
-    domain, box = Box(*DOMAIN), Box(*args.box)
-    coarse = read_elevation(args.etopo60, *dataclasses.astuple(_grow(domain, 1.0)))
-    window, lift = seafloor(coarse, faults)
-    uplift = Grid(lon=window.lon, lat=window.lat, depth=lift)
-    sea = Grid(lon=coarse.lon, lat=coarse.lat, depth=surface(coarse, faults))
-    approach = read_elevation(args.etopo15, *dataclasses.astuple(_grow(box, APPROACH)))
-    fine = _fine(
-        args.dem, args.terrain, _grow(box, PAD * (box.east - box.west)), approach
-    )
-    levels = [
-        read_elevation(args.etopo60, *dataclasses.astuple(domain)),
-        approach,
-        _refine(approach.dlon / RATIOS[1], _grow(box, BAY), approach, fine),
-        fine,
-    ]
-    runs: list[Flood] = []
-    feeds: list[Feed] = []
-    for level in levels:
-        elevation = -level.depth
-        bed = elevation + bilinear(uplift, level.lon[None, :], level.lat[:, None])
-        start = bilinear(sea, level.lon[None, :], level.lat[:, None])
-        grid = Bed(
-            bed,
-            level.dlon,
-            level.dlat,
-            float(level.lon[0]),
-            float(level.lat[0]),
-            spherical=True,
-        )
-        if runs:
-            feeds.append(Feed(runs[-1], grid))
-        sides: Sequence[Side] = feeds[-1].sides() if feeds else ["open"] * 4
-        runs.append(
-            Flood(
-                grid,
-                np.where(open_sea(elevation), start, bed),
-                manning=args.manning,
-                sides=sides,
-            )
-        )
-    cascade(runs, feeds, args.hours * 3600.0, SAMPLE)
-
-    lat, lon = np.meshgrid(fine.lat, fine.lon, indexing="ij")
-    inner = runs[-1]
-    maxima = Maxima(
-        lon=lon.ravel(),
-        lat=lat.ravel(),
-        bed=inner.grid.z.ravel(),
-        depth=inner.max_depth.ravel(),
-        arrival=np.full(lon.size, np.nan),
+    run = inundate(
+        faults,
+        _elevation(args),
+        Box(*DOMAIN),
+        Box(*args.box),
+        args.hours * 3600.0,
+        manning=args.manning,
     )
     if args.out is not None:
-        args.out.mkdir(parents=True, exist_ok=True)
-        np.savez(args.out / "uplift.npz", lon=window.lon, lat=window.lat, up=lift)
-        np.savez(
-            args.out / MAXIMA,
-            **dataclasses.asdict(maxima),
-            surface=inner.max_surface.ravel(),
-        )
-    found = flooding(_within(maxima, box), uplift)
+        _save(args.out, run)
     print(
         json.dumps(
             {
                 **_describe(scenario, faults, peak),
                 "manning": args.manning,
-                "flooding": dataclasses.asdict(found),
+                "flooding": dataclasses.asdict(run.flooding()),
             },
             indent=2,
         )
     )
 
 
-def _fine(
-    dem: Sequence[Path], terrain: Sequence[Path] | None, box: Box, sea: Grid
-) -> Grid:
-    return coastal(
-        [read_geotiff(path) for path in dem],
-        sea,
-        box.west,
-        box.east,
-        box.south,
-        box.north,
-        terrain=[read_geotiff(path) for path in terrain or ()],
-    )
-
-
-def _refine(step: float, box: Box, coarse: Grid, fine: Grid) -> Grid:
-    return refine(step, box.west, box.east, box.south, box.north, coarse, fine)
+def _save(out: Path, run: Inundation) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    uplift = run.quake.uplift
+    np.savez(out / "uplift.npz", lon=uplift.lon, lat=uplift.lat, up=uplift.depth)
+    maxima = dataclasses.asdict(run.maxima())
+    np.savez(out / MAXIMA, **maxima, surface=run.level.ravel())
 
 
 def _on_pixels(box: Box, pixels: Grid, cell: float) -> Box:
@@ -327,16 +256,12 @@ def _on_pixels(box: Box, pixels: Grid, cell: float) -> Box:
     return Box(box.west + dx, box.east + dx, box.south + dy, box.north + dy)
 
 
-def _grow(box: Box, by: float) -> Box:
-    return Box(box.west - by, box.east + by, box.south - by, box.north + by)
-
-
 def _report(run: Path, box: Box | None) -> None:
     saved = np.load(run / "uplift.npz")
     uplift = Grid(lon=saved["lon"], lat=saved["lat"], depth=saved["up"])
     maxima = _read_maxima(run)
     if box is not None:
-        maxima = _within(maxima, box)
+        maxima = maxima.within(box)
     print(json.dumps(dataclasses.asdict(flooding(maxima, uplift)), indent=2))
 
 
@@ -346,18 +271,6 @@ def _read_maxima(run: Path) -> Maxima:
         saved = np.load(run / MAXIMA)
         return Maxima(**{f.name: saved[f.name] for f in dataclasses.fields(Maxima)})
     return read_fgmax(run / "fgmax0001.txt")
-
-
-def _within(maxima: Maxima, box: Box) -> Maxima:
-    inside = (maxima.lon >= box.west) & (maxima.lon <= box.east)
-    inside &= (maxima.lat >= box.south) & (maxima.lat <= box.north)
-    return Maxima(
-        lon=maxima.lon[inside],
-        lat=maxima.lat[inside],
-        bed=maxima.bed[inside],
-        depth=maxima.depth[inside],
-        arrival=maxima.arrival[inside],
-    )
 
 
 if __name__ == "__main__":
