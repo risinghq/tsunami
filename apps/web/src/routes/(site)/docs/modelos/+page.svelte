@@ -1,3 +1,7 @@
+<script lang="ts">
+  import ScrollRegion from "#lib/components/ScrollRegion.svelte";
+</script>
+
 <p class="lead">
   Una simulación corre en uno de dos modelos, y los dos parten de la misma falla. Con Pronóstico puede pedir además la
   inundación de un tramo de costa, sobre el modelo de elevación que elija.
@@ -45,7 +49,7 @@
   el agua, y por eso puede elegir cuál usar. Para ver cuánto pesa esa elección, corra el mismo sismo con dos modelos y
   compare.
 </p>
-<div class="scroll">
+<ScrollRegion label="Modelos de elevación">
   <table>
     <thead><tr><th>Modelo</th><th>Qué mide</th><th>Costas</th></tr></thead>
     <tbody>
@@ -54,7 +58,7 @@
       <tr><td>Copernicus GLO-30</td><td>La superficie, con techos y copas de árboles</td><td>Todas</td></tr>
     </tbody>
   </table>
-</div>
+</ScrollRegion>
 
 <h3>DeltaDTM</h3>
 <p>

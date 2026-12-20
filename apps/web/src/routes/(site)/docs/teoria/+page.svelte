@@ -1,3 +1,7 @@
+<script lang="ts">
+  import ScrollRegion from "#lib/components/ScrollRegion.svelte";
+</script>
+
 <p class="lead">
   Un tsunami de origen sísmico nace cuando una falla bajo el mar levanta el fondo y la columna de agua encima. Tsunami
   calcula esa deformación, la deja viajar por el Pacífico y mide cuándo y con qué altura llega a cada puerto.
@@ -12,7 +16,8 @@
 <pre class="formula">L  = 10^(0.55·Mw − 2.19)   km
 W  = 10^(0.31·Mw − 0.63)   km
 M0 = 10^(1.5·Mw + 9.1)     N·m
-D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
+D  = M0 / (μ · L · W)
+μ  = 4.0 × 10¹⁰ Pa</pre>
 <p>
   Desde Mw 8.5 las relaciones publicadas difieren bastante, y la altura en la costa cambia entre 40 % y 80 % según cuál
   se use. Por eso el modelo Pronóstico corre también la falla más ancha de Strasser y otros (2010), con menos
@@ -25,14 +30,14 @@ D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
 </p>
 
 <h3>Ejemplo: Mw 8.0</h3>
-<div class="scroll">
+<ScrollRegion label="Falla de un sismo Mw 8.0">
   <table>
     <thead><tr><th>Largo</th><th>Ancho</th><th>Deslizamiento</th><th>Momento</th></tr></thead>
     <tbody>
       <tr class="num"><td>162 km</td><td>71 km</td><td>2.74 m</td><td>1.26 × 10²¹ N·m</td></tr>
     </tbody>
   </table>
-</div>
+</ScrollRegion>
 
 <h2>2. La deformación del fondo</h2>
 <p>
@@ -52,7 +57,7 @@ D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
   crece al llegar a la plataforma. El esquema numérico es TUNAMI-F1, la forma esférica de TUNAMI-N1, un salto de rana sobre una grilla escalonada. La
   costa refleja la ola y los bordes de la grilla la dejan salir.
 </p>
-<div class="scroll">
+<ScrollRegion label="Grilla y tiempo de los modelos DHN y Pronóstico">
   <table>
     <thead><tr><th></th><th>DHN</th><th>Pronóstico</th></tr></thead>
     <tbody>
@@ -62,7 +67,7 @@ D  = M0 / (μ · L · W)      μ = 4.0 × 10¹⁰ Pa</pre>
       <tr><td>Batimetría</td><td>La grilla del procedimiento DHN</td><td>ETOPO 2022 a 1′</td></tr>
     </tbody>
   </table>
-</div>
+</ScrollRegion>
 
 <h2>4. La hora de llegada</h2>
 <p>Tsunami da la hora de llegada por tres caminos, según dónde la vea:</p>

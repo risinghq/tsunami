@@ -570,10 +570,13 @@
 
   .link {
     color: var(--tide-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--ink-alpha-48);
   }
 
   .link:hover {
-    text-decoration: underline;
+    text-decoration-color: currentcolor;
   }
 
   .figures {

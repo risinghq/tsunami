@@ -197,7 +197,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 6px;
-    color: var(--ink-alpha-64);
+    color: var(--ink-alpha-72);
     cursor: pointer;
   }
 

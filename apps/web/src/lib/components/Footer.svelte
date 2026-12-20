@@ -117,7 +117,7 @@
   }
 
   .muted {
-    color: var(--ink-alpha-56);
+    color: var(--ink-alpha-64);
   }
 
   .credit {

@@ -1,3 +1,7 @@
+<script lang="ts">
+  import ScrollRegion from "#lib/components/ScrollRegion.svelte";
+</script>
+
 <p class="lead">
   Tsunami es un sitio web, un servicio de cálculo y varios equipos de cálculo que corren el modelo. Esta página explica
   qué parte hace qué, para que entienda dónde están sus datos y por qué una simulación espera.
@@ -19,7 +23,7 @@
 </ol>
 
 <h2>Los datos externos</h2>
-<div class="scroll">
+<ScrollRegion label="Datos externos">
   <table>
     <thead><tr><th>Fuente</th><th>Qué aporta</th><th>Cada cuánto</th></tr></thead>
     <tbody>
@@ -34,7 +38,7 @@
       <tr><td>Global CMT</td><td>Rumbo y buzamiento de la falla</td><td>Fija</td></tr>
     </tbody>
   </table>
-</div>
+</ScrollRegion>
 
 <h2>Por qué una simulación espera</h2>
 <p>
