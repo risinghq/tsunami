@@ -489,14 +489,14 @@ the 1" GLO-30 grid does not reach the surveyed run-up on those beaches.
 **Bare earth does not lift them either.** The same Jiménez run, with each
 bare-earth model in place of GLO-30's land, scored within 2 km:
 
-| Cluster         | Marks | GLO-30 | FABDEM | GEM-15 |
-| --------------- | ----: | -----: | -----: | -----: |
-| Paracas         |    38 |   0.95 |   0.91 |   0.95 |
-| Rancherio       |    10 |   0.55 |   0.55 |   0.55 |
-| Playa Sarapampa |     4 |   0.69 |   0.61 |   0.56 |
-| Playa Pulpos    |     5 |   0.27 |      - |   0.24 |
-| All marks       |    70 |   0.89 |   0.90 |   0.89 |
-| Within 1.5      |       |    62% |    65% |    66% |
+| Cluster         | Marks | GLO-30 | DeltaDTM | FABDEM | GEM-15 |
+| --------------- | ----: | -----: | -------: | -----: | -----: |
+| Paracas         |    38 |   0.95 |     0.95 |   0.91 |   0.95 |
+| Rancherio       |    10 |   0.55 |     0.55 |   0.55 |   0.55 |
+| Playa Sarapampa |     4 |   0.69 |     0.63 |   0.61 |   0.56 |
+| Playa Pulpos    |     5 |   0.27 |     0.30 |      - |   0.24 |
+| All marks       |    70 |   0.89 |     0.90 |   0.90 |   0.89 |
+| Within 1.5      |       |    62% |      62% |    65% |    66% |
 
 A dash means no mark had a flooded cell within 2 km. The coast from Pisco to
 Lima is bare desert, so removing buildings and trees changes little, and the
