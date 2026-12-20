@@ -58,7 +58,7 @@ async def run(api_url: str) -> None:
         )
         loop = asyncio.get_running_loop()
         for received in (signal.SIGTERM, signal.SIGINT):
-            # A running simulation's lease lapses and another worker resumes it.
+            # `run_job` releases a running simulation, and the next worker resumes it.
             loop.add_signal_handler(received, serving.cancel)
         with contextlib.suppress(asyncio.CancelledError):
             await serving

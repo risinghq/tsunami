@@ -78,14 +78,14 @@ It knows nothing about users or sessions. A lost lease (409) stops the run.
 Several workers on several hosts act on the same runs. Each row names the state,
 who may move it and when. [Jobs](jobs.md#states) holds the transition rules.
 
-| State                         | Moved by                        | When                                                                                       |
-| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
-| Run `queued`                  | The Worker                      | A run is submitted, or a transient failure or lapsed lease leaves attempts.                |
-| Run `running`, lease          | A worker on any host            | It claims a queued run and renews the lease with each beat. One worker holds a lease.      |
-| Run `completed`, `failed`     | The worker that holds the lease | The lease token matches. A worker whose lease lapsed gets 409 and writes nothing.          |
-| Run failed after its attempts | The Worker, on the next claim   | Its lease lapsed and no attempt is left.                                                   |
-| Output objects                | The worker that holds the lease | It uploads before it reports `completed`. An R2 lifecycle rule deletes them after 90 days. |
-| Workspace and checkpoints     | The worker on that host         | Under the workspace lock. No other host reads it, so a run that moves starts over.         |
+| State                         | Moved by                        | When                                                                                             |
+| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Run `queued`                  | The Worker                      | A run is submitted, a worker shuts down, or a transient failure or lapsed lease leaves attempts. |
+| Run `running`, lease          | A worker on any host            | It claims a queued run and renews the lease with each beat. One worker holds a lease.            |
+| Run `completed`, `failed`     | The worker that holds the lease | The lease token matches. A worker whose lease lapsed gets 409 and writes nothing.                |
+| Run failed after its attempts | The Worker, on the next claim   | Its lease lapsed and no attempt is left.                                                         |
+| Output objects                | The worker that holds the lease | It uploads before it reports `completed`. An R2 lifecycle rule deletes them after 90 days.       |
+| Workspace and checkpoints     | The worker on that host         | Under the workspace lock. No other host reads it, so a run that moves starts over.               |
 
 ### Simulation engine
 

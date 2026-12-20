@@ -3,6 +3,7 @@
 docs/flood.md gives the equations, the papers and the benchmarks it passes.
 """
 
+from tsunami.flood.checkpoint import Checkpoint, fingerprint
 from tsunami.flood.nest import Feed, cascade
 from tsunami.flood.solver import (
     Flood,
@@ -17,6 +18,7 @@ from tsunami.flood.solver import (
 )
 
 __all__ = [
+    "Checkpoint",
     "Feed",
     "Flood",
     "G",
@@ -27,5 +29,6 @@ __all__ = [
     "Sea",
     "Side",
     "cascade",
+    "fingerprint",
     "open_sea",
 ]

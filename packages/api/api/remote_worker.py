@@ -5,11 +5,12 @@ code for a token on its first start and keeps the token in a credential file.
 It then claims jobs over HTTPS, runs the kernel in a local workspace, PUTs the
 outputs to presigned URLs and reports the result.
 
-A job ends on this worker in one of four ways. It completes. It fails, and the
+A job ends on this worker in one of five ways. It completes. It fails, and the
 API decides whether a transient failure is retried. Its lease is lost, and the
-worker stops without reporting, because another attempt owns the job. Or an
-operator cancels it, and the worker stops and lets the lease lapse: the next
-claim's lease recovery settles a lapsed job that has a cancel request as
+worker stops without reporting, because another attempt owns the job. The worker
+is shut down, and it gives the job back so the next worker resumes it at once.
+Or an operator cancels it, and the worker stops and lets the lease lapse: the
+next claim's lease recovery settles a lapsed job that has a cancel request as
 cancelled.
 """
 
@@ -56,6 +57,8 @@ logger = logging.getLogger(__name__)
 
 # The API holds a claim open for up to 20 seconds, so a read waits longer.
 HTTP_TIMEOUT = httpx2.Timeout(30.0, read=60.0)
+# Docker kills a container 10 seconds after it asks it to stop.
+RELEASE_SECONDS = 5.0
 RETRY_FIRST_SECONDS = 1.0
 RETRY_MAX_SECONDS = 60.0
 # An image the release workflow did not register waits for an update; asking
@@ -251,6 +254,9 @@ class ComputeApi:
             documents=await asyncio.to_thread(result.outputs.documents),
         )
 
+    async def release(self, job: ClaimedJob) -> None:
+        await self._job_post(job, "release")
+
     async def fail(self, job: ClaimedJob, error: Exception, *, transient: bool) -> None:
         await self._job_post(
             job,
@@ -266,12 +272,19 @@ async def run_job(
 ) -> None:
     """Run one claimed job while a second task keeps its lease.
 
-    The run stops when the lease is lost or an operator cancels the job.
+    The run stops when the lease is lost or an operator cancels the job. Cancelling
+    this coroutine is a shutdown, which gives an unfinished job back.
     """
     run = asyncio.create_task(_run(api, job, jobs_dir / str(job.simulation_id)))
     keep = asyncio.create_task(_keep_lease(api, job, heartbeat_file))
     try:
         await asyncio.wait({run, keep}, return_when=asyncio.FIRST_COMPLETED)
+    except asyncio.CancelledError:
+        run.cancel()
+        await asyncio.wait({run})
+        if run.cancelled():
+            await _release(api, job)
+        raise
     finally:
         for task in (run, keep):
             task.cancel()
@@ -345,6 +358,19 @@ async def _run(api: ComputeApi, job: ClaimedJob, work_dir: Path) -> None:
         await _report_failure(api, job, e)
         return
     await asyncio.to_thread(remove_workspace, work_dir)
+
+
+async def _release(api: ComputeApi, job: ClaimedJob) -> None:
+    """Give a job back on shutdown. One that cannot be given back waits for its lease."""
+    try:
+        async with asyncio.timeout(RELEASE_SECONDS):
+            await api.release(job)
+    except (LeaseGone, WorkerRevoked, TransientInfraError) as e:
+        logger.warning("could not give back job %s: %s", job.job_id, e)
+    except (TimeoutError, httpx2.HTTPError) as e:
+        logger.warning("could not give back job %s: %r", job.job_id, e)
+    else:
+        logger.info("gave back job %s on shutdown", job.job_id)
 
 
 async def _report_failure(api: ComputeApi, job: ClaimedJob, error: Exception) -> None:

@@ -12,7 +12,15 @@ from typing import Self
 import numpy as np
 
 from tsunami.domain import Grid, read_elevation
-from tsunami.flood import Feed, Flood, Side, cascade, open_sea
+from tsunami.flood import (
+    Checkpoint,
+    Feed,
+    Flood,
+    Side,
+    cascade,
+    fingerprint,
+    open_sea,
+)
 from tsunami.flood import Grid as Bed
 from tsunami.initial import seafloor, surface
 from tsunami.inundation.box import Box
@@ -167,13 +175,15 @@ def inundate(
     *,
     manning: float = MANNING,
     on_sample: Callable[[float], None] | None = None,
+    checkpoint: Checkpoint | None = None,
 ) -> Inundation:
     """Run the earthquake over the coarse grid and flood the box for duration seconds.
 
     Each level is a fixed grid over the region GeoClaw lets that level refine,
     and starts from the same sea surface. The outer one has open sides; each
     other is fed by the level around it. on_sample takes the simulated time
-    every SAMPLE seconds, and the run stops when it raises.
+    every SAMPLE seconds, and the run stops when it raises. A run that died
+    continues from its checkpoint to the same numbers.
     """
     quake = Quake.of(ground.coarse, faults)
     bay = box.grow(BAY).bounds
@@ -183,15 +193,36 @@ def inundate(
         refine(ground.approach.dlon / RATIOS[1], *bay, ground.approach, ground.fine),
         ground.fine,
     ]
+    starts = [quake.on(level) for level in levels]
+    key = fingerprint(
+        [manning]
+        + [
+            start
+            for grid, sea in starts
+            for start in (grid.x0, grid.y0, grid.dx, grid.dy, grid.z, sea)
+        ]
+    )
+    saved = checkpoint and checkpoint.load(key, [grid.shape for grid, _ in starts])
     runs: list[Flood] = []
     feeds: list[Feed] = []
-    for level in levels:
-        grid, start = quake.on(level)
+    for i, (grid, sea) in enumerate(starts):
         if runs:
             feeds.append(Feed(runs[-1], grid))
         sides: Sequence[Side] = feeds[-1].sides() if feeds else ["open"] * 4
-        runs.append(Flood(grid, start, manning=manning, sides=sides))
-    cascade(runs, feeds, duration, SAMPLE, on_sample)
+        runs.append(Flood(grid, sea, manning=manning, sides=sides))
+        # Before the next feed, which records this run at the time it has.
+        if saved:
+            runs[-1].restore(saved[i])
+
+    def sampled(time: float) -> None:
+        if on_sample is not None:
+            on_sample(time)
+        if checkpoint is not None:
+            checkpoint.tick(key, runs)
+
+    cascade(runs, feeds, duration, SAMPLE, sampled)
+    if checkpoint is not None:
+        checkpoint.clear()
     finest = runs[-1]
     return Inundation(
         box, quake, ground.fine, finest.grid.z, finest.max_depth, finest.max_surface

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from tsunami.domain import Grid
+from tsunami.flood import Checkpoint
 from tsunami.gauges import Placement
 from tsunami.greens import Greens, geometry, write_greens
 from tsunami.hazard.__main__ import PORTS
@@ -15,9 +16,16 @@ from tsunami.inundation.__main__ import main
 from tsunami.inundation.box import Box
 from tsunami.inundation.coast import Coast
 from tsunami.inundation.geotiff import read_geotiff
-from tsunami.inundation.nested import Elevation, read_ground
+from tsunami.inundation.nested import (
+    Elevation,
+    Ground,
+    Inundation,
+    inundate,
+    read_ground,
+)
 from tsunami.inundation.topography import bilinear, merge, mosaic, write_topo
 from tsunami.source.geo import EARTH_RADIUS
+from tsunami.source.subfault import Subfault
 
 DATA = Path(__file__).parent / "data" / "geotiff"
 
@@ -297,3 +305,63 @@ def test_report_measures_flooding_on_land_dry_before_the_event(
     report = json.loads(capsys.readouterr().out)
     assert report["area"] == pytest.approx(6 * metre**2 / 1e6, rel=1e-4)
     assert report["reach"] == pytest.approx(3 * metre / 1e3, rel=1e-4)
+
+
+def _shelf(box: Box, step: float) -> Grid:
+    """A sea 400 m deep that shoals eastward onto a plain 4 m high at 77 W."""
+    lon = np.arange(round(box.west / step), round(box.east / step) + 1) * step
+    lat = np.arange(round(box.south / step), round(box.north / step) + 1) * step
+    depth = np.clip(-4000.0 * (lon + 77.0), -4.0, 400.0)
+    return _grid(lon, lat, np.tile(depth, (lat.size, 1)))
+
+
+@pytest.mark.jit
+def test_a_run_that_died_continues_to_the_same_numbers(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    box = Box(-77.03, -76.97, -12.03, -11.97)
+    ground = Ground(
+        _shelf(Box(-79.0, -75.0, -14.0, -10.0), 0.1),
+        _shelf(box.grow(1.25), 0.05),
+        _shelf(box.grow(0.01), 0.002),
+    )
+    fault = Subfault(-77.1, -12.0, 10e3, 340.0, 20.0, 90.0, 60e3, 30e3, 5.0)
+    path = tmp_path / "flood.npz"
+    seen: list[float] = []
+
+    def flood(manning: float = 0.025, dies_at: float = np.inf) -> Inundation:
+        def sample(time: float) -> None:
+            seen.append(time)
+            if time >= dies_at:
+                raise InterruptedError
+
+        seen.clear()
+        return inundate(
+            [fault],
+            ground,
+            box,
+            300.0,
+            manning=manning,
+            on_sample=sample,
+            checkpoint=Checkpoint(path, every=0.0),
+        )
+
+    whole = flood()
+    assert np.nanmax(whole.depth - np.maximum(0.0, -whole.bed)) > 0.1
+    assert not path.exists()
+
+    with pytest.raises(InterruptedError):
+        flood(dies_at=150.0)
+    left = path.read_bytes()
+    continued = flood()
+    assert seen[0] == 150.0
+    np.testing.assert_array_equal(continued.depth, whole.depth)
+    np.testing.assert_array_equal(continued.level, whole.level)
+
+    # The file of a run with other friction, and half a file.
+    for content, manning in ((left, 0.03), (left[: len(left) // 2], 0.025)):
+        path.write_bytes(content)
+        flood(manning)
+        assert seen[0] == 5.0
+        assert "starting over" in caplog.text
+        caplog.clear()
