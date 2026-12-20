@@ -45,6 +45,7 @@
     step: string | null;
     stepIndex: number | null;
     totalSteps: number | null;
+    stepFraction: number | null;
     calculation: Calculation | null;
     travelTimes: TravelTimes | null;
     error: string | null;
@@ -63,6 +64,7 @@
       step: sim.step,
       stepIndex: sim.stepIndex,
       totalSteps: sim.totalSteps,
+      stepFraction: sim.stepFraction,
       calculation: sim.calculation,
       travelTimes: sim.travelTimes,
       error: sim.error,
@@ -130,6 +132,7 @@
           step: frame.step,
           stepIndex: frame.step_index,
           totalSteps: frame.total_steps,
+          stepFraction: frame.step_fraction,
           calculation: frame.calculation ?? live.calculation,
           travelTimes: frame.travel_times ?? live.travelTimes,
           error: frame.error,

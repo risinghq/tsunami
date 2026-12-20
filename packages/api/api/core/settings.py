@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal, cast, get_args
 
 __all__ = [
     "COMPUTE_TOKEN",
@@ -15,8 +16,10 @@ __all__ = [
     "WORKER_API_URL",
     "WORKER_CONCURRENCY",
     "WORKER_CREDENTIAL_FILE",
+    "WORKER_FLOODS",
     "WORKER_HEARTBEAT_FILE",
     "WORKER_NAME",
+    "Floods",
 ]
 
 JOBS_DIR: Path = Path(os.environ.get("TSDHN_JOBS_DIR", "jobs")).resolve()
@@ -26,6 +29,22 @@ LOG_LEVEL = os.environ.get("TSDHN_LOG_LEVEL", "INFO").upper()
 # One simulation saturates the machine's cores, so the worker runs one job at a
 # time unless a deployment says otherwise.
 WORKER_CONCURRENCY = int(os.environ.get("TSDHN_WORKER_CONCURRENCY", "1"))
+
+# Whether the worker claims runs that flood a coast. One takes over an hour, so
+# a host runs them in a second process that takes `only` them, and a forecast
+# never waits behind one.
+Floods = Literal["none", "also", "only"]
+
+
+def _floods(value: str) -> Floods:
+    if value not in get_args(Floods):
+        raise SystemExit(
+            f"error: TSDHN_WORKER_FLOODS is {value!r}; use none, also or only"
+        )
+    return cast(Floods, value)
+
+
+WORKER_FLOODS = _floods(os.environ.get("TSDHN_WORKER_FLOODS") or "none")
 
 # The worker touches this file while the site's worker routes answer. When
 # unset, the worker does not write a heartbeat file.

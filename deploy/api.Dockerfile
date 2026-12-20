@@ -43,6 +43,18 @@ COPY --chown=appuser:appuser model ./model
 ADD --chmod=444 --checksum=sha256:1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d988025 \
     https://github.com/risinghq/tsunami/releases/download/data-pacific-etopo-60s/pacific-etopo-60s.nc \
     /app/model/bathy/pacific-etopo-60s.nc
+ADD --chmod=444 --checksum=sha256:1f667b0f89305cb3f74065f8728543816db75ce76071b8a7f74a9e653f72119c \
+    https://github.com/risinghq/tsunami/releases/download/data-flood-coasts/chimbote.h5 \
+    /app/model/coasts/chimbote.h5
+ADD --chmod=444 --checksum=sha256:1efa735f9b6f1e5a95540a56ebcae7b383ed76a0b8fff28f21aa91b66f49514e \
+    https://github.com/risinghq/tsunami/releases/download/data-flood-coasts/callao.h5 \
+    /app/model/coasts/callao.h5
+ADD --chmod=444 --checksum=sha256:ddce3079fbde38831c14856f9922e9ce021bdba94f1c31556673448c70ad6972 \
+    https://github.com/risinghq/tsunami/releases/download/data-flood-coasts/chorrillos.h5 \
+    /app/model/coasts/chorrillos.h5
+ADD --chmod=444 --checksum=sha256:1ab9ee4c7a41bbd62256428a7017a17a8dc36ad59655cbc871d7f51d7c9ea8b8 \
+    https://github.com/risinghq/tsunami/releases/download/data-flood-coasts/pisco.h5 \
+    /app/model/coasts/pisco.h5
 
 # The release build passes the commit; a local build leaves it empty and the
 # worker sends no revision.

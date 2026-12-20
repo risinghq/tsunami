@@ -1,8 +1,9 @@
 import { isHttpError } from "@sveltejs/kit";
+import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
-import { release } from "#lib/server/db/schema.js";
+import { release, simulation } from "#lib/server/db/schema.js";
 import { enqueue } from "#lib/server/jobs/runs.js";
 
 import { POST as enrollRoute } from "../../api/worker/enroll/+server";
@@ -68,12 +69,12 @@ async function lend(user: object, name: string) {
   return (await enrolled.json()) as { worker_id: string; token: string };
 }
 
-const claim = (token: string, revision?: string) =>
+const claim = (token: string, revision?: string, floods?: string) =>
   claimRoute({
     request: new Request(`${ORIGIN}/api/worker/jobs/claim`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      body: JSON.stringify({ host: "node", revision }),
+      body: JSON.stringify({ host: "node", revision, floods }),
     }),
   } as never);
 
@@ -106,6 +107,14 @@ describe("machines page", () => {
       approved: machine.worker_id,
     });
     expect(await (await claim(machine.token)).json()).toMatchObject({ job_id: "run-1" });
+
+    const flood = { coast: "callao", terrain: "glo30" };
+    await enqueue(
+      { id: "run-flood", userId: "admin", params: { ...INPUT, flood }, model: "forecast" },
+      new Date(),
+    );
+    expect((await claim(machine.token, undefined, "also")).status).toBe(204);
+    await db.delete(simulation).where(eq(simulation.id, "run-flood"));
   });
 
   it("hands runs only to a machine on a registered release when releases are required", async () => {

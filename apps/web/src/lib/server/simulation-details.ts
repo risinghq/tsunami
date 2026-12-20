@@ -28,6 +28,7 @@ export function toSimulationDetails(row: Simulation, now: Date): SimulationDetai
     step: row.step,
     stepIndex: row.stepIndex,
     totalSteps: row.totalSteps,
+    stepFraction: row.stepFraction,
     calculation: row.calculation,
     travelTimes: row.travelTimes,
     outputs: row.outputs,

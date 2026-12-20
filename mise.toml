@@ -153,6 +153,21 @@ echo "1da9f43d10387b0bb6f9f24d23f6174750484ae706584252aab6a7b93d988025  model/ba
   | sha256sum -c
 """
 
+[tasks."model:coasts"]
+description = "Download the elevation of the coasts that can be flooded into model/coasts"
+run = """
+for coast in chimbote callao chorrillos pisco; do
+  curl -fL --retry 3 --create-dirs -o model/coasts/$coast.h5 \
+    https://github.com/risinghq/tsunami/releases/download/data-flood-coasts/$coast.h5
+done
+sha256sum -c <<'EOF'
+1f667b0f89305cb3f74065f8728543816db75ce76071b8a7f74a9e653f72119c  model/coasts/chimbote.h5
+1efa735f9b6f1e5a95540a56ebcae7b383ed76a0b8fff28f21aa91b66f49514e  model/coasts/callao.h5
+ddce3079fbde38831c14856f9922e9ce021bdba94f1c31556673448c70ad6972  model/coasts/chorrillos.h5
+1ab9ee4c7a41bbd62256428a7017a17a8dc36ad59655cbc871d7f51d7c9ea8b8  model/coasts/pisco.h5
+EOF
+"""
+
 [tasks."capture:matlab"]
 description = "Capture MATLAB checkpoints; see scripts/capture_matlab_fixtures.py"
 run = "uv run python scripts/capture_matlab_fixtures.py"

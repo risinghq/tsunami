@@ -16,6 +16,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
     step: null,
     stepIndex: null,
     totalSteps: null,
+    stepFraction: null,
     calculation: null,
     travelTimes: { arrival_times: { Arica: "2026-10-10T00:19:00Z" }, distances: {} },
     error: null,

@@ -13,6 +13,7 @@ const jobFrameSchema = z.object({
   step: text,
   step_index: count,
   total_steps: count,
+  step_fraction: count,
   calculation: calculationSchema.nullable().default(null),
   travel_times: travelTimesSchema.nullable().default(null),
   error: text,

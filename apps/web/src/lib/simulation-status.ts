@@ -35,6 +35,7 @@ const STEP_LABEL: Partial<Record<string, string>> = {
   arrival_times: "Grilla de tiempos de arribo",
   arrival_map: "Mapa de tiempos de arribo",
   forecast: "Propagación del tsunami",
+  inundation: "Inundación de la costa",
 };
 
 /** The worker's step in the user's words. */
@@ -50,7 +51,13 @@ export interface Milestone {
 }
 
 /** Worker steps that come after the wave has crossed the ocean. */
-const AFTER_PROPAGATION = new Set(["max_height_map", "mareogram", "arrival_times", "arrival_map"]);
+const AFTER_PROPAGATION = new Set([
+  "max_height_map",
+  "mareogram",
+  "arrival_times",
+  "arrival_map",
+  "inundation",
+]);
 
 /**
  * What a running simulation has finished, in the user's words. Each milestone
@@ -98,6 +105,7 @@ export function progressOf(job: {
   step: string | null;
   stepIndex: number | null;
   totalSteps: number | null;
+  stepFraction: number | null;
 }): Progress {
   if (job.status === "queued") {
     return { label: "Esperando su turno en la cola", percent: null, position: null };
@@ -108,8 +116,8 @@ export function progressOf(job: {
   }
   return {
     label,
-    // A step in progress counts as half done so the bar moves from the first step.
-    percent: Math.round(((job.stepIndex - 0.5) / job.totalSteps) * 100),
+    // A step that does not say how far it is counts as half done, so the bar moves from the first.
+    percent: Math.round(((job.stepIndex - 1 + (job.stepFraction ?? 0.5)) / job.totalSteps) * 100),
     position: `${job.stepIndex} de ${job.totalSteps}`,
   };
 }

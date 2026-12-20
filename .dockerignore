@@ -17,7 +17,7 @@ htmlcov
 *.log
 # The image reads only the model's data files. The Fortran sources and build
 # scripts serve the parity suite, and api.Dockerfile adds the forecast
-# bathymetry from its release.
+# bathymetry and the coasts from their releases.
 model/Makefile
 model/*.f
 model/*.f90
@@ -27,3 +27,4 @@ model/readme.md
 model/ttt_mundo/make_etopo_i2
 model/ttt_mundo/pacifico.csh
 model/bathy/pacific-etopo-60s.nc
+model/coasts
