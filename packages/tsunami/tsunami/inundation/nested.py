@@ -16,7 +16,7 @@ from tsunami.flood import Feed, Flood, Side, cascade, open_sea
 from tsunami.flood import Grid as Bed
 from tsunami.initial import seafloor, surface
 from tsunami.inundation.box import Box
-from tsunami.inundation.fgmax import Flooding, Maxima, flooding
+from tsunami.inundation.fgmax import DRY, Flooding, Maxima, flooding
 from tsunami.inundation.topography import coastal, read_tiles, refine, within
 from tsunami.source import Subfault
 from tsunami.source.geo import Array
@@ -144,6 +144,16 @@ class Inundation:
             depth=self.depth.ravel(),
             arrival=np.full(lon.size, np.nan),
         )
+
+    def on_land(self) -> Grid:
+        """The deepest water over the box's land, NaN on dry cells and the sea."""
+        lon, lat = self.topography.lon, self.topography.lat
+        rise = within(self.quake.uplift, lon[None, :], lat[:, None])
+        flooded = (self.bed - rise > 0.0) & (self.depth > DRY)
+        cols = (lon >= self.box.west) & (lon <= self.box.east)
+        rows = (lat >= self.box.south) & (lat <= self.box.north)
+        depth = np.where(flooded, self.depth, np.nan)
+        return Grid(lon=lon[cols], lat=lat[rows], depth=depth[np.ix_(rows, cols)])
 
     def flooding(self) -> Flooding:
         return flooding(self.maxima().within(self.box), self.quake.uplift)

@@ -13,7 +13,9 @@ from tsdhn.domain import (
     TsunamiTravelResponse,
 )
 from tsdhn.forecast import STAGES as FORECAST_STAGES
-from tsdhn.forecast import run_forecast
+from tsdhn.forecast import run_forecast, scenario_of
+from tsdhn.inundation import STAGE as INUNDATION_STAGE
+from tsdhn.inundation import require_flood, run_inundation
 from tsdhn.legacy import STAGES as LEGACY_STAGES
 from tsdhn.legacy import run_legacy
 from tsdhn.runtime import RuntimeContext
@@ -166,6 +168,26 @@ OUTPUT_SPECS: tuple[OutputSpec, ...] = (
         required=False,
         storage="document",
     ),
+    OutputSpec(
+        "flood_grid",
+        "inundation/flood.u16",
+        "application/octet-stream",
+        required=False,
+    ),
+    OutputSpec(
+        "flood_grid_header",
+        "inundation/flood.json",
+        "application/json",
+        required=False,
+        storage="document",
+    ),
+    OutputSpec(
+        "flood_summary",
+        "inundation/flooding.json",
+        "application/json",
+        required=False,
+        storage="document",
+    ),
 )
 
 SPECS_BY_NAME: dict[str, OutputSpec] = {spec.name: spec for spec in OUTPUT_SPECS}
@@ -211,6 +233,11 @@ class SimulationEngine:
             model_dir=request.model_dir,
             model_version=request.model_version,
         )
+        flood = request.input.flood
+        if flood is not None:
+            if request.model != "forecast":
+                raise ValueError("only a forecast floods a coast")
+            require_flood(request.input, flood, runtime.model_dir)
         calculator = TsunamiCalculator(runtime.model_dir)
         prepare_work_dir(request.work_dir, resume=request.resume)
 
@@ -229,25 +256,39 @@ class SimulationEngine:
         )
 
         stages = LEGACY_STAGES if request.model == "legacy" else FORECAST_STAGES
+        if flood is not None:
+            stages = (*stages, INUNDATION_STAGE)
 
-        def on_stage(name: str) -> None:
-            details = {
+        def on_stage(name: str, fraction: float = 0.0) -> None:
+            details: dict[str, Any] = {
                 "step": name,
                 "step_index": stages.index(name) + 1,
                 "total_steps": len(stages),
             }
+            if fraction:
+                details["fraction"] = fraction
             on_progress(f"Processing {name}", details)
 
         if request.model == "legacy":
             run_legacy(request.input, runtime.model_dir, request.work_dir, on_stage)
         else:
+            scenario = scenario_of(request.input, calculation)
             run_forecast(
                 request.input,
-                calculation,
+                scenario,
                 runtime.model_dir,
                 request.work_dir,
                 on_stage,
             )
+            if flood is not None:
+                on_stage(INUNDATION_STAGE)
+                run_inundation(
+                    scenario,
+                    flood,
+                    runtime.model_dir,
+                    request.work_dir,
+                    lambda fraction: on_stage(INUNDATION_STAGE, fraction),
+                )
 
         outputs = write_simulation_outputs(
             request=request,

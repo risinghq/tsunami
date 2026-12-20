@@ -13,6 +13,7 @@ import pytest
 from tsdhn.domain import (
     CalculationResponse,
     EarthquakeInput,
+    Flood,
     Point,
     TsunamiTravelResponse,
 )
@@ -296,3 +297,28 @@ def test_a_forecast_without_its_bathymetry_names_the_missing_file(
 
     with pytest.raises(FileNotFoundError, match=r"pacific-etopo-60s\.nc"):
         engine.run(request)
+
+
+def test_a_flood_is_a_second_stage_that_only_a_forecast_has(
+    fake_engine: tuple[SimulationEngine, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine, tmp_path = fake_engine
+    flood = Flood(coast="callao", terrain="glo30")
+    data = INPUT.model_copy(update={"flood": flood})
+    with pytest.raises(ValueError, match="only a forecast floods"):
+        engine.run(
+            SimulationRequest(input=data, work_dir=tmp_path / "w", model="legacy")
+        )
+
+    calls: list[str] = []
+    monkeypatch.setattr("tsdhn.engine.require_flood", lambda *_: calls.append("check"))
+    monkeypatch.setattr("tsdhn.engine.run_forecast", lambda *_: calls.append("run"))
+    monkeypatch.setattr("tsdhn.engine.run_inundation", lambda *args: args[-1](0.25))
+    events: list[dict[str, Any]] = []
+    request = SimulationRequest(input=data, work_dir=tmp_path / "w", model="forecast")
+    engine.run(request, on_progress=lambda _, details: events.append(details))
+
+    assert calls == ["check", "run"]
+    stage = {"step": "inundation", "step_index": 2, "total_steps": 2}
+    flooding = [details for details in events if details.get("step") == "inundation"]
+    assert flooding == [stage, {**stage, "fraction": 0.25}]

@@ -12,7 +12,12 @@ from typer.testing import CliRunner
 
 import tsdhn.cli.main as cli_module
 from tsdhn.assets import ModelDataset
-from tsdhn.domain import CalculationResponse, TsunamiTravelResponse
+from tsdhn.domain import (
+    CalculationResponse,
+    EarthquakeInput,
+    Flood,
+    TsunamiTravelResponse,
+)
 from tsdhn.engine import OutputFile, SimulationOutputs, SimulationResult
 from tsdhn.runtime import RuntimeContext
 
@@ -174,6 +179,30 @@ def test_run_command_shows_progress_messages_with_step_counts(
     assert result.exit_code == 0, result.output
     assert shown in result.output
     assert ("[2/5]" in result.output) == ("step_index" in details)
+
+
+def test_run_command_floods_a_coast_on_its_first_terrain(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen: list[Flood | None] = []
+
+    def simulate(
+        data: EarthquakeInput, work_dir: Path, **_kwargs: object
+    ) -> SimulationResult:
+        seen.append(data.flood)
+        return _simulation_result(work_dir)
+
+    monkeypatch.setattr(cli_module, "run_simulation", simulate)
+    run = ["run", "--work-dir", str(tmp_path)]
+
+    for flags in ([], ["--coast", "callao"]):
+        result = RUNNER.invoke(cli_module.app, [*run, *flags])
+        assert result.exit_code == 0, result.output
+    assert seen == [None, Flood(coast="callao", terrain="deltadtm")]
+
+    for flags in (["--coast", "lima"], ["--terrain", "glo30"]):
+        assert RUNNER.invoke(cli_module.app, [*run, *flags]).exit_code == 2
+    assert len(seen) == 2
 
 
 def test_run_command_reports_invalid_parameters_with_exit_code_2(
