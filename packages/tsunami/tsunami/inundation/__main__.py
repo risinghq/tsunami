@@ -3,7 +3,8 @@
 `setup` writes a run directory for the uniform-slip scenario of one
 magnitude that the zone's Green's functions give the highest peak at a port.
 `report` reads the run's fgmax output back and prints the flooding. `flood`
-runs the same scenario with our own solver and prints its flooding.
+runs the same scenario with our own solver and prints its flooding. `coast`
+prepares the one file a forecast needs to flood a coast.
 """
 
 import argparse
@@ -20,6 +21,7 @@ from tsunami.hazard.__main__ import DOMAIN
 from tsunami.hazard.zone import Scenario, read_zone_greens, scenarios, zone
 from tsunami.initial import seafloor
 from tsunami.inundation.box import Box
+from tsunami.inundation.coast import SURFACE, Coast
 from tsunami.inundation.fgmax import Maxima, flooding, read_fgmax
 from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.nested import (
@@ -30,10 +32,13 @@ from tsunami.inundation.nested import (
     STEP,
     Elevation,
     Inundation,
-    ground,
     inundate,
+    read_approach,
+    read_ground,
+    shore,
 )
 from tsunami.inundation.run import Layout, Region, write_run
+from tsunami.inundation.topography import TERRAIN_TOP
 from tsunami.source import Subfault
 from tsunami.source.scaling import RIGIDITY
 from tsunami.stochastic import karhunen_loeve
@@ -67,12 +72,29 @@ def main(argv: list[str] | None = None) -> None:
     report = commands.add_parser("report", help="print a finished run's flooding")
     report.add_argument("run", type=Path)
     report.add_argument("--box", type=float, nargs=4, help="measure only this part")
+    coast = commands.add_parser(
+        "coast", help="write the prepared ground of one coast to a file"
+    )
+    coast.add_argument("--etopo15", type=Path, nargs="+", required=True)
+    coast.add_argument("--dem", type=Path, nargs="+", required=True)
+    coast.add_argument(
+        "--terrain",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar=("NAME", "TILE"),
+        help="a bare-earth model and its tiles on the DEM's cells; repeatable",
+    )
+    coast.add_argument("--box", type=float, nargs=4, required=True)
+    coast.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "setup":
             _setup(args)
         elif args.command == "flood":
             _flood(args)
+        elif args.command == "coast":
+            _coast(args)
         else:
             _report(args.run, Box(*args.box) if args.box else None)
     except ValueError as error:
@@ -81,7 +103,7 @@ def main(argv: list[str] | None = None) -> None:
 
 def _scenario_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--etopo60", type=Path, required=True)
-    parser.add_argument("--etopo15", type=Path, required=True)
+    parser.add_argument("--etopo15", type=Path, nargs="+", required=True)
     parser.add_argument("--dem", type=Path, nargs="+", required=True)
     parser.add_argument(
         "--terrain", type=Path, nargs="+", help="bare-earth tiles on the DEM's cells"
@@ -182,7 +204,8 @@ def _describe(
 def _setup(args: argparse.Namespace) -> None:
     scenario, faults, peak = _scenario(args)
     domain, box = Box(*DOMAIN), Box(*args.box)
-    read = ground(_elevation(args), domain, box)
+    # A degree past the domain, so GeoClaw's coarsest topography covers it.
+    read = read_ground(_elevation(args), domain.grow(1.0), box)
     window, uplift = seafloor(read.coarse, faults)
     # GeoClaw averages the topography over each cell. A finest cell centred
     # between DEM pixels averages four of them and lowers every beach crest,
@@ -215,11 +238,11 @@ def _setup(args: argparse.Namespace) -> None:
 
 def _flood(args: argparse.Namespace) -> None:
     scenario, faults, peak = _scenario(args)
+    box = Box(*args.box)
     run = inundate(
         faults,
-        _elevation(args),
-        Box(*DOMAIN),
-        Box(*args.box),
+        read_ground(_elevation(args), Box(*DOMAIN), box),
+        box,
         args.hours * 3600.0,
         manning=args.manning,
     )
@@ -233,6 +256,36 @@ def _flood(args: argparse.Namespace) -> None:
                 "flooding": dataclasses.asdict(run.flooding()),
             },
             indent=2,
+        )
+    )
+
+
+def _coast(args: argparse.Namespace) -> None:
+    box = Box(*args.box)
+    approach = read_approach(args.etopo15, box)
+    dem = [read_geotiff(path) for path in args.dem]
+    surface = shore(dem, approach, box)
+    ground = {SURFACE: surface}
+    for name, *paths in args.terrain:
+        tiles = [read_geotiff(Path(path)) for path in paths]
+        ground[name] = shore(dem, approach, box, tiles)
+    Coast(box, approach, ground).write(args.out)
+    # How much of the low ground each model changes: a model with gaps, or
+    # the wrong tiles, shows here.
+    low = (surface.depth < 0) & (surface.depth > -TERRAIN_TOP)
+    changed = {
+        name: round(float((grid.depth != surface.depth)[low].mean()), 3)
+        for name, grid in ground.items()
+        if name != SURFACE and low.any()
+    }
+    print(
+        json.dumps(
+            {
+                "cells": surface.depth.shape,
+                "models": list(ground),
+                "changed": changed,
+                "bytes": args.out.stat().st_size,
+            }
         )
     )
 

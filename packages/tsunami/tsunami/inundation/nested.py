@@ -17,7 +17,7 @@ from tsunami.flood import Grid as Bed
 from tsunami.initial import seafloor, surface
 from tsunami.inundation.box import Box
 from tsunami.inundation.fgmax import Flooding, Maxima, flooding
-from tsunami.inundation.topography import coastal, refine, within
+from tsunami.inundation.topography import coastal, read_tiles, refine, within
 from tsunami.source import Subfault
 from tsunami.source.geo import Array
 
@@ -79,13 +79,13 @@ class Quake:
 class Elevation:
     """Where a run reads its sea floor and ground.
 
-    coarse is ETOPO at 60 arc-seconds and approach at 15. The dem tiles are
-    at 1 arc-second. terrain holds bare-earth tiles on the DEM's cells, whose
-    ground replaces the DEM's land.
+    coarse is ETOPO at 60 arc-seconds and approach its tiles at 15. The dem
+    tiles are at 1 arc-second. terrain holds bare-earth tiles on the DEM's
+    cells, whose ground replaces the DEM's land.
     """
 
     coarse: Path
-    approach: Path
+    approach: Sequence[Path]
     dem: Sequence[Grid]
     terrain: Sequence[Grid] = ()
 
@@ -99,13 +99,25 @@ class Ground:
     fine: Grid
 
 
-def ground(elevation: Elevation, domain: Box, box: Box) -> Ground:
-    # A degree past the domain, so GeoClaw's coarsest topography covers it.
-    coarse = read_elevation(elevation.coarse, *domain.grow(1.0).bounds)
-    approach = read_elevation(elevation.approach, *box.grow(APPROACH).bounds)
+def read_ground(elevation: Elevation, domain: Box, box: Box) -> Ground:
+    """Read the elevation a run over the domain needs to flood the box."""
+    coarse = read_elevation(elevation.coarse, *domain.bounds)
+    approach = read_approach(elevation.approach, box)
+    return Ground(
+        coarse, approach, shore(elevation.dem, approach, box, elevation.terrain)
+    )
+
+
+def read_approach(tiles: Sequence[Path], box: Box) -> Grid:
+    return read_tiles(tiles, *box.grow(APPROACH).bounds)
+
+
+def shore(
+    dem: Sequence[Grid], approach: Grid, box: Box, terrain: Sequence[Grid] = ()
+) -> Grid:
+    """The finest level's topography: the box and its margin on the DEM's cells."""
     around = box.grow(PAD * (box.east - box.west))
-    fine = coastal(elevation.dem, approach, *around.bounds, terrain=elevation.terrain)
-    return Ground(coarse, approach, fine)
+    return coastal(dem, approach, *around.bounds, terrain=terrain)
 
 
 @dataclass(frozen=True)
@@ -139,29 +151,27 @@ class Inundation:
 
 def inundate(
     faults: Sequence[Subfault],
-    elevation: Elevation,
-    domain: Box,
+    ground: Ground,
     box: Box,
     duration: float,
     *,
     manning: float = MANNING,
     on_sample: Callable[[float], None] | None = None,
 ) -> Inundation:
-    """Run the earthquake over the domain and flood the box for duration seconds.
+    """Run the earthquake over the coarse grid and flood the box for duration seconds.
 
     Each level is a fixed grid over the region GeoClaw lets that level refine,
     and starts from the same sea surface. The outer one has open sides; each
     other is fed by the level around it. on_sample takes the simulated time
     every SAMPLE seconds, and the run stops when it raises.
     """
-    read = ground(elevation, domain, box)
-    quake = Quake.of(read.coarse, faults)
+    quake = Quake.of(ground.coarse, faults)
     bay = box.grow(BAY).bounds
     levels = [
-        read_elevation(elevation.coarse, *domain.bounds),
-        read.approach,
-        refine(read.approach.dlon / RATIOS[1], *bay, read.approach, read.fine),
-        read.fine,
+        ground.coarse,
+        ground.approach,
+        refine(ground.approach.dlon / RATIOS[1], *bay, ground.approach, ground.fine),
+        ground.fine,
     ]
     runs: list[Flood] = []
     feeds: list[Feed] = []
@@ -174,5 +184,5 @@ def inundate(
     cascade(runs, feeds, duration, SAMPLE, on_sample)
     finest = runs[-1]
     return Inundation(
-        box, quake, read.fine, finest.grid.z, finest.max_depth, finest.max_surface
+        box, quake, ground.fine, finest.grid.z, finest.max_depth, finest.max_surface
     )

@@ -23,7 +23,6 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import h5py
 import numpy as np
 from scipy.cluster.hierarchy import fcluster, linkage
 
@@ -33,7 +32,7 @@ from tsunami.events.run import SOURCES, observed, subfaults
 from tsunami.flood import Feed, Flood, cascade
 from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.nested import MANNING, SAMPLE, Quake
-from tsunami.inundation.topography import coastal, mosaic, refine
+from tsunami.inundation.topography import coastal, read_tiles, refine
 from tsunami.observations import (
     Kind,
     Mark,
@@ -138,7 +137,7 @@ def flood(
     coast = event.coast
     box = coast.box
     faults = subfaults(event, source, cache)
-    fine = mosaic([_tile(path, box) for path in tiles if _overlaps(path, box)], *box)
+    fine = read_tiles(tiles, *box)
     west, east, south, north = box
     coarse = read_elevation(
         bathymetry, west - 0.5, east + 0.5, south - 0.5, north + 0.5
@@ -311,29 +310,6 @@ def _nests(
         outer = _Layer(name, topography, run, start, box)
         nests.append((outer, feed))
     return nests
-
-
-def _tile(path: Path, box: tuple[float, float, float, float]) -> Grid:
-    west, east, south, north = box
-    lon, lat = _axes(path)
-    return read_elevation(
-        path,
-        max(west, lon[0]),
-        min(east, lon[-1]),
-        max(south, lat[0]),
-        min(north, lat[-1]),
-    )
-
-
-def _overlaps(path: Path, box: tuple[float, float, float, float]) -> bool:
-    west, east, south, north = box
-    lon, lat = _axes(path)
-    return bool(lon[0] < east and lon[-1] > west and lat[0] < north and lat[-1] > south)
-
-
-def _axes(path: Path) -> tuple[Array, Array]:
-    with h5py.File(path, "r") as nc:
-        return np.asarray(nc["lon"][:]), np.asarray(nc["lat"][:])
 
 
 def _innermost(layers: Sequence[_Layer], lon: float, lat: float) -> _Layer | None:
