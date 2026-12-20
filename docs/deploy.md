@@ -200,8 +200,9 @@ and checksum in `deploy/api.Dockerfile` and `mise.toml` together.
 ### Flood coasts
 
 A run that floods a coast reads the coast's elevation from
-`model/coasts/{coast}.h5`, which [`tsunami.inundation coast`](inundation.md)
-writes. The four files are the assets of the
+`model/coasts/{coast}.h5`, which
+[`tsunami.inundation coast`](inundation.md#prepared-coasts) writes. The four
+files are the assets of the
 [`data-flood-coasts`](https://github.com/risinghq/tsunami/releases/tag/data-flood-coasts)
 release, whose notes carry the credits their licences ask for. They reach the
 image and a checkout the same way as the bathymetry; the task is

@@ -26,21 +26,10 @@ and its PDF reports. Run `uv run tsdhn run --help` for every option.
 ### Flood a coast
 
 `run --coast ID` continues a forecast onto the land of one coast, on nested
-grids down to 1″ ([Inundation](../../docs/inundation.md)). `--terrain NAME`
-picks the elevation model of the ground; without it, the run takes the coast's
-first.
-
-| Coast        | Elevation models             |
-| ------------ | ---------------------------- |
-| `chimbote`   | `deltadtm`, `glo30`          |
-| `callao`     | `deltadtm`, `gem15`, `glo30` |
-| `chorrillos` | `deltadtm`, `gem15`, `glo30` |
-| `pisco`      | `deltadtm`, `gem15`, `glo30` |
-
-`tsdhn/data/coasts.json` holds this list. The model directory needs the coast's
-prepared file at `coasts/ID.h5`. The outer grid must reach from the source to
-the coast at the bathymetry's own 1′ step, so a source too far away is refused
-before the run starts.
+grids down to 1″. `--terrain NAME` picks the elevation model of the ground;
+without it, the run takes the coast's first.
+[Inundation](../../docs/inundation.md) lists the coasts, their models and the
+files the run writes.
 
 ## Model files
 

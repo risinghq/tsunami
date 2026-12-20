@@ -1,4 +1,4 @@
-# TSDHN web
+# Tsunami web
 
 `apps/web` is the SvelteKit web app, which runs as a Cloudflare Worker. It
 provides authentication, simulation history, the input form, progress pages, and
