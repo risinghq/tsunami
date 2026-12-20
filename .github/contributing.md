@@ -29,6 +29,15 @@ Numerical changes need a focused behavior test. Run the golden or parity tests
 when the change affects their output. If expected data changes, say why in the
 commit and cite the source or research case.
 
+## Submit a change
+
+Open a pull request against `master`. CI runs `mise run check` and the diff
+coverage gates: at least 90% of the changed Python and web lines must run under
+the tests (`mise run diff-coverage:py`, and `mise run diff-coverage:web` after
+`bun --filter '*' test`). A pull request merges as one squashed commit. A merge
+that changes more than documentation builds the image, and the production host
+deploys it ([Release](../docs/release.md)).
+
 ## Format
 
 `mise run fix` formats Python, JavaScript, TypeScript, Markdown, YAML and JSON
