@@ -62,9 +62,8 @@ and 3. Over the box and a margin of a tenth of its width, land comes from
 Copernicus GLO-30 and sea from ETOPO 15″. GLO-30 sets the sea to 0 m, and ETOPO
 smears the shore over its 15″ cells.
 
-GLO-30 includes buildings and trees. `--terrain` replaces its land with DeltaDTM
-(Pronk et al. 2024), which removes them, on the same cells. DeltaDTM stores all
-ground above 30 m as 30 m, so GLO-30 keeps those cells.
+GLO-30 includes buildings and trees. `--terrain` replaces its land with a
+bare-earth model on the same cells ([Elevation models](#elevation-models)).
 
 Level 4 is forced over the box from minute 10. The water on land peaks at a
 median of 37 to 39 minutes. The fgmax grid records the maximum depth there at
@@ -74,6 +73,46 @@ grids, because a near-field wave is tens of kilometres long.
 Land that the earthquake lowers below the sea counts as flooded: `report`
 subtracts the uplift from the bed GeoClaw records before it decides what was
 land.
+
+## Elevation models
+
+A flood needs the height of the ground at the shore to within a metre or two.
+The wave offshore depends on the sea floor, which ETOPO gives well enough: our
+solver matches GeoClaw's offshore gauges at Callao to within a few centimetres
+([Worked events](events.md#misfits)). Run-up on a narrow beach depends on the
+land model.
+
+| Model      | Kind               |    Cells | Licence           | Use here                                 |
+| ---------- | ------------------ | -------: | ----------------- | ---------------------------------------- |
+| GLO-30     | surface            |       1″ | free, with credit | `--dem`, the default land                |
+| DeltaDTM   | bare earth         |       1″ | CC BY 4.0         | `--terrain`                              |
+| FABDEM     | bare earth         |       1″ | CC BY-NC-SA 4.0   | `--terrain`, research only               |
+| GEM-15     | both               |     15 m | CC BY 4.0         | `--terrain`, regridded to 1″             |
+| ETOPO 2022 | sea floor and land | 15″, 60″ | public domain     | `--etopo15`, `--etopo60`, `--bathymetry` |
+
+- **GLO-30** (Copernicus) is a radar surface model. It measures the top of roofs
+  and trees, so a city or a palm grove stands higher than its streets. It sets
+  the sea to 0 m.
+- **DeltaDTM** (Pronk et al. 2024) takes GLO-30, removes buildings and trees
+  with ICESat-2 and GEDI lidar, and keeps only coastal lowland. It stores all
+  ground above 30 m as 30 m, and `merge` keeps GLO-30 in those cells.
+- **FABDEM** (Hawker et al. 2022) removes buildings and trees from GLO-30 with a
+  model trained on lidar. Its licence forbids commercial use without a licence
+  from Fathom, so it serves comparisons, not the product. Its tiles use integer
+  prediction and -9999 for no data, which `read_geotiff` rejects;
+  `gdalwarp -srcnodata -9999 -dstnodata nan -co PREDICTOR=3` rewrites them.
+- **GEM-15** (Batchu et al. 2026) is Google's experimental model from sub-metre
+  optical stereo imagery, with a surface and a bare-earth layer at 15 m. Against
+  airborne lidar its bare-earth layer has a root-mean-square error of 1.6 m,
+  against 3.6 m for FABDEM. It has gaps, such as part of Lurín, and stripes
+  along satellite orbits in some deserts (Elkhrachy 2026). `gdalwarp -r average`
+  puts it on GLO-30's cells, with the gaps left empty so GLO-30 fills them.
+
+No public lidar covers Lima, Callao, Pisco or Chimbote. Studies of Callao built
+their shore from the Peruvian Navy's (DHN) nautical charts and survey data that
+is not public (Adriano et al. 2013; Androsov et al. 2024). DHN publishes raster
+charts of Callao, Conchán and Ancón for non-commercial use, as images; their
+soundings would have to be digitised.
 
 ## Results
 
@@ -207,10 +246,25 @@ does not validate either one.
 
 ## References
 
+Adriano, B., Mas, E., Koshimura, S., Fujii, Y., Yauri, S., Jimenez, C. and
+Yanagisawa, H. (2013). Tsunami inundation mapping in Lima, for two tsunami
+source scenarios. J. Disaster Res., 8(2), 274-284. doi:10.20965/jdr.2013.p0274.
+
 Androsov, A., Harig, S., Zamora, N., Knauer, K. and Rakowsky, N. (2024).
 Nonlinear processes in tsunami simulations for the Peruvian coast with focus on
 Lima and Callao. Nat. Hazards Earth Syst. Sci., 24, 1635-1656.
 doi:10.5194/nhess-24-1635-2024.
+
+Batchu, V., Neumann, M., Li, T., Allen, B., Zhang, J. and Van Arsdale, C.
+(2026). GEM-15: global surface and terrain elevation models (15 meters) from
+sub-meter optical stereo imagery. EarthArXiv preprint. doi:10.31223/X55N75.
+
+Elkhrachy, I. (2026). Inherited reference artefacts in Google's GEM-15.
+EarthArXiv preprint. doi:10.31223/X5DV5N.
+
+Hawker, L., Uhe, P., Paulo, L., Sosa, J., Savage, J., Sampson, C. and Neal, J.
+(2022). A 30 m global map of elevation with forests and buildings removed.
+Environ. Res. Lett., 17, 024016. doi:10.1088/1748-9326/ac4d4f.
 
 Pronk, M., Hooijer, A., Eilander, D., Haag, A., de Jong, T., Vousdoukas, M.,
 Vernimmen, R., Ledoux, H. and Eleveld, M. (2024). DeltaDTM: a global coastal

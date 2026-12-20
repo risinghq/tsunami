@@ -230,9 +230,10 @@ grid on the Copernicus GLO-30 cells, with ETOPO's depths where the DEM reads 0
 m. The coast feeds the bay and the bay feeds the harbour, every 5 seconds,
 through `Feed` sides. The DEM tiles must cover each port's box.
 
-`--terrain` takes bare-earth tiles on the same cells, DeltaDTM or FABDEM, and
-their ground replaces GLO-30's land in every harbour grid, as in
-[Inundation](inundation.md). GLO-30 measures the top of buildings and trees.
+`--terrain` takes bare-earth tiles on the same cells, DeltaDTM, FABDEM or GEM-15
+([Elevation models](inundation.md#elevation-models)), and their ground replaces
+GLO-30's land in every harbour grid. GLO-30 measures the top of buildings and
+trees.
 
 The survey marks outside every port get nests of their own. Marks linked by a
 chain of marks at most 0.1 degrees apart form one cluster. Its harbour grid
@@ -484,6 +485,24 @@ gauge from 0.59 m to 0.40 m. Neither published source lifts Rancherio, Tunga or
 Lima's beaches, so the run keeps Jiménez's. What both sources miss there is
 local: three of Playa Pulpos' five marks have no flooded cell within 2 km, so
 the 1" GLO-30 grid does not reach the surveyed run-up on those beaches.
+
+**Bare earth does not lift them either.** The same Jiménez run, with each
+bare-earth model in place of GLO-30's land, scored within 2 km:
+
+| Cluster         | Marks | GLO-30 | FABDEM | GEM-15 |
+| --------------- | ----: | -----: | -----: | -----: |
+| Paracas         |    38 |   0.95 |   0.91 |   0.95 |
+| Rancherio       |    10 |   0.55 |   0.55 |   0.55 |
+| Playa Sarapampa |     4 |   0.69 |   0.61 |   0.56 |
+| Playa Pulpos    |     5 |   0.27 |      - |   0.24 |
+| All marks       |    70 |   0.89 |   0.90 |   0.89 |
+| Within 1.5      |       |    62% |    65% |    66% |
+
+A dash means no mark had a flooded cell within 2 km. The coast from Pisco to
+Lima is bare desert, so removing buildings and trees changes little, and the
+share of marks within 1.5 times moves by four points at most. At Rancherio the
+water next to the shore already peaks at 1.6 to 2.3 m against 3 to 5.7 m
+surveyed: the wave arrives too low, before any land model matters.
 
 ### Coriolis
 
