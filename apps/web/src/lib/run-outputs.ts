@@ -24,6 +24,7 @@ const OTHER_FILES: readonly RunFile[] = [
   { name: "flood_grid", label: "Grilla de inundación", kind: "u16" },
   { name: "flood_grid_header", label: "Cabecera de la grilla de inundación", kind: "JSON" },
   { name: "flood_summary", label: "Resumen de la inundación", kind: "JSON" },
+  { name: "flood_runtime", label: "Datos del modelo de la inundación", kind: "JSON" },
   { name: "station_records", label: "Registros por estación", kind: "JSON" },
   { name: "tides", label: "Marea por estación", kind: "JSON" },
   { name: "calculation", label: "Parámetros de la fuente", kind: "JSON" },

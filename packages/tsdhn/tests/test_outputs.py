@@ -6,8 +6,12 @@ from pathlib import Path
 import pytest
 
 from tsdhn.domain import CalculationResponse, EarthquakeInput, TsunamiTravelResponse
-from tsdhn.outputs import collect_outputs, parse_output_specs, write_records
-from tsdhn.runtime import RuntimeContext
+from tsdhn.outputs import (
+    collect_outputs,
+    parse_output_specs,
+    write_provenance,
+    write_records,
+)
 
 ORIGIN = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -33,8 +37,8 @@ def write_run(root: Path) -> None:
             arrival_times={"PORT": ORIGIN + timedelta(hours=1)},
             distances={"PORT": 100.0},
         ),
-        runtime=RuntimeContext(model_dir=root, model_version="test"),
     )
+    write_provenance(root, "wave", {"model_version": "test", "data": {}})
 
 
 def test_records_are_the_outputs_of_a_run_without_maps(tmp_path: Path) -> None:

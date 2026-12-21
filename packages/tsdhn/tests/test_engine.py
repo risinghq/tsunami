@@ -1,7 +1,8 @@
 """Model dispatch and progress."""
 
+import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,7 @@ from tsdhn.domain import (
 from tsdhn.engine import SimulationEngine, SimulationRequest
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.legacy.model import STAGES
-from tsdhn.runtime import RuntimeContext
+from tsdhn.runtime import REQUIRED_MODEL_FILES, RuntimeContext
 from tsdhn.tides import load_tides
 from tsunami.gridfile import NODATA
 from tsunami.tide import predict
@@ -75,12 +76,27 @@ def _fake_legacy(
     (work_dir / "seen.json").write_text(json.dumps([str(work_dir), str(model_dir)]))
 
 
+def _model_file(model_dir: Path, name: str) -> str:
+    """Write a model file whose bytes are its name, and return their sha256."""
+    path = model_dir / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(name.encode())
+    return hashlib.sha256(name.encode()).hexdigest()
+
+
+def _provenance(model_dir: Path, names: Iterable[str]) -> dict[str, Any]:
+    return {
+        "model_version": "test",
+        "data": {name: _model_file(model_dir, name) for name in names},
+    }
+
+
 @pytest.fixture
 def fake_engine(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> tuple[SimulationEngine, Path]:
-    model_dir = tmp_path / "model"
-    model_dir.mkdir()
+    for name in REQUIRED_MODEL_FILES:
+        _model_file(tmp_path / "model", name)
 
     def fake_resolve(
         cls: type[RuntimeContext],
@@ -111,6 +127,9 @@ def test_run_reports_each_legacy_stage_in_order(
     assert result.calculation == CALCULATION
     assert result.travel_times == TRAVEL_TIMES
     assert "max_height_map" in result.outputs.by_name()
+    assert result.outputs.documents()["runtime"] == _provenance(
+        tmp_path / "model", REQUIRED_MODEL_FILES
+    )
     assert [m for m, _ in events] == [
         "Running earthquake calculations",
         "Earthquake calculations complete",
@@ -196,6 +215,7 @@ def test_a_forecast_runs_the_tsunami_package_instead_of_the_legacy_model(
         "tides",
     } <= names
     assert "max_height_map" not in names
+    assert BATHYMETRY in result.outputs.documents()["runtime"]["data"]
     header = json.loads((work_dir / "forecast" / "zmax.json").read_text())
     stations = json.loads((work_dir / "forecast" / "stations.json").read_text())
     assert stations["scenario"]["strike"] == 328.0
@@ -262,6 +282,8 @@ def test_a_flood_is_a_second_stage_that_only_a_forecast_has(
             SimulationRequest(input=data, work_dir=tmp_path / "w", model="legacy")
         )
 
+    _model_file(tmp_path / "model", BATHYMETRY)
+    _model_file(tmp_path / "model", "coasts/callao.h5")
     calls: list[str] = []
     monkeypatch.setattr("tsdhn.engine.require_flood", lambda *_: calls.append("check"))
     monkeypatch.setattr("tsdhn.engine.run_forecast", lambda *_: calls.append("run"))
@@ -287,6 +309,8 @@ def test_a_flood_job_floods_the_coast_without_the_wave(
             )
         )
 
+    _model_file(tmp_path / "model", BATHYMETRY)
+    _model_file(tmp_path / "model", "coasts/callao.h5")
     calls: list[str] = []
     monkeypatch.setattr("tsdhn.engine.require_flood", lambda *_: calls.append("check"))
     monkeypatch.setattr("tsdhn.engine.run_forecast", lambda *_: calls.append("wave"))
@@ -306,5 +330,10 @@ def test_a_flood_job_floods_the_coast_without_the_wave(
         "flood_grid",
         "flood_grid_header",
         "flood_summary",
+        "flood_runtime",
     }
     assert not (work_dir / "input.json").exists()
+    provenance = json.loads(result.outputs.by_name()["flood_runtime"].path.read_text())
+    assert provenance == _provenance(
+        tmp_path / "model", (*REQUIRED_MODEL_FILES, BATHYMETRY, "coasts/callao.h5")
+    )

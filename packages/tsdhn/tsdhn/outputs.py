@@ -14,13 +14,13 @@ from tsdhn.domain import (
     JobKind,
     TsunamiTravelResponse,
 )
-from tsdhn.runtime import RuntimeContext
 
 __all__ = [
     "OutputFile",
     "SimulationOutputs",
     "collect_outputs",
     "parse_output_specs",
+    "write_provenance",
     "write_records",
 ]
 
@@ -115,20 +115,20 @@ def write_records(
     data: EarthquakeInput,
     calculation: CalculationResponse,
     travel_times: TsunamiTravelResponse,
-    runtime: RuntimeContext,
 ) -> None:
-    """Write what a wave job was asked, what it calculated and what it ran on."""
+    """Write what a wave job was asked and what it calculated."""
     _write_json(root / "input.json", data.model_dump(mode="json"))
     _write_json(root / "calculation.json", calculation.model_dump(mode="json"))
     _write_json(root / "travel_times.json", travel_times.model_dump(mode="json"))
     _write_travel_times_csv(root / "travel_times.csv", travel_times)
-    _write_json(
-        root / "runtime.json",
-        {
-            "model_dir": str(runtime.model_dir),
-            "model_version": runtime.model_version,
-        },
-    )
+
+
+_PROVENANCE: dict[JobKind, str] = {"wave": "runtime", "flood": "flood_runtime"}
+
+
+def write_provenance(root: Path, job: JobKind, provenance: dict[str, Any]) -> None:
+    """Write the model data `job` ran on, as `RuntimeContext.provenance` gives it."""
+    _write_json(root / _SPECS[_PROVENANCE[job]].relative_path, provenance)
 
 
 def collect_outputs(root: Path, jobs: Collection[JobKind]) -> SimulationOutputs:
