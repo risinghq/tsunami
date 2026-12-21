@@ -10,6 +10,7 @@ from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import (
     CalculationResponse,
     EarthquakeInput,
+    Flood,
     Model,
     TsunamiTravelResponse,
 )
@@ -25,6 +26,7 @@ from tsdhn.utils.file_utils import prepare_work_dir
 __all__ = [
     "OUTPUT_SPECS",
     "SPECS_BY_NAME",
+    "JobKind",
     "OutputFile",
     "OutputSpec",
     "ProgressCallback",
@@ -33,6 +35,7 @@ __all__ = [
     "SimulationRequest",
     "SimulationResult",
     "Storage",
+    "jobs_of",
     "run_simulation",
     "write_simulation_outputs",
 ]
@@ -40,19 +43,38 @@ __all__ = [
 
 ProgressCallback = Callable[[str, dict[str, Any]], None]
 
+JobKind = Literal["wave", "flood"]
+"""A part of a run that a worker claims on its own.
+
+A `wave` job computes the source, the arrival times and the wave. A `flood` job
+floods the coast the input names. Neither reads the other's files.
+"""
+
 
 def _noop(_message: str, _details: dict[str, Any]) -> None:
     return None
 
 
+def jobs_of(data: EarthquakeInput) -> tuple[JobKind, ...]:
+    """The jobs a run of this input splits into."""
+    return ("wave", "flood") if data.flood is not None else ("wave",)
+
+
 @dataclass(frozen=True)
 class SimulationRequest:
+    """One run on this machine. `job` runs one part; None runs every part."""
+
     input: EarthquakeInput
     work_dir: Path
     model: Model
     model_dir: Path | None = None
     model_version: str | None = None
     resume: bool = False
+    job: JobKind | None = None
+
+    @property
+    def jobs(self) -> tuple[JobKind, ...]:
+        return jobs_of(self.input) if self.job is None else (self.job,)
 
 
 @dataclass(frozen=True)
@@ -72,7 +94,8 @@ class OutputSpec:
     `storage` says where the compute service keeps it. An `object` goes to
     object storage. A `document` is a small JSON file kept with the job row,
     so a page reads it in the query that loads the job. A `result` is the
-    calculation or travel times the run already reports as a field.
+    calculation or travel times the run already reports as a field. `job` names
+    the job that writes it.
     """
 
     name: str
@@ -80,6 +103,7 @@ class OutputSpec:
     content_type: str
     required: bool
     storage: Storage = "object"
+    job: JobKind = "wave"
 
     @property
     def filename(self) -> str:
@@ -98,6 +122,7 @@ def parse_output_specs(entries: list[dict[str, Any]]) -> tuple[OutputSpec, ...]:
             content_type=entry["content_type"],
             required=entry["required"],
             storage=entry["storage"],
+            job=entry["job"],
         )
         for entry in entries
     )
@@ -141,10 +166,36 @@ class SimulationOutputs:
 
 @dataclass(frozen=True)
 class SimulationResult:
+    """What a run computed. `travel_times` is None when the run had no wave job."""
+
     calculation: CalculationResponse
-    travel_times: TsunamiTravelResponse
+    travel_times: TsunamiTravelResponse | None
     runtime: RuntimeContext
     outputs: SimulationOutputs
+
+
+def _flood_to_run(request: SimulationRequest, model_dir: Path) -> Flood | None:
+    """The coast this request floods, once its model and assets allow it."""
+    if "flood" not in request.jobs:
+        return None
+    flood = request.input.flood
+    if flood is None:
+        if request.job == "flood":
+            raise ValueError("a flood job needs an input that floods a coast")
+        return None
+    if request.model != "forecast":
+        raise ValueError("only a forecast floods a coast")
+    require_flood(request.input, flood, model_dir)
+    return flood
+
+
+def _stages(model: Model, *, wave: bool, flood: bool) -> tuple[str, ...]:
+    stages: tuple[str, ...] = ()
+    if wave:
+        stages = LEGACY_STAGES if model == "legacy" else FORECAST_STAGES
+    if flood:
+        stages = (*stages, INUNDATION_STAGE)
+    return stages
 
 
 class SimulationEngine:
@@ -158,14 +209,12 @@ class SimulationEngine:
             model_dir=request.model_dir,
             model_version=request.model_version,
         )
-        flood = request.input.flood
-        if flood is not None:
-            if request.model != "forecast":
-                raise ValueError("only a forecast floods a coast")
-            require_flood(request.input, flood, runtime.model_dir)
+        wave = "wave" in request.jobs
+        flood = _flood_to_run(request, runtime.model_dir)
         calculator = TsunamiCalculator(runtime.model_dir)
         prepare_work_dir(request.work_dir, resume=request.resume)
 
+        # A flood job needs the source too: the scenario it floods comes from it.
         on_progress("Running earthquake calculations", {})
         calculation = calculator.calculate_earthquake_parameters(request.input)
         on_progress(
@@ -173,16 +222,16 @@ class SimulationEngine:
             {"calculation": calculation.model_dump(mode="json")},
         )
 
-        on_progress("Calculating tsunami travel times", {})
-        travel_times = calculator.calculate_tsunami_travel_times(request.input)
-        on_progress(
-            "Tsunami calculations complete",
-            {"travel_times": travel_times.model_dump(mode="json")},
-        )
+        travel_times = None
+        if wave:
+            on_progress("Calculating tsunami travel times", {})
+            travel_times = calculator.calculate_tsunami_travel_times(request.input)
+            on_progress(
+                "Tsunami calculations complete",
+                {"travel_times": travel_times.model_dump(mode="json")},
+            )
 
-        stages = LEGACY_STAGES if request.model == "legacy" else FORECAST_STAGES
-        if flood is not None:
-            stages = (*stages, INUNDATION_STAGE)
+        stages = _stages(request.model, wave=wave, flood=flood is not None)
 
         def on_stage(name: str, fraction: float = 0.0) -> None:
             details: dict[str, Any] = {
@@ -194,26 +243,25 @@ class SimulationEngine:
                 details["fraction"] = fraction
             on_progress(f"Processing {name}", details)
 
-        if request.model == "legacy":
+        if wave and request.model == "legacy":
             run_legacy(request.input, runtime.model_dir, request.work_dir, on_stage)
-        else:
-            scenario = scenario_of(request.input, calculation)
+        elif wave:
             run_forecast(
                 request.input,
-                scenario,
+                scenario_of(request.input, calculation),
                 runtime.model_dir,
                 request.work_dir,
                 on_stage,
             )
-            if flood is not None:
-                on_stage(INUNDATION_STAGE)
-                run_inundation(
-                    scenario,
-                    flood,
-                    runtime.model_dir,
-                    request.work_dir,
-                    lambda fraction: on_stage(INUNDATION_STAGE, fraction),
-                )
+        if flood is not None:
+            on_stage(INUNDATION_STAGE)
+            run_inundation(
+                scenario_of(request.input, calculation),
+                flood,
+                runtime.model_dir,
+                request.work_dir,
+                lambda fraction: on_stage(INUNDATION_STAGE, fraction),
+            )
 
         outputs = write_simulation_outputs(
             request=request,
@@ -241,6 +289,7 @@ def run_simulation(
     model_dir: Path | None = None,
     model_version: str | None = None,
     resume: bool = False,
+    job: JobKind | None = None,
     on_progress: ProgressCallback = _noop,
 ) -> SimulationResult:
     request = SimulationRequest(
@@ -250,6 +299,7 @@ def run_simulation(
         model_version=model_version,
         resume=resume,
         model=model,
+        job=job,
     )
     return SimulationEngine().run(request, on_progress=on_progress)
 
@@ -258,26 +308,29 @@ def write_simulation_outputs(
     *,
     request: SimulationRequest,
     calculation: CalculationResponse,
-    travel_times: TsunamiTravelResponse,
+    travel_times: TsunamiTravelResponse | None,
     runtime: RuntimeContext,
 ) -> SimulationOutputs:
+    """Write the wave job's record files, then list the outputs of the run's jobs."""
     root = request.work_dir
-    _write_json(root / "input.json", request.input.model_dump(mode="json"))
-    _write_json(root / "calculation.json", calculation.model_dump(mode="json"))
-    _write_json(root / "travel_times.json", travel_times.model_dump(mode="json"))
-    _write_travel_times_csv(root / "travel_times.csv", travel_times)
-    _write_json(
-        root / "runtime.json",
-        {
-            "model_dir": str(runtime.model_dir),
-            "model_version": runtime.model_version,
-        },
-    )
+    if travel_times is not None:
+        _write_json(root / "input.json", request.input.model_dump(mode="json"))
+        _write_json(root / "calculation.json", calculation.model_dump(mode="json"))
+        _write_json(root / "travel_times.json", travel_times.model_dump(mode="json"))
+        _write_travel_times_csv(root / "travel_times.csv", travel_times)
+        _write_json(
+            root / "runtime.json",
+            {
+                "model_dir": str(runtime.model_dir),
+                "model_version": runtime.model_version,
+            },
+        )
 
+    jobs = request.jobs
     outputs = [
         OutputFile(spec.name, root / spec.relative_path, spec.content_type)
         for spec in OUTPUT_SPECS
-        if spec.required or (root / spec.relative_path).is_file()
+        if spec.job in jobs and (spec.required or (root / spec.relative_path).is_file())
     ]
     return SimulationOutputs(root=root, files=tuple(outputs))
 

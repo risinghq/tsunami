@@ -32,6 +32,7 @@ def _start(work_dir: Path, write_progress: Any = _accepted) -> asyncio.Task[obje
         workspace.run_kernel(
             INPUT,
             work_dir,
+            job="wave",
             attempt=1,
             model="forecast",
             write_progress=write_progress,

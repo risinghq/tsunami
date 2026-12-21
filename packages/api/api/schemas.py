@@ -10,6 +10,7 @@ from tsdhn.domain import (
     Model,
     TsunamiTravelResponse,
 )
+from tsdhn.engine import JobKind
 
 __all__ = [
     "ClaimedJob",
@@ -98,14 +99,13 @@ class ForecastSummary(BaseModel):
 
 
 class ClaimedJob(BaseModel):
-    """A leased simulation. Every later call names `job_id` and `lease_token`."""
+    """A leased job of one run. Every later call names `job_id` and `lease_token`."""
 
     job_id: UUID
+    kind: JobKind
     lease_token: UUID
     attempt: int
     lease_seconds: float
-    compute_job_id: UUID
-    simulation_id: UUID
     model: Model
     input: EarthquakeInput
 

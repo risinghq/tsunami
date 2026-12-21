@@ -18,7 +18,7 @@ from typing import Any
 
 from api.core.errors import TransientInfraError
 from tsdhn.domain import EarthquakeInput, Model
-from tsdhn.engine import SimulationResult, run_simulation
+from tsdhn.engine import JobKind, SimulationResult, run_simulation
 
 __all__ = [
     "WORKSPACE_LOCK_SUFFIX",
@@ -191,6 +191,7 @@ class _Kernel:
         *,
         resume: bool,
         model: Model,
+        job: JobKind,
     ) -> Any:
         with self._guard:
             if self._cancelled:
@@ -198,7 +199,12 @@ class _Kernel:
             self._started = True
         try:
             return run_simulation(
-                data, work_dir, resume=resume, model=model, on_progress=self._progress
+                data,
+                work_dir,
+                resume=resume,
+                model=model,
+                job=job,
+                on_progress=self._progress,
             )
         finally:
             claim.release()
@@ -236,6 +242,7 @@ async def run_kernel[T](
     *,
     attempt: int,
     model: Model,
+    job: JobKind,
     write_progress: ProgressWriter,
     refusal: str,
     finish: Callable[[SimulationResult], Awaitable[T]],
@@ -252,7 +259,7 @@ async def run_kernel[T](
     try:
         claim, resume = await _claim_workspace_safely(work_dir, attempt)
         result = await asyncio.to_thread(
-            kernel.run, claim, data, work_dir, resume=resume, model=model
+            kernel.run, claim, data, work_dir, resume=resume, model=model, job=job
         )
         return await finish(result)
     except asyncio.CancelledError:

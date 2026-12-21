@@ -1,8 +1,8 @@
 import { error } from "@sveltejs/kit";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { db } from "#lib/server/db/index.js";
-import { enrollment, simulation, user, worker } from "#lib/server/db/schema.js";
+import { enrollment, worker } from "#lib/server/db/schema.js";
 
 /**
  * Machines that run simulations, and the one-use codes that enroll them. Codes and tokens are
@@ -17,8 +17,6 @@ export const INSTITUTION_MAX = 80;
  */
 export const PENDING_MAX = 3;
 const DAY_MS = 86_400_000;
-const ONLINE_MS = 60_000;
-const RECENT_JOBS = 20;
 
 export type Worker = typeof worker.$inferSelect;
 
@@ -171,129 +169,4 @@ export async function approve(workerId: string, now: Date): Promise<boolean> {
     .where(and(eq(worker.id, workerId), isNull(worker.revokedAt)))
     .returning({ id: worker.id });
   return rows.length > 0;
-}
-
-const iso = (date: Date | null) => date?.toISOString() ?? null;
-
-const lastSeen = (row: Worker) => row.lastSeenAt?.getTime() ?? 0;
-
-/**
- * The enrolled workers, every one or those `ownerId` lent, with the runs each holds: active ones
- * by last signal, revoked ones last.
- */
-async function workerList(now: Date, ownerId?: string) {
-  const [rows, running] = await Promise.all([
-    db
-      .select({ worker, ownerEmail: user.email })
-      .from(worker)
-      .leftJoin(user, eq(worker.ownerId, user.id))
-      .where(ownerId === undefined ? undefined : eq(worker.ownerId, ownerId)),
-    db.select().from(simulation).where(eq(simulation.status, "running")),
-  ]);
-  rows.sort(
-    ({ worker: a }, { worker: b }) =>
-      Number(a.revokedAt !== null) - Number(b.revokedAt !== null) || lastSeen(b) - lastSeen(a),
-  );
-  return rows.map(({ worker: row, ownerEmail }) => ({
-    worker_id: row.id,
-    name: row.name,
-    institution: row.institution,
-    owner_email: ownerEmail,
-    created_at: row.createdAt.toISOString(),
-    approved_at: iso(row.approvedAt),
-    last_seen_at: iso(row.lastSeenAt),
-    revoked_at: iso(row.revokedAt),
-    revision: row.revision,
-    online: row.revokedAt === null && lastSeen(row) > now.getTime() - ONLINE_MS,
-    jobs: running
-      .filter((run) => run.workerId === row.id)
-      .map((run) => ({
-        simulation_id: run.id,
-        model: run.model,
-        step: run.step,
-        started_at: iso(run.startedAt),
-      })),
-  }));
-}
-
-/** Codes no worker has used yet and that have not expired: every one, or those `userId` issued. */
-async function openEnrollments(now: Date, userId?: string) {
-  const rows = await db
-    .select()
-    .from(enrollment)
-    .where(
-      and(
-        isNull(enrollment.workerId),
-        gt(enrollment.expiresAt, now),
-        userId === undefined ? undefined : eq(enrollment.createdBy, userId),
-      ),
-    )
-    .orderBy(desc(enrollment.createdAt));
-  return rows.map((row) => ({
-    id: row.id,
-    institution: row.institution,
-    created_at: row.createdAt.toISOString(),
-    expires_at: row.expiresAt.toISOString(),
-  }));
-}
-
-async function queueCounts(now: Date) {
-  const dayAgo = now.getTime() - DAY_MS;
-  const [row] = await db
-    .select({
-      queued: sql<number>`count(*) filter (where ${simulation.status} = 'queued' and ${simulation.availableAt} is not null)`,
-      running: sql<number>`count(*) filter (where ${simulation.status} = 'running')`,
-      completed: sql<number>`count(*) filter (where ${simulation.status} = 'completed' and ${simulation.finishedAt} > ${dayAgo})`,
-      failed: sql<number>`count(*) filter (where ${simulation.status} = 'failed' and ${simulation.finishedAt} > ${dayAgo})`,
-      oldest: sql<
-        number | null
-      >`min(case when ${simulation.status} = 'queued' and ${simulation.availableAt} is not null then ${simulation.createdAt} end)`,
-    })
-    .from(simulation);
-  return {
-    queued: row.queued,
-    running: row.running,
-    completed_last_day: row.completed,
-    failed_last_day: row.failed,
-    oldest_queued_age_seconds: row.oldest === null ? null : (now.getTime() - row.oldest) / 1000,
-  };
-}
-
-/** The workers an account lent and its unused codes, for its own page. */
-export async function lentBy(userId: string, now: Date) {
-  const [workers, enrollments] = await Promise.all([
-    workerList(now, userId),
-    openEnrollments(now, userId),
-  ]);
-  return { workers, open_enrollments: enrollments };
-}
-
-/** What the admin page shows: the queue, every worker, the open codes and the latest runs. */
-export async function adminOverview(now: Date) {
-  const [workers, enrollments, queue, recent] = await Promise.all([
-    workerList(now),
-    openEnrollments(now),
-    queueCounts(now),
-    db.select().from(simulation).orderBy(desc(simulation.createdAt)).limit(RECENT_JOBS),
-  ]);
-  const names = new Map(workers.map((row) => [row.worker_id, row.name]));
-  return {
-    queue,
-    workers,
-    open_enrollments: enrollments,
-    recent_jobs: recent.map((run) => ({
-      simulation_id: run.id,
-      status: run.status,
-      model: run.model,
-      step: run.step,
-      error: run.error,
-      check_of: run.checkOf,
-      verdict: run.verdict,
-      worker_id: run.workerId,
-      worker_name: run.workerId === null ? null : (names.get(run.workerId) ?? null),
-      created_at: run.createdAt.toISOString(),
-      started_at: iso(run.startedAt),
-      finished_at: iso(run.finishedAt),
-    })),
-  };
 }

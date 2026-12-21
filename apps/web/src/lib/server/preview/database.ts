@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 
 import { GRID_FILE } from "#lib/schema/quake.js";
 import { db } from "#lib/server/db/index.js";
-import { account, forecast, simulation, user } from "#lib/server/db/schema.js";
+import { account, forecast, job, simulation, user } from "#lib/server/db/schema.js";
 import { putQuake, quakeKey } from "#lib/server/quakes.js";
 
 import { type CannedFile, DEMO_USER } from "./canned.js";
@@ -50,7 +50,10 @@ export async function preparePreview(now: number): Promise<void> {
       password: await hashPassword(DEMO_USER.password),
     }),
     // One row a statement: a run has 23 columns and D1 binds at most 100 parameters.
-    ...runs.map((run) => db.insert(simulation).values(run.row)),
+    ...runs.flatMap((run) => [
+      db.insert(simulation).values(run.row),
+      ...run.jobs.map((row) => db.insert(job).values(row)),
+    ]),
     ...forecasts.map(({ summary }) =>
       db.insert(forecast).values({ event: summary.event, origin: summary.origin, summary }),
     ),

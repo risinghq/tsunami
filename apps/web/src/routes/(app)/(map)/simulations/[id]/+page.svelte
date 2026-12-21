@@ -41,16 +41,13 @@
   import { coastById, terrainText } from "#lib/coasts.js";
   import { followJob } from "#lib/job-progress.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
-  import { isFinished, milestonesOf } from "#lib/simulation-status.js";
+  import { isFinished, type JobProgress, milestonesOf } from "#lib/simulation-status.js";
   import { mapPoints } from "#lib/stations.js";
 
   interface Job {
     status: string;
     details: string | null;
-    step: string | null;
-    stepIndex: number | null;
-    totalSteps: number | null;
-    stepFraction: number | null;
+    jobs: JobProgress[];
     calculation: Calculation | null;
     travelTimes: TravelTimes | null;
     error: string | null;
@@ -66,10 +63,7 @@
     return {
       status: sim.status,
       details: sim.details,
-      step: sim.step,
-      stepIndex: sim.stepIndex,
-      totalSteps: sim.totalSteps,
-      stepFraction: sim.stepFraction,
+      jobs: sim.jobs,
       calculation: sim.calculation,
       travelTimes: sim.travelTimes,
       error: sim.error,
@@ -85,10 +79,9 @@
   const milestones = $derived(
     milestonesOf({
       status: live.status,
-      step: live.step,
+      jobs: live.jobs,
       hasSource: live.calculation !== null,
       hasArrivals: live.travelTimes !== null,
-      floods: Boolean(params.flood),
     }),
   );
 
@@ -138,10 +131,7 @@
         live = {
           status: frame.status,
           details: frame.details,
-          step: frame.step,
-          stepIndex: frame.step_index,
-          totalSteps: frame.total_steps,
-          stepFraction: frame.step_fraction,
+          jobs: frame.jobs,
           calculation: frame.calculation ?? live.calculation,
           travelTimes: frame.travel_times ?? live.travelTimes,
           error: frame.error,

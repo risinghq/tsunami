@@ -4,16 +4,16 @@ import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core
 import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { ForecastSummary } from "#lib/schema/forecast.js";
-import { JOB_STATUSES, VERDICTS } from "#lib/schema/job.js";
+import { JOB_KINDS, JOB_STATUSES, VERDICTS } from "#lib/schema/job.js";
 import { MODELS } from "#lib/schema/model.js";
 import type { Quake } from "#lib/schema/quake.js";
 
 import { user } from "./auth.schema";
 
 /**
- * One run of a model, from the queue to its result. A forecast run has no user. A worker holds a
- * running row while `leaseToken` is set and `leaseExpiresAt` is ahead; runs.ts owns the states.
- * A row with no `availableAt` is never claimed.
+ * One run of a model and its merged result. A forecast run has no user. Its `job` rows do the
+ * work; `status`, `details`, `error`, `startedAt` and `finishedAt` sum them up, and runs.ts
+ * keeps them in step.
  */
 export const simulation = sqliteTable(
   "simulation",
@@ -25,11 +25,6 @@ export const simulation = sqliteTable(
     model: text("model", { enum: MODELS }).notNull(),
     status: text("status", { enum: JOB_STATUSES }).notNull().default("queued"),
     details: text("details"),
-    step: text("step"),
-    stepIndex: integer("step_index"),
-    totalSteps: integer("total_steps"),
-    // The share of the step done, for the steps that report it.
-    stepFraction: real("step_fraction"),
     calculation: text("calculation", { mode: "json" }).$type<Calculation>(),
     travelTimes: text("travel_times", { mode: "json" }).$type<TravelTimes>(),
     outputs: text("outputs", { mode: "json" }).$type<string[]>().notNull().default([]),
@@ -37,6 +32,39 @@ export const simulation = sqliteTable(
       .$type<Record<string, unknown>>()
       .notNull()
       .default({}),
+    error: text("error"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .$defaultFn(() => new Date())
+      .notNull(),
+    startedAt: integer("started_at", { mode: "timestamp_ms" }),
+    finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+    // A check row runs run `checkOf` again on a verifier; no user owns it. verify.ts owns both.
+    checkOf: text("check_of"),
+    verdict: text("verdict", { enum: VERDICTS }),
+  },
+  (table) => [index("simulation_user_created_at_idx").on(table.userId, table.createdAt)],
+);
+
+/**
+ * One piece of a run that one worker computes, from the queue to its result. A worker holds a
+ * running row while `leaseToken` is set and `leaseExpiresAt` is ahead; runs.ts owns the states.
+ * A row with no `availableAt` is never claimed.
+ */
+export const job = sqliteTable(
+  "job",
+  {
+    id: text("id").primaryKey(),
+    simulationId: text("simulation_id")
+      .notNull()
+      .references(() => simulation.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: JOB_KINDS }).notNull(),
+    status: text("status", { enum: JOB_STATUSES }).notNull().default("queued"),
+    details: text("details"),
+    step: text("step"),
+    stepIndex: integer("step_index"),
+    totalSteps: integer("total_steps"),
+    // The share of the step done, for the steps that report it.
+    stepFraction: real("step_fraction"),
     error: text("error"),
     attempt: integer("attempt").notNull().default(0),
     availableAt: integer("available_at", { mode: "timestamp_ms" }),
@@ -48,20 +76,25 @@ export const simulation = sqliteTable(
       .notNull(),
     startedAt: integer("started_at", { mode: "timestamp_ms" }),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
-    // A check row runs run `checkOf` again on a verifier; no user owns it. verify.ts owns both.
-    checkOf: text("check_of"),
-    verdict: text("verdict", { enum: VERDICTS }),
   },
   (table) => [
-    index("simulation_user_created_at_idx").on(table.userId, table.createdAt),
-    index("simulation_status_available_at_idx").on(table.status, table.availableAt),
+    index("job_status_available_at_idx").on(table.status, table.availableAt),
+    index("job_simulation_id_idx").on(table.simulationId),
   ],
 );
 
-export const simulationRelations = relations(simulation, ({ one }) => ({
+export const simulationRelations = relations(simulation, ({ one, many }) => ({
   user: one(user, {
     fields: [simulation.userId],
     references: [user.id],
+  }),
+  jobs: many(job),
+}));
+
+export const jobRelations = relations(job, ({ one }) => ({
+  simulation: one(simulation, {
+    fields: [job.simulationId],
+    references: [simulation.id],
   }),
 }));
 
@@ -144,5 +177,7 @@ export const forecast = sqliteTable(
 
 export type Simulation = typeof simulation.$inferSelect;
 export type NewSimulation = typeof simulation.$inferInsert;
+export type Job = typeof job.$inferSelect;
+export type NewJob = typeof job.$inferInsert;
 
 export * from "./auth.schema";

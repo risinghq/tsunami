@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../test/d1.ts";
 import type { ForecastSummary } from "#lib/schema/forecast.js";
 import type { Quake } from "#lib/schema/quake.js";
-import { simulation } from "#lib/server/db/schema.js";
+import { job, simulation } from "#lib/server/db/schema.js";
 import { putForecast } from "#lib/server/forecasts.js";
 import { putQuake } from "#lib/server/quakes.js";
 
@@ -71,11 +71,7 @@ const RUNNING = {
   status: "running",
   params: PARAMS,
   calculation: { tsunami_warning: "alerta de tsunami" },
-  step: "propagation",
-  stepIndex: 3,
-  totalSteps: 8,
   documents: { summary: { ok: true } },
-  leaseToken: "lease",
   createdAt: new Date("2026-10-09T10:00:00Z"),
 } as const;
 await addUser("user-1");
@@ -93,6 +89,17 @@ await db.insert(simulation).values([
   },
   { id: "sim-other", userId: "user-2", model: "forecast", status: "queued", params: PARAMS },
 ]);
+await db.insert(job).values({
+  id: "job-running",
+  simulationId: RUNNING.id,
+  kind: "wave",
+  status: "running",
+  step: "propagation",
+  stepIndex: 3,
+  totalSteps: 8,
+  leaseToken: "lease",
+  createdAt: RUNNING.createdAt,
+});
 
 async function expectHttpError(action: unknown, status: number) {
   try {
@@ -271,7 +278,8 @@ describe("simulation detail load", () => {
       params: PARAMS,
       documents: RUNNING.documents,
     });
-    expect(sim).not.toHaveProperty("leaseToken");
+    expect(sim.jobs).toEqual([expect.objectContaining({ kind: "wave", step: "propagation" })]);
+    expect((sim.jobs as object[])[0]).not.toHaveProperty("leaseToken");
   });
 
   it("answers not found for another user's run and for no run", async () => {

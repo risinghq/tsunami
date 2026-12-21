@@ -50,36 +50,46 @@ export interface Milestone {
   state: MilestoneState;
 }
 
-/** Worker steps that come after the wave has crossed the ocean. */
-const AFTER_PROPAGATION = new Set([
-  "max_height_map",
-  "mareogram",
-  "arrival_times",
-  "arrival_map",
-  "inundation",
-]);
+/** One job of a run: the wave, or the flood of a coast that runs beside it. */
+export interface JobProgress {
+  kind: "wave" | "flood";
+  status: string;
+  step: string | null;
+  stepIndex: number | null;
+  totalSteps: number | null;
+  stepFraction: number | null;
+}
+
+/** The job whose progress the user follows: the first unfinished one, the wave first. */
+export function currentJob(jobs: readonly JobProgress[]): JobProgress | undefined {
+  return jobs.find((job) => job.status !== "completed") ?? jobs.at(-1);
+}
+
+/** Wave steps that come after the wave has crossed the ocean. */
+const AFTER_PROPAGATION = new Set(["max_height_map", "mareogram", "arrival_times", "arrival_map"]);
 
 /**
  * What a running simulation has finished, in the user's words. Each milestone
- * is settled by a fact the job already reports, so the list never claims work
- * the worker has not done.
+ * is settled by a fact the jobs already report, so the list never claims work
+ * a worker has not done.
  */
-export function milestonesOf(job: {
+export function milestonesOf(run: {
   status: string;
-  step: string | null;
+  jobs: readonly JobProgress[];
   hasSource: boolean;
   hasArrivals: boolean;
-  /** The run floods a coast once the wave has crossed, its last and longest step. */
-  floods: boolean;
 }): Milestone[] {
-  const completed = job.status === "completed";
-  const crossed = completed || (job.step !== null && AFTER_PROPAGATION.has(job.step));
+  const completed = (job: JobProgress | undefined) => job?.status === "completed";
+  const wave = run.jobs.find((job) => job.kind === "wave");
+  const flood = run.jobs.find((job) => job.kind === "flood");
+  const step = wave?.step ?? null;
+  const crossed = completed(wave) || (step !== null && AFTER_PROPAGATION.has(step));
   const milestones: [label: string, done: boolean][] = [
-    ["Recibida", completed || job.status === "running"],
-    ["Fuente del sismo", job.hasSource],
-    ["Llegada a los puertos", job.hasArrivals],
+    ["Recibida", run.status === "completed" || run.status === "running"],
+    ["Fuente del sismo", run.hasSource],
+    ["Llegada a los puertos", run.hasArrivals],
     ["Propagación de la ola", crossed],
-    job.floods ? ["Inundación de la costa", completed] : ["Mapas y mareogramas", completed],
+    flood ? ["Inundación de la costa", completed(flood)] : ["Mapas y mareogramas", completed(wave)],
   ];
   const current = milestones.findIndex(([, done]) => !done);
   return milestones.map(([label, done], i) => ({

@@ -1,10 +1,13 @@
 import { z } from "zod";
 import catalogue from "../../../../../../packages/tsdhn/tsdhn/data/outputs.json";
 
+import { JOB_KINDS, type JobKind } from "#lib/schema/job.js";
+
 /**
- * The files a run can publish. The engine reads the same catalogue. An `object` goes to R2. A
- * `document` is small JSON kept in the row's `documents`. A `result` is the calculation or
- * travel times the row keeps as a column.
+ * The files a run can publish, each made by one kind of job. The engine reads the same
+ * catalogue. An `object` goes to R2. A `document` is small JSON kept in the row's `documents`.
+ * A `result` is the calculation or travel times the row keeps as a column. A `required` output
+ * comes with every job of its kind.
  */
 const storageSchema = z.enum(["object", "document", "result"]);
 export type Storage = z.infer<typeof storageSchema>;
@@ -13,6 +16,7 @@ export interface OutputSpec {
   name: string;
   filename: string;
   contentType: string;
+  job: JobKind;
   required: boolean;
   storage: Storage;
 }
@@ -26,6 +30,7 @@ const catalogueSchema = z.array(
       name: z.string(),
       path: z.string(),
       content_type: z.string(),
+      job: z.enum(JOB_KINDS),
       required: z.boolean(),
       storage: storageSchema,
     })
@@ -33,6 +38,7 @@ const catalogueSchema = z.array(
       name: entry.name,
       filename: entry.path.slice(entry.path.lastIndexOf("/") + 1),
       contentType: entry.content_type,
+      job: entry.job,
       required: entry.required,
       storage: entry.storage,
     })),
@@ -46,9 +52,11 @@ export function outputSpec(name: string): OutputSpec | undefined {
   return BY_NAME.get(name);
 }
 
-export const REQUIRED_OUTPUTS = OUTPUT_SPECS.filter((output) => output.required).map(
-  (output) => output.name,
-);
+export function requiredOutputs(kind: JobKind): string[] {
+  return OUTPUT_SPECS.filter((output) => output.job === kind && output.required).map(
+    (output) => output.name,
+  );
+}
 
 const COMPRESSIBLE = new Set([BINARY, JSON_TYPE, "application/geo+json"]);
 

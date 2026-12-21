@@ -19,8 +19,8 @@ from api.core.settings import (
     WORKER_API_URL,
     WORKER_CONCURRENCY,
     WORKER_CREDENTIAL_FILE,
-    WORKER_FLOODS,
     WORKER_HEARTBEAT_FILE,
+    WORKER_KINDS,
     WORKER_NAME,
 )
 
@@ -50,7 +50,7 @@ async def run(api_url: str) -> None:
                 enrollment_code=ENROLLMENT_CODE,
                 name=WORKER_NAME or remote_worker.default_name(),
                 revision=REVISION,
-                floods=WORKER_FLOODS,
+                kinds=WORKER_KINDS,
                 jobs_dir=JOBS_DIR,
                 concurrency=WORKER_CONCURRENCY,
                 heartbeat_file=WORKER_HEARTBEAT_FILE,
@@ -65,7 +65,7 @@ async def run(api_url: str) -> None:
 
 
 def main() -> None:
-    require_model_assets(floods=WORKER_FLOODS != "none")
+    require_model_assets(floods="flood" in WORKER_KINDS)
     if NUMBA_THREADS is not None:
         numba.set_num_threads(NUMBA_THREADS)
         logger.info(

@@ -1,9 +1,9 @@
-"""A worker that runs simulations through the API's worker routes.
+"""A worker that runs simulation jobs through the API's worker routes.
 
 It holds no database or storage credentials. It trades a one-time enrollment
 code for a token on its first start and keeps the token in a credential file.
-It then claims jobs over HTTPS, runs the kernel in a local workspace, PUTs the
-outputs to presigned URLs and reports the result.
+It then claims jobs of the kinds it takes over HTTPS, runs the kernel for each
+in its own workspace, PUTs the outputs to presigned URLs and reports the result.
 
 A job ends on this worker in one of five ways. It completes. It fails, and the
 API decides whether a transient failure is retried. Its lease is lost, and the
@@ -29,7 +29,6 @@ from typing import Any
 import httpx2
 
 from api.core.errors import TransientInfraError
-from api.core.settings import Floods
 from api.schemas import ClaimedJob, HeartbeatResponse, UploadTargets
 from api.workspace import (
     WORK_DIR_TTL,
@@ -38,7 +37,7 @@ from api.workspace import (
     remove_workspace,
     run_kernel,
 )
-from tsdhn.engine import SimulationResult
+from tsdhn.engine import JobKind, SimulationResult
 
 __all__ = [
     "ComputeApi",
@@ -68,7 +67,8 @@ REFUSED_MAX_SECONDS = 600.0
 SWEEP_INTERVAL_SECONDS = 3600.0
 # The protocol this image speaks. 2 reports custom points; the API keeps runs
 # with points from a worker that sends less (apps/web/src/lib/schema/job.ts).
-PROTOCOL = 2
+# 3 names the kinds of job it takes and runs each job alone.
+PROTOCOL = 3
 
 # The progress fields the API accepts. The kernel also reports the list of
 # outputs at the end, which `complete` carries instead.
@@ -170,12 +170,12 @@ class ComputeApi:
         http: httpx2.AsyncClient,
         token: str,
         revision: str | None = None,
-        floods: Floods = "none",
+        kinds: tuple[JobKind, ...] = ("wave",),
     ) -> None:
         self._http = http
         self._auth = {"Authorization": f"Bearer {token}"}
         self._revision = revision
-        self._floods = floods
+        self._kinds = kinds
 
     async def _post(self, path: str, body: dict[str, Any]) -> httpx2.Response:
         response = await _send(self._http, "POST", path, json=body, headers=self._auth)
@@ -206,7 +206,7 @@ class ComputeApi:
                 "host": host,
                 "protocol": PROTOCOL,
                 "revision": self._revision,
-                "floods": self._floods,
+                "kinds": list(self._kinds),
             },
         )
         if response.status_code == 204:
@@ -245,11 +245,19 @@ class ComputeApi:
     async def complete(
         self, job: ClaimedJob, result: SimulationResult, outputs: list[str]
     ) -> None:
+        # Only a wave job computes arrival times, and the run keeps its source from it.
+        wave = (
+            {
+                "calculation": result.calculation.model_dump(mode="json"),
+                "travel_times": result.travel_times.model_dump(mode="json"),
+            }
+            if result.travel_times is not None
+            else {}
+        )
         await self._job_post(
             job,
             "complete",
-            calculation=result.calculation.model_dump(mode="json"),
-            travel_times=result.travel_times.model_dump(mode="json"),
+            **wave,
             outputs=outputs,
             documents=await asyncio.to_thread(result.outputs.documents),
         )
@@ -275,7 +283,7 @@ async def run_job(
     The run stops when the lease is lost or an operator cancels the job. Cancelling
     this coroutine is a shutdown, which gives an unfinished job back.
     """
-    run = asyncio.create_task(_run(api, job, jobs_dir / str(job.simulation_id)))
+    run = asyncio.create_task(_run(api, job, jobs_dir / str(job.job_id)))
     keep = asyncio.create_task(_keep_lease(api, job, heartbeat_file))
     try:
         await asyncio.wait({run, keep}, return_when=asyncio.FIRST_COMPLETED)
@@ -341,6 +349,7 @@ async def _run(api: ComputeApi, job: ClaimedJob, work_dir: Path) -> None:
         await run_kernel(
             job.input,
             work_dir,
+            job=job.kind,
             attempt=job.attempt,
             model=job.model,
             write_progress=write_progress,
@@ -445,7 +454,9 @@ async def _serve_jobs(
         refused = REFUSED_FIRST_SECONDS
         _touch(heartbeat_file)
         if job is not None:
-            logger.info("running job %s (attempt %d)", job.job_id, job.attempt)
+            logger.info(
+                "running %s job %s (attempt %d)", job.kind, job.job_id, job.attempt
+            )
             await run_job(api, job, jobs_dir=jobs_dir, heartbeat_file=heartbeat_file)
 
 
@@ -456,7 +467,7 @@ async def serve(
     enrollment_code: str,
     name: str,
     revision: str | None,
-    floods: Floods,
+    kinds: tuple[JobKind, ...],
     jobs_dir: Path,
     concurrency: int,
     heartbeat_file: Path | None,
@@ -469,7 +480,7 @@ async def serve(
     credential = await obtain_credential(
         http, credential_file, code=enrollment_code, name=name
     )
-    api = ComputeApi(http, credential.token, revision, floods)
+    api = ComputeApi(http, credential.token, revision, kinds)
     host = socket.gethostname()
     logger.info("remote worker %s serving %d job slot(s)", credential.name, concurrency)
     try:

@@ -2,10 +2,10 @@ import { error, fail } from "@sveltejs/kit";
 
 import { isAdmin } from "#lib/server/admin.js";
 import { formText } from "#lib/server/form-text.js";
+import { lentBy } from "#lib/server/jobs/overview.js";
 import {
   createEnrollment,
   INSTITUTION_MAX,
-  lentBy,
   PENDING_MAX,
   revoke,
 } from "#lib/server/jobs/workers.js";

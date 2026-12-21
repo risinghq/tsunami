@@ -10,10 +10,18 @@ const count = z.number().nullable().default(null);
 const jobFrameSchema = z.object({
   status: z.string(),
   details: text,
-  step: text,
-  step_index: count,
-  total_steps: count,
-  step_fraction: count,
+  jobs: z
+    .array(
+      z.object({
+        kind: z.enum(["wave", "flood"]),
+        status: z.string(),
+        step: text,
+        stepIndex: count,
+        totalSteps: count,
+        stepFraction: count,
+      }),
+    )
+    .default([]),
   calculation: calculationSchema.nullable().default(null),
   travel_times: travelTimesSchema.nullable().default(null),
   error: text,

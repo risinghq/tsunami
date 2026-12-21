@@ -8,13 +8,15 @@ import {
   type CompletionReport,
   enrollRequestSchema,
   failureReportSchema,
+  type JobKind,
   leaseHeldSchema,
   POINTS_PROTOCOL,
   progressReportSchema,
   uploadRequestSchema,
 } from "#lib/schema/job.js";
 
-import { contentEncoding, outputKey, outputSpec, REQUIRED_OUTPUTS } from "./output-specs.js";
+import { contentEncoding, outputKey, outputSpec, requiredOutputs } from "./output-specs.js";
+import * as leases from "./leases.js";
 import { released } from "./releases.js";
 import * as runs from "./runs.js";
 import { afterComplete, verifies } from "./verify.js";
@@ -86,25 +88,29 @@ export async function claimJob(request: Request): Promise<Response> {
   if (problem !== null) return refuse(426, problem);
   // A worker that waits for an admin is held like one facing an empty queue, so it keeps
   // polling at the same pace and starts work on the first claim after approval.
-  const run =
+  const claimed =
     caller.approvedAt === null
       ? await wait(CLAIM_HOLD_MS).then(() => null)
       : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS, {
+          // A lent machine's flood would need a recheck of over an hour, so only ours run them.
+          kinds: verifies(caller) ? body.kinds : ["wave"],
           points: body.protocol >= POINTS_PROTOCOL,
           checks: verifies(caller),
-          // A lent machine's flood would need a recheck of over an hour, so only ours run them.
-          floods: verifies(caller) ? body.floods : "none",
         });
-  if (!run) return new Response(null, { status: 204 });
+  if (!claimed) return new Response(null, { status: 204 });
+  const { job, simulation: run } = claimed;
+  const { flood, ...wave } = run.params;
   return Response.json({
-    job_id: run.id,
-    lease_token: run.leaseToken,
-    attempt: run.attempt,
+    job_id: job.id,
+    kind: job.kind,
+    lease_token: job.leaseToken,
+    attempt: job.attempt,
     lease_seconds: runs.LEASE_SECONDS,
+    // Images before job kinds name the run by these two.
     compute_job_id: run.id,
     simulation_id: run.id,
     model: run.model,
-    input: run.params,
+    input: job.kind === "flood" ? { ...wave, flood } : wave,
   });
 }
 
@@ -116,14 +122,14 @@ const ACTIONS: Record<string, Action> = {
     if (body instanceof Response) return body;
     const now = new Date();
     await recordSeen(caller.id, {}, now);
-    if (!(await runs.heartbeat(id, caller.id, body.lease_token, now)))
+    if (!(await leases.heartbeat(id, caller.id, body.lease_token, now)))
       return refuse(409, LEASE_GONE);
     return Response.json({ cancel_requested: false, lease_seconds: runs.LEASE_SECONDS });
   },
   progress: async (id, caller, request) => {
     const body = await parse(request, progressReportSchema);
     if (body instanceof Response) return body;
-    if (!(await runs.progress(id, caller.id, body))) return refuse(409, LEASE_GONE);
+    if (!(await leases.progress(id, caller.id, body))) return refuse(409, LEASE_GONE);
     return new Response(null, { status: 204 });
   },
   uploads: async (id, caller, request, origin) => {
@@ -135,8 +141,12 @@ const ACTIONS: Record<string, Action> = {
     if (kept.length) {
       return refuse(422, `Outputs kept with the job, not uploaded: ${kept.join(", ")}`);
     }
-    const run = await runs.heldRun(id, caller.id, body.lease_token);
-    if (!run?.leaseExpiresAt) return refuse(409, LEASE_GONE);
+    const held = await leases.heldJob(id, caller.id, body.lease_token);
+    if (!held?.leaseExpiresAt) return refuse(409, LEASE_GONE);
+    const foreign = body.outputs.filter((name) => outputSpec(name)?.job !== held.kind);
+    if (foreign.length) {
+      return refuse(422, `Outputs of another kind of job: ${foreign.join(", ")}`);
+    }
     const lease = encodeURIComponent(body.lease_token);
     return Response.json({
       uploads: body.outputs.map((name) => {
@@ -146,7 +156,7 @@ const ACTIONS: Record<string, Action> = {
           url: `${origin}/api/worker/jobs/${id}/outputs/${name}?lease=${lease}`,
           content_type: contentType,
           content_encoding: contentEncoding(contentType),
-          expires_at: run.leaseExpiresAt?.toISOString(),
+          expires_at: held.leaseExpiresAt?.toISOString(),
         };
       }),
     });
@@ -154,25 +164,28 @@ const ACTIONS: Record<string, Action> = {
   complete: async (id, caller, request) => {
     const body = await parse(request, completionReportSchema);
     if (body instanceof Response) return body;
-    const problem = completionProblem(body) ?? (await missingObjects(id, body.outputs));
+    const held = await leases.heldJob(id, caller.id, body.lease_token);
+    if (!held) return refuse(409, LEASE_GONE);
+    const problem =
+      completionProblem(body, held.kind) ?? (await missingObjects(held.simulationId, body.outputs));
     if (problem !== null) return refuse(422, problem);
     const now = new Date();
-    const run = await runs.complete(id, caller.id, body, now);
-    if (run === null) return refuse(409, LEASE_GONE);
-    await afterComplete(run, caller, now);
+    const claimed = await leases.complete(id, caller.id, body, now);
+    if (claimed === null) return refuse(409, LEASE_GONE);
+    await afterComplete(claimed, caller, now);
     return new Response(null, { status: 204 });
   },
   release: async (id, caller, request) => {
     const body = await parse(request, leaseHeldSchema);
     if (body instanceof Response) return body;
-    if (!(await runs.release(id, caller.id, body.lease_token, new Date())))
+    if (!(await leases.release(id, caller.id, body.lease_token, new Date())))
       return refuse(409, LEASE_GONE);
     return new Response(null, { status: 204 });
   },
   fail: async (id, caller, request) => {
     const body = await parse(request, failureReportSchema);
     if (body instanceof Response) return body;
-    const result = await runs.fail(id, caller.id, body, new Date());
+    const result = await leases.fail(id, caller.id, body, new Date());
     return result ? Response.json(result) : refuse(409, LEASE_GONE);
   },
 };
@@ -189,11 +202,16 @@ export async function jobAction(
   return ACTIONS[action](id, caller, request, origin);
 }
 
-function completionProblem(report: CompletionReport): string | null {
+function completionProblem(report: CompletionReport, kind: JobKind): string | null {
   const unknown = report.outputs.filter((name) => !outputSpec(name));
   if (unknown.length) return `Unknown outputs: ${unknown.join(", ")}`;
-  const missing = REQUIRED_OUTPUTS.filter((name) => !report.outputs.includes(name));
+  const foreign = report.outputs.filter((name) => outputSpec(name)?.job !== kind);
+  if (foreign.length) return `Outputs of another kind of job: ${foreign.join(", ")}`;
+  const missing = requiredOutputs(kind).filter((name) => !report.outputs.includes(name));
   if (missing.length) return `Required outputs missing: ${missing.join(", ")}`;
+  if (kind === "wave" && (!report.calculation || !report.travel_times)) {
+    return "A wave job reports its calculation and travel times";
+  }
   const named = report.outputs.filter((name) => outputSpec(name)?.storage === "document").sort();
   const given = Object.keys(report.documents).sort();
   if (named.join() !== given.join()) {
@@ -202,12 +220,14 @@ function completionProblem(report: CompletionReport): string | null {
   return null;
 }
 
-async function missingObjects(id: string, outputs: string[]): Promise<string | null> {
+async function missingObjects(simulationId: string, outputs: string[]): Promise<string | null> {
   const objects = outputs.flatMap((name) => {
     const spec = outputSpec(name);
     return spec?.storage === "object" ? [spec] : [];
   });
-  const heads = await Promise.all(objects.map((spec) => env.FILES.head(outputKey(id, spec))));
+  const heads = await Promise.all(
+    objects.map((spec) => env.FILES.head(outputKey(simulationId, spec))),
+  );
   const absent = objects.filter((_, index) => heads[index] === null).map((spec) => spec.name);
   return absent.length ? `Outputs not uploaded: ${absent.join(", ")}` : null;
 }
@@ -221,12 +241,13 @@ export async function putOutput(
 ): Promise<Response> {
   const spec = outputSpec(name);
   if (spec?.storage !== "object") return refuse(404, "Not found");
-  if (lease === null || !(await runs.leasedRun(id, lease))) return refuse(409, LEASE_GONE);
+  const leased = lease === null ? undefined : await leases.leasedJob(id, lease);
+  if (leased?.kind !== spec.job) return refuse(409, LEASE_GONE);
   if (!request.body) return refuse(422, "The output body is empty");
   // R2 stores a stream only when its length is known, which Content-Length gives it.
   if (request.headers.get("content-length") === null)
     return refuse(411, "Content-Length is required");
-  await env.FILES.put(outputKey(id, spec), request.body, {
+  await env.FILES.put(outputKey(leased.simulationId, spec), request.body, {
     httpMetadata: {
       contentType: spec.contentType,
       contentEncoding: request.headers.get("content-encoding") ?? undefined,

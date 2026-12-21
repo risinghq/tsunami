@@ -1,6 +1,7 @@
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import { type JobKind, kindsOf } from "#lib/schema/job.js";
 import type { Model } from "#lib/schema/model.js";
-import type { NewSimulation } from "#lib/server/db/schema.js";
+import type { NewJob, NewSimulation } from "#lib/server/db/schema.js";
 import { outputKey } from "#lib/server/jobs/output-specs.js";
 
 import {
@@ -107,6 +108,7 @@ export interface SeededObject {
 
 export interface SeededRun {
   row: NewSimulation;
+  jobs: NewJob[];
   objects: SeededObject[];
 }
 
@@ -119,54 +121,120 @@ interface RunSeed {
   job: SeededState;
 }
 
-/** A run's row as the worker protocol leaves it in each state, with its uploaded files. */
-export function seededRun({ id, userId, input, model, createdAt, job }: RunSeed): SeededRun {
-  const queued: NewSimulation = {
-    id,
-    userId,
-    params: input,
-    model,
-    createdAt,
-    availableAt: createdAt,
-  };
-  if (job.status === "queued") return { row: queued, objects: [] };
+/** One job's state; `stepIndex` counts that job's own steps from 1. */
+type JobState =
+  | { status: "queued" }
+  | { status: "running"; stepIndex: number }
+  | { status: "completed"; minutes: number }
+  | { status: "failed"; stepIndex: number; error: string | null; minutes: number };
 
-  const steps = stepsFor(model, input);
+const FAILED_STEP = 3;
+const FAILED_MINUTES = 20;
+
+/** A run's rows as the worker protocol leaves them in each state, with its uploaded files. */
+export function seededRun({ id, userId, input, model, createdAt, job: state }: RunSeed): SeededRun {
   const after = (minutes: number) => new Date(createdAt.getTime() + minutes * MINUTE);
-  const at = (stepIndex: number) => ({ step: steps[stepIndex - 1], stepIndex });
+  const jobs = kindsOf(input).map((kind) =>
+    seededJob(id, kind, stepsFor(model, kind), createdAt, jobState(state, kind, model)),
+  );
+  const queued: NewSimulation = { id, userId, params: input, model, createdAt };
+  if (state.status === "queued") return { row: queued, jobs, objects: [] };
+
   const started = {
     ...queued,
-    status: job.status,
-    availableAt: null,
-    attempt: 1,
-    totalSteps: steps.length,
+    status: state.status,
     calculation: calculationFor(input),
     travelTimes: travelTimesFor(input),
     startedAt: after(1),
   };
-  switch (job.status) {
+  switch (state.status) {
     case "running":
-      return { row: { ...started, ...at(job.stepIndex) }, objects: [] };
+      return { row: started, jobs, objects: [] };
     case "failed":
       return {
-        row: { ...started, ...at(3), error: job.error, finishedAt: after(20) },
+        row: { ...started, error: state.error, finishedAt: after(FAILED_MINUTES) },
+        jobs,
         objects: [],
       };
     case "completed":
       return {
         row: {
           ...started,
-          ...at(steps.length),
           outputs: Object.keys(filesFor(model, input)),
           documents: documentsFor(model, input),
-          finishedAt: after(job.minutes),
+          finishedAt: after(state.minutes),
         },
+        jobs,
         objects: objectFiles(model, input).map(({ spec, file }) => ({
           name: spec.name,
           key: outputKey(id, spec),
           file,
         })),
       };
+  }
+}
+
+/**
+ * The state of one job of a run in `state`. A running run's `stepIndex` counts the wave's steps
+ * and then the flood's, so a flood runs once the wave is done. A failed run's wave fails, and its
+ * flood stops.
+ */
+function jobState(state: SeededState, kind: JobKind, model: Model): JobState {
+  const waveSteps = stepsFor(model, "wave").length;
+  switch (state.status) {
+    case "queued":
+    case "completed":
+      return state;
+    case "running":
+      if (kind === "wave") {
+        return state.stepIndex > waveSteps
+          ? { status: "completed", minutes: waveSteps }
+          : { status: "running", stepIndex: state.stepIndex };
+      }
+      return state.stepIndex > waveSteps
+        ? { status: "running", stepIndex: state.stepIndex - waveSteps }
+        : { status: "queued" };
+    case "failed":
+      return kind === "wave"
+        ? { status: "failed", stepIndex: FAILED_STEP, error: state.error, minutes: FAILED_MINUTES }
+        : { status: "failed", stepIndex: 0, error: null, minutes: FAILED_MINUTES };
+  }
+}
+
+/** The wave job takes the run's id; the flood job's id is fixed so a preview link stays good. */
+function seededJob(
+  simulationId: string,
+  kind: JobKind,
+  steps: readonly string[],
+  createdAt: Date,
+  state: JobState,
+): NewJob {
+  const id = kind === "wave" ? simulationId : `0000f00d${simulationId.slice(8)}`;
+  const after = (minutes: number) => new Date(createdAt.getTime() + minutes * MINUTE);
+  const base: NewJob = { id, simulationId, kind, createdAt };
+  if (state.status === "queued") return { ...base, availableAt: createdAt };
+
+  const at = (stepIndex: number) =>
+    stepIndex > 0 ? { step: steps[stepIndex - 1], stepIndex } : { step: null, stepIndex: null };
+  const started = {
+    ...base,
+    status: state.status,
+    attempt: 1,
+    totalSteps: steps.length,
+    startedAt: after(1),
+  };
+  switch (state.status) {
+    case "running":
+      return { ...started, ...at(state.stepIndex) };
+    case "failed":
+      return {
+        ...started,
+        ...at(state.stepIndex),
+        error: state.error,
+        finishedAt: after(state.minutes),
+      };
+    case "completed":
+      return { ...started, ...at(steps.length), finishedAt: after(state.minutes) };
   }
 }
 

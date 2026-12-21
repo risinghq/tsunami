@@ -13,10 +13,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     {
       status: sim.status,
       details: sim.details,
-      step: sim.step,
-      step_index: sim.stepIndex,
-      total_steps: sim.totalSteps,
-      step_fraction: sim.stepFraction,
+      jobs: sim.jobs,
       calculation: sim.calculation,
       travel_times: sim.travelTimes,
       error: sim.error,

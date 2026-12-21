@@ -5,7 +5,8 @@ import { openTestDatabase } from "../../../../test/d1.ts";
 import type { CompletionReport } from "#lib/schema/job.js";
 import { simulation, worker } from "#lib/server/db/schema.js";
 
-import { claim, complete, enqueue } from "./runs.js";
+import { complete } from "./leases.js";
+import { type Accepts, claim, enqueue } from "./runs.js";
 import { afterComplete, agrees, sampled } from "./verify.js";
 import type { Worker } from "./workers.js";
 
@@ -18,7 +19,7 @@ afterAll(close);
 
 const T0 = new Date("2026-12-01T12:00:00Z");
 const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11:50:00Z" };
-const ACCEPTS = { points: true, checks: true, floods: "also" } as const;
+const ACCEPTS: Accepts = { kinds: ["wave", "flood"], points: true, checks: true };
 
 function report(distance: number): Omit<CompletionReport, "lease_token"> {
   return {
@@ -63,14 +64,15 @@ async function addWorker(id: string, ownerId: string | null): Promise<Worker> {
 /** `by` claims the next run it accepts and completes it with `distance`, as the API does. */
 async function run(by: Worker, distance: number, checks = by.ownerId === null) {
   const claimed = await claim(by.id, T0, { ...ACCEPTS, checks });
-  if (claimed === null || claimed.leaseToken === null) throw new Error(`${by.id} claimed nothing`);
+  const token = claimed?.job.leaseToken ?? null;
+  if (claimed === null || token === null) throw new Error(`${by.id} claimed nothing`);
   const done = await complete(
-    claimed.id,
+    claimed.job.id,
     by.id,
-    { lease_token: claimed.leaseToken, ...report(distance) },
+    { lease_token: token, ...report(distance) },
     T0,
   );
-  if (done === null) throw new Error(`${by.id} lost ${claimed.id}`);
+  if (done === null) throw new Error(`${by.id} lost ${claimed.job.id}`);
   await afterComplete(done, by, T0);
   return done;
 }

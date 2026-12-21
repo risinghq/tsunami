@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { calculationSchema, travelTimesSchema } from "./compute.js";
-import { earthquakeInputSchema } from "./earthquake.js";
+import { type EarthquakeInput, earthquakeInputSchema } from "./earthquake.js";
 import { MODELS } from "./model.js";
 
 export const JOB_STATUSES = ["queued", "running", "completed", "failed"] as const;
@@ -24,19 +24,25 @@ export const enrollRequestSchema = z.object({
 export const POINTS_PROTOCOL = 2;
 
 /**
- * Whether a worker process takes runs that flood a coast, which last over an hour: none of
- * them, them too, or only them. Images built before floods send nothing and take none.
+ * The jobs a run splits into. A `wave` job computes the source, the arrival times and the wave.
+ * A `flood` job floods the coast the input names, which lasts over an hour. A worker process
+ * names the kinds it takes; images built before kinds send none and take only waves.
  */
-const FLOOD_CLAIMS = ["none", "also", "only"] as const;
+export const JOB_KINDS = ["wave", "flood"] as const;
 
-export type FloodClaims = (typeof FLOOD_CLAIMS)[number];
+export type JobKind = (typeof JOB_KINDS)[number];
+
+/** The jobs a run of this input splits into. */
+export function kindsOf(input: Pick<EarthquakeInput, "flood">): JobKind[] {
+  return input.flood ? ["wave", "flood"] : ["wave"];
+}
 
 export const claimRequestSchema = z.object({
   host: z.string().trim().max(200).nullish(),
   protocol: z.int().min(1).default(1),
   // The commit the worker's image was built from; older images and source checkouts send none.
   revision: z.string().trim().max(64).nullish(),
-  floods: z.enum(FLOOD_CLAIMS).default("none"),
+  kinds: z.array(z.enum(JOB_KINDS)).min(1).max(JOB_KINDS.length).default(["wave"]),
 });
 
 /** What the check copy of a run found when a verifier ran it again. */
@@ -63,10 +69,11 @@ export const uploadRequestSchema = z.object({
   outputs: z.array(outputName).min(1).max(32),
 });
 
+/** A wave job reports the calculation and travel times; a flood job reports neither. */
 export const completionReportSchema = z.object({
   lease_token: leaseToken,
-  calculation: calculationSchema,
-  travel_times: travelTimesSchema,
+  calculation: calculationSchema.nullish(),
+  travel_times: travelTimesSchema.nullish(),
   outputs: z.array(outputName).min(1).max(32),
   documents: z.record(outputName, z.unknown()).default({}),
 });

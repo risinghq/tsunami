@@ -143,7 +143,7 @@
                   {#if worker.owner_email}
                     <p class="t-body-sm muted ellipsis">Aportado por {worker.owner_email}</p>
                   {/if}
-                  {#each worker.jobs as job (job.simulation_id)}
+                  {#each worker.jobs as job (job.job_id)}
                     <p class="t-body-sm">
                       Calcula {modelLabel(job.model)}: {stepLabel(job.step ?? null).toLowerCase()}
                       <span class="t-mono-xs muted" title={job.simulation_id}>{shortId(job.simulation_id)}</span>
@@ -205,7 +205,7 @@
               {@const ran = runTime(job.started_at, job.finished_at, now)}
               {@const detail = [
                 job.status === "running" ? stepLabel(job.step ?? null) : null,
-                job.worker_name ? `en ${job.worker_name}` : null,
+                job.worker_names.length > 0 ? `en ${job.worker_names.join(", ")}` : null,
                 ran,
                 job.verdict ? VERDICT_LABEL[job.verdict] : null,
               ]
