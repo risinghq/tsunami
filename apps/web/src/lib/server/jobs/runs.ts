@@ -12,7 +12,7 @@ import {
   simulation,
 } from "#lib/server/db/schema.js";
 
-import { FAILED_DETAILS, settle, stopQueued } from "./settle.js";
+import { FAILED_DETAILS, settle, stopUnfinished } from "./settle.js";
 
 /**
  * The queue of runs. A run is a `simulation` row and the jobs it splits into: a wave job, and a
@@ -68,7 +68,7 @@ async function failLapsed(now: Date): Promise<void> {
     )
     .returning({ simulationId: job.simulationId });
   const runs = lapsed.map(({ simulationId }) => simulationId);
-  if (runs.length > 0) await db.batch([stopQueued(now, ...runs), settle(...runs)]);
+  if (runs.length > 0) await db.batch([stopUnfinished(now, ...runs), settle(...runs)]);
 }
 
 /**

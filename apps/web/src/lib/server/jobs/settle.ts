@@ -45,10 +45,24 @@ export function settle(...simulationIds: string[]) {
     .where(inArray(simulation.id, simulationIds));
 }
 
-/** Stop the queued jobs of runs that have a job failed for good; nothing would use their result. */
-export function stopQueued(now: Date, ...simulationIds: string[]) {
+/**
+ * Stop the unfinished jobs of those runs that have a failed job; nothing would use their result.
+ * The worker of a running one loses its lease, so its next call gets 409 and it stops.
+ */
+export function stopUnfinished(now: Date, ...simulationIds: string[]) {
+  const failedRuns = db
+    .select({ id: job.simulationId })
+    .from(job)
+    .where(and(inArray(job.simulationId, simulationIds), eq(job.status, "failed")));
   return db
     .update(job)
-    .set({ status: "failed", details: STOPPED_DETAILS, availableAt: null, finishedAt: now })
-    .where(and(inArray(job.simulationId, simulationIds), eq(job.status, "queued")));
+    .set({
+      status: "failed",
+      details: STOPPED_DETAILS,
+      availableAt: null,
+      finishedAt: now,
+      leaseToken: null,
+      leaseExpiresAt: null,
+    })
+    .where(and(inArray(job.simulationId, failedRuns), inArray(job.status, ["queued", "running"])));
 }

@@ -5,8 +5,10 @@ import json
 import os
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import httpx2
@@ -66,6 +68,24 @@ async def test_a_claim_the_api_refuses_for_an_unsigned_image_carries_its_reason(
             await ComputeApi(http, "token").claim("zeus")
 
 
+def _job(lease_seconds: float) -> ClaimedJob:
+    return ClaimedJob(
+        job_id=uuid4(),
+        kind="wave",
+        lease_token=uuid4(),
+        attempt=1,
+        lease_seconds=lease_seconds,
+        model="forecast",
+        input=EarthquakeInput(
+            Mw=8.4,
+            h=25,
+            lat0=-12.1,
+            lon0=-77.2,
+            origin=datetime(2026, 1, 23, tzinfo=UTC),
+        ),
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "status",
@@ -86,21 +106,7 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
         stop.wait()
 
     monkeypatch.setattr("api.workspace.run_simulation", simulate)
-    job = ClaimedJob(
-        job_id=uuid4(),
-        kind="wave",
-        lease_token=uuid4(),
-        attempt=1,
-        lease_seconds=120,
-        model="forecast",
-        input=EarthquakeInput(
-            Mw=8.4,
-            h=25,
-            lat0=-12.1,
-            lon0=-77.2,
-            origin=datetime(2026, 1, 23, tzinfo=UTC),
-        ),
-    )
+    job = _job(lease_seconds=120)
     calls: list[tuple[str, object]] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
@@ -127,6 +133,51 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
     assert calls == [
         (f"/jobs/{job.job_id}/release", {"lease_token": str(job.lease_token)})
     ]
+    assert (tmp_path / str(job.job_id)).is_dir()
+
+
+@pytest.mark.asyncio
+async def test_a_worker_stops_a_job_whose_lease_it_lost(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    computing, stop, unwound = threading.Event(), threading.Event(), threading.Event()
+
+    def simulate(
+        _data: object,
+        work_dir: Path,
+        *,
+        on_progress: Callable[[str, dict[str, Any]], None],
+        **_: object,
+    ) -> None:
+        work_dir.mkdir()
+        computing.set()
+        stop.wait()
+        try:
+            on_progress("next step", {})
+        finally:
+            unwound.set()
+
+    monkeypatch.setattr("api.workspace.run_simulation", simulate)
+    job = _job(lease_seconds=0.04)
+    calls: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request.url.path)
+        return httpx2.Response(409 if computing.is_set() else 204, json={})
+
+    transport = httpx2.MockTransport(answer)
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="https://api.test/"
+    ) as http:
+        try:
+            await run_job(
+                ComputeApi(http, "token"), job, jobs_dir=tmp_path, heartbeat_file=None
+            )
+        finally:
+            stop.set()
+        await asyncio.to_thread(unwound.wait)
+
+    assert set(calls) == {f"/jobs/{job.job_id}/heartbeat"}
     assert (tmp_path / str(job.job_id)).is_dir()
 
 

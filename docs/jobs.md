@@ -191,8 +191,9 @@ transient failure with attempts left goes back to `queued` with a backoff of 15,
 then 30 seconds. Any other failure, or a transient one on the third attempt,
 marks the job `failed`. Invalid input, missing model files and failed scientific
 steps fail at once, because repeating them does not change the result. A job
-that fails for good also fails the run's queued jobs, since nothing would use
-their result. A job of the run that is already running finishes its attempt.
+that fails for good also fails the run's other unfinished jobs, since nothing
+would use their result. A running one loses its lease, so its worker gets 409 on
+its next heartbeat and stops.
 
 The page shows "Simulation failed at step 'X' (Type)", or "Simulation failed
 (Type)" before the first step. The worker's message is never shown, since it

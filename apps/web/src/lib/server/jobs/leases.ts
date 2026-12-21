@@ -5,7 +5,7 @@ import { db } from "#lib/server/db/index.js";
 import { type Job, job, simulation } from "#lib/server/db/schema.js";
 
 import { type Claimed, LEASE_SECONDS, MAX_ATTEMPTS } from "./runs.js";
-import { COMPLETED_DETAILS, FAILED_DETAILS, settle, stopQueued } from "./settle.js";
+import { COMPLETED_DETAILS, FAILED_DETAILS, settle, stopUnfinished } from "./settle.js";
 
 /**
  * What a worker does with a job it claimed. Every write names the lease token, so a worker whose
@@ -182,7 +182,7 @@ export async function release(
 /**
  * End the attempt with an error. A transient error runs again after a backoff while attempts
  * last. Users see only the error type and the step, since messages carry server paths. A job that
- * fails for good stops the run's queued jobs. Returns null when the worker no longer holds the
+ * fails for good stops the run's other jobs. Returns null when the worker no longer holds the
  * lease.
  */
 export async function fail(
@@ -216,6 +216,10 @@ export async function fail(
     .returning({ id: job.id });
   const [rows] = willRetry
     ? await db.batch([update, settle(current.simulationId)])
-    : await db.batch([update, stopQueued(now, current.simulationId), settle(current.simulationId)]);
+    : await db.batch([
+        update,
+        stopUnfinished(now, current.simulationId),
+        settle(current.simulationId),
+      ]);
   return rows.length > 0 ? { will_retry: willRetry } : null;
 }

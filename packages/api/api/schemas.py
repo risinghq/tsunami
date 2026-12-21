@@ -16,7 +16,6 @@ __all__ = [
     "ClaimedJob",
     "Fault",
     "ForecastSummary",
-    "HeartbeatResponse",
     "QuakeSummary",
     "Source",
     "Trigger",
@@ -108,13 +107,6 @@ class ClaimedJob(BaseModel):
     lease_seconds: float
     model: Model
     input: EarthquakeInput
-
-
-class HeartbeatResponse(BaseModel):
-    """Whether an operator asked to stop the job. The worker stops when true."""
-
-    cancel_requested: bool
-    lease_seconds: float
 
 
 class UploadTarget(BaseModel):
