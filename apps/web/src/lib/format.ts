@@ -23,6 +23,11 @@ export function formatHeight(metres: number): string {
   return `${heightIn(unit, metres)} ${unit}`;
 }
 
+/** An area or a distance: two decimals under 10, so a flood of a few blocks does not read as none. */
+export function formatMeasure(value: number): string {
+  return value.toFixed(value < 10 ? 2 : 1);
+}
+
 /** "42–88 cm" or "0.80–1.20 m", in the unit of the higher one, or one height when both read the same. */
 export function formatHeightRange(low: number, high: number): string {
   const unit = heightUnit(high);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { errorMessage } from "#lib/error-message.js";
 import { type Grid, gridCorners, parseGrid, parseGridHeader } from "#lib/forecast-grid.js";
 import {
   type Frames,
@@ -89,6 +90,23 @@ const floodSchema = z.object({
 /** What the flood left on its coast, from its job's documents; null for a run that flooded none. */
 export function readFlood(documents: ForecastDocuments): FloodSummary | null {
   return documents.flood_summary === undefined ? null : floodSchema.parse(documents.flood_summary);
+}
+
+/**
+ * The records and flood a run's documents hold, with the reason when they cannot be read, so the
+ * rest of the page still shows. A run without station records has neither.
+ */
+export function readDocuments(documents: ForecastDocuments): {
+  records: ForecastRecords | null;
+  flood: FloodSummary | null;
+  error: string | null;
+} {
+  if (documents.station_records === undefined) return { records: null, flood: null, error: null };
+  try {
+    return { records: readRecords(documents), flood: readFlood(documents), error: null };
+  } catch (error) {
+    return { records: null, flood: null, error: errorMessage(error) };
+  }
 }
 
 /** The image corners of the flooded coast, or null when no water came ashore to frame. */

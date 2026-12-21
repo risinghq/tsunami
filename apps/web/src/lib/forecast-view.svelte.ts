@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from "svelte/motion";
 
 import { formatDuration } from "#lib/arrivals.js";
+import { errorMessage } from "#lib/error-message.js";
 import type { Corner, GridImage } from "#lib/forecast-grid.js";
 import type { ForecastGrids } from "#lib/forecast.js";
 import {
@@ -104,7 +105,7 @@ export class ForecastView {
       this.surface = await load();
       this.playing = !prefersReducedMotion.current;
     } catch (failure) {
-      this.surfaceError = failure instanceof Error ? failure.message : String(failure);
+      this.surfaceError = errorMessage(failure);
     }
   }
 

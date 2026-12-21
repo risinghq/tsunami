@@ -5,6 +5,7 @@ import {
   type ForecastDocuments,
   isForecast,
   loadGrids,
+  readDocuments,
   readFlood,
   readRecords,
 } from "./forecast";
@@ -153,6 +154,26 @@ describe("readFlood", () => {
 
   it("has no flood for a run without a coast", () => {
     expect(readFlood(DOCUMENTS)).toBeNull();
+  });
+});
+
+describe("readDocuments", () => {
+  it("reads both the records and the flood", () => {
+    expect(readDocuments(FLOODED)).toMatchObject({
+      records: { stations: { stations: [{ name: "Callao" }] } },
+      flood: { coast: "callao" },
+      error: null,
+    });
+  });
+
+  it("has neither for a run without station records", () => {
+    expect(readDocuments({})).toEqual({ records: null, flood: null, error: null });
+  });
+
+  it("says why they cannot be read", () => {
+    const { records, error } = readDocuments({ ...DOCUMENTS, station_records: "broken" });
+    expect(records).toBeNull();
+    expect(error).not.toBeNull();
   });
 });
 
