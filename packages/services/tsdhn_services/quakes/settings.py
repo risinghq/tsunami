@@ -1,26 +1,39 @@
 """The quakes service's settings, read from the environment once at start."""
 
-import os
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = [
-    "HEARTBEAT_FILE",
-    "LOG_LEVEL",
-    "POLL_SECONDS",
-    "SERVICE_TOKEN",
-    "SITE_URL",
-]
+__all__ = ["QuakesSettings"]
 
-LOG_LEVEL = os.environ.get("TSDHN_LOG_LEVEL", "INFO").upper()
 
-POLL_SECONDS = int(os.environ.get("TSDHN_QUAKE_POLL_SECONDS", "300"))
-# The service touches this file between events and polls. When unset, it does
-# not write a heartbeat file.
-HEARTBEAT_FILE: Path | None = (
-    Path(os.environ["TSDHN_QUAKE_HEARTBEAT_FILE"])
-    if os.environ.get("TSDHN_QUAKE_HEARTBEAT_FILE")
-    else None
-)
-# The site the service publishes its maps to and queues forecasts on.
-SITE_URL = os.environ.get("TSDHN_SITE_URL", "")
-SERVICE_TOKEN = os.environ.get("COMPUTE_API_TOKEN", "")
+@dataclass(frozen=True, slots=True)
+class QuakesSettings:
+    # The site the service publishes its maps to and queues forecasts on.
+    site_url: str
+    service_token: str
+    log_level: str
+    poll_seconds: int
+    # The service touches this file between events and polls.
+    heartbeat_file: Path | None
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> QuakesSettings:
+        """Read every setting; raise `SystemExit` naming the first bad one."""
+        site_url = env.get("TSDHN_SITE_URL", "")
+        if not site_url:
+            raise SystemExit("error: TSDHN_SITE_URL is not set")
+        poll = env.get("TSDHN_QUAKE_POLL_SECONDS") or "300"
+        if not poll.isdigit() or int(poll) < 1:
+            raise SystemExit(
+                f"error: TSDHN_QUAKE_POLL_SECONDS is {poll!r}; "
+                "use a whole number of seconds"
+            )
+        heartbeat = env.get("TSDHN_QUAKE_HEARTBEAT_FILE")
+        return cls(
+            site_url=site_url,
+            service_token=env.get("COMPUTE_API_TOKEN", ""),
+            log_level=env.get("TSDHN_LOG_LEVEL", "INFO").upper(),
+            poll_seconds=int(poll),
+            heartbeat_file=Path(heartbeat) if heartbeat else None,
+        )

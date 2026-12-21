@@ -9,11 +9,12 @@ Run one instance per deployment, on one simulation host.
 """
 
 import logging
+import os
 import signal
 import sys
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from types import FrameType
@@ -25,13 +26,7 @@ from tsdhn.runtime import resolve_model_dir
 from tsdhn_services.quakes import forecasts, maps
 from tsdhn_services.quakes.aceldat import Aceldat
 from tsdhn_services.quakes.coast import Coast
-from tsdhn_services.quakes.settings import (
-    HEARTBEAT_FILE,
-    LOG_LEVEL,
-    POLL_SECONDS,
-    SERVICE_TOKEN,
-    SITE_URL,
-)
+from tsdhn_services.quakes.settings import QuakesSettings
 from tsdhn_services.quakes.site import Site, SiteError
 from tsdhn_services.quakes.usgs import Usgs
 
@@ -40,14 +35,16 @@ logger = logging.getLogger(__name__)
 _UNANSWERED = (urllib3.exceptions.HTTPError, OSError)
 
 
-def main() -> None:  # pragma: no cover
+def main(env: Mapping[str, str] = os.environ) -> None:  # pragma: no cover
+    settings = QuakesSettings.from_env(env)
     logging.basicConfig(
-        level=LOG_LEVEL,
+        level=settings.log_level,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
-    if not SITE_URL:
-        raise SystemExit("TSDHN_SITE_URL is not set")
     stop = threading.Event()
+
+    def beat() -> None:
+        _beat(settings.heartbeat_file)
 
     def on_signal(_signum: int, _frame: FrameType | None) -> None:
         stop.set()
@@ -57,7 +54,7 @@ def main() -> None:  # pragma: no cover
 
     def checkpoint() -> bool:
         """Mark the service alive between events and report a stop request."""
-        _beat()
+        beat()
         return stop.is_set()
 
     http = urllib3.PoolManager(
@@ -66,7 +63,7 @@ def main() -> None:  # pragma: no cover
         headers={"User-Agent": "tsunami-quakes"},
     )
     usgs = Usgs(http)
-    site = Site(http, SITE_URL, SERVICE_TOKEN)
+    site = Site(http, settings.site_url, settings.service_token)
     model_dir, _ = resolve_model_dir()
     coast = Coast(model_dir / BATHYMETRY, forecasts.COAST)
 
@@ -85,19 +82,19 @@ def main() -> None:  # pragma: no cover
         return
     logger.info(
         "mapping ACELDAT events and forecasting large offshore ones every %d s",
-        POLL_SECONDS,
+        settings.poll_seconds,
     )
     while not stop.is_set():
         _attempt("ACELDAT", map_events)
         if not stop.is_set():
             _attempt("USGS", lambda: forecast(datetime.now(UTC)))
-        _beat()
-        stop.wait(POLL_SECONDS)
+        beat()
+        stop.wait(settings.poll_seconds)
 
 
-def _beat() -> None:  # pragma: no cover
-    if HEARTBEAT_FILE is not None:
-        HEARTBEAT_FILE.touch()
+def _beat(heartbeat_file: Path | None) -> None:  # pragma: no cover
+    if heartbeat_file is not None:
+        heartbeat_file.touch()
 
 
 def _attempt(source: str, run: Callable[[], int]) -> None:  # pragma: no cover

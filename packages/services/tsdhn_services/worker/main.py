@@ -9,59 +9,35 @@ import contextlib
 import logging
 import os
 import signal
+import sys
+from collections.abc import Mapping
 
 import numba
 
 from tsdhn_services.worker.credential import EnrollmentRefused
 from tsdhn_services.worker.loop import serve
 from tsdhn_services.worker.model_assets import require_model_assets
-from tsdhn_services.worker.settings import (
-    ENROLLMENT_CODE,
-    EXIT_ON_UPDATE,
-    JOBS_DIR,
-    LOG_LEVEL,
-    NUMBA_THREADS,
-    REVISION,
-    WORKER_API_URL,
-    WORKER_CONCURRENCY,
-    WORKER_CREDENTIAL_FILE,
-    WORKER_HEARTBEAT_FILE,
-    WORKER_KINDS,
-    WORKER_NAME,
-)
+from tsdhn_services.worker.settings import ConfigurationError, WorkerSettings
 from tsdhn_services.worker.site import WorkerRevoked, open_client
 
-logging.basicConfig(
-    level=LOG_LEVEL,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
 logger = logging.getLogger(__name__)
 
 
-class ConfigurationError(Exception):
-    """The worker's settings cannot start it."""
-
-
-async def run(api_url: str) -> None:
-    """Run jobs through the worker routes at `api_url` until cancelled or due an update."""
-    if not api_url:
-        raise ConfigurationError(
-            "TSDHN_WORKER_API_URL is empty; set it to the base URL of the site's "
-            "worker routes"
-        )
-    async with open_client(api_url) as http:
+async def run(settings: WorkerSettings) -> None:
+    """Run jobs through the site's worker routes until cancelled or due an update."""
+    async with open_client(settings.api_url) as http:
         serving = asyncio.create_task(
             serve(
                 http,
-                credential_file=WORKER_CREDENTIAL_FILE,
-                enrollment_code=ENROLLMENT_CODE,
-                name=WORKER_NAME,
-                revision=REVISION,
-                kinds=WORKER_KINDS,
-                jobs_dir=JOBS_DIR,
-                concurrency=WORKER_CONCURRENCY,
-                heartbeat_file=WORKER_HEARTBEAT_FILE,
-                exit_on_update=EXIT_ON_UPDATE,
+                credential_file=settings.credential_file,
+                enrollment_code=settings.enrollment_code,
+                name=settings.name,
+                revision=settings.revision,
+                kinds=settings.kinds,
+                jobs_dir=settings.jobs_dir,
+                concurrency=settings.concurrency,
+                heartbeat_file=settings.heartbeat_file,
+                exit_on_update=settings.exit_on_update,
             )
         )
         loop = asyncio.get_running_loop()
@@ -72,22 +48,34 @@ async def run(api_url: str) -> None:
             await serving
 
 
-def main() -> None:
-    require_model_assets(floods="flood" in WORKER_KINDS)
-    if NUMBA_THREADS is not None:
-        numba.set_num_threads(NUMBA_THREADS)
+def start(env: Mapping[str, str]) -> int:
+    """Run the worker that `env` configures and return the process's exit code."""
+    try:
+        settings = WorkerSettings.from_env(env)
+    except ConfigurationError as error:
+        sys.stderr.writelines(f"error: {line}\n" for line in str(error).splitlines())
+        return 1
+    logging.basicConfig(
+        level=settings.log_level,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
+    require_model_assets(floods="flood" in settings.kinds)
+    if settings.numba_threads is not None:
+        numba.set_num_threads(settings.numba_threads)
         logger.info(
             "numba parallel-region thread count capped to %d (TSDHN_NUMBA_THREADS)",
-            NUMBA_THREADS,
+            settings.numba_threads,
         )
-
-    code = 0
     try:
-        asyncio.run(run(WORKER_API_URL))
-    except (ConfigurationError, EnrollmentRefused, WorkerRevoked) as error:
+        asyncio.run(run(settings))
+    except (EnrollmentRefused, WorkerRevoked) as error:
         logger.error("%s", error)
-        code = 1
+        return 1
+    return 0
 
+
+def main() -> None:
+    code = start(os.environ)
     # An abandoned kernel thread may still run, and CPython would join it on a
     # normal exit. Its writes are fenced, so exit without waiting.
     logging.shutdown()
