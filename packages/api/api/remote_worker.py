@@ -5,13 +5,11 @@ code for a token on its first start and keeps the token in a credential file.
 It then claims jobs of the kinds it takes over HTTPS, runs the kernel for each
 in its own workspace, PUTs the outputs to presigned URLs and reports the result.
 
-A job ends on this worker in one of five ways. It completes. It fails, and the
+A job ends on this worker in one of four ways. It completes. It fails, and the
 API decides whether a transient failure is retried. Its lease is lost, and the
-worker stops without reporting, because another attempt owns the job. The worker
-is shut down, and it gives the job back so the next worker resumes it at once.
-Or an operator cancels it, and the worker stops and lets the lease lapse: the
-next claim's lease recovery settles a lapsed job that has a cancel request as
-cancelled.
+worker stops without reporting, because another attempt owns the job or another
+job of its run failed. Or the worker is shut down, and it gives the job back so
+the next worker resumes it at once.
 """
 
 import asyncio
@@ -29,7 +27,7 @@ from typing import Any
 import httpx2
 
 from api.core.errors import TransientInfraError
-from api.schemas import ClaimedJob, HeartbeatResponse, UploadTargets
+from api.schemas import ClaimedJob, UploadTargets
 from api.workspace import (
     WORK_DIR_TTL,
     WORKSPACE_LOCK_SUFFIX,
@@ -213,9 +211,8 @@ class ComputeApi:
             return None
         return ClaimedJob.model_validate(response.json())
 
-    async def heartbeat(self, job: ClaimedJob) -> HeartbeatResponse:
-        response = await self._job_post(job, "heartbeat")
-        return HeartbeatResponse.model_validate(response.json())
+    async def heartbeat(self, job: ClaimedJob) -> None:
+        await self._job_post(job, "heartbeat")
 
     async def progress(
         self, job: ClaimedJob, message: str, details: dict[str, Any]
@@ -280,8 +277,8 @@ async def run_job(
 ) -> None:
     """Run one claimed job while a second task keeps its lease.
 
-    The run stops when the lease is lost or an operator cancels the job. Cancelling
-    this coroutine is a shutdown, which gives an unfinished job back.
+    The run stops when the lease is lost. Cancelling this coroutine is a shutdown,
+    which gives an unfinished job back.
     """
     run = asyncio.create_task(_run(api, job, jobs_dir / str(job.job_id)))
     keep = asyncio.create_task(_keep_lease(api, job, heartbeat_file))
@@ -311,11 +308,11 @@ async def run_job(
 async def _keep_lease(
     api: ComputeApi, job: ClaimedJob, heartbeat_file: Path | None
 ) -> None:
-    """Heartbeat until the lease is lost or the job is cancelled, then return."""
+    """Heartbeat until the lease is lost, then return."""
     while True:
         await asyncio.sleep(job.lease_seconds / 4)
         try:
-            answer = await api.heartbeat(job)
+            await api.heartbeat(job)
         except LeaseGone:
             logger.warning("lost the lease on job %s; stopping it", job.job_id)
             return
@@ -324,9 +321,6 @@ async def _keep_lease(
             logger.warning("heartbeat for job %s failed: %s", job.job_id, e)
             continue
         _touch(heartbeat_file)
-        if answer.cancel_requested:
-            logger.info("job %s was cancelled; stopping it", job.job_id)
-            return
 
 
 async def _run(api: ComputeApi, job: ClaimedJob, work_dir: Path) -> None:

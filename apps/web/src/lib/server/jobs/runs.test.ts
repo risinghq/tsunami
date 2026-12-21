@@ -174,6 +174,25 @@ describe("a run that floods a coast", () => {
     expect(await run()).toMatchObject({ status: "failed" });
   });
 
+  it("takes the lease of the running flood job when the wave job fails for good", async () => {
+    const wave = await claimed("w1", 0, { ...ANY, kinds: ["wave"] });
+    const flood = await claimed("w2", 0, { ...ANY, kinds: ["flood"] });
+    await fail(wave.id, "w1", failure(wave.token, true), at(1));
+    expect(await heartbeat(flood.id, "w2", flood.token, at(2))).toBe(true);
+
+    const retry = await claimed("w1", 20, { ...ANY, kinds: ["wave"] });
+    await fail(retry.id, "w1", failure(retry.token, false), at(21));
+
+    expect(await heartbeat(flood.id, "w2", flood.token, at(22))).toBe(false);
+    expect(await complete(flood.id, "w2", completion(flood.token, "flood"), at(23))).toBeNull();
+    expect(await jobOf("flood")).toMatchObject({ status: "failed", finishedAt: at(21) });
+    expect(await run()).toMatchObject({
+      status: "failed",
+      error: "Simulation failed (MemoryError)",
+      outputs: [],
+    });
+  });
+
   it("keeps a step's share through a bare message, and drops it at the next step", async () => {
     const flood = await claimed("w1", 0, { ...ANY, kinds: ["flood"] });
     const report = { lease_token: flood.token, message: "Corriendo" };
