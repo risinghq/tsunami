@@ -20,6 +20,7 @@ from tsdhn.domain import (
 from tsdhn.engine import (
     SimulationEngine,
     SimulationRequest,
+    parse_output_specs,
     write_simulation_outputs,
 )
 from tsdhn.forecast import BATHYMETRY
@@ -322,3 +323,13 @@ def test_a_flood_is_a_second_stage_that_only_a_forecast_has(
     stage = {"step": "inundation", "step_index": 2, "total_steps": 2}
     flooding = [details for details in events if details.get("step") == "inundation"]
     assert flooding == [stage, {**stage, "fraction": 0.25}]
+
+
+def test_output_catalogue_rejects_a_repeated_file_name() -> None:
+    entry = {"content_type": "application/json", "required": False, "storage": "object"}
+    entries = [
+        {**entry, "name": "a", "path": "a/grid.json"},
+        {**entry, "name": "b", "path": "b/grid.json"},
+    ]
+    with pytest.raises(ValueError, match="repeats a file name"):
+        parse_output_specs(entries)

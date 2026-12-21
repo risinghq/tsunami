@@ -86,12 +86,11 @@ class OutputSpec:
         return Path(self.relative_path).name
 
 
-def _load_output_specs() -> tuple[OutputSpec, ...]:
-    """The specs in `tsdhn/data/outputs.json`, which the web reads too.
+def parse_output_specs(entries: list[dict[str, Any]]) -> tuple[OutputSpec, ...]:
+    """Specs from catalogue entries.
 
     Each stored file name is unique, because outputs are stored flat by file name.
     """
-    text = files("tsdhn.data").joinpath("outputs.json").read_text(encoding="utf-8")
     specs = tuple(
         OutputSpec(
             name=entry["name"],
@@ -100,12 +99,18 @@ def _load_output_specs() -> tuple[OutputSpec, ...]:
             required=entry["required"],
             storage=entry["storage"],
         )
-        for entry in json.loads(text)
+        for entry in entries
     )
     filenames = [spec.filename for spec in specs]
     if len(set(filenames)) != len(filenames):
         raise ValueError("outputs.json repeats a file name")
     return specs
+
+
+def _load_output_specs() -> tuple[OutputSpec, ...]:
+    """The specs in `tsdhn/data/outputs.json`, which the web reads too."""
+    text = files("tsdhn.data").joinpath("outputs.json").read_text(encoding="utf-8")
+    return parse_output_specs(json.loads(text))
 
 
 OUTPUT_SPECS = _load_output_specs()
