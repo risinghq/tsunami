@@ -138,7 +138,7 @@ const ACTIONS: Record<string, Action> = {
     await recordSeen(caller.id, {}, now);
     if (!(await leases.heartbeat(id, caller.id, body.lease_token, now)))
       return refuse(409, LEASE_GONE);
-    return Response.json({ cancel_requested: false, lease_seconds: runs.LEASE_SECONDS });
+    return new Response(null, { status: 204 });
   },
   progress: async (id, caller, request) => {
     const body = await parse(request, progressReportSchema);
