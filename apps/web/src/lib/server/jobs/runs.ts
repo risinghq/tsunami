@@ -99,9 +99,19 @@ function claimable(now: Date, { kinds, checks }: Accepts) {
         checks ? undefined : isNull(simulation.checkOf),
       ),
     )
-    .orderBy(asc(job.createdAt))
+    .orderBy(urgency, asc(job.createdAt))
     .limit(1);
 }
+
+/**
+ * Which run goes first: a forecast the quake watcher queued for a real earthquake, then a person's
+ * run, then a check of a lent machine. Only the watcher queues a run with no user that checks
+ * nothing.
+ */
+const urgency = sql`case
+  when ${simulation.checkOf} is not null then 2
+  when ${simulation.userId} is not null then 1
+  else 0 end`;
 
 /**
  * Lease the oldest claimable job to `workerId`, or return null when none is. A worker that may not
