@@ -3,8 +3,8 @@
 This guide follows one researcher run from its input to its reports. The engine
 validates the model directory, prepares a run directory, and runs the model's
 stages in order. The legacy model's stages are listed in `STAGES` in
-`packages/tsdhn/tsdhn/legacy.py`, and each one hands its results to the next in
-memory.
+`packages/tsdhn/tsdhn/legacy/model.py`, and each one hands its results to the
+next in memory.
 
 ## Stage map
 
@@ -64,8 +64,8 @@ and tides are a few kilobytes and stay in the job row ([Jobs](jobs.md#run)).
 
 The Fortran and MATLAB stages passed their results through fixed-width text
 files. Each stage now rounds a value to the decimals its file held, so the next
-stage computes on the same numbers it once read. `tsdhn/fixed_width.py` does the
-rounding.
+stage computes on the same numbers it once read. `tsdhn/legacy/fixed_width.py`
+does the rounding.
 
 | Value                         | Old file       | Rounded to                                    |
 | ----------------------------- | -------------- | --------------------------------------------- |
@@ -85,7 +85,7 @@ held.
 ## Solver outputs
 
 The tsunami stage writes its two results in the layouts DHN researchers read.
-`tsdhn/fixed_width.py` owns both formats.
+`tsdhn/legacy/fixed_width.py` owns both formats.
 
 `zfolder/green.dat` has one row per sample, a row every 20 solver steps, or 60
 seconds. Each row is the time in minutes from the origin as `F7.1`, then the
@@ -129,7 +129,8 @@ written after a buffer swap, so a resumed run starts at a complete step.
 A resumed run reruns the short stages and continues the solver from the
 checkpoint. The solver accepts a checkpoint only when all of these hold:
 
-1. Its version equals `_SOLVER_VERSION` in `packages/tsdhn/tsdhn/tsunami.py`.
+1. Its version equals `_SOLVER_VERSION` in
+   `packages/tsdhn/tsdhn/legacy/propagation.py`.
 2. Each grid has shape `(IA, JA)` and dtype `float32`.
 3. `k` is between zero and `KE`, inclusive.
 4. It holds exactly the gauge rows that steps 1 to `k` sample, one column per

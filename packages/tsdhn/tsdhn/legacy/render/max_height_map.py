@@ -5,8 +5,8 @@ from typing import Any
 import numpy as np
 
 from tsdhn.constants import MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE
-from tsdhn.render import tidemap
-from tsdhn.render.meca import MecaSpec
+from tsdhn.legacy.render import tidemap
+from tsdhn.legacy.render.meca import MecaSpec
 from tsdhn.stations import Station, load_stations
 
 logger = logging.getLogger(__name__)

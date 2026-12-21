@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tsdhn.domain import CalculationResponse, TsunamiTravelResponse
-from tsdhn.engine import OutputFile, SimulationOutputs, SimulationResult
+from tsdhn.engine import SimulationResult
+from tsdhn.outputs import OutputFile, SimulationOutputs
 from tsdhn.runtime import RuntimeContext
 
 TRAVEL_TIMES_CSV = "port,minutes\n"

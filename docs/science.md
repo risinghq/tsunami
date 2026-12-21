@@ -81,7 +81,7 @@ Names are in `packages/tsdhn/tsdhn/constants.py` unless the row says otherwise.
 | `111.0` km per degree  | `FAULT_PLANE_KILOMETERS_PER_DEGREE`; `model/physical_constants.inc:3` has the same constant      | `fault_plane.py` (`_window`, `_top_depth_m`) and the fault origin `xo`, `yo` in `calculator.py`                                     |
 | `6371.0` km            | `MEAN_EARTH_RADIUS_KM`, which gives `MEAN_EARTH_KILOMETERS_PER_DEGREE` (111.1949)                | `calculate_distance_to_coast` in `utils/geo.py`: coast distance from the degree distance                                            |
 | `6370.8` km            | `TSUNAMI_MODEL_EARTH_RADIUS_KM`; no counterpart in `model/`                                      | `TsunamiCalculator._calculate_travel_time` in `calculator.py`: spherical distance to each port                                      |
-| `6.37e6` m             | `TSUNAMI_SOLVER_EARTH_RADIUS_M`; `model/physical_constants.inc:2` has the same constant          | `tsunami.py` (`_RT`): the solver's step coefficients                                                                                |
+| `6.37e6` m             | `TSUNAMI_SOLVER_EARTH_RADIUS_M`; `model/physical_constants.inc:2` has the same constant          | `legacy/propagation.py` (`_RT`): the solver's step coefficients                                                                     |
 | `111.1994` km          | `MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE`                                                           | `CELL_DEGREES` in `render/max_height_map.py`: `7412.9951096 / 1000 / 111.1994` = 0.066664 degrees, where the solver spacing is 1/15 |
 | `110` km per degree    | literal in `calculator.py` (`_calculate_travel_time`)                                            | Scales the path direction in the integrated arrival-time estimate                                                                   |
 | `7412.9951096` m       | `_DX` in `deform.py`; `CELL_DEGREES` in `render/max_height_map.py`; `DX` at `model/def_oka.f:38` | Grid spacing of the deformation grid and the maximum-height grid                                                                    |
@@ -127,7 +127,7 @@ with an explanation in the code.
 
 ## Propagation
 
-`tsunami.py` follows the active linear shallow-water calculation in
+`legacy/propagation.py` follows the active linear shallow-water calculation in
 `model/tsunami1.for`:
 
 | Quantity        |                                         Value |
@@ -183,7 +183,7 @@ with `tsdhn-ttt`.
 `max_height_map` flips and rescales the sampled maximum grid so the largest
 displayed value is 12 m. `mareogram` applies station-specific fourth-root
 factors before it plots the gauge records. The factors are listed in
-`packages/tsdhn/tsdhn/render/mareogram.py`; their origin is not recorded.
+`packages/tsdhn/tsdhn/legacy/render/mareogram.py`; their origin is not recorded.
 Neither transformation changes the solver values in `zfolder/green.dat` or
 `zfolder/zmax_a.grd`.
 

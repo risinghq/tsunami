@@ -5,13 +5,12 @@ from tsdhn.domain import (
     TsunamiTravelResponse,
 )
 from tsdhn.engine import (
-    OutputFile,
     SimulationEngine,
-    SimulationOutputs,
     SimulationRequest,
     SimulationResult,
     run_simulation,
 )
+from tsdhn.outputs import OutputFile, SimulationOutputs
 from tsdhn.runtime import RuntimeContext
 
 __all__ = [

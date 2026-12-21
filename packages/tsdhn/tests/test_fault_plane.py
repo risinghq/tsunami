@@ -5,14 +5,14 @@ import numpy as np
 import pytest
 
 from tsdhn.domain import EarthquakeInput
-from tsdhn.fault_plane import (
+from tsdhn.legacy.fault_plane import (
     Hypocentre,
     Window,
     _top_depth_m,
     _window,
     fault_plane,
 )
-from tsdhn.render.meca import meca_spec
+from tsdhn.legacy.render.meca import meca_spec
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 TEST_DATA_DIR = Path(__file__).parent / "data"

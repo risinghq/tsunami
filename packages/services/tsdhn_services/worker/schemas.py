@@ -4,8 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from tsdhn.domain import EarthquakeInput, Model
-from tsdhn.engine import JobKind
+from tsdhn.domain import EarthquakeInput, JobKind, Model
 
 __all__ = ["ClaimedJob", "UploadTarget", "UploadTargets"]
 

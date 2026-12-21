@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-import tsdhn.deform as deform_module
-from tsdhn.fault_plane import FaultPlane, Window
+import tsdhn.legacy.deform as deform_module
+from tsdhn.legacy.fault_plane import FaultPlane, Window
 
 
 def test_clip_anomalous_values_uses_greater_equal_threshold() -> None:

@@ -17,8 +17,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from tsdhn.domain import EarthquakeInput, Model
-from tsdhn.engine import JobKind, SimulationResult, run_simulation
+from tsdhn.domain import EarthquakeInput, JobKind, Model
+from tsdhn.engine import SimulationResult, run_simulation
 from tsdhn_services.worker.errors import TransientInfraError
 
 __all__ = [

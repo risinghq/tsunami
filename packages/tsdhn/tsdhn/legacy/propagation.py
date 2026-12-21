@@ -14,8 +14,8 @@ from tsdhn.constants import (
     STANDARD_GRAVITY_M_PER_S2,
     TSUNAMI_SOLVER_EARTH_RADIUS_M,
 )
-from tsdhn.fault_plane import Window
-from tsdhn.fixed_width import rounded_float32
+from tsdhn.legacy.fault_plane import Window
+from tsdhn.legacy.fixed_width import rounded_float32
 from tsdhn.utils.file_utils import atomic_write
 
 logger = logging.getLogger(__name__)

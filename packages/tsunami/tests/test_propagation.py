@@ -131,7 +131,7 @@ def test_the_interior_matches_the_dhn_solver() -> None:
     # tsdhn's kernels run on any array shape but fix the grid's first
     # latitude, its 4-minute spacing and a 3 s step. Within 3 minutes the
     # wave stays clear of the edges, where the two radiate differently.
-    from tsdhn import tsunami as dhn
+    from tsdhn.legacy import propagation as dhn
 
     step = 4 / 60
     lon = np.arange(160, dtype=np.float64) * step

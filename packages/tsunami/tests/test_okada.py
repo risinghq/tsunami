@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from tsdhn.deform import compute_deform_grid
+from tsdhn.legacy.deform import compute_deform_grid
 from tsunami.source import Subfault, deformation, okada
 from tsunami.source.geo import displace
 

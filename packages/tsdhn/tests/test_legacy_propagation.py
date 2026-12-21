@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import tsdhn.tsunami as tsunami_module
+import tsdhn.legacy.propagation as tsunami_module
 from tsdhn.constants import STANDARD_GRAVITY_M_PER_S2, TSUNAMI_SOLVER_EARTH_RADIUS_M
-from tsdhn.fault_plane import Window
+from tsdhn.legacy.fault_plane import Window
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"
 

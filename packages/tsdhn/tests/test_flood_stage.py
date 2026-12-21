@@ -13,8 +13,8 @@ from pydantic import ValidationError
 
 from tsdhn.coasts import load_coasts
 from tsdhn.domain import EarthquakeInput, Flood
+from tsdhn.flood import require_flood, run_flood
 from tsdhn.forecast import BATHYMETRY
-from tsdhn.inundation import require_flood, run_inundation
 from tsunami.domain import Grid
 from tsunami.flood import Checkpoint
 from tsunami.gridfile import NODATA
@@ -88,10 +88,10 @@ def test_the_water_on_land_is_written_for_the_box(
     model_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen: dict[str, Any] = {}
-    monkeypatch.setattr("tsdhn.inundation.inundate", _solver(2.0, seen))
+    monkeypatch.setattr("tsdhn.flood.inundate", _solver(2.0, seen))
     fractions: list[float] = []
 
-    run_inundation(SOURCE, FLOOD, model_dir, tmp_path, fractions.append)
+    run_flood(SOURCE, FLOOD, model_dir, tmp_path, fractions.append)
 
     assert fractions == [percent / 100 for percent in range(1, 101)]
     assert seen["duration"] > 3 * 3600
@@ -117,9 +117,9 @@ def test_the_water_on_land_is_written_for_the_box(
 def test_a_coast_that_stays_dry_has_no_places(
     model_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("tsdhn.inundation.inundate", _solver(np.nan, {}))
+    monkeypatch.setattr("tsdhn.flood.inundate", _solver(np.nan, {}))
 
-    run_inundation(SOURCE, FLOOD, model_dir, tmp_path, lambda _: None)
+    run_flood(SOURCE, FLOOD, model_dir, tmp_path, lambda _: None)
 
     text = (tmp_path / "inundation" / "flooding.json").read_text()
     assert "NaN" not in text
@@ -143,7 +143,7 @@ def test_a_flood_needs_its_coast_file_and_a_near_source(
             _input(-12.5, -78.0), Flood(coast="pisco", terrain="glo30"), model_dir
         )
     # At the real bathymetry's 1' step a source in Japan needs coarser cells.
-    monkeypatch.setattr("tsdhn.inundation.spacing", lambda _: 1 / 60)
+    monkeypatch.setattr("tsdhn.flood.spacing", lambda _: 1 / 60)
     require_flood(_input(-12.5, -78.0), FLOOD, model_dir)
     with pytest.raises(ValueError, match="too far to flood Callao"):
         require_flood(_input(38.3, 142.4), FLOOD, model_dir)

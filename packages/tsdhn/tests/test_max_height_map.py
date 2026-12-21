@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tsdhn.render.max_height_map import (
+from tsdhn.legacy.render.max_height_map import (
     CELL_DEGREES,
     WEST_EDGE,
     build_spec,
@@ -16,7 +16,7 @@ from tsdhn.render.max_height_map import (
     draw_max_height_map,
     map_grid,
 )
-from tsdhn.render.meca import MecaSpec
+from tsdhn.legacy.render.meca import MecaSpec
 from tsdhn.stations import Station, load_stations
 
 MECA: MecaSpec = {

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsdhn.fixed_width import (
+from tsdhn.legacy.fixed_width import (
     rounded,
     rounded_float32,
     write_gauges,

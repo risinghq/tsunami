@@ -7,3 +7,7 @@ MEAN_EARTH_RADIUS_KM: float = 6371.0
 MEAN_EARTH_KILOMETERS_PER_DEGREE: float = MEAN_EARTH_RADIUS_KM * math.pi / 180.0
 FAULT_PLANE_KILOMETERS_PER_DEGREE: float = 111.0
 MAX_HEIGHT_MAP_KILOMETERS_PER_DEGREE: float = 111.1994
+
+# Peru's large earthquakes are thrusts on the subduction interface, and the
+# mecfoc table gives no rake.
+RAKE: float = 90.0

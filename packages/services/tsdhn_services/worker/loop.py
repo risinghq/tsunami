@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx2
 
-from tsdhn.engine import JobKind
+from tsdhn.domain import JobKind
 from tsdhn_services.worker.credential import obtain_credential
 from tsdhn_services.worker.errors import TransientInfraError
 from tsdhn_services.worker.job import run_job, touch_heartbeat

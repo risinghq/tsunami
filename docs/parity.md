@@ -9,9 +9,9 @@ It does not show that the reference is physically right.
 | Python code                          | Reference               | Compared                                      |
 | ------------------------------------ | ----------------------- | --------------------------------------------- |
 | `calculator.py` and source relations | `model/fault_plane.f90` | Source dimensions, slip, and mechanism values |
-| `fault_plane.py`                     | `model/fault_plane.f90` | Fault placement and intermediate files        |
-| `deform.py`                          | `model/def_oka.f`       | Okada-based deformation                       |
-| `tsunami.py`                         | `model/tsunami1.for`    | Linear shallow-water propagation              |
+| `legacy/fault_plane.py`              | `model/fault_plane.f90` | Fault placement and intermediate files        |
+| `legacy/deform.py`                   | `model/def_oka.f`       | Okada-based deformation                       |
+| `legacy/propagation.py`              | `model/tsunami1.for`    | Linear shallow-water propagation              |
 | Python checkpoints                   | Saved MATLAB traces     | Selected intermediate values                  |
 
 `model/deform.for` is a different, Mansinha-Smylie deformation model. The
