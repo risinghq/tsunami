@@ -27,15 +27,16 @@ def gebco(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return _global(tmp_path_factory.mktemp("gebco") / "gebco.nc", "elevation")
 
 
+@pytest.mark.parametrize("west", [170.0, -190.0, 530.0])
 @pytest.mark.parametrize("variable", ["elevation", "z"], ids=["gebco", "etopo"])
 def test_a_cut_crosses_the_antimeridian_without_a_jump(
-    variable: str, tmp_path: Path
+    variable: str, west: float, tmp_path: Path
 ) -> None:
     path = _global(tmp_path / "global.nc", variable)
 
-    grid = read_elevation(path, west=170.0, east=-170.0, south=-10.0, north=10.0)
+    grid = read_elevation(path, west=west, east=-170.0, south=-10.0, north=10.0)
 
-    np.testing.assert_allclose(grid.lon, np.arange(170.5, 190.0, 1.0))
+    np.testing.assert_allclose(grid.lon, west + np.arange(0.5, 20.0, 1.0))
     np.testing.assert_allclose(grid.lat, np.arange(-9.5, 10.0, 1.0))
     # Row 80 holds -9.5. Column 350 holds 170.5 and column 9 holds -170.5.
     assert grid.depth[0, 0] == 50 * 350 + 80
