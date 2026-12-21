@@ -150,9 +150,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     const stolen = { lease_token: crypto.randomUUID() };
 
     expect((await act(jobId, "heartbeat", token, stolen)).status).toBe(409);
-    expect(await (await act(jobId, "heartbeat", token, lease)).json()).toMatchObject({
-      cancel_requested: false,
-    });
+    expect((await act(jobId, "heartbeat", token, lease)).status).toBe(204);
 
     const progress = {
       ...lease,

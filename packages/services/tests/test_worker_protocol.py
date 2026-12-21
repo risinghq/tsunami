@@ -25,10 +25,6 @@ def _answer(request: httpx2.Request) -> httpx2.Response:
     action = request.url.path.rsplit("/", 1)[-1]
     if action == "claim":
         return httpx2.Response(200, json=PROTOCOL["claim_response"])
-    if action == "heartbeat":
-        return httpx2.Response(
-            200, json={"cancel_requested": False, "lease_seconds": 120}
-        )
     if action == "uploads":
         return httpx2.Response(200, json={"uploads": []})
     return httpx2.Response(204)
