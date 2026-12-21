@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../../test/d1.ts";
 import { release } from "#lib/server/db/schema.js";
 
-import { registerRelease, released } from "./releases.js";
+import { newestRelease, registerRelease, released } from "./releases.js";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -38,13 +38,13 @@ function token(claims: Record<string, unknown>, audience = AUDIENCE) {
     .sign(privateKey);
 }
 
-function register(bearer: string, digest = DIGEST) {
+function register(bearer: string, digest = DIGEST, at = NOW) {
   const request = new Request(`${AUDIENCE}/api/releases`, {
     method: "POST",
     headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
     body: JSON.stringify({ digest }),
   });
-  return registerRelease(request, AUDIENCE, NOW, keys);
+  return registerRelease(request, AUDIENCE, at, keys);
 }
 
 describe("registering a release", () => {
@@ -65,6 +65,19 @@ describe("registering a release", () => {
     expect(await db.select().from(release)).toEqual([
       { revision: SHA, digest: rebuilt, createdAt: NOW },
     ]);
+  });
+
+  it("names the commit built last as the newest, also when it was built before", async () => {
+    const later = { ...MASTER, sha: "f".repeat(40) };
+    const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000);
+    expect(await newestRelease()).toBeNull();
+
+    await register(await token(MASTER));
+    await register(await token(later), DIGEST, minutes(1));
+    expect(await newestRelease()).toBe(later.sha);
+
+    await register(await token(MASTER), DIGEST, minutes(2));
+    expect(await newestRelease()).toBe(SHA);
   });
 
   it.each([

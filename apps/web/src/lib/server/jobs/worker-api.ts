@@ -18,7 +18,7 @@ import {
 
 import { contentEncoding, outputKey, outputSpec, requiredOutputs } from "./output-specs.js";
 import * as leases from "./leases.js";
-import { released } from "./releases.js";
+import { newestRelease, released } from "./releases.js";
 import * as runs from "./runs.js";
 import { afterComplete, verifies } from "./verify.js";
 import { enroll, recordSeen, requireWorker, type Worker } from "./workers.js";
@@ -30,6 +30,8 @@ import { enroll, recordSeen, requireWorker, type Worker } from "./workers.js";
 
 const CLAIM_HOLD_MS = 20_000;
 const CLAIM_POLL_MS = 2_000;
+/** Tells a worker which commit to update to. A worker that updates itself exits when it differs. */
+const RELEASE_HEADER = "x-tsdhn-release";
 const LEASE_GONE = "This worker no longer holds the job; stop running it";
 
 function refuse(status: number, detail: string): Response {
@@ -70,7 +72,8 @@ async function imageProblem({
   protocol,
   revision,
 }: z.infer<typeof claimantSchema>): Promise<string | null> {
-  const update = "Update it with the command on the machines page.";
+  const update =
+    "A worker set up from the machines page updates itself; any other needs a newer image.";
   if (protocol < MIN_PROTOCOL)
     return `This worker speaks protocol ${protocol} and the site needs ${MIN_PROTOCOL}. ${update}`;
   if (REQUIRE_RELEASE !== "1") return null;
@@ -95,6 +98,9 @@ export async function claimJob(request: Request): Promise<Response> {
   if (problem !== null) return refuse(426, problem);
   const body = await parse(request, claimRequestSchema);
   if (body instanceof Response) return body;
+  // Read before the claim: a lookup that fails after it would leave a job leased unanswered.
+  const newest = await newestRelease();
+  const headers: HeadersInit = newest === null ? {} : { [RELEASE_HEADER]: newest };
   // A worker that waits for an admin is held like one facing an empty queue, so it keeps
   // polling at the same pace and starts work on the first claim after approval.
   const claimed =
@@ -105,18 +111,21 @@ export async function claimJob(request: Request): Promise<Response> {
           kinds: verifies(caller) ? body.kinds : ["wave"],
           checks: verifies(caller),
         });
-  if (!claimed) return new Response(null, { status: 204 });
+  if (!claimed) return new Response(null, { status: 204, headers });
   const { job, simulation: run } = claimed;
   const { flood, ...wave } = run.params;
-  return Response.json({
-    job_id: job.id,
-    kind: job.kind,
-    lease_token: job.leaseToken,
-    attempt: job.attempt,
-    lease_seconds: runs.LEASE_SECONDS,
-    model: run.model,
-    input: job.kind === "flood" ? { ...wave, flood } : wave,
-  });
+  return Response.json(
+    {
+      job_id: job.id,
+      kind: job.kind,
+      lease_token: job.leaseToken,
+      attempt: job.attempt,
+      lease_seconds: runs.LEASE_SECONDS,
+      model: run.model,
+      input: job.kind === "flood" ? { ...wave, flood } : wave,
+    },
+    { headers },
+  );
 }
 
 type Action = (id: string, caller: Worker, request: Request, origin: string) => Promise<Response>;

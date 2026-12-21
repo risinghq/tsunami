@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { z } from "zod";
 
@@ -45,7 +45,10 @@ async function releaseCommit(
   return claims.success ? claims.data.sha : null;
 }
 
-/** POST /api/releases: record the image digest the calling release run built. */
+/**
+ * POST /api/releases: record the image digest the calling release run built. The run moved the
+ * `master` image tag to it first, so a commit built again becomes the newest release again.
+ */
 export async function registerRelease(
   request: Request,
   audience: string,
@@ -63,7 +66,10 @@ export async function registerRelease(
   await db
     .insert(release)
     .values({ revision, digest: body.data.digest, createdAt: now })
-    .onConflictDoUpdate({ target: release.revision, set: { digest: body.data.digest } });
+    .onConflictDoUpdate({
+      target: release.revision,
+      set: { digest: body.data.digest, createdAt: now },
+    });
   return Response.json({ revision, digest: body.data.digest }, { status: 201 });
 }
 
@@ -71,4 +77,10 @@ export async function registerRelease(
 export async function released(revision: string): Promise<boolean> {
   const row = await db.query.release.findFirst({ where: eq(release.revision, revision) });
   return row !== undefined;
+}
+
+/** The commit of the release the `master` image tag points to, or null before the first one. */
+export async function newestRelease(): Promise<string | null> {
+  const row = await db.query.release.findFirst({ orderBy: desc(release.createdAt) });
+  return row?.revision ?? null;
 }

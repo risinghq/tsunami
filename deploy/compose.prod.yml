@@ -4,8 +4,7 @@
 # so this host holds no user data. Settings and secrets come from an env file
 # kept outside the repository, and the image reference from images.env, which
 # deploy.sh writes; see docs/deploy.md. deploy/prod-compose names both. Compose
-# refuses to start when a required value is missing. compose.worker.yml is the
-# stack of an extra worker host.
+# refuses to start when a required value is missing.
 name: tsdhn-prod
 
 x-logging: &logging

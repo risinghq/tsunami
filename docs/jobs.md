@@ -161,9 +161,14 @@ the reason when it is below `MIN_PROTOCOL` in
 [`schema/job.ts`](../apps/web/src/lib/schema/job.ts). In production
 (`REQUIRE_RELEASE=1`), it answers the same way when the revision is missing or
 not registered. The worker logs the reason and asks again after 30 seconds,
-doubling up to 10 minutes, so a machine on an old image idles until its owner
-updates it. A worker run from a checkout sets `TSDHN_REVISION` to a registered
-commit by hand.
+doubling up to 10 minutes. A worker run from a checkout sets `TSDHN_REVISION` to
+a registered commit by hand.
+
+A claim the site accepts, with a job or without one, is answered with the newest
+registered commit in the `x-tsdhn-release` header. A worker set up from the site
+exits between jobs when that commit is not its own, or when its claim is
+refused, and its host
+[starts the new image](deploy.md#how-a-worker-host-updates).
 
 The revision is a statement, not a proof: a machine can send any commit. It
 keeps stale and home-made builds off honest machines. The recompute below

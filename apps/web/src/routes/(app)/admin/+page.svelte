@@ -259,8 +259,8 @@
   <h2 id="enroll-title" class="t-label-lg">Conectar un equipo</h2>
   {#if issued}
     <p class="t-body-sm muted">
-      Quien administra el equipo en {issued.institution} lo ejecuta en una máquina Linux con Docker. El código va dentro,
-      sirve una vez, solo se muestra ahora y vence {when(issued.expires_at)}.
+      Quien administra el equipo en {issued.institution} lo ejecuta en una computadora con Docker, y esta se
+      actualiza sola. El código va dentro, sirve una vez, solo se muestra ahora y vence {when(issued.expires_at)}.
     </p>
     <CopyCommand command={setupCommand(issued.code, data.origin)} />
     <div class="dialog-actions">

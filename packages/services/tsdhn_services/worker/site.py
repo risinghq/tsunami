@@ -25,6 +25,8 @@ HTTP_TIMEOUT = httpx2.Timeout(30.0, read=60.0)
 # The protocol this image speaks. The site refuses a claim below its MIN_PROTOCOL
 # (apps/web/src/lib/schema/job.ts) with 426.
 PROTOCOL = 3
+# The commit of the newest registered release, sent with every answer to a claim.
+RELEASE_HEADER = "x-tsdhn-release"
 
 # The progress fields the site accepts. The kernel also reports the list of
 # outputs at the end, which `complete` carries instead.
@@ -81,6 +83,12 @@ class Site:
         self._auth = {"Authorization": f"Bearer {token}"}
         self._revision = revision
         self._kinds = kinds
+        self._release: str | None = None
+
+    @property
+    def has_newer_release(self) -> bool:
+        """Whether the last claim named a release other than this image."""
+        return self._release is not None and self._release != self._revision
 
     async def _post(self, path: str, body: dict[str, Any]) -> httpx2.Response:
         response = await send(self._http, "POST", path, json=body, headers=self._auth)
@@ -114,6 +122,7 @@ class Site:
                 "kinds": list(self._kinds),
             },
         )
+        self._release = response.headers.get(RELEASE_HEADER)
         if response.status_code == 204:
             return None
         return ClaimedJob.model_validate(response.json())

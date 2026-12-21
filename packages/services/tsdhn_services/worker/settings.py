@@ -6,6 +6,7 @@ from tsdhn.engine import JobKind
 
 __all__ = [
     "ENROLLMENT_CODE",
+    "EXIT_ON_UPDATE",
     "JOBS_DIR",
     "LOG_LEVEL",
     "NUMBA_THREADS",
@@ -64,6 +65,11 @@ WORKER_CREDENTIAL_FILE = Path(
         "TSDHN_WORKER_CREDENTIAL_FILE", "/var/lib/tsdhn/worker-credential.json"
     )
 )
+
+# Set where a supervisor pulls the image and starts the worker again after it
+# exits (apps/web/src/lib/machine-setup.ts). The worker then finishes its jobs and
+# exits when the site has a newer release.
+EXIT_ON_UPDATE = os.environ.get("TSDHN_WORKER_EXIT_ON_UPDATE") == "1"
 
 # Unset means Numba uses the CPUs visible to the process.
 NUMBA_THREADS: int | None = (
