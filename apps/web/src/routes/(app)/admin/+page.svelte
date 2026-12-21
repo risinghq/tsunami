@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
 
   import EnrollDialog from "#lib/components/admin/EnrollDialog.svelte";
@@ -19,7 +20,19 @@
   const active = $derived(overview.workers.filter((worker) => !worker.revoked_at));
   const online = $derived(active.filter((worker) => worker.online).length);
 
+  const newest = $derived(overview.newest_release);
+  const outdated = $derived(
+    active.filter((worker) => worker.revision !== null && worker.revision !== newest).length,
+  );
+
   let enroll = $state<EnrollDialog>();
+  let retireForm = $state<HTMLFormElement>();
+
+  function retireOlder() {
+    const question =
+      "¿Retirar las versiones anteriores? Los equipos que las usan dejarán de recibir simulaciones hasta que se actualicen.";
+    if (confirm(question)) retireForm?.requestSubmit();
+  }
 
   // The overview is a snapshot; refresh it while the tab is open.
   $effect(() => {
@@ -89,6 +102,20 @@
       {#if form?.workerError}
         <div class="gutter notice"><Alert tone="error">{form.workerError}</Alert></div>
       {/if}
+      {#if newest && outdated > 0}
+        <div class="gutter notice release">
+          <Alert tone="warning">
+            {outdated === 1 ? "Un equipo usa" : `${outdated} equipos usan`} una versión anterior a la más reciente
+            (<span class="t-mono-xs">{newest.slice(0, 7)}</span>). Si esas versiones calculan mal, retírelas.
+          </Alert>
+          <form bind:this={retireForm} method="POST" action="?/retireOlder" use:enhance hidden></form>
+          <Button type="button" variant="secondary" onclick={retireOlder}>Retirar versiones anteriores</Button>
+        </div>
+      {:else if form?.retiredReleases !== undefined}
+        <div class="gutter notice">
+          <Alert>Los equipos solo reciben simulaciones con la versión más reciente.</Alert>
+        </div>
+      {/if}
       <WorkerList workers={overview.workers} enrollments={overview.open_enrollments} {now} />
     </Pane>
 
@@ -127,6 +154,13 @@
 
   .notice {
     padding-top: 16px;
+  }
+
+  .release {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 
   .counts {

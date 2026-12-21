@@ -5,6 +5,7 @@ import { enrollment, job, simulation, user, worker } from "#lib/server/db/schema
 import { currentJob } from "#lib/simulation-status.js";
 
 import { eventsOf } from "./events.js";
+import { newestRelease } from "./releases.js";
 import type { Worker } from "./workers.js";
 
 /** What the machines and admin pages show of the workers, their codes and the queue. */
@@ -115,12 +116,16 @@ export async function lentBy(userId: string, now: Date) {
   return { workers, open_enrollments: enrollments };
 }
 
-/** What the admin page shows: the queue, every worker, the open codes and the latest runs. */
+/**
+ * What the admin page shows: the queue, the newest release, every worker, the open codes and the
+ * latest runs.
+ */
 export async function adminOverview(now: Date) {
-  const [workers, enrollments, queue, recent] = await Promise.all([
+  const [workers, enrollments, queue, newest, recent] = await Promise.all([
     workerList(now),
     openEnrollments(now),
     queueCounts(now),
+    newestRelease(),
     db.query.simulation.findMany({
       orderBy: desc(simulation.createdAt),
       limit: RECENT_JOBS,
@@ -130,6 +135,7 @@ export async function adminOverview(now: Date) {
   const names = new Map(workers.map((row) => [row.worker_id, row.name]));
   return {
     queue,
+    newest_release: newest,
     workers,
     open_enrollments: enrollments,
     recent_jobs: recent.map((run) => ({

@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { z } from "zod";
 
@@ -73,14 +73,37 @@ export async function registerRelease(
   return Response.json({ revision, digest: body.data.digest }, { status: 201 });
 }
 
-/** Whether the release workflow registered an image built from `revision`. */
+/** Whether the release workflow registered an image built from `revision` and no admin retired it. */
 export async function released(revision: string): Promise<boolean> {
-  const row = await db.query.release.findFirst({ where: eq(release.revision, revision) });
+  const row = await db.query.release.findFirst({
+    where: and(eq(release.revision, revision), isNull(release.retiredAt)),
+  });
   return row !== undefined;
 }
 
-/** The commit of the release the `master` image tag points to, or null before the first one. */
+/**
+ * The commit of the newest release no admin retired, or null before the first one. Workers that
+ * update themselves move to it.
+ */
 export async function newestRelease(): Promise<string | null> {
-  const row = await db.query.release.findFirst({ orderBy: desc(release.createdAt) });
+  const row = await db.query.release.findFirst({
+    where: isNull(release.retiredAt),
+    orderBy: desc(release.createdAt),
+  });
   return row?.revision ?? null;
+}
+
+/**
+ * Retire every release but the newest, so a worker runs jobs only once it has updated to it. A
+ * retired commit built again stays retired. Returns how many releases it retired.
+ */
+export async function retireOlderReleases(now: Date): Promise<number> {
+  const newest = await newestRelease();
+  if (newest === null) return 0;
+  const retired = await db
+    .update(release)
+    .set({ retiredAt: now })
+    .where(and(isNull(release.retiredAt), ne(release.revision, newest)))
+    .returning({ revision: release.revision });
+  return retired.length;
 }

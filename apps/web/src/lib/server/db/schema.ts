@@ -165,12 +165,13 @@ export const worker = sqliteTable("worker", {
 
 /**
  * A commit whose worker image the release workflow built and signed. A worker claims runs only
- * with a listed revision; releases.ts owns the rows.
+ * with a listed revision that an admin has not retired; releases.ts owns the rows.
  */
 export const release = sqliteTable("release", {
   revision: text("revision").primaryKey(),
   digest: text("digest").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  retiredAt: integer("retired_at", { mode: "timestamp_ms" }),
 });
 
 /**
