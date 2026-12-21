@@ -31,7 +31,7 @@ const jobOf = async (kind: JobKind) =>
   )[0];
 
 /** A worker of ours that runs every kind of job. */
-const ANY: Accepts = { kinds: ["wave", "flood"], points: true, checks: true };
+const ANY: Accepts = { kinds: ["wave", "flood"], checks: true };
 
 async function claimed(workerId: string, seconds: number, accepts: Accepts = ANY) {
   const lease = await claim(workerId, at(seconds), accepts);
@@ -202,14 +202,5 @@ describe("a run that floods a coast", () => {
 
     await progress(flood.id, "w1", { ...report, step: "outputs" });
     expect(await jobOf("flood")).toMatchObject({ step: "outputs", stepFraction: null });
-  });
-});
-
-describe("a run with custom points", () => {
-  beforeEach(() => enqueueRun({ points: [{ name: "Playa Norte", lat: -12.3, lon: -77.0 }] }));
-
-  it("waits for a worker that reports points", async () => {
-    expect(await claim("old", at(0), { ...ANY, points: false })).toBeNull();
-    expect(await claim("new", at(0), ANY)).toMatchObject({ job: { workerId: "new" } });
   });
 });

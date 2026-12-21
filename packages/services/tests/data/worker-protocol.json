@@ -5,8 +5,6 @@
     "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
     "attempt": 1,
     "lease_seconds": 120,
-    "compute_job_id": "0b0e9a52-63c5-4d3a-9d6e-3f1c1f0a8a01",
-    "simulation_id": "0b0e9a52-63c5-4d3a-9d6e-3f1c1f0a8a01",
     "model": "forecast",
     "input": { "Mw": 8.4, "h": 25, "lat0": -12.1, "lon0": -77.2, "origin": "2026-12-01T11:50:00Z" }
   },

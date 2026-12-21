@@ -56,7 +56,9 @@ function workerPost(path: string, token: string | null, body: unknown) {
 }
 
 const claim = (token: string | null) =>
-  claimRoute({ request: workerPost("jobs/claim", token, { host: "node-1" }) } as never);
+  claimRoute({
+    request: workerPost("jobs/claim", token, { host: "node-1", protocol: 3, kinds: ["wave"] }),
+  } as never);
 
 const act = (id: string, action: string, token: string, body: object) =>
   actionRoute({
@@ -139,7 +141,6 @@ describe("a remote worker, from enrollment to revocation", () => {
     const job = (await claimed.json()) as { job_id: string; lease_token: string };
     expect(job).toMatchObject({
       kind: "wave",
-      simulation_id: "run-1",
       attempt: 1,
       model: "forecast",
       input,

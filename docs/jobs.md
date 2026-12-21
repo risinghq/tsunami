@@ -156,11 +156,14 @@ with the job's GitHub OIDC token. The site accepts only a token from
 `release.yml` in this repository, on master or a version tag, and records the
 token's own commit; the request cannot name another.
 
-In production (`REQUIRE_RELEASE=1`), a claim whose revision is missing or not
-registered answers 426 with the reason. The worker logs it and asks again after
-30 seconds, doubling up to 10 minutes, so a machine on an old image idles until
-its owner updates it. A worker run from a checkout sets `TSDHN_REVISION` to a
-registered commit by hand.
+A claim also names the `protocol` the image speaks. The site answers 426 with
+the reason when it is below `MIN_PROTOCOL` in
+[`schema/job.ts`](../apps/web/src/lib/schema/job.ts). In production
+(`REQUIRE_RELEASE=1`), it answers the same way when the revision is missing or
+not registered. The worker logs the reason and asks again after 30 seconds,
+doubling up to 10 minutes, so a machine on an old image idles until its owner
+updates it. A worker run from a checkout sets `TSDHN_REVISION` to a registered
+commit by hand.
 
 The revision is a statement, not a proof: a machine can send any commit. It
 keeps stale and home-made builds off honest machines. The recompute below

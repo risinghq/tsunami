@@ -21,15 +21,15 @@ export const enrollRequestSchema = z.object({
 });
 
 /**
- * The protocol a worker image speaks. Images built before custom points send none and would
- * drop a run's points without an error, so they only claim runs that have none.
+ * The oldest worker protocol the site serves. Raise it with `PROTOCOL` in
+ * packages/services/tsdhn_services/worker/site.py when an older image can no longer run a job.
  */
-export const POINTS_PROTOCOL = 2;
+export const MIN_PROTOCOL = 3;
 
 /**
  * The jobs a run splits into. A `wave` job computes the source, the arrival times and the wave.
  * A `flood` job floods the coast the input names, which lasts over an hour. A worker process
- * names the kinds it takes; images built before kinds send none and take only waves.
+ * names the kinds it takes.
  */
 export const JOB_KINDS = ["wave", "flood"] as const;
 
@@ -40,12 +40,19 @@ export function kindsOf(input: Pick<EarthquakeInput, "flood">): JobKind[] {
   return input.flood ? ["wave", "flood"] : ["wave"];
 }
 
-export const claimRequestSchema = z.object({
+/**
+ * What a claim says about the image that sent it. Every protocol can be read this way, so an old
+ * image is told to update instead of failing on a field it does not know.
+ */
+export const claimantSchema = z.object({
   host: z.string().trim().max(200).nullish(),
   protocol: z.int().min(1).default(1),
-  // The commit the worker's image was built from; older images and source checkouts send none.
+  // The commit the worker's image was built from; a source checkout sends none.
   revision: z.string().trim().max(64).nullish(),
-  kinds: z.array(z.enum(JOB_KINDS)).min(1).max(JOB_KINDS.length).default(["wave"]),
+});
+
+export const claimRequestSchema = z.object({
+  kinds: z.array(z.enum(JOB_KINDS)).min(1).max(JOB_KINDS.length),
 });
 
 /** What the check copy of a run found when a verifier ran it again. */

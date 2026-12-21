@@ -47,8 +47,8 @@ async function addWorker(id: string): Promise<string> {
   return token;
 }
 
-const post = (id: string, token: string, body: unknown) =>
-  new Request(`https://tsunami.test/api/worker/jobs/${id}/release`, {
+const post = (path: string, token: string, body: unknown) =>
+  new Request(`https://tsunami.test/api/worker/jobs/${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -59,12 +59,12 @@ describe("the release action", () => {
     const holder = await addWorker("w1");
     const other = await addWorker("w2");
     await enqueue({ id: "run", userId: null, params: INPUT, model: "forecast" }, T0);
-    const claimed = await claim("w1", T0, { kinds: ["wave"], points: true, checks: true });
+    const claimed = await claim("w1", T0, { kinds: ["wave"], checks: true });
     if (!claimed) throw new Error("w1 claimed nothing");
     const id = claimed.job.id;
     const body = { lease_token: claimed.job.leaseToken };
     const act = (token: string) =>
-      jobAction(id, "release", post(id, token, body), "https://tsunami.test");
+      jobAction(id, "release", post(`${id}/release`, token, body), "https://tsunami.test");
 
     expect((await act(other)).status).toBe(409);
 
@@ -101,20 +101,26 @@ describe("the worker protocol", () => {
     const token = await addWorker("w3");
     const recorded = protocol.claim_response;
     await enqueue({ id: "claimed", userId: null, params: recorded.input, model: "forecast" }, T0);
-    const request = new Request("https://tsunami.test/api/worker/jobs/claim", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(protocol.requests.claim),
-    });
 
-    const response = await claimJob(request);
+    const response = await claimJob(post("claim", token, protocol.requests.claim));
 
     expect(await response.json()).toEqual({
       ...recorded,
       job_id: expect.any(String) as unknown,
-      compute_job_id: "claimed",
-      simulation_id: "claimed",
       lease_token: expect.any(String) as unknown,
+    });
+  });
+
+  it("tells an image below the oldest protocol to update", async () => {
+    const token = await addWorker("w4");
+
+    const response = await claimJob(post("claim", token, { host: "old" }));
+
+    expect(response.status).toBe(426);
+    expect(await response.json()).toEqual({
+      detail:
+        "This worker speaks protocol 1 and the site needs 3. " +
+        "Update it with the command on the machines page.",
     });
   });
 });

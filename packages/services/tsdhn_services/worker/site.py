@@ -22,9 +22,8 @@ __all__ = [
 
 # The site holds a claim open for up to 20 seconds, so a read waits longer.
 HTTP_TIMEOUT = httpx2.Timeout(30.0, read=60.0)
-# The protocol this image speaks. 2 reports custom points; the site keeps runs
-# with points from a worker that sends less (apps/web/src/lib/schema/job.ts).
-# 3 names the kinds of job it takes and runs each job alone.
+# The protocol this image speaks. The site refuses a claim below its MIN_PROTOCOL
+# (apps/web/src/lib/schema/job.ts) with 426.
 PROTOCOL = 3
 
 # The progress fields the site accepts. The kernel also reports the list of
@@ -48,7 +47,7 @@ class LeaseGone(Exception):
 
 
 class ReleaseRefused(Exception):
-    """The site answered 426: it gives runs only to a registered release."""
+    """The site answered 426: this image is too old or not a registered release."""
 
 
 def open_client(base_url: str) -> httpx2.AsyncClient:
