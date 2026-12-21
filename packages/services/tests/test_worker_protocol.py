@@ -6,56 +6,19 @@ response has the shape recorded here.
 """
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
+from finished_run import finished_run
 
-from tsdhn.domain import CalculationResponse, TsunamiTravelResponse
-from tsdhn.engine import OutputFile, SimulationOutputs, SimulationResult
-from tsdhn.runtime import RuntimeContext
-from tsdhn_services.worker.remote_worker import ComputeApi
 from tsdhn_services.worker.schemas import ClaimedJob
+from tsdhn_services.worker.site import Site
 
 PROTOCOL = json.loads(
     (Path(__file__).parent / "data" / "worker-protocol.json").read_text("utf-8")
 )
-
-_CALCULATION = CalculationResponse(
-    length=180.0,
-    width=90.0,
-    dislocation=5.5,
-    seismic_moment=5.0e21,
-    tsunami_warning="Genera un tsunami grande",
-    distance_to_coast=40.0,
-    azimuth=330.0,
-    dip=18.0,
-    epicenter_location="mar",
-    rectangle_parameters={"L1": 180.0, "W1": 90.0},
-    rectangle_corners=[{"lat": -12.0, "lon": -77.5}],
-)
-_TRAVEL_TIMES = TsunamiTravelResponse(
-    arrival_times={"Callao": datetime(2026, 12, 1, 12, 5, tzinfo=UTC)},
-    distances={"Callao": 60.0},
-)
-
-
-def _result(root: Path) -> SimulationResult:
-    files = []
-    for name, path, content in (
-        ("input", "input.json", '{"Mw": 8.4}'),
-        ("travel_times_csv", "travel_times.csv", "port,minutes\n"),
-    ):
-        (root / path).write_text(content, encoding="utf-8")
-        files.append(OutputFile(name, root / path, "application/octet-stream"))
-    return SimulationResult(
-        calculation=_CALCULATION,
-        travel_times=_TRAVEL_TIMES,
-        runtime=RuntimeContext(model_dir=root, model_version="test"),
-        outputs=SimulationOutputs(root=root, files=tuple(files)),
-    )
 
 
 def _answer(request: httpx2.Request) -> httpx2.Response:
@@ -80,13 +43,13 @@ async def test_the_worker_sends_the_recorded_requests(tmp_path: Path) -> None:
         return _answer(request)
 
     async with httpx2.AsyncClient(
-        transport=httpx2.MockTransport(record), base_url="https://api.test/"
+        transport=httpx2.MockTransport(record), base_url="https://site.test/"
     ) as http:
-        api = ComputeApi(http, "token", "abc123", ("wave", "flood"))
-        job = await api.claim("zeus")
+        site = Site(http, "token", "abc123", ("wave", "flood"))
+        job = await site.claim("zeus")
         assert job is not None
-        await api.heartbeat(job)
-        await api.progress(
+        await site.heartbeat(job)
+        await site.progress(
             job,
             "Simulating",
             {
@@ -97,11 +60,11 @@ async def test_the_worker_sends_the_recorded_requests(tmp_path: Path) -> None:
                 "outputs": ["ignored"],
             },
         )
-        result = _result(tmp_path)
-        outputs = await api.upload(job, result)
-        await api.complete(job, result, outputs)
-        await api.fail(job, ValueError("the grid is missing"), transient=False)
-        await api.release(job)
+        result = finished_run(tmp_path)
+        outputs = await site.upload(job, result)
+        await site.complete(job, result, outputs)
+        await site.fail(job, ValueError("the grid is missing"), transient=False)
+        await site.release(job)
 
     assert sent == PROTOCOL["requests"]
 

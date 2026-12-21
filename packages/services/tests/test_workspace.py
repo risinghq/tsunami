@@ -1,7 +1,9 @@
 """The workspace claim and the kernel thread that writes under it."""
 
 import asyncio
+import os
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -343,3 +345,26 @@ def test_a_held_workspace_is_left_for_the_next_sweep(tmp_path: Path) -> None:
     _release(claim)
     assert workspace.remove_workspace(work_dir) is True
     assert not work_dir.exists()
+
+
+def test_the_sweep_removes_only_stale_workspaces(tmp_path: Path) -> None:
+    stale = tmp_path / "stale"
+    fresh = tmp_path / "fresh"
+    for work_dir in (stale, fresh):
+        (work_dir / "out").mkdir(parents=True)
+    # A lock file is never taken for a workspace, however old.
+    orphan_lock = tmp_path / "gone.lock"
+    orphan_lock.touch()
+    old = time.time() - workspace.WORK_DIR_TTL.total_seconds() - 60
+    os.utime(stale, (old, old))
+    os.utime(orphan_lock, (old, old))
+
+    assert workspace.sweep_stale_workspaces(tmp_path) == 1
+
+    assert not stale.exists()
+    assert fresh.is_dir()
+    assert orphan_lock.exists()
+
+
+def test_the_sweep_ignores_a_missing_jobs_directory(tmp_path: Path) -> None:
+    assert workspace.sweep_stale_workspaces(tmp_path / "absent") == 0
