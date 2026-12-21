@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import type { z } from "zod";
 
 import {
+  claimantSchema,
   claimRequestSchema,
   completionReportSchema,
   type CompletionReport,
@@ -10,7 +11,7 @@ import {
   failureReportSchema,
   type JobKind,
   leaseHeldSchema,
-  POINTS_PROTOCOL,
+  MIN_PROTOCOL,
   progressReportSchema,
   uploadRequestSchema,
 } from "#lib/schema/job.js";
@@ -36,7 +37,7 @@ function refuse(status: number, detail: string): Response {
 }
 
 async function parse<T extends z.ZodType>(
-  request: Request,
+  request: Pick<Request, "json">,
   schema: T,
 ): Promise<z.infer<T> | Response> {
   const body = await request.json().catch(() => undefined);
@@ -64,28 +65,36 @@ async function claimBefore(workerId: string, deadline: number, accepts: runs.Acc
   return claimBefore(workerId, deadline, accepts);
 }
 
-/** Why a worker on `revision` may not run jobs, or null when it may. */
-async function releaseProblem(revision: string | null | undefined): Promise<string | null> {
+/** Why the image that sent a claim may not run jobs, or null when it may. */
+async function imageProblem({
+  protocol,
+  revision,
+}: z.infer<typeof claimantSchema>): Promise<string | null> {
+  const update = "Update it with the command on the machines page.";
+  if (protocol < MIN_PROTOCOL)
+    return `This worker speaks protocol ${protocol} and the site needs ${MIN_PROTOCOL}. ${update}`;
   if (REQUIRE_RELEASE !== "1") return null;
   if (revision !== null && revision !== undefined && (await released(revision))) return null;
   return (
     `This worker runs an image the release workflow did not sign (${revision ?? "no revision"}). ` +
-    "Update it with the command on the machines page."
+    update
   );
 }
 
 /** Lease the next run, holding the request up to 20 s while the queue is empty. */
 export async function claimJob(request: Request): Promise<Response> {
   const caller = await requireWorker(request);
-  const body = await parse(request, claimRequestSchema);
-  if (body instanceof Response) return body;
+  const claimant = await parse(request.clone(), claimantSchema);
+  if (claimant instanceof Response) return claimant;
   await recordSeen(
     caller.id,
-    { host: body.host ?? null, revision: body.revision ?? null },
+    { host: claimant.host ?? null, revision: claimant.revision ?? null },
     new Date(),
   );
-  const problem = await releaseProblem(body.revision);
+  const problem = await imageProblem(claimant);
   if (problem !== null) return refuse(426, problem);
+  const body = await parse(request, claimRequestSchema);
+  if (body instanceof Response) return body;
   // A worker that waits for an admin is held like one facing an empty queue, so it keeps
   // polling at the same pace and starts work on the first claim after approval.
   const claimed =
@@ -94,7 +103,6 @@ export async function claimJob(request: Request): Promise<Response> {
       : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS, {
           // A lent machine's flood would need a recheck of over an hour, so only ours run them.
           kinds: verifies(caller) ? body.kinds : ["wave"],
-          points: body.protocol >= POINTS_PROTOCOL,
           checks: verifies(caller),
         });
   if (!claimed) return new Response(null, { status: 204 });
@@ -106,9 +114,6 @@ export async function claimJob(request: Request): Promise<Response> {
     lease_token: job.leaseToken,
     attempt: job.attempt,
     lease_seconds: runs.LEASE_SECONDS,
-    // Images before job kinds name the run by these two.
-    compute_job_id: run.id,
-    simulation_id: run.id,
     model: run.model,
     input: job.kind === "flood" ? { ...wave, flood } : wave,
   });

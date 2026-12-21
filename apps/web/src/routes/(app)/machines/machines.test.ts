@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
-import { release, simulation } from "#lib/server/db/schema.js";
+import { job, release, simulation } from "#lib/server/db/schema.js";
 import { enqueue } from "#lib/server/jobs/runs.js";
 
 import { POST as enrollRoute } from "../../api/worker/enroll/+server";
@@ -74,9 +74,19 @@ const claim = (token: string, revision?: string) =>
     request: new Request(`${ORIGIN}/api/worker/jobs/claim`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      body: JSON.stringify({ host: "node", revision, kinds: ["wave", "flood"] }),
+      body: JSON.stringify({ host: "node", protocol: 3, revision, kinds: ["wave", "flood"] }),
     }),
   } as never);
+
+/** Claim a job and read back which run it belongs to. */
+async function claimedJob(token: string, revision?: string) {
+  const { job_id: id } = (await (await claim(token, revision)).json()) as { job_id: string };
+  const [row] = await db
+    .select({ kind: job.kind, simulationId: job.simulationId })
+    .from(job)
+    .where(eq(job.id, id));
+  return row;
+}
 
 const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" };
 
@@ -106,17 +116,14 @@ describe("machines page", () => {
     expect(await adminActions.approve(form(admin, { worker_id: machine.worker_id }))).toEqual({
       approved: machine.worker_id,
     });
-    expect(await (await claim(machine.token)).json()).toMatchObject({ simulation_id: "run-1" });
+    expect(await claimedJob(machine.token)).toEqual({ kind: "wave", simulationId: "run-1" });
 
     const flood = { coast: "callao", terrain: "glo30" };
     await enqueue(
       { id: "run-flood", userId: "admin", params: { ...INPUT, flood }, model: "forecast" },
       new Date(),
     );
-    expect(await (await claim(machine.token)).json()).toMatchObject({
-      kind: "wave",
-      simulation_id: "run-flood",
-    });
+    expect(await claimedJob(machine.token)).toEqual({ kind: "wave", simulationId: "run-flood" });
     expect((await claim(machine.token)).status).toBe(204);
     await db.delete(simulation).where(eq(simulation.id, "run-flood"));
   });
@@ -138,8 +145,8 @@ describe("machines page", () => {
     try {
       expect((await claim(machine.token)).status).toBe(426);
       expect((await claim(machine.token, "b".repeat(40))).status).toBe(426);
-      expect(await (await claim(machine.token, registered)).json()).toMatchObject({
-        simulation_id: "run-signed",
+      expect(await claimedJob(machine.token, registered)).toMatchObject({
+        simulationId: "run-signed",
       });
     } finally {
       mocks.requireRelease = "";

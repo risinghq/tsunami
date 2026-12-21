@@ -71,16 +71,13 @@ async function failLapsed(now: Date): Promise<void> {
   if (runs.length > 0) await db.batch([stopUnfinished(now, ...runs), settle(...runs)]);
 }
 
-/**
- * What a worker may take: the kinds of job it runs, runs with custom points, and checks that
- * recompute another's run.
- */
-export type Accepts = { kinds: readonly JobKind[]; points: boolean; checks: boolean };
+/** What a worker may take: the kinds of job it runs, and checks that recompute another's run. */
+export type Accepts = { kinds: readonly JobKind[]; checks: boolean };
 
 export type Claimed = { job: Job; simulation: Simulation };
 
 /** The oldest job a worker that `accepts` may claim at `now`, as a subquery. */
-function claimable(now: Date, { kinds, points, checks }: Accepts) {
+function claimable(now: Date, { kinds, checks }: Accepts) {
   return db
     .select({ id: job.id })
     .from(job)
@@ -96,9 +93,6 @@ function claimable(now: Date, { kinds, points, checks }: Accepts) {
             lt(job.attempt, MAX_ATTEMPTS),
           ),
         ),
-        points
-          ? undefined
-          : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
         checks ? undefined : isNull(simulation.checkOf),
       ),
     )
@@ -107,8 +101,8 @@ function claimable(now: Date, { kinds, points, checks }: Accepts) {
 }
 
 /**
- * Lease the oldest claimable job to `workerId`, or return null when none is. A worker that cannot
- * report custom points skips the runs that have them; one that may not verify skips checks.
+ * Lease the oldest claimable job to `workerId`, or return null when none is. A worker that may not
+ * verify skips checks.
  */
 export async function claim(
   workerId: string,

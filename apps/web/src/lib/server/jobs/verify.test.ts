@@ -19,7 +19,7 @@ afterAll(close);
 
 const T0 = new Date("2026-12-01T12:00:00Z");
 const INPUT = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-12-01T11:50:00Z" };
-const ACCEPTS: Accepts = { kinds: ["wave", "flood"], points: true, checks: true };
+const ACCEPTS: Accepts = { kinds: ["wave", "flood"], checks: true };
 
 function report(distance: number): Omit<CompletionReport, "lease_token"> {
   return {
