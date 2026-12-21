@@ -1,9 +1,13 @@
+import { z } from "zod";
+import catalogue from "../../../../../../packages/tsdhn/tsdhn/data/outputs.json";
+
 /**
- * The files a run can publish, as packages/tsdhn/tsdhn/engine.py OUTPUT_SPECS lists them. An
- * `object` goes to R2. A `document` is small JSON kept in the row's `documents`. A `result` is
- * the calculation or travel times the row keeps as a column.
+ * The files a run can publish. The engine reads the same catalogue. An `object` goes to R2. A
+ * `document` is small JSON kept in the row's `documents`. A `result` is the calculation or
+ * travel times the row keeps as a column.
  */
-export type Storage = "object" | "document" | "result";
+const storageSchema = z.enum(["object", "document", "result"]);
+export type Storage = z.infer<typeof storageSchema>;
 
 export interface OutputSpec {
   name: string;
@@ -16,37 +20,25 @@ export interface OutputSpec {
 const JSON_TYPE = "application/json";
 const BINARY = "application/octet-stream";
 
-function spec(
-  name: string,
-  path: string,
-  contentType: string,
-  required: boolean,
-  storage: Storage = "object",
-): OutputSpec {
-  return { name, filename: path.slice(path.lastIndexOf("/") + 1), contentType, required, storage };
-}
+const catalogueSchema = z.array(
+  z
+    .object({
+      name: z.string(),
+      path: z.string(),
+      content_type: z.string(),
+      required: z.boolean(),
+      storage: storageSchema,
+    })
+    .transform((entry): OutputSpec => ({
+      name: entry.name,
+      filename: entry.path.slice(entry.path.lastIndexOf("/") + 1),
+      contentType: entry.content_type,
+      required: entry.required,
+      storage: entry.storage,
+    })),
+);
 
-const OUTPUT_SPECS: readonly OutputSpec[] = [
-  spec("input", "input.json", JSON_TYPE, true, "document"),
-  spec("runtime", "runtime.json", JSON_TYPE, true, "document"),
-  spec("calculation", "calculation.json", JSON_TYPE, true, "result"),
-  spec("travel_times_json", "travel_times.json", JSON_TYPE, true, "result"),
-  spec("travel_times_csv", "travel_times.csv", "text/csv", true),
-  spec("max_height_map", "maxola.pdf", "application/pdf", false),
-  spec("arrival_time_map", "ttt.pdf", "application/pdf", false),
-  spec("mareogram", "mareograma.svg", "image/svg+xml", false),
-  spec("max_height_grid", "forecast/zmax.u16", BINARY, false),
-  spec("max_height_grid_header", "forecast/zmax.json", JSON_TYPE, false, "document"),
-  spec("arrival_time_grid", "forecast/arrival.u16", BINARY, false),
-  spec("arrival_time_grid_header", "forecast/arrival.json", JSON_TYPE, false, "document"),
-  spec("surface_frames", "forecast/frames.i8", BINARY, false),
-  spec("surface_frames_header", "forecast/frames.json", JSON_TYPE, false, "document"),
-  spec("station_records", "forecast/stations.json", JSON_TYPE, false, "document"),
-  spec("tides", "forecast/tides.json", JSON_TYPE, false, "document"),
-  spec("flood_grid", "inundation/flood.u16", BINARY, false),
-  spec("flood_grid_header", "inundation/flood.json", JSON_TYPE, false, "document"),
-  spec("flood_summary", "inundation/flooding.json", JSON_TYPE, false, "document"),
-];
+const OUTPUT_SPECS: readonly OutputSpec[] = catalogueSchema.parse(catalogue);
 
 const BY_NAME = new Map(OUTPUT_SPECS.map((output) => [output.name, output]));
 

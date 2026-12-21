@@ -2,6 +2,7 @@ import csv
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
 from typing import Any, Literal
 
@@ -85,110 +86,29 @@ class OutputSpec:
         return Path(self.relative_path).name
 
 
-# Each stored file name is unique, because outputs are stored flat by file name.
-OUTPUT_SPECS: tuple[OutputSpec, ...] = (
-    OutputSpec(
-        "input", "input.json", "application/json", required=True, storage="document"
-    ),
-    OutputSpec(
-        "runtime",
-        "runtime.json",
-        "application/json",
-        required=True,
-        storage="document",
-    ),
-    OutputSpec(
-        "calculation",
-        "calculation.json",
-        "application/json",
-        required=True,
-        storage="result",
-    ),
-    OutputSpec(
-        "travel_times_json",
-        "travel_times.json",
-        "application/json",
-        required=True,
-        storage="result",
-    ),
-    OutputSpec("travel_times_csv", "travel_times.csv", "text/csv", required=True),
-    OutputSpec("max_height_map", "maxola.pdf", "application/pdf", required=False),
-    OutputSpec("arrival_time_map", "ttt.pdf", "application/pdf", required=False),
-    OutputSpec("mareogram", "mareograma.svg", "image/svg+xml", required=False),
-    OutputSpec(
-        "max_height_grid",
-        "forecast/zmax.u16",
-        "application/octet-stream",
-        required=False,
-    ),
-    OutputSpec(
-        "max_height_grid_header",
-        "forecast/zmax.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-    OutputSpec(
-        "arrival_time_grid",
-        "forecast/arrival.u16",
-        "application/octet-stream",
-        required=False,
-    ),
-    OutputSpec(
-        "arrival_time_grid_header",
-        "forecast/arrival.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-    OutputSpec(
-        "surface_frames",
-        "forecast/frames.i8",
-        "application/octet-stream",
-        required=False,
-    ),
-    OutputSpec(
-        "surface_frames_header",
-        "forecast/frames.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-    OutputSpec(
-        "station_records",
-        "forecast/stations.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-    OutputSpec(
-        "tides",
-        "forecast/tides.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-    OutputSpec(
-        "flood_grid",
-        "inundation/flood.u16",
-        "application/octet-stream",
-        required=False,
-    ),
-    OutputSpec(
-        "flood_grid_header",
-        "inundation/flood.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-    OutputSpec(
-        "flood_summary",
-        "inundation/flooding.json",
-        "application/json",
-        required=False,
-        storage="document",
-    ),
-)
+def _load_output_specs() -> tuple[OutputSpec, ...]:
+    """The specs in `tsdhn/data/outputs.json`, which the web reads too.
+
+    Each stored file name is unique, because outputs are stored flat by file name.
+    """
+    text = files("tsdhn.data").joinpath("outputs.json").read_text(encoding="utf-8")
+    specs = tuple(
+        OutputSpec(
+            name=entry["name"],
+            relative_path=entry["path"],
+            content_type=entry["content_type"],
+            required=entry["required"],
+            storage=entry["storage"],
+        )
+        for entry in json.loads(text)
+    )
+    filenames = [spec.filename for spec in specs]
+    if len(set(filenames)) != len(filenames):
+        raise ValueError("outputs.json repeats a file name")
+    return specs
+
+
+OUTPUT_SPECS = _load_output_specs()
 
 SPECS_BY_NAME: dict[str, OutputSpec] = {spec.name: spec for spec in OUTPUT_SPECS}
 

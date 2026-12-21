@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import workerCases from "../../../../../packages/tsdhn/tests/data/earthquake-inputs.json" with { type: "json" };
+
 import type { Quake } from "./quake.js";
 
 import {
@@ -8,6 +10,7 @@ import {
   earthquakeFromInput,
   earthquakeFromParams,
   earthquakeFromQuake,
+  earthquakeInputSchema,
   earthquakeParams,
   earthquakeSchema,
   toEarthquakeInput,
@@ -213,6 +216,14 @@ describe("a source in a link", () => {
     };
     for (const [name, query] of Object.entries(cases)) {
       expect(earthquakeFromParams(new URLSearchParams(query)), name).toBeNull();
+    }
+  });
+});
+
+describe("an event a service queues", () => {
+  it("is judged as the worker's EarthquakeInput judges it", () => {
+    for (const { name, input, valid: accepted } of workerCases) {
+      expect(earthquakeInputSchema.safeParse(input).success, name).toBe(accepted);
     }
   });
 });

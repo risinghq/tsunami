@@ -189,7 +189,7 @@ decides that it is unhealthy. A worker started without
 | Worker routes                            | `apps/web/src/lib/server/jobs/worker-api.ts`    |
 | Enrollment and worker credentials        | `apps/web/src/lib/server/jobs/workers.ts`       |
 | Service routes for forecasts             | `apps/web/src/lib/server/jobs/service-api.ts`   |
-| Output files a run publishes             | `apps/web/src/lib/server/jobs/output-specs.ts`  |
+| Output files a run publishes             | `packages/tsdhn/tsdhn/data/outputs.json`        |
 | Output downloads from R2                 | `apps/web/src/lib/server/run-files.ts`          |
 | Simulation view for pages                | `apps/web/src/lib/server/simulation-details.ts` |
 | Forecast pages                           | `apps/web/src/lib/server/forecasts.ts`          |

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { mechanismSchema } from "./forecast.js";
 import type { Quake } from "./quake.js";
+import { coastById } from "#lib/coasts.js";
 import { STATIONS } from "#lib/stations.js";
 
 /**
@@ -93,6 +94,13 @@ const pointsSchema = z
     });
   });
 
+/** A coast to flood after the forecast, and an elevation model the catalogue has for it. */
+const floodSchema = z
+  .object({ coast: z.string(), terrain: z.string() })
+  .refine((flood) => coastById(flood.coast)?.terrains.includes(flood.terrain), {
+    message: "No such coast or elevation model",
+  });
+
 export const earthquakeSchema = z.object({
   magnitude: number("la magnitud", "7.5")
     .min(6.5, "La magnitud mínima es 6.5 Mw")
@@ -134,9 +142,8 @@ export const earthquakeInputSchema = z.object({
   lon0: z.number(),
   origin: z.iso.datetime({ offset: true }),
   mechanism: mechanismSchema.nullish(),
-  points: z.array(z.object({ name: z.string(), lat: z.number(), lon: z.number() })).optional(),
-  // A coast to flood after the forecast, and the elevation model of its land.
-  flood: z.object({ coast: z.string(), terrain: z.string() }).nullish(),
+  points: pointsSchema.optional(),
+  flood: floodSchema.nullish(),
 });
 
 export type EarthquakeInput = z.infer<typeof earthquakeInputSchema>;

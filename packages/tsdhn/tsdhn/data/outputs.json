@@ -1,0 +1,135 @@
+[
+  {
+    "name": "input",
+    "path": "input.json",
+    "content_type": "application/json",
+    "required": true,
+    "storage": "document"
+  },
+  {
+    "name": "runtime",
+    "path": "runtime.json",
+    "content_type": "application/json",
+    "required": true,
+    "storage": "document"
+  },
+  {
+    "name": "calculation",
+    "path": "calculation.json",
+    "content_type": "application/json",
+    "required": true,
+    "storage": "result"
+  },
+  {
+    "name": "travel_times_json",
+    "path": "travel_times.json",
+    "content_type": "application/json",
+    "required": true,
+    "storage": "result"
+  },
+  {
+    "name": "travel_times_csv",
+    "path": "travel_times.csv",
+    "content_type": "text/csv",
+    "required": true,
+    "storage": "object"
+  },
+  {
+    "name": "max_height_map",
+    "path": "maxola.pdf",
+    "content_type": "application/pdf",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "arrival_time_map",
+    "path": "ttt.pdf",
+    "content_type": "application/pdf",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "mareogram",
+    "path": "mareograma.svg",
+    "content_type": "image/svg+xml",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "max_height_grid",
+    "path": "forecast/zmax.u16",
+    "content_type": "application/octet-stream",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "max_height_grid_header",
+    "path": "forecast/zmax.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  },
+  {
+    "name": "arrival_time_grid",
+    "path": "forecast/arrival.u16",
+    "content_type": "application/octet-stream",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "arrival_time_grid_header",
+    "path": "forecast/arrival.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  },
+  {
+    "name": "surface_frames",
+    "path": "forecast/frames.i8",
+    "content_type": "application/octet-stream",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "surface_frames_header",
+    "path": "forecast/frames.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  },
+  {
+    "name": "station_records",
+    "path": "forecast/stations.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  },
+  {
+    "name": "tides",
+    "path": "forecast/tides.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  },
+  {
+    "name": "flood_grid",
+    "path": "inundation/flood.u16",
+    "content_type": "application/octet-stream",
+    "required": false,
+    "storage": "object"
+  },
+  {
+    "name": "flood_grid_header",
+    "path": "inundation/flood.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  },
+  {
+    "name": "flood_summary",
+    "path": "inundation/flooding.json",
+    "content_type": "application/json",
+    "required": false,
+    "storage": "document"
+  }
+]
