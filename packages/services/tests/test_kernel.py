@@ -14,8 +14,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from finished_run import finished_run
 
-from tsdhn.domain import EarthquakeInput
+from tsdhn.domain import EarthquakeInput, JobKind
+from tsdhn.engine import SimulationResult
 from tsdhn_services.worker import kernel
 from tsdhn_services.worker.errors import KernelFailed, TransientInfraError
 from tsdhn_services.worker.workspace import claim_workspace
@@ -73,13 +75,23 @@ async def _finish(result: object) -> object:
     return result
 
 
-async def _run(work_dir: Path, write_progress: kernel.ProgressWriter) -> object:
+def _record_niceness(
+    _data: object, work_dir: Path, *, job: str, **_: object
+) -> SimulationResult:
+    work_dir.mkdir()
+    (work_dir.parent / job).write_text(str(os.nice(0)), encoding="utf-8")
+    return finished_run(work_dir)
+
+
+async def _run(
+    work_dir: Path, write_progress: kernel.ProgressWriter, job: JobKind = "wave"
+) -> object:
     return await kernel.run_kernel(
         INPUT,
         work_dir,
         attempt=1,
         model="forecast",
-        job="wave",
+        job=job,
         write_progress=write_progress,
         refusal="attempt 1 lost its lease",
         finish=_finish,
@@ -151,3 +163,18 @@ async def test_a_kernel_that_dies_without_a_result_is_worth_a_retry(
     failure = failed.value.failure
     assert (failure.error_type, failure.transient) == ("KernelExited", True)
     assert failure.message == f"the simulation process {how} before it sent a result"
+
+
+@pytest.mark.asyncio
+async def test_a_flood_kernel_yields_the_cpu_to_a_forecast(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(SIMULATION, _record_niceness)
+
+    await _run(tmp_path / "wave-run", _accepted, "wave")
+    await _run(tmp_path / "flood-run", _accepted, "flood")
+
+    wave, flood = (
+        int((tmp_path / job).read_text("utf-8")) for job in ("wave", "flood")
+    )
+    assert flood == wave + kernel.FLOOD_NICENESS

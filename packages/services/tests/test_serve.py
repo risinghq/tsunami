@@ -9,6 +9,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from tsdhn.domain import JobKind
 from tsdhn_services.worker.credential import EnrollmentRefused
 from tsdhn_services.worker.loop import RETRY_FIRST_SECONDS, claim_jobs, serve
 from tsdhn_services.worker.schemas import ClaimedJob
@@ -199,6 +200,53 @@ async def test_a_worker_finishes_its_job_before_it_leaves_for_an_update(
 
     assert left
     assert finished == [claim["lease_token"]]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("kinds", "concurrency", "slots"),
+    [
+        pytest.param(
+            ("wave", "flood"), 2, {("wave",), ("wave", "flood")}, id="spare-slot"
+        ),
+        pytest.param(("wave", "flood"), 1, {("wave", "flood")}, id="one-slot"),
+        pytest.param(("flood",), 2, {("flood",)}, id="floods-only"),
+    ],
+)
+async def test_a_worker_keeps_a_slot_free_of_floods_for_forecasts(
+    kinds: tuple[JobKind, ...],
+    concurrency: int,
+    slots: set[tuple[str, ...]],
+    tmp_path: Path,
+) -> None:
+    claimed: list[tuple[str, ...]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/enroll":
+            return httpx2.Response(200, json=ENROLLED)
+        claimed.append(tuple(json.loads(request.content)["kinds"]))
+        # Every slot has asked by the time two claims share no kinds. A bound
+        # turns a slot that never asks into a failed assertion, not a hang.
+        done = len(set(claimed)) == len(slots) and len(claimed) >= concurrency
+        return httpx2.Response(401 if done or len(claimed) > 50 else 204)
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(answer), base_url="https://site.test/"
+    ) as http:
+        with pytest.raises(WorkerRevoked):
+            await serve(
+                http,
+                credential_file=tmp_path / "credential.json",
+                enrollment_code="one-use",
+                name="zeus",
+                revision=None,
+                kinds=kinds,
+                jobs_dir=tmp_path / "jobs",
+                concurrency=concurrency,
+                heartbeat_file=None,
+            )
+
+    assert set(claimed) == slots
 
 
 @pytest.mark.asyncio

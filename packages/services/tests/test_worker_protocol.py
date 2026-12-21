@@ -42,8 +42,8 @@ async def test_the_worker_sends_the_recorded_requests(tmp_path: Path) -> None:
     async with httpx2.AsyncClient(
         transport=httpx2.MockTransport(record), base_url="https://site.test/"
     ) as http:
-        site = Site(http, "token", "abc123", ("wave", "flood"))
-        job = await site.claim("zeus")
+        site = Site(http, "token", "abc123")
+        job = await site.claim("zeus", ("wave", "flood"))
         assert job is not None
         await site.heartbeat(job)
         await site.progress(

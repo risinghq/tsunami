@@ -73,11 +73,14 @@ used its three attempts. It then takes the oldest `queued` job whose
 left.
 
 The claim names in `kinds` the jobs the worker takes: `wave`, `flood` or both. A
-worker sets them with `TSDHN_WORKER_KINDS` and takes `wave` by default. The
-simulation host runs one worker for each kind under one credential, so a flood
-never holds up a forecast. The site reads `kinds` from our own workers only. A
-lent machine gets only wave jobs, because a flood's [recompute](#recompute)
-would cost over an hour.
+worker sets them with `TSDHN_WORKER_KINDS` and takes `wave` by default. A worker
+that takes both kinds and runs more than one job at once keeps its first slot
+for wave jobs, so a flood never holds up a forecast. A flood simulation runs at
+niceness 10
+([`kernel.py`](../packages/services/tsdhn_services/worker/kernel.py)), so a
+forecast on the same host takes the CPU from it. The site reads `kinds` from our
+own workers only. A lent machine gets only wave jobs, because a flood's
+[recompute](#recompute) would cost over an hour.
 
 A claim writes a new `lease_token`, raises `attempt` by one, sets the lease to
 expire in 120 seconds and keeps the first `started_at`. The worker gets the job

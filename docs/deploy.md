@@ -153,19 +153,16 @@ the simulation's input in D1, so a lost file costs a rerun, not data.
 
 ## Simulation host
 
-[`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs three services on
-one host. It builds nothing: it pulls the image you name.
+[`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs two services on one
+host. It builds nothing: it pulls the image you name.
 
 | Service  | Does                                                                        |
 | -------- | --------------------------------------------------------------------------- |
-| `worker` | Claims wave jobs like the worker of any other host                          |
-| `floods` | Claims only flood jobs, and gives the CPU up to the other services          |
+| `worker` | Claims wave and flood jobs, two at a time ([Claim](jobs.md#claim))          |
 | `quakes` | Maps IGP's accelerometer records and queues forecasts ([Quakes](quakes.md)) |
 
-`floods` uses the credential that `worker` enrolls for, so the site sees one
-worker. The services only make outbound requests: all of them to the site, and
-`quakes` also to IGP's ACELDAT and the USGS event feed. No service publishes a
-port.
+The services only make outbound requests: both to the site, and `quakes` also to
+IGP's ACELDAT and the USGS event feed. No service publishes a port.
 
 ### Images
 

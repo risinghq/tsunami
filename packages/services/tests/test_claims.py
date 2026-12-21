@@ -22,8 +22,8 @@ async def test_a_claim_names_the_protocol_the_commit_and_the_job_kinds() -> None
     async with httpx2.AsyncClient(
         transport=transport, base_url="https://site.test/"
     ) as http:
-        site = Site(http, "token", "abc123", ("flood",))
-        assert await site.claim("zeus") is None
+        site = Site(http, "token", "abc123")
+        assert await site.claim("zeus", ("flood",)) is None
 
     assert sent == [
         {

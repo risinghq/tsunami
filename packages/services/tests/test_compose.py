@@ -61,19 +61,15 @@ def test_the_worker_reaches_the_site_and_holds_no_service_token(
 def test_the_simulation_host_publishes_no_port(tmp_path: Path) -> None:
     services = _services(tmp_path, ENV)
 
-    assert sorted(services) == ["floods", "quakes", "worker"]
+    assert sorted(services) == ["quakes", "worker"]
     assert [name for name, service in services.items() if service.get("ports")] == []
 
 
-def test_floods_run_apart_from_forecasts_as_the_same_worker(tmp_path: Path) -> None:
-    services = _services(tmp_path, ENV)
-    worker, floods = services["worker"], services["floods"]
+def test_one_worker_runs_floods_beside_forecasts(tmp_path: Path) -> None:
+    worker = _services(tmp_path, ENV)["worker"]["environment"]
 
-    assert "TSDHN_WORKER_KINDS" not in worker["environment"]
-    assert floods["environment"]["TSDHN_WORKER_KINDS"] == "flood"
-    assert floods["volumes"] == worker["volumes"]
-    # The worker spends the enrollment code; a second start with it would fail.
-    assert floods["depends_on"]["worker"]["condition"] == "service_healthy"
+    assert worker["TSDHN_WORKER_KINDS"] == "wave,flood"
+    assert worker["TSDHN_WORKER_CONCURRENCY"] == "2"
 
 
 @pytest.mark.parametrize("missing", sorted(ENV))
