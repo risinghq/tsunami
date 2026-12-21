@@ -6,8 +6,10 @@
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
+  import StatusDot from "#lib/components/ui/StatusDot.svelte";
   import { formatWhen } from "#lib/format.js";
   import { PAUSE_COMMAND, REMOVE_COMMAND, RESUME_COMMAND, setupCommand } from "#lib/machine-setup.js";
+  import { presence, presenceTone } from "#lib/worker-presence.js";
 
   let { data, form } = $props();
 
@@ -17,11 +19,9 @@
 
   type Machine = (typeof machines)[number];
 
-  function presence(machine: Machine): string {
-    if (!machine.approved_at) return "Pendiente de aprobación";
-    if (machine.online) return machine.jobs.length > 0 ? "En línea, calculando" : "En línea";
-    if (machine.last_seen_at) return `Última señal ${when(machine.last_seen_at)}`;
-    return "Aún no se conecta";
+  function activity(machine: Machine): string {
+    const computing = presenceTone(machine) === "online" && machine.jobs.length > 0;
+    return computing ? "En línea, calculando" : presence(machine, now);
   }
 
   function remove(machine: Machine) {
@@ -61,12 +61,7 @@
               <div class="main">
                 <p class="t-label-lg ellipsis">{machine.name}</p>
                 <p class="t-body-sm muted">
-                  <span
-                    class="dot"
-                    class:online={machine.online && machine.approved_at}
-                    class:pending={!machine.approved_at}
-                    aria-hidden="true"
-                  ></span>{presence(machine)} · {machine.institution}
+                  <StatusDot tone={presenceTone(machine)} />{activity(machine)} · {machine.institution}
                 </p>
               </div>
               <form id="remove-{machine.worker_id}" method="POST" action="?/remove" use:enhance hidden>
@@ -212,23 +207,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 6px;
-    border-radius: 50%;
-    background: var(--ink-alpha-48);
-  }
-
-  .dot.online {
-    background: var(--ok);
-  }
-
-  .dot.pending {
-    background: var(--warn-line);
   }
 
   .steps {

@@ -152,3 +152,5 @@ export async function adminOverview(now: Date) {
     })),
   };
 }
+
+export type AdminOverview = Awaited<ReturnType<typeof adminOverview>>;

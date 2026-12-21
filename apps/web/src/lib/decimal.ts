@@ -19,3 +19,8 @@ export function parseDecimal(text: string, { hemisphere = false } = {}): number 
   if (!/^[+-]?(\d+\.?\d*|\.\d+)$/u.test(clean)) return Number.NaN;
   return sign * Number(clean);
 }
+
+/** The text a field opens with for a stored number, empty for a missing one. */
+export function decimalText(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+}

@@ -5,6 +5,7 @@ import {
   formatDate,
   formatHeight,
   formatHeightRange,
+  formatMeasure,
   formatWhen,
 } from "./format";
 
@@ -24,6 +25,10 @@ describe("formatting", () => {
     expect(formatHeightRange(0.8, 1.2)).toBe("0.80–1.20 m");
     expect(formatHeightRange(0.006, 0.02)).toBe("1–2 cm");
     expect(formatHeightRange(0.421, 0.424)).toBe("42 cm");
+  });
+
+  it("keeps a second decimal for a small area or distance", () => {
+    expect([0.04, 9.994, 10, 123.45].map(formatMeasure)).toEqual(["0.04", "9.99", "10.0", "123.5"]);
   });
 
   it("writes coordinates with hemispheres", () => {

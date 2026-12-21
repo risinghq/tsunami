@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { chartAmplitude, formatPeak, parseStationRecords, seriesPath } from "./station-records";
+import {
+  chartAmplitude,
+  firstReached,
+  formatPeak,
+  highestPeak,
+  parseStationRecords,
+  seriesPath,
+} from "./station-records";
 
 const CALLAO = {
   name: "Callao",
@@ -31,6 +38,31 @@ describe("parseStationRecords", () => {
 
   it("rejects a record whose length differs from the times", () => {
     expect(() => parseStationRecords({ time: [0, 60], stations: [CALLAO] })).toThrow(/Callao/u);
+  });
+});
+
+describe("the stations a summary names", () => {
+  const station = (name: string, arrival: number | null, peak: number) => ({
+    ...CALLAO,
+    name,
+    arrival,
+    peak,
+    range: null,
+  });
+
+  it("are the first one reached and the highest one", () => {
+    const stations = [
+      station("Dry", null, 0.001),
+      station("Late", 7200, 1.2),
+      station("Early", 1260, 0.3),
+    ];
+    expect(firstReached(stations)?.name).toBe("Early");
+    expect(highestPeak(stations)?.name).toBe("Late");
+  });
+
+  it("are missing when the wave reached none", () => {
+    expect(firstReached([station("Dry", null, 0.001)])).toBeNull();
+    expect(highestPeak([])).toBeNull();
   });
 });
 

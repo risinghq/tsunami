@@ -32,6 +32,17 @@ export function formatPeak({ peak, range }: Pick<StationRecord, "peak" | "range"
   return range ? formatHeightRange(...range) : formatHeight(peak);
 }
 
+/** The station the wave reached first, or null when it reached none. */
+export function firstReached(stations: readonly StationRecord[]): StationRecord | null {
+  const reached = stations.filter((station) => station.arrival !== null);
+  return reached.toSorted((a, b) => (a.arrival ?? 0) - (b.arrival ?? 0)).at(0) ?? null;
+}
+
+/** The station with the highest sea level, or null without stations. */
+export function highestPeak(stations: readonly StationRecord[]): StationRecord | null {
+  return stations.toSorted((a, b) => b.peak - a.peak).at(0) ?? null;
+}
+
 const point = { lon: z.number(), lat: z.number() };
 
 const stationRecordsSchema = z.object({

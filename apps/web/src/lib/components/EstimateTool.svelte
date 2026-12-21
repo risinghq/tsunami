@@ -12,15 +12,13 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
-
-  import { formatDuration, portArrivals } from "#lib/arrivals.js";
+  import { formatDuration } from "#lib/arrivals.js";
   import ArrivalTable from "#lib/components/ArrivalTable.svelte";
   import ScrambleText from "#lib/components/ScrambleText.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import DotSpinner from "#lib/components/ui/DotSpinner.svelte";
-  import { type Estimate, isStale, requestEstimate, shownResult } from "#lib/estimate.js";
+  import { EstimateView } from "#lib/estimate-view.svelte.js";
   import { formatCoordinates } from "#lib/format.js";
   import { earthquakeParams } from "#lib/schema/earthquake.js";
 
@@ -28,22 +26,11 @@
 
   // The landing page shows results for known quakes; entering a quake of one's own is the app's job.
   let picked = $state(0);
-  let estimate = $state<Estimate>({ state: "incomplete" });
-  let retry = $state(0);
-
   const quake = $derived(presets[picked].values);
 
-  $effect(() => {
-    void retry;
-    const last = untrack(() => shownResult(estimate));
-    return requestEstimate(quake, last, (next) => (estimate = next));
-  });
-
-  const shown = $derived(shownResult(estimate));
-  const stale = $derived(isStale(estimate));
-  const firstArrival = $derived(
-    shown ? portArrivals(shown.preview.travel_times, shown.input.origin)[0] : undefined,
-  );
+  const estimate = new EstimateView(() => quake);
+  const shown = $derived(estimate.shown);
+  const firstArrival = $derived(estimate.firstArrival);
 
   const params = $derived([
     { label: "Magnitud", value: `${quake.magnitude} Mw` },
@@ -90,7 +77,7 @@
     <section class="result" aria-label="Hora de llegada por puerto" aria-live="polite">
       {#if shown && firstArrival}
         {#key shown}
-          <div class:stale class="answer">
+          <div class:stale={estimate.stale} class="answer">
             <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={6} />
           </div>
         {/key}
@@ -101,7 +88,7 @@
       {#if estimate.state === "error"}
         <Alert tone="error">
           No se pudo calcular el estimado.
-          <button type="button" class="link" onclick={() => retry++}>Reintentar</button>
+          <button type="button" class="link" onclick={() => estimate.retry()}>Reintentar</button>
         </Alert>
       {/if}
     </section>
