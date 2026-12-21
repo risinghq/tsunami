@@ -11,7 +11,16 @@ import { record } from "./events.js";
  * sum.
  */
 
-export const FAILED_DETAILS = "Pipeline failed - check error logs";
+/**
+ * What the person who ran a failed run reads, by why its job failed. A worker reports an error
+ * that a retry cannot fix as not transient.
+ */
+export const FAILED_DETAILS = {
+  program:
+    "Un error del programa detuvo el cálculo. Si lo repite con los mismos datos, lo más probable es que vuelva a fallar.",
+  infrastructure: "El servidor de cálculo falló en cada intento. Intente de nuevo en unos minutos.",
+  lost: "El equipo que hacía el cálculo dejó de responder. Intente de nuevo en unos minutos.",
+} as const;
 export const COMPLETED_DETAILS = "Simulation completed";
 const STOPPED_DETAILS = "Stopped because another part of the run failed";
 
@@ -27,6 +36,8 @@ function jobValue(column: SQL, condition: SQL, order: SQL = sql`1`): SQL {
 const FAILED = anyJob(sql`${job.status} = 'failed'`);
 const DONE = sql`not ${anyJob(sql`${job.status} <> 'completed'`)}`;
 const RUNNING = anyJob(sql`${job.status} = 'running'`);
+// The job that failed the run carries an error; a job stopped because of it carries none.
+const FAILURE = sql`${job.status} = 'failed' and ${job.error} is not null`;
 
 /** Recompute the status, details, error and times of runs `simulationIds` from their jobs. */
 export function settle(...simulationIds: string[]) {
@@ -35,12 +46,8 @@ export function settle(...simulationIds: string[]) {
     .set({
       status: sql`case when ${FAILED} then 'failed' when ${DONE} then 'completed' when ${RUNNING} then 'running' else 'queued' end`,
       // The wave job comes first, since a user waits on it; the flood job adds the coast.
-      details: sql`case when ${FAILED} then ${FAILED_DETAILS} when ${DONE} then ${COMPLETED_DETAILS} else ${jobValue(sql`${job.details}`, sql`${job.status} <> 'completed'`, sql`${job.kind} = 'wave' desc`)} end`,
-      error: jobValue(
-        sql`${job.error}`,
-        sql`${job.status} = 'failed' and ${job.error} is not null`,
-        sql`${job.finishedAt}`,
-      ),
+      details: sql`case when ${FAILED} then ${jobValue(sql`${job.details}`, FAILURE, sql`${job.finishedAt}`)} when ${DONE} then ${COMPLETED_DETAILS} else ${jobValue(sql`${job.details}`, sql`${job.status} <> 'completed'`, sql`${job.kind} = 'wave' desc`)} end`,
+      error: jobValue(sql`${job.error}`, FAILURE, sql`${job.finishedAt}`),
       startedAt: sql`(select min(${job.startedAt}) from ${job} where ${job.simulationId} = ${simulation.id})`,
       finishedAt: sql`case when ${FAILED} or ${DONE} then (select max(${job.finishedAt}) from ${job} where ${job.simulationId} = ${simulation.id}) end`,
     })

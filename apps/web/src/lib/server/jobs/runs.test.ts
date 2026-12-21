@@ -8,6 +8,7 @@ import { job, simulation, user } from "#lib/server/db/schema.js";
 import { eventsOf } from "./events.js";
 import { type Accepts, claim, enqueue, LEASE_SECONDS } from "./runs.js";
 import { complete, fail, heartbeat, progress, release } from "./leases.js";
+import { FAILED_DETAILS } from "./settle.js";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -87,6 +88,7 @@ describe("a job's attempts", () => {
     expect(await jobOf("wave")).toMatchObject({ status: "failed", attempt: 3 });
     expect(await run()).toMatchObject({
       status: "failed",
+      details: FAILED_DETAILS.infrastructure,
       error: "Simulation failed (MemoryError)",
     });
   });
@@ -100,6 +102,7 @@ describe("a job's attempts", () => {
     });
     expect(await run()).toMatchObject({
       status: "failed",
+      details: FAILED_DETAILS.program,
       error: "Simulation failed at step 'propagation' (MemoryError)",
       finishedAt: at(1),
     });
@@ -141,6 +144,7 @@ describe("a job's attempts", () => {
     expect(await jobOf("wave")).toMatchObject({ status: "failed", leaseToken: null });
     expect(await run()).toMatchObject({
       status: "failed",
+      details: FAILED_DETAILS.lost,
       error: "Simulation stopped without reporting a result",
     });
   });
@@ -254,6 +258,7 @@ describe("a run that floods a coast", () => {
     expect(await jobOf("flood")).toMatchObject({ status: "failed", finishedAt: at(21) });
     expect(await run()).toMatchObject({
       status: "failed",
+      details: FAILED_DETAILS.program,
       error: "Simulation failed (MemoryError)",
       outputs: [],
     });

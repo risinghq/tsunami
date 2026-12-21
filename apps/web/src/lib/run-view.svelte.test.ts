@@ -21,6 +21,7 @@ const COMPUTING: RunSource = {
   jobs: [],
   calculation: null,
   travelTimes: null,
+  details: null,
   error: null,
   outputs: [],
   documents: {},

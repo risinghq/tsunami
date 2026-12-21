@@ -210,7 +210,7 @@ export async function fail(
       }
     : {
         status: "failed" as const,
-        details: FAILED_DETAILS,
+        details: report.transient ? FAILED_DETAILS.infrastructure : FAILED_DETAILS.program,
         error:
           current.step === null
             ? `Simulation failed (${report.error_type})`
