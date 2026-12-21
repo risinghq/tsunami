@@ -1,7 +1,10 @@
+import hashlib
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 __all__ = [
     "REQUIRED_MODEL_FILES",
@@ -40,6 +43,23 @@ class RuntimeContext:
             model_version=model_version,
         )
         return cls(model_dir=resolved_model_dir, model_version=resolved_model_version)
+
+    def provenance(self, names: Iterable[str]) -> dict[str, Any]:
+        """The model version and the sha256 of each model file in `names`.
+
+        A job lists the files it can read, so its result names the data it
+        came from even on a worker whose model directory was not installed
+        from a release.
+        """
+        return {
+            "model_version": self.model_version,
+            "data": {name: _sha256(self.model_dir / name) for name in sorted(names)},
+        }
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def resolve_model_dir(

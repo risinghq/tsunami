@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tsdhn.calculator import TsunamiCalculator
+from tsdhn.coasts import load_coasts
 from tsdhn.domain import (
     CalculationResponse,
     EarthquakeInput,
@@ -16,12 +17,17 @@ from tsdhn.domain import (
 )
 from tsdhn.flood import STAGE as FLOOD_STAGE
 from tsdhn.flood import require_flood, run_flood
+from tsdhn.forecast import BATHYMETRY, run_forecast, scenario_of
 from tsdhn.forecast import STAGES as FORECAST_STAGES
-from tsdhn.forecast import run_forecast, scenario_of
 from tsdhn.legacy.model import STAGES as LEGACY_STAGES
 from tsdhn.legacy.model import run_legacy
-from tsdhn.outputs import SimulationOutputs, collect_outputs, write_records
-from tsdhn.runtime import RuntimeContext
+from tsdhn.outputs import (
+    SimulationOutputs,
+    collect_outputs,
+    write_provenance,
+    write_records,
+)
+from tsdhn.runtime import REQUIRED_MODEL_FILES, RuntimeContext
 from tsdhn.utils.file_utils import prepare_work_dir
 
 __all__ = [
@@ -162,7 +168,19 @@ class SimulationEngine:
                 data=request.input,
                 calculation=calculation,
                 travel_times=travel_times,
-                runtime=runtime,
+            )
+            wave_files = (BATHYMETRY,) if request.model == "forecast" else ()
+            write_provenance(
+                request.work_dir,
+                "wave",
+                runtime.provenance((*REQUIRED_MODEL_FILES, *wave_files)),
+            )
+        if flood is not None:
+            coast_file = load_coasts()[flood.coast].file
+            write_provenance(
+                request.work_dir,
+                "flood",
+                runtime.provenance((*REQUIRED_MODEL_FILES, BATHYMETRY, coast_file)),
             )
         outputs = collect_outputs(request.work_dir, request.jobs)
         on_progress(

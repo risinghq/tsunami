@@ -150,5 +150,13 @@
     "job": "flood",
     "required": true,
     "storage": "document"
+  },
+  {
+    "name": "flood_runtime",
+    "path": "flood_runtime.json",
+    "content_type": "application/json",
+    "job": "flood",
+    "required": false,
+    "storage": "document"
   }
 ]
