@@ -204,9 +204,9 @@ that fails for good also fails the run's other unfinished jobs, since nothing
 would use their result. A running one loses its lease, so its worker gets 409 on
 its next heartbeat and stops.
 
-The page shows "Simulation failed at step 'X' (Type)", or "Simulation failed
-(Type)" before the first step. The worker's message and traceback carry server
-paths, so they go to the job's history and never to the page.
+The run's page shows "Simulation failed at step 'X' (Type)", or "Simulation
+failed (Type)" before the first step. The worker's message and traceback carry
+server paths, so they go to the job's history, which only an admin sees.
 
 A worker that is told to stop, as each deploy does, calls `POST .../release`.
 The job goes back to `queued` at once and the attempt does not count, so deploys
@@ -226,7 +226,8 @@ The `job` row keeps its latest attempt only. `job_event` keeps every change:
 `retried` and `failed` also carry the error type, message and traceback.
 [`events.ts`](../apps/web/src/lib/server/jobs/events.ts) writes an event in the
 same batch as the change it describes, so a call refused for a lost lease leaves
-no event. Deleting a run deletes its history.
+no event. Deleting a run deletes its history. An admin reads it on
+`/admin/runs/{run_id}`, linked from the run's id in the list on `/admin`.
 
 ### Workspace
 

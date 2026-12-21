@@ -1,17 +1,11 @@
-import { error, fail } from "@sveltejs/kit";
+import { fail } from "@sveltejs/kit";
 
-import { isAdmin } from "#lib/server/admin.js";
+import { requireAdmin } from "#lib/server/admin.js";
 import { formText } from "#lib/server/form-text.js";
 import { adminOverview } from "#lib/server/jobs/overview.js";
 import { approve, createEnrollment, INSTITUTION_MAX, revoke } from "#lib/server/jobs/workers.js";
 
 import type { Actions, PageServerLoad } from "./$types";
-
-function requireAdmin(user: App.Locals["user"]) {
-  // A 404, not a 403, so the page does not tell others it exists.
-  if (user === undefined || !isAdmin(user)) error(404, "Página no encontrada");
-  return user;
-}
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   requireAdmin(locals.user);

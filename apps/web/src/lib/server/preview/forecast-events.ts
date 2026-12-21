@@ -55,7 +55,7 @@ const EVENTS: Event[] = [
     depth: 20,
     magnitude: 7.2,
     hoursAgo: 30,
-    job: { status: "failed", error: "Simulation failed at step 'tsunami' (RuntimeError)" },
+    job: { status: "failed", error: "Simulation failed at step 'forecast' (MemoryError)" },
     mechanism: null,
     trigger: { source: "usgs", sea: 18 },
   },

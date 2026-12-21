@@ -1,10 +1,10 @@
 import { gzipSync } from "node:zlib";
 
-import { isHttpError } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
+import { statusOf } from "../../../../test/http-error.ts";
 import { enrollment, job as jobTable, simulation } from "#lib/server/db/schema.js";
 import { enqueue } from "#lib/server/jobs/runs.js";
 
@@ -13,6 +13,7 @@ import { POST as actionRoute } from "../../api/worker/jobs/[id]/[action]/+server
 import { PUT as outputRoute } from "../../api/worker/jobs/[id]/outputs/[name]/+server";
 import { POST as claimRoute } from "../../api/worker/jobs/claim/+server";
 import { actions, load } from "./+page.server";
+import { load as loadRun } from "./runs/[id]/+page.server";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -29,16 +30,6 @@ const strangers = [
   ["another account", { ...admin, email: "ana@example.com" }],
   ["an unverified admin address", { ...admin, emailVerified: false }],
 ] as const;
-
-async function statusOf(run: unknown): Promise<number> {
-  try {
-    await run;
-  } catch (caught) {
-    if (isHttpError(caught)) return caught.status;
-    throw caught;
-  }
-  throw new Error("expected an HTTP error");
-}
 
 function form(user: object, fields: Record<string, string>) {
   const body = new FormData();
@@ -69,6 +60,9 @@ const act = (id: string, action: string, token: string, body: object) =>
 
 const adminPage = () => load({ locals: { user: admin }, url: new URL(`${ORIGIN}/admin`) } as never);
 
+const runPage = (id: string, user: object = admin) =>
+  loadRun({ locals: { user }, params: { id } } as never);
+
 const runRow = async (id: string) =>
   (await db.select().from(simulation).where(eq(simulation.id, id)))[0];
 
@@ -96,9 +90,14 @@ const TRAVEL_TIMES = {
 describe("admin page", () => {
   it.each(strangers)("answers not found to %s", async (_, user) => {
     expect(await statusOf(load({ locals: { user } } as never))).toBe(404);
+    expect(await statusOf(runPage("any", user))).toBe(404);
     expect(await statusOf(actions.enroll(form(user, { institution: "IGP" })))).toBe(404);
     expect(await statusOf(actions.revoke(form(user, { worker_id: "any" })))).toBe(404);
     expect(await statusOf(actions.approve(form(user, { worker_id: "any" })))).toBe(404);
+  });
+
+  it("answers not found for an unknown run", async () => {
+    expect(await statusOf(runPage("missing"))).toBe(404);
   });
 
   it.each([
@@ -221,6 +220,22 @@ describe("a remote worker, from enrollment to revocation", () => {
     });
     expect(await jobRow(jobId)).toMatchObject({ status: "completed", leaseToken: null });
     expect((await act(jobId, "heartbeat", token, lease)).status).toBe(409);
+
+    expect(await runPage("run-1")).toMatchObject({
+      report: {
+        run: { id: "run-1", status: "completed" },
+        jobs: [
+          {
+            kind: "wave",
+            events: [
+              { kind: "claimed", attempt: 1, worker_name: "node-1" },
+              { kind: "step", step: "propagation" },
+              { kind: "completed" },
+            ],
+          },
+        ],
+      },
+    });
 
     const page = (await adminPage()) as {
       overview: { workers: unknown[]; recent_jobs: unknown[] };

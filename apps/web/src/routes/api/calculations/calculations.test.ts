@@ -1,5 +1,6 @@
-import { isHttpError } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { statusOf } from "../../../../test/http-error.ts";
 
 const mocks = vi.hoisted(() => ({ limit: vi.fn(), estimate: vi.fn() }));
 
@@ -26,16 +27,6 @@ function call(body: unknown, user: unknown = { id: "user-1" }, address = "192.0.
     locals: { user },
     getClientAddress: () => address,
   } as never);
-}
-
-async function statusOf(run: ReturnType<typeof call>) {
-  try {
-    await run;
-  } catch (caught) {
-    if (isHttpError(caught)) return caught.status;
-    throw caught;
-  }
-  throw new Error("expected an HTTP error");
 }
 
 describe("estimate endpoint", () => {
