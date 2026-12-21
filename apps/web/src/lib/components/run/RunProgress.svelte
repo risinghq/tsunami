@@ -20,7 +20,19 @@
     {#each milestones as step (step.label)}
       <li class="milestone {step.state}" aria-current={step.state === "current" ? "step" : undefined}>
         <span class="mark" aria-hidden="true">
-          {#if step.state === "current"}<DotSpinner />{:else if step.state === "done"}✓{/if}
+          {#if step.state === "current"}
+            <DotSpinner />
+          {:else if step.state === "done"}
+            <svg fill="none" height="10" viewBox="0 0 10 10" width="10">
+              <path
+                d="M2 5.25L4 7.25L8 3"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+              />
+            </svg>
+          {/if}
         </span>
         <span class="t-body-md">{step.label}</span>
       </li>
@@ -75,7 +87,6 @@
     border: 1px solid var(--border-faint);
     border-radius: 50%;
     color: var(--tide-ink);
-    font-size: 11px;
   }
 
   .done .mark {
@@ -83,8 +94,9 @@
     background: color-mix(in srgb, var(--tide-100) 10%, transparent);
   }
 
+  /* The spinner fills the whole 20px mark, which a border would shrink to 18px. */
   .current .mark {
-    border-color: transparent;
+    border: 0;
   }
 
   .muted {
