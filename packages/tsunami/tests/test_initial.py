@@ -1,4 +1,7 @@
+from dataclasses import replace
+
 import numpy as np
+import pytest
 
 from tsunami.domain import Grid
 from tsunami.initial import surface, window
@@ -34,3 +37,8 @@ def test_the_uplift_keeps_the_tail_beyond_the_subfaults_window() -> None:
     assert abs(whole[outside].sum()) > 0.05 * abs(whole.sum())
     np.testing.assert_allclose(lifted.sum(), whole.sum(), rtol=5e-3)
     assert np.abs(lifted - whole).max() < 1e-2 * whole.max()
+
+
+def test_a_source_a_turn_away_from_the_grid_names_both_bounds() -> None:
+    with pytest.raises(ValueError, match=r"lies outside the grid's -4\.98 to 4\.98"):
+        window(GRID, [replace(FAULT, lon=360.0)])
