@@ -32,6 +32,9 @@ __all__ = ["AbandonedAttempt", "ProgressWriter", "run_kernel"]
 _CONTEXT = multiprocessing.get_context("spawn")
 # SIGTERM ends the kernel at once. SIGKILL follows if it has not.
 STOP_SECONDS = 2.0
+# A flood takes over an hour and a forecast a few minutes, so a flood yields
+# the CPU to any forecast on the same host.
+FLOOD_NICENESS = 10
 # linux/prctl.h
 _PR_SET_PDEATHSIG = 1
 
@@ -182,6 +185,8 @@ def _kernel(
     _die_with(worker)
     # The worker owns shutdown. A Ctrl-C reaches the whole process group.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if options.get("job") == "flood":
+        os.nice(FLOOD_NICENESS)
 
     def progress(step: str, details: dict[str, Any]) -> None:
         conn.send(("progress", step, details))

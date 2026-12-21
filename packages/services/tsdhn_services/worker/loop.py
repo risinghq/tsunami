@@ -57,8 +57,14 @@ async def serve(
     credential = await obtain_credential(
         http, credential_file, code=enrollment_code, name=name or host[:80] or "worker"
     )
-    site = Site(http, credential.token, revision, kinds)
-    logger.info("worker %s serving %d job slot(s)", credential.name, concurrency)
+    site = Site(http, credential.token, revision)
+    slot_kinds = _slot_kinds(kinds, concurrency)
+    logger.info(
+        "worker %s serving %d job slot(s): %s",
+        credential.name,
+        concurrency,
+        "; ".join(",".join(each) for each in slot_kinds),
+    )
     update_after = (
         time.monotonic() + UPDATE_AFTER_SECONDS if exit_on_update else math.inf
     )
@@ -70,12 +76,13 @@ async def serve(
                     claim_jobs(
                         site,
                         host=host,
+                        kinds=each,
                         jobs_dir=jobs_dir,
                         heartbeat_file=heartbeat_file,
                         update_after=update_after,
                     )
                 )
-                for _ in range(concurrency)
+                for each in slot_kinds
             ]
             await asyncio.wait(slots)
             sweeper.cancel()
@@ -83,10 +90,25 @@ async def serve(
         raise group_error.exceptions[0] from None
 
 
+def _slot_kinds(
+    kinds: tuple[JobKind, ...], concurrency: int
+) -> list[tuple[JobKind, ...]]:
+    """The kinds each slot claims.
+
+    A flood job takes over an hour. When the worker has a slot to spare, its
+    first slot claims only wave jobs, so a forecast never waits behind floods.
+    """
+    if concurrency > 1 and "wave" in kinds:
+        forecasts: tuple[JobKind, ...] = ("wave",)
+        return [forecasts] + [kinds] * (concurrency - 1)
+    return [kinds] * concurrency
+
+
 async def claim_jobs(
     site: Site,
     *,
     host: str,
+    kinds: tuple[JobKind, ...] = ("wave",),
     jobs_dir: Path,
     heartbeat_file: Path | None,
     update_after: float = math.inf,
@@ -100,7 +122,7 @@ async def claim_jobs(
     refused = REFUSED_FIRST_SECONDS
     while True:
         try:
-            job = await site.claim(host)
+            job = await site.claim(host, kinds)
         except TransientInfraError as e:
             logger.warning("claim failed: %s; retrying in %.0f s", e, delay)
             await asyncio.sleep(delay)

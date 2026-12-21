@@ -78,12 +78,10 @@ class Site:
         http: httpx2.AsyncClient,
         token: str,
         revision: str | None = None,
-        kinds: tuple[JobKind, ...] = ("wave",),
     ) -> None:
         self._http = http
         self._auth = {"Authorization": f"Bearer {token}"}
         self._revision = revision
-        self._kinds = kinds
         self._release: str | None = None
 
     @property
@@ -113,14 +111,16 @@ class Site:
             {"lease_token": str(job.lease_token), **body},
         )
 
-    async def claim(self, host: str) -> ClaimedJob | None:
+    async def claim(
+        self, host: str, kinds: tuple[JobKind, ...] = ("wave",)
+    ) -> ClaimedJob | None:
         response = await self._post(
             "jobs/claim",
             {
                 "host": host,
                 "protocol": PROTOCOL,
                 "revision": self._revision,
-                "kinds": list(self._kinds),
+                "kinds": list(kinds),
             },
         )
         self._release = response.headers.get(RELEASE_HEADER)

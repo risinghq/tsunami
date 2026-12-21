@@ -25,8 +25,6 @@ class WorkerSettings:
     # One simulation saturates the machine's cores, so the worker runs one job
     # at a time unless a deployment says otherwise.
     concurrency: int
-    # A flood job takes over an hour, so a host runs floods in a second process
-    # that takes only `flood`, and a wave job never waits behind one.
     kinds: tuple[JobKind, ...]
     # The worker touches this file while the site's worker routes answer.
     heartbeat_file: Path | None
