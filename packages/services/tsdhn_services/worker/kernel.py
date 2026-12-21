@@ -66,10 +66,15 @@ async def run_kernel[T](
     claim, resume = claim_workspace(work_dir, attempt)
     try:
         conn, process = _start(data, work_dir, resume=resume, model=model, job=job)
+        ended = False
         try:
             result = await _converse(conn, process, write_progress, refusal)
+            ended = True
+        except KernelFailed:
+            ended = True
+            raise
         finally:
-            _stop(process)
+            _stop(process, ended=ended)
             conn.close()
         return await finish(result)
     finally:
@@ -160,10 +165,17 @@ async def _ended(process: BaseProcess) -> Failure:
     )
 
 
-def _stop(process: BaseProcess) -> None:
-    """End the kernel and wait for it, so nothing writes the workspace after."""
-    process.terminate()
-    process.join(STOP_SECONDS)
+def _stop(process: BaseProcess, *, ended: bool) -> None:
+    """End the kernel and wait for it, so nothing writes the workspace after.
+
+    A kernel that `ended` with a result or a failure exits by itself, and is
+    given the time to. A kernel still simulating is terminated at once.
+    """
+    if ended:
+        process.join(STOP_SECONDS)
+    if process.is_alive():
+        process.terminate()
+        process.join(STOP_SECONDS)
     if process.is_alive():
         process.kill()
         process.join()
