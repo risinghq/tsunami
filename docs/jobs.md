@@ -98,8 +98,8 @@ failures.
 
 ### Outputs
 
-`OUTPUT_SPECS` in `tsdhn/engine.py` lists every output, and
-`apps/web/src/lib/server/jobs/output-specs.ts` mirrors it. Each output has one
+[`packages/tsdhn/tsdhn/data/outputs.json`](../packages/tsdhn/tsdhn/data/outputs.json)
+lists every output. The engine and the site both read it. Each output has one
 storage:
 
 | Storage    | Where                                   | Examples                                      |

@@ -1,0 +1,57 @@
+{
+  "claim_response": {
+    "job_id": "0b0e9a52-63c5-4d3a-9d6e-3f1c1f0a8a01",
+    "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
+    "attempt": 1,
+    "lease_seconds": 120,
+    "compute_job_id": "0b0e9a52-63c5-4d3a-9d6e-3f1c1f0a8a01",
+    "simulation_id": "0b0e9a52-63c5-4d3a-9d6e-3f1c1f0a8a01",
+    "model": "forecast",
+    "input": { "Mw": 8.4, "h": 25, "lat0": -12.1, "lon0": -77.2, "origin": "2026-12-01T11:50:00Z" }
+  },
+  "requests": {
+    "claim": { "host": "zeus", "protocol": 2, "revision": "abc123", "floods": "also" },
+    "heartbeat": { "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11" },
+    "progress": {
+      "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
+      "message": "Simulating",
+      "step": "simulate",
+      "step_index": 3,
+      "total_steps": 6,
+      "fraction": 0.5
+    },
+    "uploads": {
+      "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
+      "outputs": ["travel_times_csv"]
+    },
+    "complete": {
+      "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
+      "calculation": {
+        "length": 180.0,
+        "width": 90.0,
+        "dislocation": 5.5,
+        "seismic_moment": 5e21,
+        "tsunami_warning": "Genera un tsunami grande",
+        "distance_to_coast": 40.0,
+        "azimuth": 330.0,
+        "dip": 18.0,
+        "epicenter_location": "mar",
+        "rectangle_parameters": { "L1": 180.0, "W1": 90.0 },
+        "rectangle_corners": [{ "lat": -12.0, "lon": -77.5 }]
+      },
+      "travel_times": {
+        "arrival_times": { "Callao": "2026-12-01T12:05:00Z" },
+        "distances": { "Callao": 60.0 }
+      },
+      "outputs": ["input", "travel_times_csv"],
+      "documents": { "input": { "Mw": 8.4 } }
+    },
+    "fail": {
+      "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
+      "error_type": "ValueError",
+      "message": "the grid is missing",
+      "transient": false
+    },
+    "release": { "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11" }
+  }
+}

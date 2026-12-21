@@ -1,0 +1,170 @@
+[
+  {
+    "name": "a bare event",
+    "valid": true,
+    "input": { "Mw": 8.4, "h": 25, "lat0": -12.1, "lon0": -77.2, "origin": "2026-12-01T11:50:00Z" }
+  },
+  {
+    "name": "an origin with an offset",
+    "valid": true,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T06:50:00-05:00"
+    }
+  },
+  {
+    "name": "an origin with no zone",
+    "valid": false,
+    "input": { "Mw": 8.4, "h": 25, "lat0": -12.1, "lon0": -77.2, "origin": "2026-12-01T11:50:00" }
+  },
+  {
+    "name": "a missing magnitude",
+    "valid": false,
+    "input": { "h": 25, "lat0": -12.1, "lon0": -77.2, "origin": "2026-12-01T11:50:00Z" }
+  },
+  {
+    "name": "a measured mechanism",
+    "valid": true,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "mechanism": { "strike": 320, "dip": 18, "rake": 90 }
+    }
+  },
+  {
+    "name": "a mechanism with a flat dip",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "mechanism": { "strike": 320, "dip": 0, "rake": 90 }
+    }
+  },
+  {
+    "name": "a point on the coast",
+    "valid": true,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "points": [{ "name": "Playa Agua Dulce", "lat": -12.16, "lon": -77.03 }]
+    }
+  },
+  {
+    "name": "a point outside the stations' box",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "points": [{ "name": "Santiago", "lat": -33.45, "lon": -70.67 }]
+    }
+  },
+  {
+    "name": "a point named like a station",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "points": [{ "name": "la cruz", "lat": -12.16, "lon": -77.03 }]
+    }
+  },
+  {
+    "name": "two points with one name",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "points": [
+        { "name": "Muelle", "lat": -12.16, "lon": -77.03 },
+        { "name": "MUELLE", "lat": -12.2, "lon": -77.02 }
+      ]
+    }
+  },
+  {
+    "name": "a point with a blank name",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "points": [{ "name": "   ", "lat": -12.16, "lon": -77.03 }]
+    }
+  },
+  {
+    "name": "six points",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "points": [
+        { "name": "P1", "lat": -12.1, "lon": -77.1 },
+        { "name": "P2", "lat": -12.2, "lon": -77.1 },
+        { "name": "P3", "lat": -12.3, "lon": -77.1 },
+        { "name": "P4", "lat": -12.4, "lon": -77.1 },
+        { "name": "P5", "lat": -12.5, "lon": -77.1 },
+        { "name": "P6", "lat": -12.6, "lon": -77.1 }
+      ]
+    }
+  },
+  {
+    "name": "a flood of a catalogued coast",
+    "valid": true,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "flood": { "coast": "callao", "terrain": "deltadtm" }
+    }
+  },
+  {
+    "name": "a flood of an unknown coast",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "flood": { "coast": "lima", "terrain": "deltadtm" }
+    }
+  },
+  {
+    "name": "a flood with a terrain its coast lacks",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "flood": { "coast": "chimbote", "terrain": "gem15" }
+    }
+  }
+]
