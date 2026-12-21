@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../../test/d1.ts";
 import { release } from "#lib/server/db/schema.js";
 
-import { newestRelease, registerRelease, released } from "./releases.js";
+import { newestRelease, registerRelease, released, retireOlderReleases } from "./releases.js";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -63,8 +63,24 @@ describe("registering a release", () => {
     const rebuilt = `sha256:${"b".repeat(64)}`;
     expect((await register(await token(tag), rebuilt)).status).toBe(201);
     expect(await db.select().from(release)).toEqual([
-      { revision: SHA, digest: rebuilt, createdAt: NOW },
+      { revision: SHA, digest: rebuilt, createdAt: NOW, retiredAt: null },
     ]);
+  });
+
+  it("retires every release but the newest, and keeps a retired commit retired when rebuilt", async () => {
+    const fixed = { ...MASTER, sha: "f".repeat(40) };
+    const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000);
+    expect(await retireOlderReleases(NOW)).toBe(0);
+
+    await register(await token(MASTER));
+    await register(await token(fixed), DIGEST, minutes(1));
+    expect(await retireOlderReleases(minutes(2))).toBe(1);
+    expect(await released(SHA)).toBe(false);
+    expect(await released(fixed.sha)).toBe(true);
+
+    await register(await token(MASTER), DIGEST, minutes(3));
+    expect(await released(SHA)).toBe(false);
+    expect(await newestRelease()).toBe(fixed.sha);
   });
 
   it("names the commit built last as the newest, also when it was built before", async () => {

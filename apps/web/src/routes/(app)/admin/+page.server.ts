@@ -3,6 +3,7 @@ import { fail } from "@sveltejs/kit";
 import { requireAdmin } from "#lib/server/admin.js";
 import { formText } from "#lib/server/form-text.js";
 import { adminOverview } from "#lib/server/jobs/overview.js";
+import { retireOlderReleases } from "#lib/server/jobs/releases.js";
 import { approve, createEnrollment, INSTITUTION_MAX, revoke } from "#lib/server/jobs/workers.js";
 
 import type { Actions, PageServerLoad } from "./$types";
@@ -44,5 +45,11 @@ export const actions: Actions = {
     if (!(await revoke(workerId, new Date())))
       return fail(404, { workerError: "No se encontró ese equipo." });
     return { revoked: workerId };
+  },
+
+  retireOlder: async ({ locals }) => {
+    requireAdmin(locals.user);
+
+    return { retiredReleases: await retireOlderReleases(new Date()) };
   },
 };

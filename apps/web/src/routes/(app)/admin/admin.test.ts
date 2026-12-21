@@ -94,6 +94,7 @@ describe("admin page", () => {
     expect(await statusOf(actions.enroll(form(user, { institution: "IGP" })))).toBe(404);
     expect(await statusOf(actions.revoke(form(user, { worker_id: "any" })))).toBe(404);
     expect(await statusOf(actions.approve(form(user, { worker_id: "any" })))).toBe(404);
+    expect(await statusOf(actions.retireOlder(form(user, {})))).toBe(404);
   });
 
   it("answers not found for an unknown run", async () => {
