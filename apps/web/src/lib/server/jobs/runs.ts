@@ -79,6 +79,12 @@ export type Accepts = { kinds: readonly JobKind[]; checks: boolean };
 
 export type Claimed = { job: Job; simulation: Simulation };
 
+/** What a worker computes a `kind` job of a run with `params` from: only a flood reads the coast. */
+export function inputOf(kind: JobKind, params: Simulation["params"]) {
+  const { flood, ...wave } = params;
+  return kind === "flood" ? { ...wave, flood } : wave;
+}
+
 /** The oldest job a worker that `accepts` may claim at `now`, as a subquery. */
 function claimable(now: Date, { kinds, checks }: Accepts) {
   return db

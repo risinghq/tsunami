@@ -6,6 +6,7 @@ import { currentJob } from "#lib/simulation-status.js";
 
 import { eventsOf } from "./events.js";
 import { newestRelease } from "./releases.js";
+import { inputOf } from "./runs.js";
 import type { Worker } from "./workers.js";
 
 /** What the machines and admin pages show of the workers, their codes and the queue. */
@@ -184,6 +185,7 @@ export async function runReport(id: string) {
         id: row.id,
         kind: row.kind,
         status: row.status,
+        input: inputOf(row.kind, run.params),
         events: events.filter((event) => event.job_id === row.id),
       })),
   };
