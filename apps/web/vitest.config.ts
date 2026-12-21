@@ -18,10 +18,13 @@ export default defineConfig({
       {
         extends: true,
         plugins: [svelte()],
+        // Node would pick the server build of `svelte`, whose `flushSync` does nothing.
+        resolve: { conditions: ["browser", "module", "development|production"] },
         test: {
           name: "runes",
           include: ["src/**/*.svelte.test.ts"],
           environment: "./test/runes-environment.ts",
+          server: { deps: { inline: ["svelte"] } },
         },
       },
     ],
