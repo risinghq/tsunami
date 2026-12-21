@@ -11,7 +11,7 @@ import {
   progressReportSchema,
   uploadRequestSchema,
 } from "#lib/schema/job.js";
-import { job, worker } from "#lib/server/db/schema.js";
+import { job, release, worker } from "#lib/server/db/schema.js";
 
 import { claim, enqueue } from "./runs.js";
 import { claimJob, jobAction } from "./worker-api.js";
@@ -120,7 +120,26 @@ describe("the worker protocol", () => {
     expect(await response.json()).toEqual({
       detail:
         "This worker speaks protocol 1 and the site needs 3. " +
-        "Update it with the command on the machines page.",
+        "A worker set up from the machines page updates itself; any other needs a newer image.",
     });
+  });
+
+  it("names the newest release with a job and without one", async () => {
+    const token = await addWorker("w5");
+    const newest = "a".repeat(40);
+    await db.insert(release).values({ revision: newest, digest: "sha256:0", createdAt: T0 });
+    await enqueue({ id: "last", userId: null, params: INPUT, model: "forecast" }, T0);
+    const ask = () => claimJob(post("claim", token, protocol.requests.claim));
+
+    const withJob = await ask();
+    expect([withJob.status, withJob.headers.get("x-tsdhn-release")]).toEqual([200, newest]);
+
+    await db.delete(job);
+    // An empty queue holds the claim; the fake clock runs through the hold.
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1000 });
+    const idle = await ask().finally(() => {
+      vi.useRealTimers();
+    });
+    expect([idle.status, idle.headers.get("x-tsdhn-release")]).toEqual([204, newest]);
   });
 });

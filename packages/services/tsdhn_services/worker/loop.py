@@ -2,7 +2,9 @@
 
 import asyncio
 import logging
+import math
 import socket
+import time
 from pathlib import Path
 
 import httpx2
@@ -25,6 +27,9 @@ RETRY_MAX_SECONDS = 60.0
 REFUSED_FIRST_SECONDS = 30.0
 REFUSED_MAX_SECONDS = 600.0
 SWEEP_INTERVAL_SECONDS = 3600.0
+# A worker that exits for an update runs at least this long first, so a failed
+# pull does not restart it in a tight loop.
+UPDATE_AFTER_SECONDS = 600.0
 
 
 async def serve(
@@ -38,8 +43,12 @@ async def serve(
     jobs_dir: Path,
     concurrency: int,
     heartbeat_file: Path | None,
+    exit_on_update: bool = False,
 ) -> None:
     """Enroll if needed, then run `concurrency` claim loops until cancelled.
+
+    With `exit_on_update`, return once the site has a newer release and the
+    running jobs are done.
 
     An empty `name` enrolls under the host name. Raises `EnrollmentRefused` or
     `WorkerRevoked` when the worker cannot authenticate.
@@ -50,26 +59,43 @@ async def serve(
     )
     site = Site(http, credential.token, revision, kinds)
     logger.info("worker %s serving %d job slot(s)", credential.name, concurrency)
+    update_after = (
+        time.monotonic() + UPDATE_AFTER_SECONDS if exit_on_update else math.inf
+    )
     try:
         async with asyncio.TaskGroup() as group:
-            group.create_task(_sweep_periodically(jobs_dir))
-            for _ in range(concurrency):
+            sweeper = group.create_task(_sweep_periodically(jobs_dir))
+            slots = [
                 group.create_task(
                     claim_jobs(
                         site,
                         host=host,
                         jobs_dir=jobs_dir,
                         heartbeat_file=heartbeat_file,
+                        update_after=update_after,
                     )
                 )
+                for _ in range(concurrency)
+            ]
+            await asyncio.wait(slots)
+            sweeper.cancel()
     except* WorkerRevoked as group_error:
         raise group_error.exceptions[0] from None
 
 
 async def claim_jobs(
-    site: Site, *, host: str, jobs_dir: Path, heartbeat_file: Path | None
+    site: Site,
+    *,
+    host: str,
+    jobs_dir: Path,
+    heartbeat_file: Path | None,
+    update_after: float = math.inf,
 ) -> None:
-    """Claim and run jobs one at a time, backing off while the site is unreachable."""
+    """Claim and run jobs one at a time, backing off while the site is unreachable.
+
+    Returns, between jobs, when the image needs an update and the monotonic clock
+    is past `update_after`.
+    """
     delay = RETRY_FIRST_SECONDS
     refused = REFUSED_FIRST_SECONDS
     while True:
@@ -81,6 +107,9 @@ async def claim_jobs(
             delay = min(delay * 2, RETRY_MAX_SECONDS)
             continue
         except ReleaseRefused as e:
+            if time.monotonic() >= update_after:
+                logger.warning("claim refused: %s Exiting for the update", e)
+                return
             logger.warning("claim refused: %s Asking again in %.0f s", e, refused)
             await asyncio.sleep(refused)
             refused = min(refused * 2, REFUSED_MAX_SECONDS)
@@ -93,6 +122,9 @@ async def claim_jobs(
                 "running %s job %s (attempt %d)", job.kind, job.job_id, job.attempt
             )
             await run_job(site, job, jobs_dir=jobs_dir, heartbeat_file=heartbeat_file)
+        if site.has_newer_release and time.monotonic() >= update_after:
+            logger.info("the site has a newer release; exiting for the update")
+            return
 
 
 async def _sweep_periodically(jobs_dir: Path) -> None:

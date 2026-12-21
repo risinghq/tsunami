@@ -7,7 +7,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
   import { formatWhen } from "#lib/format.js";
-  import { setupCommand, updateCommand } from "#lib/machine-setup.js";
+  import { PAUSE_COMMAND, REMOVE_COMMAND, RESUME_COMMAND, setupCommand } from "#lib/machine-setup.js";
 
   let { data, form } = $props();
 
@@ -100,8 +100,13 @@
           Ejecútelo en esa computadora. El equipo aparece en «Sus equipos»
           {#if data.user.admin}y empieza a recibir simulaciones.{:else}y empieza a recibir simulaciones cuando un
             administrador lo apruebe.{/if}
+          La primera vez, Docker avisa que no encuentra <code class="t-mono-xs">tsdhn-worker</code>. Es normal.
         </li>
       </ol>
+      <p class="t-body-sm muted">
+        El comando instala un actualizador que controla Docker en ese equipo. Lo usa para descargar cada versión
+        nueva y cambiarla cuando no hay una simulación en curso.
+      </p>
 
       {#if issued}
         <div class="issued">
@@ -143,19 +148,19 @@
       {/if}
     </section>
 
-    {#if machines.length > 0}
-      <section aria-labelledby="update-title">
-        <h2 id="update-title" class="t-label-lg">Actualizar o detener</h2>
+    {#if data.lent.workers.length > 0}
+      <section aria-labelledby="stop-title">
+        <h2 id="stop-title" class="t-label-lg">Pausar o desinstalar</h2>
         <p class="t-body-md">
-          Para pasar a la versión más reciente, ejecute esto en el equipo. Conserva su acceso y no necesita un
-          comando nuevo.
+          Ejecute estos comandos en el equipo. Si estaba calculando una simulación, esta vuelve a la cola y la toma
+          otro equipo.
         </p>
-        <CopyCommand command={updateCommand(data.origin)} />
-        <p class="t-body-md">
-          <code class="t-mono-xs">docker stop tsdhn-worker</code> lo pausa y
-          <code class="t-mono-xs">docker start tsdhn-worker</code> lo reanuda. Una simulación que estaba calculando
-          vuelve a la cola y la toma otro equipo.
-        </p>
+        <p class="t-body-md">Pausar:</p>
+        <CopyCommand command={PAUSE_COMMAND} />
+        <p class="t-body-md">Reanudar:</p>
+        <CopyCommand command={RESUME_COMMAND} />
+        <p class="t-body-md">Desinstalar, después de retirarlo de «Sus equipos»:</p>
+        <CopyCommand command={REMOVE_COMMAND} />
       </section>
     {/if}
   </div>

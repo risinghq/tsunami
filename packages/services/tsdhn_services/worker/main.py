@@ -17,6 +17,7 @@ from tsdhn_services.worker.loop import serve
 from tsdhn_services.worker.model_assets import require_model_assets
 from tsdhn_services.worker.settings import (
     ENROLLMENT_CODE,
+    EXIT_ON_UPDATE,
     JOBS_DIR,
     LOG_LEVEL,
     NUMBA_THREADS,
@@ -42,7 +43,7 @@ class ConfigurationError(Exception):
 
 
 async def run(api_url: str) -> None:
-    """Run jobs through the worker routes at `api_url` until cancelled."""
+    """Run jobs through the worker routes at `api_url` until cancelled or due an update."""
     if not api_url:
         raise ConfigurationError(
             "TSDHN_WORKER_API_URL is empty; set it to the base URL of the site's "
@@ -60,6 +61,7 @@ async def run(api_url: str) -> None:
                 jobs_dir=JOBS_DIR,
                 concurrency=WORKER_CONCURRENCY,
                 heartbeat_file=WORKER_HEARTBEAT_FILE,
+                exit_on_update=EXIT_ON_UPDATE,
             )
         )
         loop = asyncio.get_running_loop()

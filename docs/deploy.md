@@ -26,6 +26,7 @@ when a variable is unset.
 | `TSDHN_WORKER_CONCURRENCY`     | `1`                                     | Jobs a worker runs at once                                                               |
 | `TSDHN_WORKER_KINDS`           | `wave`                                  | Kinds of job the worker claims: `wave`, `flood` or `wave,flood` ([Claim](jobs.md#claim)) |
 | `TSDHN_WORKER_HEARTBEAT_FILE`  | empty                                   | File the worker touches while the site's worker routes answer                            |
+| `TSDHN_WORKER_EXIT_ON_UPDATE`  | empty                                   | `1` makes the worker exit for a [newer release](#how-a-worker-host-updates)              |
 | `TSDHN_REVISION`               | set by the release build                | Commit the worker reports on each claim ([Trust](jobs.md#trust))                         |
 | `TSDHN_JOBS_DIR`               | `jobs`                                  | Directory that holds one workspace per job                                               |
 | `TSDHN_NUMBA_THREADS`          | all visible CPUs                        | Threads for the solver                                                                   |
@@ -333,8 +334,8 @@ The image must come from `release.yml` running on master or a version tag for
 the same commit, which GitHub's OIDC identity in the Sigstore certificate
 proves.
 
-Worker hosts are not deployed: each keeps the `API_IMAGE` of its worker env
-([Add a worker host](#add-a-worker-host)).
+A deploy does not touch other worker hosts. They
+[update themselves](#how-a-worker-host-updates).
 
 #### Install the deploy timer
 
@@ -375,127 +376,100 @@ under **En cola** as "El más antiguo espera". A simulation takes about 13
 minutes ([Reference run](#reference-run)), so a wait that stays above that means
 every worker is busy: add a host.
 
-### Lend a machine from the site
+### Get the command
 
-Any signed-in user can lend a machine from `/machines` (**Aportar un equipo** in
-the account menu). The page asks who lends it and shows a `docker run` command
-that holds a one-time enrollment code. The machine needs Docker on Linux x86_64,
-or Docker Desktop on Windows, and outbound HTTPS. Running the command enrolls
-the machine, keeps its token in the `tsdhn-credential` volume and restarts it
-with Docker.
+The host needs Docker on Linux x86_64, or Docker Desktop on Windows.
 
-A machine lent by a user who is not an admin waits for approval. It is listed on
-`/admin` under **Equipos de cálculo** as "Pendiente de aprobación", and it gets
-no run until an admin selects **Aprobar**. An admin's own code enrolls an
-approved machine. A user holds at most 3 unused codes and can remove their
-machines from `/machines` with **Retirar**, which revokes the token.
+- An admin opens `/admin`, selects **Conectar equipo** under **Equipos de
+  cálculo**, enters the institution that runs the host and selects **Crear
+  comando**. The host can claim runs as soon as it enrolls.
+- Any signed-in user opens `/machines` (**Aportar un equipo** in the account
+  menu). Their host is listed on `/admin` as "Pendiente de aprobación" and gets
+  no run until an admin selects **Aprobar**. A user holds at most 3 unused
+  codes.
 
-The command runs the `tsdhn-api:master` image, which every master build moves.
-`/machines` also shows the update command: pull the image, remove the container
-and run it again without the code, since the worker reuses the token in its
-volume. The site gives runs only to an image the release workflow registered,
-and recomputes a sample of a lent machine's runs on a host of ours
-([Trust](jobs.md#trust)).
+The page shows the command once. It holds an enrollment code that lets one
+worker enroll and expires in 7 days.
 
-### Issue an enrollment code
+### Run the command
 
-An institution's server runs the worker under Compose instead, as below. On
-`/admin`, under **Equipos de cálculo**, select **Conectar equipo**, enter the
-institution that runs the host and select **Crear comando**. The page shows the
-code inside a `docker run` command, once. The code lets one worker enroll and
-expires in 7 days.
+Run it on the host as a user who can use Docker. It replaces any worker that an
+earlier command set up there, then starts two containers:
 
-### Prepare the worker env
+| Container       | What it does                                                       |
+| --------------- | ------------------------------------------------------------------ |
+| `tsdhn-updater` | Pulls the image and runs the worker, again each time it exits      |
+| `tsdhn-worker`  | Trades the code for a token, claims runs and uploads their outputs |
 
-Generate the worker env on the simulation host:
+The updater holds the host's Docker socket, so it controls Docker on that host.
+The worker does not.
+
+Check the start with `docker logs tsdhn-updater`, which includes the worker's
+log. A worker that enrolled logs `enrolled as worker NAME for INSTITUTION`. A
+worker whose code is unknown, used or expired logs that the site refused it: ask
+for a new command. `/admin` lists the host under **Equipos de cálculo** with the
+time it was last seen.
+
+### Set the size of a host
+
+A host runs one simulation at a time on every CPU. To run more, add these
+settings to the command, before `docker:28-cli`:
 
 ```sh
-sudo /srv/tsdhn/repo/scripts/env-init.sh --worker worker.env
+-e TSDHN_WORKER_CONCURRENCY=2 -e TSDHN_NUMBA_THREADS=8
 ```
 
-It writes `API_IMAGE` from `/srv/tsdhn/images.env`, so the simulation host must
-have run a deploy first, and `TSDHN_WORKER_API_URL` from the site,
-`https://tsunami.rising.sh` unless `--site URL` names another. It carries no
-secret. Hand it and [`deploy/compose.worker.yml`](../deploy/compose.worker.yml)
-of the same release to whoever runs the worker host, with the enrollment code.
+`TSDHN_NUMBA_THREADS` is the number of CPUs divided by the concurrency, so this
+suits a host with 16. Each simulation peaks near 0.8 GiB of memory
+([Reference run](#reference-run)).
 
-### Set up the worker host
+### How a worker host updates
 
-1. Install Docker Engine with the Compose plugin from
-   [docs.docker.com](https://docs.docker.com/engine/install/).
-2. Put the env at `/etc/tsdhn/worker.env` with mode 600 and the Compose file at
-   `/etc/tsdhn/compose.worker.yml`.
-3. In `/etc/tsdhn/worker.env`, paste the code and set the size of the host:
+Every master build moves the `tsdhn-api:master` image that the updater pulls.
+Each claim answer names the newest [registered release](jobs.md#signed-images).
+When that is not the worker's own, the worker finishes the runs it holds and
+exits, and the updater pulls and starts the new image a minute later. A worker
+runs at least 10 minutes before it exits for an update.
 
-   | Variable                   | Value                                           |
-   | -------------------------- | ----------------------------------------------- |
-   | `TSDHN_ENROLLMENT_CODE`    | The code from `/admin`                          |
-   | `TSDHN_WORKER_CONCURRENCY` | Simulations this host runs at once, `1` default |
-   | `TSDHN_NUMBA_THREADS`      | CPUs divided by the concurrency, rounded down   |
-   | `TSDHN_WORKER_NAME`        | Name on `/admin`, the host name by default      |
-
-   A host with 16 CPUs that runs 2 simulations sets `TSDHN_NUMBA_THREADS=8`.
-   Each simulation peaks near 0.8 GiB of memory
-   ([Reference run](#reference-run)). An empty `TSDHN_NUMBA_THREADS` lets one
-   simulation use every CPU, which suits a concurrency of 1.
-
-4. Start the worker and check it:
-
-   ```sh
-   alias tsdhn-worker='sudo docker compose --env-file /etc/tsdhn/worker.env -f /etc/tsdhn/compose.worker.yml'
-   tsdhn-worker pull
-   tsdhn-worker up -d --wait
-   tsdhn-worker logs worker
-   ```
-
-   On the first start the worker trades the code for its own token, keeps the
-   token in the `credential` volume and logs
-   `enrolled as worker NAME for INSTITUTION`. Later starts reuse the token and
-   ignore the code, so clear `TSDHN_ENROLLMENT_CODE` once the host has enrolled.
-   A worker whose code is unknown, used or expired logs that the site refused it
-   and exits: ask for a new code.
-
-   `ps` shows `healthy` once the worker has touched its heartbeat file in the
-   last 60 seconds. The worker touches it after every claim, which waits at most
-   20 seconds for a job, and while it runs one. Compose stops with the name of
-   any required value that the env file lacks.
-
-5. On `/admin`, the host is listed under **Equipos de cálculo** with the time it
-   was last seen.
-
-No worker runs a retention pass: the bucket's lifecycle rule deletes expired
-outputs ([Object storage on R2](#object-storage-on-r2)).
-
-A deploy moves only the simulation host. After each one, copy the `API_IMAGE`
-line of `/srv/tsdhn/images.env` into every worker env, then run `pull` and
-`up -d` on each worker host.
+The simulation host does not update this way. Its
+[deploy timer](#install-the-deploy-timer) moves it.
 
 ### Checkpoints stay on the host
 
-A running job writes checkpoints to the `jobs-data` volume of the host that runs
-it. They are not uploaded. A job that moves to another host starts over from the
-first step. A deploy stops the workers, which give their jobs back; the new
+A running job writes checkpoints to a volume of the host that runs it:
+`tsdhn-jobs` on a worker host, `jobs-data` on the simulation host. They are not
+uploaded. A job that moves to another host starts over from the first step. A
+deploy stops the simulation host's workers, which give their jobs back; the new
 containers claim them and continue from the checkpoints. A workspace left by a
 job the host lost is deleted after 24 hours.
 
-### Remove a worker host
+### Pause or remove a worker host
 
-Stop it:
+Pause it, and start it again later:
 
 ```sh
-tsdhn-worker down -v
+docker stop tsdhn-updater; docker stop tsdhn-worker
+docker start tsdhn-updater
 ```
 
-`-v` deletes the token and the workspaces. The worker gives back a job it was
-running, and another worker starts it over. A host that loses power or network
-gives nothing back: its job stays leased until 120 seconds after the last
-heartbeat, and the take-over counts as one of its three attempts.
+Remove it with its token and its workspaces:
+
+```sh
+docker rm -f tsdhn-updater; docker stop tsdhn-worker
+docker volume rm tsdhn-credential tsdhn-jobs
+```
+
+A worker that stops gives back the job it was running, and another worker starts
+it over. A host that loses power or network gives nothing back: its job stays
+leased until 120 seconds after the last heartbeat, and the take-over counts as
+one of its three attempts.
 
 To end a host you do not control, select **Revocar** next to it on `/admin`. Its
-next call is refused: the worker logs that its token was revoked and exits, and
-Docker restarts it into the same refusal until the host runs
-`tsdhn-worker down`. A job it held goes to another worker when the lease ends.
-To bring the host back, issue a new code: a revoked token never works again.
+owner can do the same from `/machines` with **Retirar**. The worker's next call
+is refused: it logs that its token was revoked and exits, and the updater starts
+it into the same refusal until someone removes it from the host. A job it held
+goes to another worker when the lease ends. A revoked token never works again.
+To bring the host back, run a new command on it.
 
 ## Reference run
 
