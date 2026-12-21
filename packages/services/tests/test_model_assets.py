@@ -15,7 +15,11 @@ MODULES = ["tsdhn_services.worker.main"]
 def start(module: str, model_dir: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         [sys.executable, "-m", module],
-        env={"TSDHN_MODEL_DIR": str(model_dir), "PATH": ""},
+        env={
+            "TSDHN_MODEL_DIR": str(model_dir),
+            "TSDHN_WORKER_API_URL": "https://site.test/api/worker",
+            "PATH": "",
+        },
         capture_output=True,
         text=True,
         timeout=60,

@@ -150,10 +150,17 @@ def test_a_site_outage_ends_the_poll_before_anything_is_mapped(
     assert igp.asked == []
 
 
-def test_the_service_does_not_start_without_a_site(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(main, "SITE_URL", "")
-
-    with pytest.raises(SystemExit, match="TSDHN_SITE_URL is not set"):
-        main.main()
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        pytest.param({}, "TSDHN_SITE_URL is not set", id="no-site"),
+        pytest.param(
+            {"TSDHN_SITE_URL": "https://site.test", "TSDHN_QUAKE_POLL_SECONDS": "0"},
+            "TSDHN_QUAKE_POLL_SECONDS is '0'",
+            id="no-poll-interval",
+        ),
+    ],
+)
+def test_bad_settings_stop_the_service(env: dict[str, str], message: str) -> None:
+    with pytest.raises(SystemExit, match=f"^error: {message}"):
+        main.main(env)
