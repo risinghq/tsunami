@@ -11,6 +11,7 @@ import logging
 import os
 import shutil
 import threading
+import time
 from collections.abc import Awaitable, Callable, Coroutine
 from datetime import timedelta
 from pathlib import Path
@@ -21,12 +22,12 @@ from tsdhn.engine import JobKind, SimulationResult, run_simulation
 from tsdhn_services.worker.errors import TransientInfraError
 
 __all__ = [
-    "WORKSPACE_LOCK_SUFFIX",
     "WORK_DIR_TTL",
     "AbandonedAttempt",
     "ProgressWriter",
     "remove_workspace",
     "run_kernel",
+    "sweep_stale_workspaces",
 ]
 
 logger = logging.getLogger(__name__)
@@ -154,6 +155,24 @@ def remove_workspace(work_dir: Path) -> bool:
     finally:
         os.close(fd)
     return True
+
+
+def sweep_stale_workspaces(jobs_dir: Path, ttl: timedelta = WORK_DIR_TTL) -> int:
+    """Remove workspaces untouched for `ttl`, and return how many went.
+
+    A retried job may come back to this worker and resume from its workspace,
+    so a workspace is kept until it goes stale. A held one is skipped.
+    """
+    if not jobs_dir.is_dir():
+        return 0
+    cutoff = time.time() - ttl.total_seconds()
+    removed = 0
+    for entry in jobs_dir.iterdir():
+        if entry.name.endswith(WORKSPACE_LOCK_SUFFIX) or not entry.is_dir():
+            continue
+        if entry.stat().st_mtime < cutoff and remove_workspace(entry):
+            removed += 1
+    return removed
 
 
 ProgressWriter = Callable[[str, dict[str, Any]], Coroutine[Any, Any, bool]]

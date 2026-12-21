@@ -1,4 +1,8 @@
-"""The simulation worker: claims jobs from the site's worker routes and runs them."""
+"""The simulation worker's process: settings, signals and exit code.
+
+The worker holds no database or storage credentials. It claims jobs from the
+site's worker routes with its own token and PUTs outputs to presigned URLs.
+"""
 
 import asyncio
 import contextlib
@@ -8,7 +12,8 @@ import signal
 
 import numba
 
-from tsdhn_services.worker import remote_worker
+from tsdhn_services.worker.credential import EnrollmentRefused
+from tsdhn_services.worker.loop import serve
 from tsdhn_services.worker.model_assets import require_model_assets
 from tsdhn_services.worker.settings import (
     ENROLLMENT_CODE,
@@ -23,6 +28,7 @@ from tsdhn_services.worker.settings import (
     WORKER_KINDS,
     WORKER_NAME,
 )
+from tsdhn_services.worker.site import WorkerRevoked, open_client
 
 logging.basicConfig(
     level=LOG_LEVEL,
@@ -42,13 +48,13 @@ async def run(api_url: str) -> None:
             "TSDHN_WORKER_API_URL is empty; set it to the base URL of the site's "
             "worker routes"
         )
-    async with remote_worker.open_client(api_url) as http:
+    async with open_client(api_url) as http:
         serving = asyncio.create_task(
-            remote_worker.serve(
+            serve(
                 http,
                 credential_file=WORKER_CREDENTIAL_FILE,
                 enrollment_code=ENROLLMENT_CODE,
-                name=WORKER_NAME or remote_worker.default_name(),
+                name=WORKER_NAME,
                 revision=REVISION,
                 kinds=WORKER_KINDS,
                 jobs_dir=JOBS_DIR,
@@ -76,11 +82,7 @@ def main() -> None:
     code = 0
     try:
         asyncio.run(run(WORKER_API_URL))
-    except (
-        ConfigurationError,
-        remote_worker.EnrollmentRefused,
-        remote_worker.WorkerRevoked,
-    ) as error:
+    except (ConfigurationError, EnrollmentRefused, WorkerRevoked) as error:
         logger.error("%s", error)
         code = 1
 
