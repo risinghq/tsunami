@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from api.core.model_assets import require_model_assets
 from tsdhn.coasts import load_coasts
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.runtime import REQUIRED_MODEL_FILES
+from tsdhn_services.worker.model_assets import require_model_assets
 
-MODULES = ["api.worker"]
+MODULES = ["tsdhn_services.worker.main"]
 
 
 def start(module: str, model_dir: Path) -> subprocess.CompletedProcess[str]:

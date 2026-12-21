@@ -13,11 +13,11 @@ from typing import Any
 import httpx2
 import pytest
 
-from api.remote_worker import ComputeApi
-from api.schemas import ClaimedJob
 from tsdhn.domain import CalculationResponse, TsunamiTravelResponse
 from tsdhn.engine import OutputFile, SimulationOutputs, SimulationResult
 from tsdhn.runtime import RuntimeContext
+from tsdhn_services.worker.remote_worker import ComputeApi
+from tsdhn_services.worker.schemas import ClaimedJob
 
 PROTOCOL = json.loads(
     (Path(__file__).parent / "data" / "worker-protocol.json").read_text("utf-8")

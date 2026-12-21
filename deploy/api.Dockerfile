@@ -22,7 +22,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 RUN uv python install 3.14 \
- && uv sync --frozen --no-dev --no-editable --package tsdhn-api \
+ && uv sync --frozen --no-dev --no-editable --package tsdhn-services \
  && .venv/bin/tidemap --version
 
 FROM base

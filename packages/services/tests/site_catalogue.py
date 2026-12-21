@@ -10,7 +10,7 @@ import json
 from typing import Any
 
 SITE = "https://site.example"
-COMPUTE = f"{SITE}/api"
+API = f"{SITE}/api"
 
 
 class Answer:
@@ -23,7 +23,7 @@ class Answer:
 
 
 class Catalogue:
-    """`GET` and `PUT` on `/forecasts` and `/api/quakes`, keyed as the tables
+    """`GET` and `PUT` on `/forecasts` and `/quakes` under `API`, keyed as the tables
     are. Grids land in `grids`, unzipped, keyed `{number}/{name}`."""
 
     def __init__(self) -> None:
@@ -35,7 +35,7 @@ class Catalogue:
     def request(self, method: str, path: str, body: Any) -> Answer:
         if self.down:
             return Answer(503, {"detail": "down"})
-        kind, *key = path.strip("/").removeprefix("api/").split("/")
+        kind, *key = path.strip("/").split("/")
         if key[1:2] == ["files"]:
             self.grids[f"{key[0]}/{key[2]}"] = gzip.decompress(body)
             return Answer(204)
@@ -63,5 +63,5 @@ class CataloguePool:
     def request(
         self, method: str, url: str, json: Any = None, body: Any = None, **_: Any
     ) -> Answer:
-        path = url.removeprefix(COMPUTE).removeprefix(SITE)
+        path = url.removeprefix(API)
         return self._catalogue.request(method, path, json if body is None else body)

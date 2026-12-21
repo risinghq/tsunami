@@ -8,9 +8,9 @@ import signal
 
 import numba
 
-from api import remote_worker
-from api.core.model_assets import require_model_assets
-from api.core.settings import (
+from tsdhn_services.worker import remote_worker
+from tsdhn_services.worker.model_assets import require_model_assets
+from tsdhn_services.worker.settings import (
     ENROLLMENT_CODE,
     JOBS_DIR,
     LOG_LEVEL,

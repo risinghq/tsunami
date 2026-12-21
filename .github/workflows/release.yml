@@ -258,19 +258,19 @@ jobs:
       - name: Start the worker without a site
         run: |
           set -euo pipefail
-          for floods in none only; do
+          for kinds in wave flood; do
               status=0
-              out=$(docker run --rm -e TSDHN_WORKER_API_URL= -e TSDHN_WORKER_FLOODS=$floods \
+              out=$(docker run --rm -e TSDHN_WORKER_API_URL= -e TSDHN_WORKER_KINDS=$kinds \
                   "$API_IMAGE" tsdhn-worker 2>&1) || status=$?
               echo "$out"
               if [ "$status" -ne 1 ] || ! grep -q "TSDHN_WORKER_API_URL is empty" <<<"$out"; then
-                  echo "floods=$floods: expected exit 1 and the empty-URL error, got exit $status"
+                  echo "kinds=$kinds: expected exit 1 and the empty-URL error, got exit $status"
                   exit 1
               fi
           done
 
       - name: Import the quake watcher
-        run: docker run --rm "$API_IMAGE" python -c "import api.quakes"
+        run: docker run --rm "$API_IMAGE" python -c "import tsdhn_services.quakes.main"
 
       - name: Check the compose files
         env:

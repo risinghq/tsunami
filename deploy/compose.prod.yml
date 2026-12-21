@@ -68,7 +68,6 @@ services:
       TSDHN_QUAKE_POLL_SECONDS: ${TSDHN_QUAKE_POLL_SECONDS:-300}
       TSDHN_QUAKE_HEARTBEAT_FILE: /var/tmp/quakes-heartbeat
       TSDHN_SITE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}
-      TSDHN_COMPUTE_URL: ${TSDHN_SITE_URL:-https://tsunami.rising.sh}/api
       COMPUTE_API_TOKEN: ${COMPUTE_API_TOKEN:?set COMPUTE_API_TOKEN in the env file}
     command: ["tsdhn-quakes"]
     logging: *logging

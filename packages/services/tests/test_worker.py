@@ -7,11 +7,10 @@ from typing import Any
 
 import pytest
 
-from api import remote_worker
-from api import worker as worker_module
-from api.core import settings
 from tsdhn.forecast import BATHYMETRY
 from tsdhn.runtime import REQUIRED_MODEL_FILES
+from tsdhn_services.worker import main as worker_module
+from tsdhn_services.worker import remote_worker, settings
 
 
 @pytest.fixture(autouse=True)

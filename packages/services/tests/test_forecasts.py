@@ -8,13 +8,12 @@ import h5py
 import numpy as np
 import pytest
 import urllib3
-from compute_catalogue import COMPUTE, SITE, Answer, Catalogue
+from site_catalogue import API, SITE, Answer, Catalogue
 
-from api import forecasts
-from api.coast import Coast
-from api.compute_client import Compute
-from api.site_client import Site
-from api.usgs import QUERY, Usgs
+from tsdhn_services.quakes import forecasts
+from tsdhn_services.quakes.coast import Coast
+from tsdhn_services.quakes.site import Site
+from tsdhn_services.quakes.usgs import QUERY, Usgs
 
 DATA = Path(__file__).parent / "data"
 EVENT = "us6000uee5"
@@ -30,7 +29,7 @@ _Answer = Answer
 
 
 class _World:
-    """USGS, the site and the compute API as one HTTP pool sees them.
+    """USGS and the site as one HTTP pool sees them.
 
     A job runs to `outcome` on the first poll that follows it. `sea` holds
     each epicentre's distance to the sea; one missing is inland.
@@ -66,7 +65,7 @@ class _World:
     def request(self, method: str, url: str, json: Any = None, **_: Any) -> _Answer:
         if url.startswith(QUERY):
             return self._usgs(parse_qs(urlsplit(url).query))
-        path = url.removeprefix(COMPUTE)
+        path = url.removeprefix(API)
         if path.startswith(("/forecasts", "/quakes")):
             return self.catalogue.request(method, path, json)
         if method == "POST" and path == "/jobs":
@@ -111,7 +110,6 @@ def _poll(world: _World) -> int:
     return forecasts.poll(
         Usgs(http),
         Site(http, SITE, "token"),
-        Compute(http, COMPUTE, "token"),
         world.coast,
         NOW,
     )
@@ -271,7 +269,7 @@ def test_a_refused_job_is_listed_as_failed() -> None:
     assert "422" in entry["error"]
 
 
-def test_a_compute_outage_ends_the_poll() -> None:
+def test_a_site_outage_ends_the_poll() -> None:
     world = _World()
     world.refuse = 503
 

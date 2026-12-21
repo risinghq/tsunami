@@ -19,9 +19,10 @@ that changes more than documentation builds the image and tags it
 The web app is a Cloudflare Worker and deploys apart from a release
 ([Deploy](deploy.md#web-worker)).
 
-Nothing goes to PyPI. `tsdhn` and `tsdhn-api` depend on the workspace packages
-`tsunami` and `tsdhn-ttt`, so a wheel of either installs only from a checkout.
-`tsdhn-ttt` depends on numpy and numba alone, so its wheel installs anywhere.
+Nothing goes to PyPI. `tsdhn` and `tsdhn-services` depend on the workspace
+packages `tsunami` and `tsdhn-ttt`, so a wheel of either installs only from a
+checkout. `tsdhn-ttt` depends on numpy and numba alone, so its wheel installs
+anywhere.
 
 ## Cut a release
 

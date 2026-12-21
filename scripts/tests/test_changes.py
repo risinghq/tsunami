@@ -109,7 +109,7 @@ IMAGE_PATHS = [
     ["deploy/api.Dockerfile"],
     ["uv.lock"],
     ["pyproject.toml"],
-    ["packages/api/pyproject.toml"],
+    ["packages/services/pyproject.toml"],
     ["model/grid/depth.dat"],
     [".github/workflows/release.yml"],
     [".github/release-notes.md"],
@@ -117,7 +117,7 @@ IMAGE_PATHS = [
 ]
 NO_IMAGE_PATHS = [
     ["readme.md"],
-    ["packages/api/api/worker.py"],
+    ["packages/services/tsdhn_services/worker/main.py"],
     ["packages/tsdhn/tsdhn/pipeline/stage.py"],
     ["apps/web/src/routes/+page.svelte"],
     [".github/workflows/ci.yml"],

@@ -1,8 +1,7 @@
-"""The site's quake routes, as the quakes service calls them.
+"""The site's service routes: quakes, forecasts and forecast jobs.
 
 The site keeps each quake's summary and documents in D1 and its grids in R2.
-The service authenticates with the compute token, which the site holds as
-COMPUTE_API_TOKEN.
+The service authenticates with the token the site holds as COMPUTE_API_TOKEN.
 """
 
 import gzip
@@ -10,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import urllib3
+
+from tsdhn.domain import EarthquakeInput
 
 __all__ = ["Site", "SiteError"]
 
@@ -43,6 +44,34 @@ class Site:
             body=body,
             headers={"Content-Type": "application/octet-stream"},
         )
+
+    def forecasts(self) -> list[dict[str, Any]]:
+        """Return every forecast's summary, newest origin first."""
+        answer = self._request("GET", "/api/forecasts")
+        forecasts: list[dict[str, Any]] = answer.json()["forecasts"]
+        return forecasts
+
+    def put_forecast(self, forecast: dict[str, Any]) -> None:
+        self._request("PUT", f"/api/forecasts/{forecast['event']}", json=forecast)
+
+    def submit(self, simulation_id: str, data: EarthquakeInput) -> str:
+        """Queue a forecast job, or find the one queued before; return its status."""
+        body = {
+            "simulation_id": simulation_id,
+            "input": data.model_dump(mode="json"),
+            "model": "forecast",
+        }
+        status: str = self._request("POST", "/api/jobs", json=body).json()["status"]
+        return status
+
+    def job(self, simulation_id: str) -> dict[str, Any]:
+        job: dict[str, Any] = self._request("GET", f"/api/jobs/{simulation_id}").json()
+        return job
+
+    def outputs(self, simulation_id: str) -> dict[str, str]:
+        """Return each output's name and stored file name."""
+        answer = self._request("GET", f"/api/jobs/{simulation_id}/outputs").json()
+        return {output["name"]: output["filename"] for output in answer["outputs"]}
 
     def _request(
         self, method: str, path: str, headers: dict[str, str] | None = None, **send: Any
