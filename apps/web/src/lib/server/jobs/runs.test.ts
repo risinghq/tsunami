@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
 import type { JobKind } from "#lib/schema/job.js";
-import { job, simulation } from "#lib/server/db/schema.js";
+import { job, simulation, user } from "#lib/server/db/schema.js";
 
 import { eventsOf } from "./events.js";
 import { type Accepts, claim, enqueue, LEASE_SECONDS } from "./runs.js";
@@ -268,5 +268,25 @@ describe("a run that floods a coast", () => {
 
     await progress(flood.id, "w1", { ...report, step: "outputs" }, at(3));
     expect(await jobOf("flood")).toMatchObject({ step: "outputs", stepFraction: null });
+  });
+});
+
+describe("the queue's order", () => {
+  it("hands out the watcher's forecast, then people's runs oldest first, then a check", async () => {
+    await db.delete(simulation);
+    await db.delete(user);
+    await db.insert(user).values({ id: "u1", name: "U", email: "u@example.com" });
+    const queue = (id: string, userId: string | null, checkOf: string | null, seconds: number) =>
+      enqueue({ id, userId, params: INPUT, model: "forecast", checkOf }, at(seconds));
+    await queue("person", "u1", null, 0);
+    await queue("check", null, "person", 1);
+    await queue("forecast", null, null, 2);
+    await queue("later", "u1", null, 3);
+
+    const next = async (seconds: number) => (await claim("w1", at(seconds), ANY))?.job.simulationId;
+    expect(await next(10)).toBe("forecast");
+    expect(await next(11)).toBe("person");
+    expect(await next(12)).toBe("later");
+    expect(await next(13)).toBe("check");
   });
 });
