@@ -1,9 +1,14 @@
-"""How a claimed job ends on this worker."""
+"""How a claimed job ends on this worker.
+
+The simulation runs in a spawned kernel process, so each stand-in for it is a
+module-level function the kernel imports, and it signals the test through
+files beside its workspace.
+"""
 
 import asyncio
 import gzip
 import json
-import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +25,12 @@ from tsdhn_services.worker.errors import TransientInfraError
 from tsdhn_services.worker.job import run_job
 from tsdhn_services.worker.schemas import ClaimedJob
 from tsdhn_services.worker.site import Site, WorkerRevoked
+
+SIMULATION = "tsdhn_services.worker.kernel.run_simulation"
+# Long enough to outlast any test, short enough not to hang a broken one.
+TIMEOUT = 30.0
+
+type Progress = Callable[[str, dict[str, Any]], None]
 
 
 def _job(lease_seconds: float) -> ClaimedJob:
@@ -40,6 +51,43 @@ def _job(lease_seconds: float) -> ClaimedJob:
     )
 
 
+def _wait_for(path: Path) -> None:
+    deadline = time.monotonic() + TIMEOUT
+    while not path.exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"{path} never appeared")
+        time.sleep(0.01)
+
+
+async def _appears(path: Path) -> None:
+    await asyncio.to_thread(_wait_for, path)
+
+
+def _compute_forever(_data: object, work_dir: Path, **_: object) -> None:
+    work_dir.mkdir()
+    (work_dir.parent / "computing").touch()
+    time.sleep(TIMEOUT)
+
+
+def _finish(
+    _data: object, work_dir: Path, *, on_progress: Progress, **_: object
+) -> SimulationResult:
+    work_dir.mkdir()
+    on_progress("Simulating", {"step": "simulate"})
+    return finished_run(work_dir)
+
+
+def _finish_once_answered(
+    data: object, work_dir: Path, *, on_progress: Progress, **_: object
+) -> SimulationResult:
+    _wait_for(work_dir.parent / "answered")
+    return _finish(data, work_dir, on_progress=on_progress)
+
+
+def _miss_the_grid(*_: object, **__: object) -> None:
+    raise ValueError("the grid is missing")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "status",
@@ -52,14 +100,7 @@ def _job(lease_seconds: float) -> ClaimedJob:
 async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspace(
     status: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    computing, stop = threading.Event(), threading.Event()
-
-    def simulate(_data: object, work_dir: Path, **_: object) -> None:
-        work_dir.mkdir()
-        computing.set()
-        stop.wait()
-
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", simulate)
+    monkeypatch.setattr(SIMULATION, _compute_forever)
     job = _job(lease_seconds=120)
     calls: list[tuple[str, object]] = []
 
@@ -74,13 +115,10 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
         running = asyncio.create_task(
             run_job(Site(http, "token"), job, jobs_dir=tmp_path, heartbeat_file=None)
         )
-        try:
-            await asyncio.to_thread(computing.wait)
-            running.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await running
-        finally:
-            stop.set()
+        await _appears(tmp_path / "computing")
+        running.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await running
 
     assert calls == [
         (f"/jobs/{job.job_id}/release", {"lease_token": str(job.lease_token)})
@@ -92,42 +130,23 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
 async def test_a_worker_stops_a_job_whose_lease_it_lost(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    computing, stop, unwound = threading.Event(), threading.Event(), threading.Event()
-
-    def simulate(
-        _data: object,
-        work_dir: Path,
-        *,
-        on_progress: Callable[[str, dict[str, Any]], None],
-        **_: object,
-    ) -> None:
-        work_dir.mkdir()
-        computing.set()
-        stop.wait()
-        try:
-            on_progress("next step", {})
-        finally:
-            unwound.set()
-
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", simulate)
+    monkeypatch.setattr(SIMULATION, _compute_forever)
     job = _job(lease_seconds=0.04)
     calls: list[str] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
         calls.append(request.url.path)
-        return httpx2.Response(409 if computing.is_set() else 204, json={})
+        computing = (tmp_path / "computing").exists()
+        return httpx2.Response(409 if computing else 204, json={})
 
     transport = httpx2.MockTransport(answer)
     async with httpx2.AsyncClient(
         transport=transport, base_url="https://site.test/"
     ) as http:
-        try:
-            await run_job(
-                Site(http, "token"), job, jobs_dir=tmp_path, heartbeat_file=None
-            )
-        finally:
-            stop.set()
-        await asyncio.to_thread(unwound.wait)
+        await asyncio.wait_for(
+            run_job(Site(http, "token"), job, jobs_dir=tmp_path, heartbeat_file=None),
+            TIMEOUT,
+        )
 
     assert set(calls) == {f"/jobs/{job.job_id}/heartbeat"}
     assert (tmp_path / str(job.job_id)).is_dir()
@@ -172,18 +191,6 @@ async def _run_to_the_end(
     return calls, kept
 
 
-def _finish(
-    _data: object,
-    work_dir: Path,
-    *,
-    on_progress: Callable[[str, dict[str, Any]], None],
-    **_: object,
-) -> SimulationResult:
-    work_dir.mkdir()
-    on_progress("Simulating", {"step": "simulate"})
-    return finished_run(work_dir)
-
-
 def _presigned(encoding: str | None) -> httpx2.Response:
     target = {
         "name": "travel_times_csv",
@@ -209,7 +216,7 @@ async def test_a_finished_job_stores_its_files_then_completes_and_frees_the_disk
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", _finish)
+    monkeypatch.setattr(SIMULATION, _finish)
 
     calls, kept = await _run_to_the_end(
         {"uploads": _presigned(encoding)}, tmp_path=tmp_path
@@ -253,7 +260,7 @@ async def test_a_job_outlives_an_unrecorded_progress_and_not_a_lost_lease(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", _finish)
+    monkeypatch.setattr(SIMULATION, _finish)
     answers = {"uploads": httpx2.Response(200, json={"uploads": []}), **answers}
 
     calls, kept = await _run_to_the_end(answers, tmp_path=tmp_path)
@@ -275,10 +282,7 @@ async def test_a_job_outlives_an_unrecorded_progress_and_not_a_lost_lease(
 async def test_a_kernel_error_is_reported_once_as_permanent(
     report: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def simulate(*_: object, **__: object) -> None:
-        raise ValueError("the grid is missing")
-
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", simulate)
+    monkeypatch.setattr(SIMULATION, _miss_the_grid)
 
     calls, _ = await _run_to_the_end(
         {"fail": httpx2.Response(report, json={})}, tmp_path=tmp_path
@@ -299,7 +303,7 @@ async def test_a_kernel_error_is_reported_once_as_permanent(
 async def test_a_refused_upload_is_reported_as_worth_a_retry(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", _finish)
+    monkeypatch.setattr(SIMULATION, _finish)
 
     calls, kept = await _run_to_the_end(
         {"uploads": _presigned(None), "stored": httpx2.Response(403)},
@@ -317,7 +321,7 @@ async def test_a_refused_upload_is_reported_as_worth_a_retry(
 async def test_a_revoked_worker_stops_instead_of_reporting_a_failed_job(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", _finish)
+    monkeypatch.setattr(SIMULATION, _finish)
 
     with pytest.raises(WorkerRevoked):
         await _run_to_the_end({"progress": httpx2.Response(401)}, tmp_path=tmp_path)
@@ -329,26 +333,15 @@ async def test_a_missed_heartbeat_keeps_the_job_and_only_an_answered_one_marks_h
 ) -> None:
     alive = tmp_path / "alive"
     healthy_after: list[tuple[int, bool]] = []
-    answered = threading.Event()
 
     async def heartbeat(_site: Site, _job: ClaimedJob) -> None:
         healthy_after.append((len(healthy_after), alive.exists()))
         if len(healthy_after) == 1:
             raise TransientInfraError("no answer")
         if len(healthy_after) == 3:
-            answered.set()
+            (tmp_path / "answered").touch()
 
-    def simulate(
-        data: object,
-        work_dir: Path,
-        *,
-        on_progress: Callable[[str, dict[str, Any]], None],
-        **_: object,
-    ) -> SimulationResult:
-        answered.wait()
-        return _finish(data, work_dir, on_progress=on_progress)
-
-    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", simulate)
+    monkeypatch.setattr(SIMULATION, _finish_once_answered)
     monkeypatch.setattr(Site, "heartbeat", heartbeat)
 
     calls, _ = await _run_to_the_end(

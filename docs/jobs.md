@@ -241,12 +241,17 @@ no checkpoint and starts over.
 `TSDHN_JOBS_DIR/{job_id}` and its sibling `.lock` file are one unit. The lock is
 an operating system `flock`, so the kernel releases it when the holding process
 dies. An attempt takes the lock before it reads checkpoints or writes the
-workspace, and holds it through the upload. The simulation runs on a thread that
-cannot be stopped on demand, so a replaced attempt can keep running for a while.
-Its writes to the Worker are refused by the lease, and the lock keeps the
-replacement from reading checkpoints the old thread is still writing. A
-replacement that finds the lock held fails with a transient error and retries
-after its backoff.
+workspace, and holds it through the upload.
+
+The simulation runs in its own process, started by
+[`kernel.py`](../packages/services/tsdhn_services/worker/kernel.py). It sends
+each progress step to the worker over a pipe and waits for the reply. When the
+attempt stops (the job is cancelled, the lease is lost, or the worker shuts
+down), the worker terminates that process and reaps it before it releases the
+lock, so no checkpoint write outlives the attempt. The process also dies with
+the worker. A process that exits before it sends a result fails the attempt with
+the transient error `KernelExited`. A replacement that finds the lock held fails
+with a transient error and retries after its backoff.
 
 The worker removes a workspace when its job completes. It keeps the workspace of
 a failed or replaced job for a retry, and an hourly sweep removes any workspace

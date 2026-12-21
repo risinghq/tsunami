@@ -15,14 +15,11 @@ from typing import Any
 import httpx2
 
 from tsdhn.engine import SimulationResult
-from tsdhn_services.worker.errors import TransientInfraError
+from tsdhn_services.worker.errors import Failure, KernelFailed, TransientInfraError
+from tsdhn_services.worker.kernel import AbandonedAttempt, run_kernel
 from tsdhn_services.worker.schemas import ClaimedJob
 from tsdhn_services.worker.site import LeaseGone, Site, WorkerRevoked
-from tsdhn_services.worker.workspace import (
-    AbandonedAttempt,
-    remove_workspace,
-    run_kernel,
-)
+from tsdhn_services.worker.workspace import remove_workspace
 
 __all__ = ["run_job", "touch_heartbeat"]
 
@@ -114,9 +111,14 @@ async def _run(site: Site, job: ClaimedJob, work_dir: Path) -> None:
         return
     except WorkerRevoked:
         raise
+    except KernelFailed as e:
+        failure = e.failure
+        logger.error("job %s failed\n%s", job.job_id, failure.traceback or e)
+        await _report_failure(site, job, failure)
+        return
     except Exception as e:
         logger.exception("job %s failed", job.job_id)
-        await _report_failure(site, job, e)
+        await _report_failure(site, job, Failure.of(e))
         return
     await asyncio.to_thread(remove_workspace, work_dir)
 
@@ -134,11 +136,10 @@ async def _release(site: Site, job: ClaimedJob) -> None:
         logger.info("gave back job %s on shutdown", job.job_id)
 
 
-async def _report_failure(site: Site, job: ClaimedJob, error: Exception) -> None:
+async def _report_failure(site: Site, job: ClaimedJob, failure: Failure) -> None:
     """Report a failed run. A report that cannot be sent leaves the lease to lapse."""
-    transient = isinstance(error, TransientInfraError)
     try:
-        await site.fail(job, error, transient=transient)
+        await site.fail(job, failure)
     except LeaseGone:
         logger.info("job %s was taken over before its failure was reported", job.job_id)
     except TransientInfraError as e:

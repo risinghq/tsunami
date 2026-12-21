@@ -182,6 +182,7 @@ one image. The paths below start at `packages/services/tsdhn_services/`.
 | Enrollment and the kept token          | `worker/credential.py`          |
 | Claim loops and their backoff          | `worker/loop.py`                |
 | One job: lease, run, report, give back | `worker/job.py`                 |
+| Simulation process and its pipe        | `worker/kernel.py`              |
 | Client for the site's worker routes    | `worker/site.py`                |
 | Workspace lock and sweep               | `worker/workspace.py`           |
 | Start-time check for model data        | `worker/model_assets.py`        |
