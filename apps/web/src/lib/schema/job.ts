@@ -9,6 +9,23 @@ export const JOB_STATUSES = ["queued", "running", "completed", "failed"] as cons
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
 /**
+ * What happens to a job. `lapsed` is a lease that ran out with no word from its worker; `stopped`
+ * is a job ended because another job of its run failed.
+ */
+export const JOB_EVENT_KINDS = [
+  "claimed",
+  "step",
+  "completed",
+  "released",
+  "retried",
+  "failed",
+  "lapsed",
+  "stopped",
+] as const;
+
+export type JobEventKind = (typeof JOB_EVENT_KINDS)[number];
+
+/**
  * Request bodies of the worker protocol, as
  * packages/services/tsdhn_services/worker/site.py sends them.
  */
@@ -92,6 +109,8 @@ export const failureReportSchema = z.object({
   lease_token: leaseToken,
   error_type: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.]{0,99}$/u),
   message: z.string().max(2000).default(""),
+  // The worker counts characters and this counts UTF-16 units, so the bound is twice its limit.
+  traceback: z.string().max(16_000).optional(),
   transient: z.boolean().default(false),
 });
 

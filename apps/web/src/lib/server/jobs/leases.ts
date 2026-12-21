@@ -4,6 +4,7 @@ import type { CompletionReport, FailureReport, JobKind, ProgressReport } from "#
 import { db } from "#lib/server/db/index.js";
 import { type Job, job, simulation } from "#lib/server/db/schema.js";
 
+import { record } from "./events.js";
 import { type Claimed, LEASE_SECONDS, MAX_ATTEMPTS } from "./runs.js";
 import { COMPLETED_DETAILS, FAILED_DETAILS, settle, stopUnfinished } from "./settle.js";
 
@@ -68,9 +69,13 @@ export async function progress(
   id: string,
   workerId: string,
   report: ProgressReport,
+  now: Date,
 ): Promise<boolean> {
   const current = await heldJob(id, workerId, report.lease_token);
   if (!current) return false;
+  const mine = held(id, workerId, report.lease_token);
+  const step = report.step ?? undefined;
+  if (step !== undefined && step !== current.step) await record("step", mine, now, { step });
   const results = {
     ...(report.calculation ? { calculation: report.calculation } : {}),
     ...(report.travel_times ? { travelTimes: report.travel_times } : {}),
@@ -80,13 +85,13 @@ export async function progress(
     .set({
       details: report.message,
       // Drizzle leaves a column alone when its value is undefined.
-      step: report.step ?? undefined,
+      step,
       stepIndex: report.step_index ?? undefined,
       totalSteps: report.total_steps ?? undefined,
       // A step that reports no share must not keep the share of the step before it.
-      stepFraction: typeof report.step === "string" ? (report.fraction ?? null) : undefined,
+      stepFraction: step === undefined ? undefined : (report.fraction ?? null),
     })
-    .where(held(id, workerId, report.lease_token))
+    .where(mine)
     .returning({ id: job.id });
   const settled = settle(current.simulationId);
   // Only the wave job computes the figures the run keeps.
@@ -121,7 +126,9 @@ export async function complete(
   const current = await heldJob(id, workerId, report.lease_token);
   if (!current) return null;
   const wave = current.kind === "wave";
-  const [, rows, , [run]] = await db.batch([
+  const mine = held(id, workerId, report.lease_token);
+  const [, , rows, , [run]] = await db.batch([
+    record("completed", mine, now),
     db
       .update(simulation)
       .set({
@@ -141,7 +148,7 @@ export async function complete(
         leaseToken: null,
         leaseExpiresAt: null,
       })
-      .where(held(id, workerId, report.lease_token))
+      .where(mine)
       .returning(),
     settle(current.simulationId),
     db.select().from(simulation).where(eq(simulation.id, current.simulationId)),
@@ -161,7 +168,8 @@ export async function release(
 ): Promise<boolean> {
   const current = await heldJob(id, workerId, token);
   if (!current) return false;
-  const [rows] = await db.batch([
+  const [, rows] = await db.batch([
+    record("released", held(id, workerId, token), now),
     db
       .update(job)
       .set({
@@ -181,9 +189,9 @@ export async function release(
 
 /**
  * End the attempt with an error. A transient error runs again after a backoff while attempts
- * last. Users see only the error type and the step, since messages carry server paths. A job that
- * fails for good stops the run's other jobs. Returns null when the worker no longer holds the
- * lease.
+ * last. Users see only the error type and the step, since messages carry server paths; the job's
+ * event keeps the message and the traceback. A job that fails for good stops the run's other jobs.
+ * Returns null when the worker no longer holds the lease.
  */
 export async function fail(
   id: string,
@@ -209,16 +217,23 @@ export async function fail(
             : `Simulation failed at step '${current.step}' (${report.error_type})`,
         finishedAt: now,
       };
+  const mine = held(id, workerId, report.lease_token);
+  const event = record(willRetry ? "retried" : "failed", mine, now, {
+    errorType: report.error_type,
+    message: report.message,
+    traceback: report.traceback,
+  });
   const update = db
     .update(job)
     .set({ ...ended, leaseToken: null, leaseExpiresAt: null })
-    .where(held(id, workerId, report.lease_token))
+    .where(mine)
     .returning({ id: job.id });
-  const [rows] = willRetry
-    ? await db.batch([update, settle(current.simulationId)])
+  const [, rows] = willRetry
+    ? await db.batch([event, update, settle(current.simulationId)])
     : await db.batch([
+        event,
         update,
-        stopUnfinished(now, current.simulationId),
+        ...stopUnfinished(now, current.simulationId),
         settle(current.simulationId),
       ]);
   return rows.length > 0 ? { will_retry: willRetry } : null;

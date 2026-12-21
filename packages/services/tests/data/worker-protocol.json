@@ -49,6 +49,7 @@
       "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
       "error_type": "ValueError",
       "message": "the grid is missing",
+      "traceback": "ValueError: the grid is missing\n",
       "transient": false
     },
     "release": { "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11" }

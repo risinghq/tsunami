@@ -9,7 +9,10 @@ declares the tables and `apps/web/drizzle` holds their migrations
 | -------------------------------------------- | ------------------------------------------------------------------------ |
 | `user`, `session`, `account`, `verification` | Better Auth's accounts and sessions                                      |
 | `reset_mail`                                 | Recovery mails sent per address, for the rate limit                      |
-| `simulation`                                 | Every run: its input, state, lease, progress, results and small outputs  |
+| `simulation`                                 | Every run: its input, state, results and small outputs                   |
+| `job`                                        | Each run's wave and flood [jobs](jobs.md): state, lease and progress     |
+| `job_event`                                  | Every change of each job, its [history](jobs.md#history)                 |
+| `release`                                    | The worker revisions built from `master`                                 |
 | `worker`, `enrollment`                       | Enrolled simulation workers and unspent enrollment codes, both as hashes |
 | `forecast`                                   | Each [forecast](forecasts.md)'s summary                                  |
 | `quake`                                      | Each [quake map](quakes.md#storage)'s summary                            |

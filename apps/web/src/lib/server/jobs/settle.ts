@@ -3,6 +3,8 @@ import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { db } from "#lib/server/db/index.js";
 import { job, simulation } from "#lib/server/db/schema.js";
 
+import { record } from "./events.js";
+
 /**
  * A run's status, details, error and times sum up its jobs. `settle` recomputes them in one
  * statement after every change to a job, so two jobs that finish together cannot leave a stale
@@ -46,7 +48,8 @@ export function settle(...simulationIds: string[]) {
 }
 
 /**
- * Stop the unfinished jobs of those runs that have a failed job; nothing would use their result.
+ * The statements that stop the unfinished jobs of those runs that have a failed job; nothing would
+ * use their result.
  * The worker of a running one loses its lease, so its next call gets 409 and it stops.
  */
 export function stopUnfinished(now: Date, ...simulationIds: string[]) {
@@ -54,15 +57,22 @@ export function stopUnfinished(now: Date, ...simulationIds: string[]) {
     .select({ id: job.simulationId })
     .from(job)
     .where(and(inArray(job.simulationId, simulationIds), eq(job.status, "failed")));
-  return db
-    .update(job)
-    .set({
-      status: "failed",
-      details: STOPPED_DETAILS,
-      availableAt: null,
-      finishedAt: now,
-      leaseToken: null,
-      leaseExpiresAt: null,
-    })
-    .where(and(inArray(job.simulationId, failedRuns), inArray(job.status, ["queued", "running"])));
+  const unfinished = and(
+    inArray(job.simulationId, failedRuns),
+    inArray(job.status, ["queued", "running"]),
+  );
+  return [
+    record("stopped", unfinished, now),
+    db
+      .update(job)
+      .set({
+        status: "failed",
+        details: STOPPED_DETAILS,
+        availableAt: null,
+        finishedAt: now,
+        leaseToken: null,
+        leaseExpiresAt: null,
+      })
+      .where(unfinished),
+  ] as const;
 }

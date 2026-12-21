@@ -5,6 +5,7 @@ import { openTestDatabase } from "../../../../test/d1.ts";
 import type { JobKind } from "#lib/schema/job.js";
 import { job, simulation } from "#lib/server/db/schema.js";
 
+import { eventsOf } from "./events.js";
 import { type Accepts, claim, enqueue, LEASE_SECONDS } from "./runs.js";
 import { complete, fail, heartbeat, progress, release } from "./leases.js";
 
@@ -145,6 +146,71 @@ describe("a job's attempts", () => {
   });
 });
 
+describe("a run's history", () => {
+  const history = async () =>
+    (await eventsOf("run")).map((event) => [event.kind, event.attempt, event.step]);
+
+  it("keeps each attempt's step and error after the next one starts", async () => {
+    await enqueueRun();
+    const first = await claimed("w1", 0);
+    const report = { lease_token: first.token, message: "Corriendo", step: "propagation" };
+    await progress(first.id, "w1", { ...report, fraction: 0.1 }, at(1));
+    await progress(first.id, "w1", { ...report, fraction: 0.2 }, at(2));
+    const traceback = "Traceback (most recent call last)\nMemoryError\n";
+    await fail(first.id, "w1", { ...failure(first.token, true), traceback }, at(3));
+    const second = await claimed("w1", 20);
+    await fail(second.id, "w1", failure(second.token, false), at(21));
+
+    expect(await history()).toEqual([
+      ["claimed", 1, null],
+      ["step", 1, "propagation"],
+      ["retried", 1, "propagation"],
+      ["claimed", 2, null],
+      ["failed", 2, null],
+    ]);
+    expect((await eventsOf("run"))[2]).toMatchObject({
+      job_kind: "wave",
+      error_type: "MemoryError",
+      message: "/srv/jobs/run: out of memory",
+      traceback,
+      created_at: at(3),
+    });
+  });
+
+  it("records a released and a lapsed attempt, and nothing from a worker without the lease", async () => {
+    await enqueueRun();
+    const first = await claimed("w1", 0);
+    await release(first.id, "w1", first.token, at(1));
+    await release(first.id, "w1", first.token, at(2));
+    await claimed("w2", 2);
+    const last = await claimed("w1", 2 + lapse);
+    await fail(first.id, "w1", failure(first.token, false), at(3 + lapse));
+    await complete(last.id, "w1", completion(last.token, "wave"), at(4 + lapse));
+
+    expect(await history()).toEqual([
+      ["claimed", 1, null],
+      ["released", 1, null],
+      ["claimed", 1, null],
+      ["lapsed", 1, null],
+      ["claimed", 2, null],
+      ["completed", 2, null],
+    ]);
+  });
+
+  it("names the job stopped by the other one's failure", async () => {
+    await enqueueRun({ flood: FLOOD });
+    const wave = await claimed("w1", 0, { ...ANY, kinds: ["wave"] });
+    await fail(wave.id, "w1", failure(wave.token, false), at(1));
+
+    const events = await eventsOf("run");
+    expect(events.map((event) => [event.job_kind, event.kind])).toEqual([
+      ["wave", "claimed"],
+      ["wave", "failed"],
+      ["flood", "stopped"],
+    ]);
+  });
+});
+
 describe("a run that floods a coast", () => {
   beforeEach(() => enqueueRun({ flood: FLOOD }));
 
@@ -196,11 +262,11 @@ describe("a run that floods a coast", () => {
   it("keeps a step's share through a bare message, and drops it at the next step", async () => {
     const flood = await claimed("w1", 0, { ...ANY, kinds: ["flood"] });
     const report = { lease_token: flood.token, message: "Corriendo" };
-    await progress(flood.id, "w1", { ...report, step: "inundation", fraction: 0.42 });
-    await progress(flood.id, "w1", report);
+    await progress(flood.id, "w1", { ...report, step: "inundation", fraction: 0.42 }, at(1));
+    await progress(flood.id, "w1", report, at(2));
     expect(await jobOf("flood")).toMatchObject({ step: "inundation", stepFraction: 0.42 });
 
-    await progress(flood.id, "w1", { ...report, step: "outputs" });
+    await progress(flood.id, "w1", { ...report, step: "outputs" }, at(3));
     expect(await jobOf("flood")).toMatchObject({ step: "outputs", stepFraction: null });
   });
 });
