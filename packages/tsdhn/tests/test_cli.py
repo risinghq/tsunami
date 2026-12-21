@@ -18,7 +18,8 @@ from tsdhn.domain import (
     Flood,
     TsunamiTravelResponse,
 )
-from tsdhn.engine import OutputFile, SimulationOutputs, SimulationResult
+from tsdhn.engine import SimulationResult
+from tsdhn.outputs import OutputFile, SimulationOutputs
 from tsdhn.runtime import RuntimeContext
 
 RUNNER = CliRunner()

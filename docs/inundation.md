@@ -41,7 +41,7 @@ refused before the run starts.
 ## Output
 
 The run writes under `inundation/` in its run directory
-([`tsdhn/inundation.py`](../packages/tsdhn/tsdhn/inundation.py)):
+([`tsdhn/flood.py`](../packages/tsdhn/tsdhn/flood.py)):
 
 | File            | Holds                                                         |
 | --------------- | ------------------------------------------------------------- |

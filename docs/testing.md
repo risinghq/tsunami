@@ -16,7 +16,7 @@ and the builds. `mise run check:web` runs the web part alone.
 Run one test with:
 
 ```sh
-uv run pytest packages/tsdhn/tests/test_tsunami.py::test_mass_step_hand_computed
+uv run pytest packages/tsdhn/tests/test_legacy_propagation.py::test_mass_step_hand_computed
 ```
 
 ## Fast tests

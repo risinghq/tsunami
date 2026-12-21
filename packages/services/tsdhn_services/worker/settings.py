@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from typing import cast, get_args
 
-from tsdhn.engine import JobKind
+from tsdhn.domain import JobKind
 
 __all__ = [
     "ENROLLMENT_CODE",

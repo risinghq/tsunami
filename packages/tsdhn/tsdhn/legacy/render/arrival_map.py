@@ -2,8 +2,8 @@ from pathlib import Path
 
 import numpy as np
 
-from tsdhn.render import tidemap
-from tsdhn.render.meca import MecaSpec
+from tsdhn.legacy.render import tidemap
+from tsdhn.legacy.render.meca import MecaSpec
 from tsdhn_ttt import Bathymetry
 
 REGION = {"west": 120.0, "east": 300.0, "south": -65.0, "north": 61.0}

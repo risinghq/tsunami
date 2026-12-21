@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tsdhn.render import tidemap
+from tsdhn.legacy.render import tidemap
 
 
 def _read(stem: Path) -> tuple[dict[str, Any], np.ndarray]:

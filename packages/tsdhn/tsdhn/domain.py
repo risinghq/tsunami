@@ -16,6 +16,13 @@ from tsdhn.stations import load_stations
 # The legacy pipeline draws PDF maps. The forecast writes grids for a web map.
 type Model = Literal["legacy", "forecast"]
 
+JobKind = Literal["wave", "flood"]
+"""A part of a run that a worker claims on its own.
+
+A `wave` job computes the source, the arrival times and the wave. A `flood` job
+floods the coast the input names. Neither reads the other's files.
+"""
+
 
 class Mechanism(BaseModel):
     """A fault plane in degrees, in the Aki and Richards convention."""

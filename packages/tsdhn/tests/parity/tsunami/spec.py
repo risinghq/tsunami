@@ -14,9 +14,9 @@ from typing import Any
 
 import numpy as np
 
-from tsdhn.deform import uplift
-from tsdhn.fault_plane import FaultPlane, Hypocentre, fault_plane
-from tsdhn.tsunami import propagate
+from tsdhn.legacy.deform import uplift
+from tsdhn.legacy.fault_plane import FaultPlane, Hypocentre, fault_plane
+from tsdhn.legacy.propagation import propagate
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,

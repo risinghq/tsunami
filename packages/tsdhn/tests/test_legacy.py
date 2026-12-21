@@ -12,10 +12,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tsdhn import legacy
 from tsdhn.domain import EarthquakeInput
-from tsdhn.legacy import SOLVER_DIR, STAGES, run_legacy
-from tsdhn.tsunami import Propagation
+from tsdhn.legacy import model as legacy
+from tsdhn.legacy.model import SOLVER_DIR, STAGES, run_legacy
+from tsdhn.legacy.propagation import Propagation
 from tsdhn_ttt import TravelTimes
 from tsunami import gridfile
 

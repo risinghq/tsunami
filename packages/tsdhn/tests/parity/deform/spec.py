@@ -10,8 +10,8 @@ from typing import Any
 
 import numpy as np
 
-from tsdhn.deform import uplift
-from tsdhn.fault_plane import FaultPlane, Window
+from tsdhn.legacy.deform import uplift
+from tsdhn.legacy.fault_plane import FaultPlane, Window
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,

@@ -4,8 +4,8 @@ import logging
 
 import numpy as np
 
-from tsdhn.fault_plane import FaultPlane
-from tsdhn.fixed_width import rounded_float32
+from tsdhn.legacy.fault_plane import FaultPlane
+from tsdhn.legacy.fixed_width import rounded_float32
 
 logger = logging.getLogger(__name__)
 

@@ -1,4 +1,4 @@
-"""Model dispatch, progress and output collection."""
+"""Model dispatch and progress."""
 
 import json
 from collections.abc import Callable
@@ -17,14 +17,9 @@ from tsdhn.domain import (
     Point,
     TsunamiTravelResponse,
 )
-from tsdhn.engine import (
-    SimulationEngine,
-    SimulationRequest,
-    parse_output_specs,
-    write_simulation_outputs,
-)
+from tsdhn.engine import SimulationEngine, SimulationRequest
 from tsdhn.forecast import BATHYMETRY
-from tsdhn.legacy import STAGES
+from tsdhn.legacy.model import STAGES
 from tsdhn.runtime import RuntimeContext
 from tsdhn.tides import load_tides
 from tsunami.gridfile import NODATA
@@ -158,50 +153,6 @@ def test_only_a_resumed_run_keeps_the_job_directory(
     assert not checkpoint.exists()
 
 
-def test_write_simulation_outputs_always_includes_json_and_csv(tmp_path: Path) -> None:
-    runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
-    request = SimulationRequest(input=INPUT, work_dir=tmp_path, model="legacy")
-
-    outputs = write_simulation_outputs(
-        request=request,
-        calculation=CALCULATION,
-        travel_times=TRAVEL_TIMES,
-        runtime=runtime,
-    )
-
-    names = {output.name for output in outputs.files}
-    assert names == {
-        "input",
-        "runtime",
-        "calculation",
-        "travel_times_json",
-        "travel_times_csv",
-    }
-    assert (tmp_path / "travel_times.csv").read_text().splitlines()[
-        1
-    ] == "PORT,2026-01-01T01:00:00Z,100.0"
-
-
-def test_write_simulation_outputs_includes_render_outputs_only_when_present(
-    tmp_path: Path,
-) -> None:
-    runtime = RuntimeContext(model_dir=tmp_path, model_version="test")
-    request = SimulationRequest(input=INPUT, work_dir=tmp_path, model="legacy")
-    (tmp_path / "maxola.pdf").write_bytes(b"%PDF-1.4")
-
-    outputs = write_simulation_outputs(
-        request=request,
-        calculation=CALCULATION,
-        travel_times=TRAVEL_TIMES,
-        runtime=runtime,
-    )
-
-    by_name = outputs.by_name()
-    assert "max_height_map" in by_name
-    assert "arrival_time_map" not in by_name
-    assert "mareogram" not in by_name
-
-
 def _flat_pacific(path: Path) -> None:
     # A half-degree ocean 4 km deep around Peru, in ETOPO's layout.
     lon = np.arange(-94.75, -60.0, 0.5)
@@ -314,7 +265,7 @@ def test_a_flood_is_a_second_stage_that_only_a_forecast_has(
     calls: list[str] = []
     monkeypatch.setattr("tsdhn.engine.require_flood", lambda *_: calls.append("check"))
     monkeypatch.setattr("tsdhn.engine.run_forecast", lambda *_: calls.append("run"))
-    monkeypatch.setattr("tsdhn.engine.run_inundation", lambda *args: args[-1](0.25))
+    monkeypatch.setattr("tsdhn.engine.run_flood", lambda *args: args[-1](0.25))
     events: list[dict[str, Any]] = []
     request = SimulationRequest(input=data, work_dir=tmp_path / "w", model="forecast")
     engine.run(request, on_progress=lambda _, details: events.append(details))
@@ -339,7 +290,7 @@ def test_a_flood_job_floods_the_coast_without_the_wave(
     calls: list[str] = []
     monkeypatch.setattr("tsdhn.engine.require_flood", lambda *_: calls.append("check"))
     monkeypatch.setattr("tsdhn.engine.run_forecast", lambda *_: calls.append("wave"))
-    monkeypatch.setattr("tsdhn.engine.run_inundation", lambda *_: calls.append("flood"))
+    monkeypatch.setattr("tsdhn.engine.run_flood", lambda *_: calls.append("flood"))
     data = INPUT.model_copy(update={"flood": Flood(coast="callao", terrain="glo30")})
     work_dir = tmp_path / "w"
     events: list[dict[str, Any]] = []
@@ -357,18 +308,3 @@ def test_a_flood_job_floods_the_coast_without_the_wave(
         "flood_summary",
     }
     assert not (work_dir / "input.json").exists()
-
-
-def test_output_catalogue_rejects_a_repeated_file_name() -> None:
-    entry = {
-        "content_type": "application/json",
-        "required": False,
-        "storage": "object",
-        "job": "wave",
-    }
-    entries = [
-        {**entry, "name": "a", "path": "a/grid.json"},
-        {**entry, "name": "b", "path": "b/grid.json"},
-    ]
-    with pytest.raises(ValueError, match="repeats a file name"):
-        parse_output_specs(entries)

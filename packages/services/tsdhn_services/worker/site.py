@@ -6,7 +6,8 @@ from typing import Any
 
 import httpx2
 
-from tsdhn.engine import JobKind, SimulationResult
+from tsdhn.domain import JobKind
+from tsdhn.engine import SimulationResult
 from tsdhn_services.worker.errors import TransientInfraError
 from tsdhn_services.worker.schemas import ClaimedJob, UploadTargets
 

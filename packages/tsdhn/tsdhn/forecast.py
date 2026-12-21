@@ -10,8 +10,8 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+from tsdhn.constants import RAKE
 from tsdhn.domain import CalculationResponse, EarthquakeInput, Point
-from tsdhn.fault_plane import RAKE
 from tsdhn.stations import Station, load_stations
 from tsdhn.tides import load_tides, station_tides
 from tsunami.gauges import Gauge

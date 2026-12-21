@@ -13,9 +13,9 @@ import pytest
 
 from tsdhn.domain import EarthquakeInput
 from tsdhn.engine import SimulationResult, run_simulation
-from tsdhn.render import tidemap
-from tsdhn.render.arrival_map import draw_arrival_map
-from tsdhn.render.meca import MecaSpec
+from tsdhn.legacy.render import tidemap
+from tsdhn.legacy.render.arrival_map import draw_arrival_map
+from tsdhn.legacy.render.meca import MecaSpec
 from tsdhn_ttt import Bathymetry
 
 pytestmark = pytest.mark.golden
@@ -56,7 +56,7 @@ def golden() -> Iterator[Golden]:
     work_root = Path(tempfile.mkdtemp(prefix="tsdhn-golden-"))
     try:
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr("tsdhn.legacy.draw_arrival_map", recording_draw)
+            patch.setattr("tsdhn.legacy.model.draw_arrival_map", recording_draw)
             result = run_simulation(
                 SCENARIO, work_root, model="legacy", model_dir=MODEL_DIR
             )

@@ -22,7 +22,7 @@ from tsunami.inundation.nested import Inundation, inundate
 from tsunami.scenario import Scenario, Window, duration, window
 from tsunami.source import scaling_rectangle
 
-__all__ = ["INUNDATION_DIR", "STAGE", "require_flood", "run_inundation"]
+__all__ = ["INUNDATION_DIR", "STAGE", "require_flood", "run_flood"]
 
 STAGE = "inundation"
 INUNDATION_DIR = "inundation"
@@ -38,7 +38,7 @@ def require_flood(data: EarthquakeInput, flood: Flood, model_dir: Path) -> None:
     _domain(data.lon0, data.lat0, coast, spacing(model_dir / BATHYMETRY))
 
 
-def run_inundation(
+def run_flood(
     scenario: Scenario,
     flood: Flood,
     model_dir: Path,

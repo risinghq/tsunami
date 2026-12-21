@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 
-from tsdhn.render.meca import MecaSpec
+from tsdhn.legacy.render.meca import MecaSpec
 
 NODATA = 65535
 _LEVELS = NODATA - 1

@@ -6,7 +6,7 @@ import pytest
 
 from tsdhn.calculator import TsunamiCalculator, nearest_focal_mechanism
 from tsdhn.domain import EarthquakeInput, Mechanism
-from tsdhn.fault_plane import Hypocentre, fault_plane
+from tsdhn.legacy.fault_plane import Hypocentre, fault_plane
 from tsdhn.utils.geo import to_0_360
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "model"

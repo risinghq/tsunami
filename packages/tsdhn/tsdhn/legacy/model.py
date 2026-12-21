@@ -10,21 +10,21 @@ from pathlib import Path
 
 import numpy as np
 
-from tsdhn.deform import uplift
 from tsdhn.domain import EarthquakeInput
-from tsdhn.fault_plane import Hypocentre, fault_plane
-from tsdhn.fixed_width import write_gauges, write_max_heights
 from tsdhn.forecast import FORECAST_DIR
-from tsdhn.render.arrival_map import draw_arrival_map
-from tsdhn.render.mareogram import plot_mareogram
-from tsdhn.render.max_height_map import (
+from tsdhn.legacy.deform import uplift
+from tsdhn.legacy.fault_plane import Hypocentre, fault_plane
+from tsdhn.legacy.fixed_width import write_gauges, write_max_heights
+from tsdhn.legacy.propagation import FRAME_STRIDE, Propagation, propagate
+from tsdhn.legacy.render.arrival_map import draw_arrival_map
+from tsdhn.legacy.render.mareogram import plot_mareogram
+from tsdhn.legacy.render.max_height_map import (
     CELL_DEGREES,
     SOUTH_EDGE,
     WEST_EDGE,
     draw_max_height_map,
 )
-from tsdhn.render.meca import meca_spec
-from tsdhn.tsunami import FRAME_STRIDE, Propagation, propagate
+from tsdhn.legacy.render.meca import meca_spec
 from tsdhn_ttt import read_bathymetry, travel_times
 from tsunami import gridfile
 

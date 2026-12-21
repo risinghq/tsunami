@@ -1,7 +1,7 @@
 from typing import TypedDict
 
-from tsdhn.fault_plane import FaultPlane, Hypocentre
-from tsdhn.fixed_width import rounded
+from tsdhn.legacy.fault_plane import FaultPlane, Hypocentre
+from tsdhn.legacy.fixed_width import rounded
 from tsdhn.utils.geo import to_0_360
 
 __all__ = ["MecaSpec", "meca_spec"]

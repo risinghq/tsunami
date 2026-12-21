@@ -12,16 +12,12 @@ from tsdhn.calculator import (
     nearest_focal_mechanism,
     rupture_dimensions,
 )
-from tsdhn.constants import FAULT_PLANE_KILOMETERS_PER_DEGREE
+from tsdhn.constants import FAULT_PLANE_KILOMETERS_PER_DEGREE, RAKE
 from tsdhn.domain import EarthquakeInput
-from tsdhn.fixed_width import rounded
+from tsdhn.legacy.fixed_width import rounded
 from tsdhn.utils.geo import to_0_360
 
 __all__ = ["FaultPlane", "Hypocentre", "Window", "fault_plane"]
-
-# Peru's large earthquakes are thrusts on the subduction interface, and the
-# mecfoc table gives no rake.
-RAKE = 90.0
 
 
 @dataclass(frozen=True)

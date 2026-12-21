@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsdhn.render.arrival_map import draw_arrival_map
-from tsdhn.render.meca import MecaSpec
+from tsdhn.legacy.render.arrival_map import draw_arrival_map
+from tsdhn.legacy.render.meca import MecaSpec
 from tsdhn_ttt import Bathymetry
 
 MECA: MecaSpec = {

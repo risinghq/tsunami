@@ -14,8 +14,8 @@ import numpy as np
 
 from tsdhn.calculator import TsunamiCalculator
 from tsdhn.domain import EarthquakeInput
-from tsdhn.fault_plane import Hypocentre, fault_plane
-from tsdhn.render.meca import meca_spec
+from tsdhn.legacy.fault_plane import Hypocentre, fault_plane
+from tsdhn.legacy.render.meca import meca_spec
 from tsdhn_parity import (
     Case,
     FortranBinaryAdapter,
