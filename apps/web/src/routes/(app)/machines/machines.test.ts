@@ -1,8 +1,8 @@
-import { isHttpError } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
+import { statusOf } from "../../../../test/http-error.ts";
 import { job, release, simulation } from "#lib/server/db/schema.js";
 import { enqueue } from "#lib/server/jobs/runs.js";
 
@@ -29,16 +29,6 @@ const admin = { id: "admin", email: "ops@example.com", emailVerified: true };
 const lender = { id: "lender", email: "ana@example.com", emailVerified: true };
 const other = { id: "other", email: "luis@example.com", emailVerified: true };
 await Promise.all([admin, lender, other].map((user) => addUser(user.id)));
-
-async function statusOf(run: unknown): Promise<number> {
-  try {
-    await run;
-  } catch (caught) {
-    if (isHttpError(caught)) return caught.status;
-    throw caught;
-  }
-  throw new Error("expected an HTTP error");
-}
 
 function form(user: object | undefined, fields: Record<string, string>) {
   const body = new FormData();

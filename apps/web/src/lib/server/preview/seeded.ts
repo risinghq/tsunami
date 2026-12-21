@@ -14,6 +14,7 @@ import {
   stepsFor,
   travelTimesFor,
 } from "./canned.js";
+import { PREVIEW_WORKER_ID } from "./job-history.js";
 
 const MINUTE = 60_000;
 
@@ -55,7 +56,7 @@ const SEEDED: Seeded[] = [
     id: "00000000-0000-4000-8000-000000000004",
     ago: 1500,
     input: { Mw: 8, h: 25, lat0: -33.2, lon0: -72.4 },
-    job: { status: "failed", error: "Simulation failed at step 'tsunami' (RuntimeError)" },
+    job: { status: "failed", error: "Simulation failed at step 'propagation' (MemoryError)" },
   },
   {
     id: "00000000-0000-4000-8000-000000000006",
@@ -220,6 +221,7 @@ function seededJob(
     ...base,
     status: state.status,
     attempt: 1,
+    workerId: PREVIEW_WORKER_ID,
     totalSteps: steps.length,
     startedAt: after(1),
   };
@@ -230,6 +232,7 @@ function seededJob(
       return {
         ...started,
         ...at(state.stepIndex),
+        attempt: state.stepIndex > 0 ? 2 : 1,
         error: state.error,
         finishedAt: after(state.minutes),
       };

@@ -19,7 +19,9 @@
         <p class="t-label-lg ellipsis">
           {run.check_of ? "Comprobación de" : ""}
           {modelLabel(run.model)}
-          <span class="t-mono-xs muted" title={run.simulation_id}>{shortId(run.simulation_id)}</span>
+          <a class="t-mono-xs id" href="/admin/runs/{run.simulation_id}" title="Ver el historial">
+            {shortId(run.simulation_id)}
+          </a>
         </p>
         {#if run.check_of}
           <p class="t-body-sm muted">
@@ -54,6 +56,17 @@
 <style>
   .muted {
     color: var(--ink-alpha-64);
+  }
+
+  .id {
+    padding-block: 12px;
+    color: var(--ink-alpha-64);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .id:hover {
+    color: var(--ink);
   }
 
   .empty {

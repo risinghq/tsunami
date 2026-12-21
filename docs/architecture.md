@@ -202,7 +202,7 @@ one image. The paths below start at `packages/services/tsdhn_services/`.
 | Run status settled from its jobs        | `apps/web/src/lib/server/jobs/settle.ts`        |
 | Worker routes                           | `apps/web/src/lib/server/jobs/worker-api.ts`    |
 | Enrollment and worker credentials       | `apps/web/src/lib/server/jobs/workers.ts`       |
-| Worker and queue view for admin pages   | `apps/web/src/lib/server/jobs/overview.ts`      |
+| Worker, queue and run views for admins  | `apps/web/src/lib/server/jobs/overview.ts`      |
 | Service routes for forecasts            | `apps/web/src/lib/server/jobs/service-api.ts`   |
 | Output files a run publishes            | `packages/tsdhn/tsdhn/data/outputs.json`        |
 | Output downloads from R2                | `apps/web/src/lib/server/run-files.ts`          |

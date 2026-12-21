@@ -3,11 +3,20 @@ import { env } from "cloudflare:workers";
 
 import { GRID_FILE } from "#lib/schema/quake.js";
 import { db } from "#lib/server/db/index.js";
-import { account, forecast, job, simulation, user } from "#lib/server/db/schema.js";
+import {
+  account,
+  forecast,
+  job,
+  jobEvent,
+  simulation,
+  user,
+  worker,
+} from "#lib/server/db/schema.js";
 import { putQuake, quakeKey } from "#lib/server/quakes.js";
 
 import { type CannedFile, DEMO_USER } from "./canned.js";
 import { previewForecasts } from "./forecast-events.js";
+import { historyFor, previewWorker } from "./job-history.js";
 import { previewQuakes } from "./quake-files.js";
 import { seededSimulations } from "./seeded.js";
 
@@ -49,10 +58,14 @@ export async function preparePreview(now: number): Promise<void> {
       userId: DEMO_USER.id,
       password: await hashPassword(DEMO_USER.password),
     }),
+    db.insert(worker).values(previewWorker(now)),
     // One row a statement: a run has 23 columns and D1 binds at most 100 parameters.
     ...runs.flatMap((run) => [
       db.insert(simulation).values(run.row),
-      ...run.jobs.map((row) => db.insert(job).values(row)),
+      ...run.jobs.flatMap((row) => [
+        db.insert(job).values(row),
+        ...historyFor(row, run.row.model, now).map((event) => db.insert(jobEvent).values(event)),
+      ]),
     ]),
     ...forecasts.map(({ summary }) =>
       db.insert(forecast).values({ event: summary.event, origin: summary.origin, summary }),

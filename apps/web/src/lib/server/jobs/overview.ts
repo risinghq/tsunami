@@ -4,6 +4,7 @@ import { db } from "#lib/server/db/index.js";
 import { enrollment, job, simulation, user, worker } from "#lib/server/db/schema.js";
 import { currentJob } from "#lib/simulation-status.js";
 
+import { eventsOf } from "./events.js";
 import type { Worker } from "./workers.js";
 
 /** What the machines and admin pages show of the workers, their codes and the queue. */
@@ -150,6 +151,35 @@ export async function adminOverview(now: Date) {
       started_at: iso(run.startedAt),
       finished_at: iso(run.finishedAt),
     })),
+  };
+}
+
+/** Run `id` with the history of each of its jobs, the wave first; null when there is no such run. */
+export async function runReport(id: string) {
+  const [run, events] = await Promise.all([
+    db.query.simulation.findFirst({ where: eq(simulation.id, id), with: { jobs: true } }),
+    eventsOf(id),
+  ]);
+  if (run === undefined) return null;
+  return {
+    run: {
+      id: run.id,
+      status: run.status,
+      model: run.model,
+      params: run.params,
+      error: run.error,
+      created_at: run.createdAt.toISOString(),
+      started_at: iso(run.startedAt),
+      finished_at: iso(run.finishedAt),
+    },
+    jobs: run.jobs
+      .toSorted((a, b) => Number(a.kind !== "wave") - Number(b.kind !== "wave"))
+      .map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        status: row.status,
+        events: events.filter((event) => event.job_id === row.id),
+      })),
   };
 }
 

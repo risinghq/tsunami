@@ -4,21 +4,29 @@
   let {
     dimmed = false,
     side,
+    below,
     children,
-  }: { dimmed?: boolean; side?: Snippet; children: Snippet } = $props();
+  }: { dimmed?: boolean; side?: Snippet; below?: Snippet; children: Snippet } = $props();
 </script>
 
 <li class="row gutter">
   <div class="main" class:dimmed>{@render children()}</div>
   {@render side?.()}
+  {#if below}<div class="below">{@render below()}</div>{/if}
 </li>
 
 <style>
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: 12px;
+    gap: 2px 12px;
     padding-block: 12px;
+  }
+
+  .below {
+    min-width: 0;
+    flex-basis: 100%;
   }
 
   .row:not(:first-child) {
