@@ -143,7 +143,7 @@ const ACTIONS: Record<string, Action> = {
   progress: async (id, caller, request) => {
     const body = await parse(request, progressReportSchema);
     if (body instanceof Response) return body;
-    if (!(await leases.progress(id, caller.id, body))) return refuse(409, LEASE_GONE);
+    if (!(await leases.progress(id, caller.id, body, new Date()))) return refuse(409, LEASE_GONE);
     return new Response(null, { status: 204 });
   },
   uploads: async (id, caller, request, origin) => {

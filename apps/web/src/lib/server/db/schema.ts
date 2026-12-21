@@ -4,7 +4,7 @@ import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core
 import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import type { ForecastSummary } from "#lib/schema/forecast.js";
-import { JOB_KINDS, JOB_STATUSES, VERDICTS } from "#lib/schema/job.js";
+import { JOB_EVENT_KINDS, JOB_KINDS, JOB_STATUSES, VERDICTS } from "#lib/schema/job.js";
 import { MODELS } from "#lib/schema/model.js";
 import type { Quake } from "#lib/schema/quake.js";
 
@@ -81,6 +81,30 @@ export const job = sqliteTable(
     index("job_status_available_at_idx").on(table.status, table.availableAt),
     index("job_simulation_id_idx").on(table.simulationId),
   ],
+);
+
+/**
+ * One change of a job, as events.ts records it. `attempt`, `workerId` and `step` are the job's at
+ * that moment, and `revision` is the one its worker ran.
+ */
+export const jobEvent = sqliteTable(
+  "job_event",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    jobId: text("job_id")
+      .notNull()
+      .references(() => job.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: JOB_EVENT_KINDS }).notNull(),
+    attempt: integer("attempt").notNull(),
+    workerId: text("worker_id"),
+    revision: text("revision"),
+    step: text("step"),
+    errorType: text("error_type"),
+    message: text("message"),
+    traceback: text("traceback"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("job_event_job_id_idx").on(table.jobId)],
 );
 
 export const simulationRelations = relations(simulation, ({ one, many }) => ({

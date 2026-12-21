@@ -291,6 +291,8 @@ async def test_a_kernel_error_is_reported_once_as_permanent(
         "the grid is missing",
         False,
     )
+    assert body["traceback"].startswith("Traceback (most recent call last)")
+    assert body["traceback"].endswith("ValueError: the grid is missing\n")
 
 
 @pytest.mark.asyncio

@@ -12,6 +12,7 @@ import {
   simulation,
 } from "#lib/server/db/schema.js";
 
+import { record } from "./events.js";
 import { FAILED_DETAILS, settle, stopUnfinished } from "./settle.js";
 
 /**
@@ -49,26 +50,28 @@ export async function enqueue(
 
 /** Fail every lapsed lease whose job has used all its attempts. */
 async function failLapsed(now: Date): Promise<void> {
-  const lapsed = await db
-    .update(job)
-    .set({
-      status: "failed",
-      details: FAILED_DETAILS,
-      error: LAPSED_ERROR,
-      finishedAt: now,
-      leaseToken: null,
-      leaseExpiresAt: null,
-    })
-    .where(
-      and(
-        eq(job.status, "running"),
-        lt(job.leaseExpiresAt, now),
-        sql`${job.attempt} >= ${MAX_ATTEMPTS}`,
-      ),
-    )
-    .returning({ simulationId: job.simulationId });
+  const spent = and(
+    eq(job.status, "running"),
+    lt(job.leaseExpiresAt, now),
+    sql`${job.attempt} >= ${MAX_ATTEMPTS}`,
+  );
+  const [, lapsed] = await db.batch([
+    record("lapsed", spent, now),
+    db
+      .update(job)
+      .set({
+        status: "failed",
+        details: FAILED_DETAILS,
+        error: LAPSED_ERROR,
+        finishedAt: now,
+        leaseToken: null,
+        leaseExpiresAt: null,
+      })
+      .where(spent)
+      .returning({ simulationId: job.simulationId }),
+  ]);
   const runs = lapsed.map(({ simulationId }) => simulationId);
-  if (runs.length > 0) await db.batch([stopUnfinished(now, ...runs), settle(...runs)]);
+  if (runs.length > 0) await db.batch([...stopUnfinished(now, ...runs), settle(...runs)]);
 }
 
 /** What a worker may take: the kinds of job it runs, and checks that recompute another's run. */
@@ -110,25 +113,34 @@ export async function claim(
   accepts: Accepts,
 ): Promise<Claimed | null> {
   await failLapsed(now);
-  const rows = await db
-    .update(job)
-    .set({
-      status: "running",
-      details: "Simulation worker started",
-      error: null,
-      finishedAt: null,
-      attempt: sql`${job.attempt} + 1`,
-      availableAt: null,
-      leaseToken: randomUUID(),
-      leaseExpiresAt: new Date(now.getTime() + LEASE_SECONDS * 1000),
-      workerId,
-      startedAt: sql`coalesce(${job.startedAt}, ${now.getTime()})`,
-    })
-    .where(inArray(job.id, claimable(now, accepts)))
-    .returning();
+  const next = inArray(job.id, claimable(now, accepts));
+  const [, rows] = await db.batch([
+    record("lapsed", and(next, eq(job.status, "running")), now),
+    db
+      .update(job)
+      .set({
+        status: "running",
+        details: "Simulation worker started",
+        // An attempt starts over, so a failure before its first step must not name the last one's.
+        step: null,
+        stepIndex: null,
+        stepFraction: null,
+        error: null,
+        finishedAt: null,
+        attempt: sql`${job.attempt} + 1`,
+        availableAt: null,
+        leaseToken: randomUUID(),
+        leaseExpiresAt: new Date(now.getTime() + LEASE_SECONDS * 1000),
+        workerId,
+        startedAt: sql`coalesce(${job.startedAt}, ${now.getTime()})`,
+      })
+      .where(next)
+      .returning(),
+  ]);
   const claimed = rows.at(0);
   if (claimed === undefined) return null;
-  const [, [run]] = await db.batch([
+  const [, , [run]] = await db.batch([
+    record("claimed", eq(job.id, claimed.id), now),
     settle(claimed.simulationId),
     db.select().from(simulation).where(eq(simulation.id, claimed.simulationId)),
   ]);
