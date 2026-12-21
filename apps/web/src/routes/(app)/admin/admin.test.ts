@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { openTestDatabase } from "../../../../test/d1.ts";
-import { enrollment, simulation } from "#lib/server/db/schema.js";
+import { enrollment, job as jobTable, simulation } from "#lib/server/db/schema.js";
 import { enqueue } from "#lib/server/jobs/runs.js";
 
 import { POST as enrollRoute } from "../../api/worker/enroll/+server";
@@ -70,6 +70,9 @@ const adminPage = () => load({ locals: { user: admin }, url: new URL(`${ORIGIN}/
 const runRow = async (id: string) =>
   (await db.select().from(simulation).where(eq(simulation.id, id)))[0];
 
+const jobRow = async (id: string) =>
+  (await db.select().from(jobTable).where(eq(jobTable.id, id)))[0];
+
 const CALCULATION = {
   length: 400,
   width: 100,
@@ -133,13 +136,20 @@ describe("a remote worker, from enrollment to revocation", () => {
     const input = { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" };
     await enqueue({ id: "run-1", userId: "user-1", params: input, model: "forecast" }, new Date());
     const claimed = await claim(token);
-    const job = (await claimed.json()) as { lease_token: string };
-    expect(job).toMatchObject({ job_id: "run-1", attempt: 1, model: "forecast", input });
+    const job = (await claimed.json()) as { job_id: string; lease_token: string };
+    expect(job).toMatchObject({
+      kind: "wave",
+      simulation_id: "run-1",
+      attempt: 1,
+      model: "forecast",
+      input,
+    });
+    const jobId = job.job_id;
     const lease = { lease_token: job.lease_token };
     const stolen = { lease_token: crypto.randomUUID() };
 
-    expect((await act("run-1", "heartbeat", token, stolen)).status).toBe(409);
-    expect(await (await act("run-1", "heartbeat", token, lease)).json()).toMatchObject({
+    expect((await act(jobId, "heartbeat", token, stolen)).status).toBe(409);
+    expect(await (await act(jobId, "heartbeat", token, lease)).json()).toMatchObject({
       cancel_requested: false,
     });
 
@@ -150,8 +160,8 @@ describe("a remote worker, from enrollment to revocation", () => {
       step_index: 3,
       total_steps: 8,
     };
-    expect((await act("run-1", "progress", token, progress)).status).toBe(204);
-    expect(await runRow("run-1")).toMatchObject({ details: "Propagando", stepIndex: 3 });
+    expect((await act(jobId, "progress", token, progress)).status).toBe(204);
+    expect(await jobRow(jobId)).toMatchObject({ details: "Propagando", stepIndex: 3 });
     const busy = (await adminPage()) as {
       overview: { workers: { jobs: unknown[] }[] };
     };
@@ -159,10 +169,8 @@ describe("a remote worker, from enrollment to revocation", () => {
       expect.objectContaining({ simulation_id: "run-1", model: "forecast", step: "propagation" }),
     ]);
 
-    expect((await act("run-1", "uploads", token, { ...lease, outputs: ["input"] })).status).toBe(
-      422,
-    );
-    const uploads = await act("run-1", "uploads", token, {
+    expect((await act(jobId, "uploads", token, { ...lease, outputs: ["input"] })).status).toBe(422);
+    const uploads = await act(jobId, "uploads", token, {
       ...lease,
       outputs: ["travel_times_csv"],
     });
@@ -177,7 +185,7 @@ describe("a remote worker, from enrollment to revocation", () => {
       outputs: ["input", "runtime", "calculation", "travel_times_json", "travel_times_csv"],
       documents,
     };
-    const complete = (body: object) => act("run-1", "complete", token, body);
+    const complete = (body: object) => act(jobId, "complete", token, body);
     expect((await complete({ ...report, outputs: report.outputs.slice(1) })).status).toBe(422);
     expect((await complete({ ...report, documents: { input } })).status).toBe(422);
     const early = await complete(report);
@@ -192,7 +200,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     const body = gzipSync(csv);
     const put = (leaseToken: string, headers: Record<string, string>) =>
       outputRoute({
-        params: { id: "run-1", name: "travel_times_csv" },
+        params: { id: jobId, name: "travel_times_csv" },
         url: new URL(`${url.pathname}?lease=${leaseToken}`, ORIGIN),
         request: new Request(url, { method: "PUT", headers, body }),
       } as never);
@@ -210,10 +218,10 @@ describe("a remote worker, from enrollment to revocation", () => {
     expect(await runRow("run-1")).toMatchObject({
       status: "completed",
       documents,
-      leaseToken: null,
       calculation: CALCULATION,
     });
-    expect((await act("run-1", "heartbeat", token, lease)).status).toBe(409);
+    expect(await jobRow(jobId)).toMatchObject({ status: "completed", leaseToken: null });
+    expect((await act(jobId, "heartbeat", token, lease)).status).toBe(409);
 
     const page = (await adminPage()) as {
       overview: { workers: unknown[]; recent_jobs: unknown[] };
@@ -231,7 +239,7 @@ describe("a remote worker, from enrollment to revocation", () => {
       expect.objectContaining({
         simulation_id: "run-1",
         status: "completed",
-        worker_name: "node-1",
+        worker_names: ["node-1"],
       }),
     ]);
 
@@ -252,7 +260,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     const after = (await adminPage()) as {
       overview: {
         workers: { name: string; online: boolean; revoked_at: string | null }[];
-        recent_jobs: { simulation_id: string; worker_name: string | null }[];
+        recent_jobs: { simulation_id: string; worker_names: string[] }[];
       };
     };
     expect(after.overview.workers.map(({ name, online }) => [name, online])).toEqual([
@@ -262,7 +270,7 @@ describe("a remote worker, from enrollment to revocation", () => {
     expect(after.overview.workers[1]?.revoked_at).not.toBeNull();
     expect(after.overview.recent_jobs[0]).toMatchObject({
       simulation_id: "run-2",
-      worker_name: null,
+      worker_names: [],
     });
   });
 });

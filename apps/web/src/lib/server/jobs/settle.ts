@@ -1,0 +1,54 @@
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
+
+import { db } from "#lib/server/db/index.js";
+import { job, simulation } from "#lib/server/db/schema.js";
+
+/**
+ * A run's status, details, error and times sum up its jobs. `settle` recomputes them in one
+ * statement after every change to a job, so two jobs that finish together cannot leave a stale
+ * sum.
+ */
+
+export const FAILED_DETAILS = "Pipeline failed - check error logs";
+export const COMPLETED_DETAILS = "Simulation completed";
+const STOPPED_DETAILS = "Stopped because another part of the run failed";
+
+/** A condition on the jobs of the simulation row an UPDATE is writing. */
+function anyJob(condition: SQL): SQL {
+  return sql`exists (select 1 from ${job} where ${job.simulationId} = ${simulation.id} and ${condition})`;
+}
+
+function jobValue(column: SQL, condition: SQL, order: SQL = sql`1`): SQL {
+  return sql`(select ${column} from ${job} where ${job.simulationId} = ${simulation.id} and ${condition} order by ${order} limit 1)`;
+}
+
+const FAILED = anyJob(sql`${job.status} = 'failed'`);
+const DONE = sql`not ${anyJob(sql`${job.status} <> 'completed'`)}`;
+const RUNNING = anyJob(sql`${job.status} = 'running'`);
+
+/** Recompute the status, details, error and times of runs `simulationIds` from their jobs. */
+export function settle(...simulationIds: string[]) {
+  return db
+    .update(simulation)
+    .set({
+      status: sql`case when ${FAILED} then 'failed' when ${DONE} then 'completed' when ${RUNNING} then 'running' else 'queued' end`,
+      // The wave job comes first, since a user waits on it; the flood job adds the coast.
+      details: sql`case when ${FAILED} then ${FAILED_DETAILS} when ${DONE} then ${COMPLETED_DETAILS} else ${jobValue(sql`${job.details}`, sql`${job.status} <> 'completed'`, sql`${job.kind} = 'wave' desc`)} end`,
+      error: jobValue(
+        sql`${job.error}`,
+        sql`${job.status} = 'failed' and ${job.error} is not null`,
+        sql`${job.finishedAt}`,
+      ),
+      startedAt: sql`(select min(${job.startedAt}) from ${job} where ${job.simulationId} = ${simulation.id})`,
+      finishedAt: sql`case when ${FAILED} or ${DONE} then (select max(${job.finishedAt}) from ${job} where ${job.simulationId} = ${simulation.id}) end`,
+    })
+    .where(inArray(simulation.id, simulationIds));
+}
+
+/** Stop the queued jobs of runs that have a job failed for good; nothing would use their result. */
+export function stopQueued(now: Date, ...simulationIds: string[]) {
+  return db
+    .update(job)
+    .set({ status: "failed", details: STOPPED_DETAILS, availableAt: null, finishedAt: now })
+    .where(and(inArray(job.simulationId, simulationIds), eq(job.status, "queued")));
+}

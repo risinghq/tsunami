@@ -1,6 +1,7 @@
 {
   "claim_response": {
-    "job_id": "0b0e9a52-63c5-4d3a-9d6e-3f1c1f0a8a01",
+    "job_id": "7c4e2b91-0d5f-4a68-b3e1-9f2a6c8d4e07",
+    "kind": "wave",
     "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",
     "attempt": 1,
     "lease_seconds": 120,
@@ -10,7 +11,7 @@
     "input": { "Mw": 8.4, "h": 25, "lat0": -12.1, "lon0": -77.2, "origin": "2026-12-01T11:50:00Z" }
   },
   "requests": {
-    "claim": { "host": "zeus", "protocol": 2, "revision": "abc123", "floods": "also" },
+    "claim": { "host": "zeus", "protocol": 3, "revision": "abc123", "kinds": ["wave", "flood"] },
     "heartbeat": { "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11" },
     "progress": {
       "lease_token": "5f2d7c1e-8b4a-4c39-9e0f-2a6b9d3c7e11",

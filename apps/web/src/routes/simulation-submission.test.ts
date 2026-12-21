@@ -79,11 +79,14 @@ describe("submitting a simulation", () => {
       model: "forecast",
       params: { Mw: 8.4, h: 25, lat0: -12.1, lon0: -77.2, origin: "2026-10-09T09:30:00Z" },
     });
-    expect(run.availableAt).not.toBeNull();
 
     const response = await poll(run.id, "user-1");
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toMatchObject({ status: "queued", outputs: [] });
+    expect(await response.json()).toMatchObject({
+      status: "queued",
+      jobs: [{ kind: "wave", status: "queued" }],
+      outputs: [],
+    });
   });
 
   it("shows a run's progress to its owner only", async () => {

@@ -2,13 +2,8 @@ import { error, fail } from "@sveltejs/kit";
 
 import { isAdmin } from "#lib/server/admin.js";
 import { formText } from "#lib/server/form-text.js";
-import {
-  adminOverview,
-  approve,
-  createEnrollment,
-  INSTITUTION_MAX,
-  revoke,
-} from "#lib/server/jobs/workers.js";
+import { adminOverview } from "#lib/server/jobs/overview.js";
+import { approve, createEnrollment, INSTITUTION_MAX, revoke } from "#lib/server/jobs/workers.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 

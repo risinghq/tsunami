@@ -82,7 +82,7 @@ async def test_the_worker_sends_the_recorded_requests(tmp_path: Path) -> None:
     async with httpx2.AsyncClient(
         transport=httpx2.MockTransport(record), base_url="https://api.test/"
     ) as http:
-        api = ComputeApi(http, "token", "abc123", "also")
+        api = ComputeApi(http, "token", "abc123", ("wave", "flood"))
         job = await api.claim("zeus")
         assert job is not None
         await api.heartbeat(job)

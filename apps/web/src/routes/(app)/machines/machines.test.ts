@@ -69,12 +69,12 @@ async function lend(user: object, name: string) {
   return (await enrolled.json()) as { worker_id: string; token: string };
 }
 
-const claim = (token: string, revision?: string, floods?: string) =>
+const claim = (token: string, revision?: string) =>
   claimRoute({
     request: new Request(`${ORIGIN}/api/worker/jobs/claim`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      body: JSON.stringify({ host: "node", revision, floods }),
+      body: JSON.stringify({ host: "node", revision, kinds: ["wave", "flood"] }),
     }),
   } as never);
 
@@ -106,14 +106,18 @@ describe("machines page", () => {
     expect(await adminActions.approve(form(admin, { worker_id: machine.worker_id }))).toEqual({
       approved: machine.worker_id,
     });
-    expect(await (await claim(machine.token)).json()).toMatchObject({ job_id: "run-1" });
+    expect(await (await claim(machine.token)).json()).toMatchObject({ simulation_id: "run-1" });
 
     const flood = { coast: "callao", terrain: "glo30" };
     await enqueue(
       { id: "run-flood", userId: "admin", params: { ...INPUT, flood }, model: "forecast" },
       new Date(),
     );
-    expect((await claim(machine.token, undefined, "also")).status).toBe(204);
+    expect(await (await claim(machine.token)).json()).toMatchObject({
+      kind: "wave",
+      simulation_id: "run-flood",
+    });
+    expect((await claim(machine.token)).status).toBe(204);
     await db.delete(simulation).where(eq(simulation.id, "run-flood"));
   });
 
@@ -135,7 +139,7 @@ describe("machines page", () => {
       expect((await claim(machine.token)).status).toBe(426);
       expect((await claim(machine.token, "b".repeat(40))).status).toBe(426);
       expect(await (await claim(machine.token, registered)).json()).toMatchObject({
-        job_id: "run-signed",
+        simulation_id: "run-signed",
       });
     } finally {
       mocks.requireRelease = "";

@@ -325,8 +325,47 @@ def test_a_flood_is_a_second_stage_that_only_a_forecast_has(
     assert flooding == [stage, {**stage, "fraction": 0.25}]
 
 
+def test_a_flood_job_floods_the_coast_without_the_wave(
+    fake_engine: tuple[SimulationEngine, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine, tmp_path = fake_engine
+    with pytest.raises(ValueError, match="needs an input that floods"):
+        engine.run(
+            SimulationRequest(
+                input=INPUT, work_dir=tmp_path / "w", model="forecast", job="flood"
+            )
+        )
+
+    calls: list[str] = []
+    monkeypatch.setattr("tsdhn.engine.require_flood", lambda *_: calls.append("check"))
+    monkeypatch.setattr("tsdhn.engine.run_forecast", lambda *_: calls.append("wave"))
+    monkeypatch.setattr("tsdhn.engine.run_inundation", lambda *_: calls.append("flood"))
+    data = INPUT.model_copy(update={"flood": Flood(coast="callao", terrain="glo30")})
+    work_dir = tmp_path / "w"
+    events: list[dict[str, Any]] = []
+    request = SimulationRequest(
+        input=data, work_dir=work_dir, model="forecast", job="flood"
+    )
+    result = engine.run(request, on_progress=lambda _, details: events.append(details))
+
+    assert calls == ["check", "flood"]
+    assert result.travel_times is None
+    assert {"step": "inundation", "step_index": 1, "total_steps": 1} in events
+    assert set(result.outputs.by_name()) == {
+        "flood_grid",
+        "flood_grid_header",
+        "flood_summary",
+    }
+    assert not (work_dir / "input.json").exists()
+
+
 def test_output_catalogue_rejects_a_repeated_file_name() -> None:
-    entry = {"content_type": "application/json", "required": False, "storage": "object"}
+    entry = {
+        "content_type": "application/json",
+        "required": False,
+        "storage": "object",
+        "job": "wave",
+    }
     entries = [
         {**entry, "name": "a", "path": "a/grid.json"},
         {**entry, "name": "b", "path": "b/grid.json"},

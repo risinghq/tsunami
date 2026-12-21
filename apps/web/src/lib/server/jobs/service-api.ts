@@ -6,8 +6,10 @@ import { db } from "#lib/server/db/index.js";
 import { simulation } from "#lib/server/db/schema.js";
 import { listForecasts, putForecast } from "#lib/server/forecasts.js";
 import { requireService } from "#lib/server/service-auth.js";
+import { currentJob } from "#lib/simulation-status.js";
 
 import { outputSpec, outputsExpiredAt } from "./output-specs.js";
+import { enqueue } from "./runs.js";
 
 /**
  * The routes packages/api/api/compute_client.py calls for the forecasts service. Errors carry
@@ -19,7 +21,7 @@ function refuse(status: number, detail: string): Response {
 }
 
 function findRun(id: string) {
-  return db.query.simulation.findFirst({ where: eq(simulation.id, id) });
+  return db.query.simulation.findFirst({ where: eq(simulation.id, id), with: { jobs: true } });
 }
 
 /** Queue a forecast run under the caller's id, or answer the run queued before under it. */
@@ -28,10 +30,10 @@ export async function submitJob(request: Request, now: Date): Promise<Response> 
   const parsed = serviceJobSchema.safeParse(await request.json().catch(() => undefined));
   if (!parsed.success) return refuse(422, parsed.error.message);
   const { simulation_id: id, input, model } = parsed.data;
-  await db
-    .insert(simulation)
-    .values({ id, userId: null, params: input, model, availableAt: now, createdAt: now })
-    .onConflictDoNothing();
+  if (!(await findRun(id))) {
+    // A second submission racing this one fails on the run's primary key and answers its run.
+    await enqueue({ id, userId: null, params: input, model, checkOf: null }, now).catch(() => {});
+  }
   const run = await findRun(id);
   if (!run) return refuse(500, "The run was not stored");
   return Response.json({ simulation_id: id, status: run.status }, { status: 201 });
@@ -41,12 +43,13 @@ export async function jobState(request: Request, id: string, now: Date): Promise
   await requireService(request);
   const run = await findRun(id);
   if (!run) return refuse(404, "Job not found");
+  const current = currentJob(run.jobs);
   return Response.json({
     simulation_id: run.id,
     status: run.status,
-    step: run.step,
-    step_index: run.stepIndex,
-    total_steps: run.totalSteps,
+    step: current?.step ?? null,
+    step_index: current?.stepIndex ?? null,
+    total_steps: current?.totalSteps ?? null,
     calculation: run.calculation,
     travel_times: run.travelTimes,
     outputs: run.outputs,

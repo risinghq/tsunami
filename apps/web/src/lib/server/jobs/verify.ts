@@ -4,9 +4,10 @@ import { and, count, eq, isNull } from "drizzle-orm";
 
 import type { Verdict } from "#lib/schema/job.js";
 import { db } from "#lib/server/db/index.js";
-import { type Simulation, simulation, worker } from "#lib/server/db/schema.js";
+import { job, type Simulation, simulation, worker } from "#lib/server/db/schema.js";
 
-import { enqueue } from "./runs.js";
+import { outputSpec } from "./output-specs.js";
+import { type Claimed, enqueue } from "./runs.js";
 import type { Worker } from "./workers.js";
 
 /**
@@ -54,14 +55,16 @@ export function agrees(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
+/** The wave job's share of a run, which is all a check reruns. */
 function result(run: Simulation) {
+  const wave = (name: string) => outputSpec(name)?.job === "wave";
   const documents = Object.fromEntries(
-    Object.entries(run.documents).filter(([name]) => !MACHINE_DOCUMENTS.has(name)),
+    Object.entries(run.documents).filter(([name]) => wave(name) && !MACHINE_DOCUMENTS.has(name)),
   );
   return {
     calculation: run.calculation,
     travelTimes: run.travelTimes,
-    outputs: [...run.outputs].sort(),
+    outputs: run.outputs.filter(wave).sort(),
     documents,
   };
 }
@@ -71,14 +74,17 @@ export function sampled(nth: number): boolean {
   return nth <= CHECK_FIRST || nth % CHECK_EVERY === 0;
 }
 
+/** How many wave jobs of users' runs `workerId` has completed. */
 async function completedBy(workerId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
-    .from(simulation)
+    .from(job)
+    .innerJoin(simulation, eq(simulation.id, job.simulationId))
     .where(
       and(
-        eq(simulation.workerId, workerId),
-        eq(simulation.status, "completed"),
+        eq(job.workerId, workerId),
+        eq(job.kind, "wave"),
+        eq(job.status, "completed"),
         isNull(simulation.checkOf),
       ),
     );
@@ -89,27 +95,32 @@ async function completedBy(workerId: string): Promise<number> {
 async function judge(check: Simulation, originalId: string): Promise<void> {
   const original = await db.query.simulation.findFirst({
     where: eq(simulation.id, originalId),
+    with: { jobs: { where: and(eq(job.kind, "wave"), eq(job.status, "completed")) } },
   });
-  if (original?.status !== "completed") return;
+  const wave = original?.jobs.at(0);
+  if (original === undefined || wave === undefined) return;
   const verdict: Verdict = agrees(result(original), result(check)) ? "match" : "mismatch";
   await db.update(simulation).set({ verdict }).where(eq(simulation.id, original.id));
-  if (verdict === "mismatch" && original.workerId !== null) {
-    await db.update(worker).set({ approvedAt: null }).where(eq(worker.id, original.workerId));
+  if (verdict === "mismatch" && wave.workerId !== null) {
+    await db.update(worker).set({ approvedAt: null }).where(eq(worker.id, wave.workerId));
   }
 }
 
 /**
- * Act on a run `caller` just completed: judge it when it is a check, or queue a check when a lent
- * machine ran it and it falls in the sample.
+ * Act on a wave job `caller` just completed: judge its run when that is a check, or queue a check
+ * when a lent machine ran it and it falls in the sample. A check reruns the wave only.
  */
-export async function afterComplete(run: Simulation, caller: Worker, now: Date): Promise<void> {
+export async function afterComplete(
+  { job: done, simulation: run }: Claimed,
+  caller: Worker,
+  now: Date,
+): Promise<void> {
+  if (done.kind !== "wave") return;
   if (run.checkOf !== null) {
     await judge(run, run.checkOf);
     return;
   }
   if (verifies(caller) || !sampled(await completedBy(caller.id))) return;
-  await enqueue(
-    { id: randomUUID(), userId: null, params: run.params, model: run.model, checkOf: run.id },
-    now,
-  );
+  const { flood: _flood, ...params } = run.params;
+  await enqueue({ id: randomUUID(), userId: null, params, model: run.model, checkOf: run.id }, now);
 }

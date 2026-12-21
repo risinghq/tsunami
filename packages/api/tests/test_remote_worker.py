@@ -27,7 +27,7 @@ from tsdhn.domain import EarthquakeInput
 
 
 @pytest.mark.asyncio
-async def test_a_claim_names_the_protocol_the_commit_and_whether_it_floods() -> None:
+async def test_a_claim_names_the_protocol_the_commit_and_the_job_kinds() -> None:
     sent: list[dict[str, object]] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
@@ -38,7 +38,7 @@ async def test_a_claim_names_the_protocol_the_commit_and_whether_it_floods() -> 
     async with httpx2.AsyncClient(
         transport=transport, base_url="https://api.test/"
     ) as http:
-        api = ComputeApi(http, "token", "abc123", "only")
+        api = ComputeApi(http, "token", "abc123", ("flood",))
         assert await api.claim("zeus") is None
 
     assert sent == [
@@ -46,7 +46,7 @@ async def test_a_claim_names_the_protocol_the_commit_and_whether_it_floods() -> 
             "host": "zeus",
             "protocol": PROTOCOL,
             "revision": "abc123",
-            "floods": "only",
+            "kinds": ["flood"],
         }
     ]
 
@@ -88,11 +88,10 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
     monkeypatch.setattr("api.workspace.run_simulation", simulate)
     job = ClaimedJob(
         job_id=uuid4(),
+        kind="wave",
         lease_token=uuid4(),
         attempt=1,
         lease_seconds=120,
-        compute_job_id=uuid4(),
-        simulation_id=uuid4(),
         model="forecast",
         input=EarthquakeInput(
             Mw=8.4,
@@ -128,7 +127,7 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
     assert calls == [
         (f"/jobs/{job.job_id}/release", {"lease_token": str(job.lease_token)})
     ]
-    assert (tmp_path / str(job.simulation_id)).is_dir()
+    assert (tmp_path / str(job.job_id)).is_dir()
 
 
 class _Stopped(Exception):

@@ -1,5 +1,6 @@
 import type { Calculation, TravelTimes } from "#lib/schema/compute.js";
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
+import type { JobKind } from "#lib/schema/job.js";
 import type { Model } from "#lib/schema/model.js";
 import { type OutputSpec, outputSpec } from "#lib/server/jobs/output-specs.js";
 
@@ -27,9 +28,9 @@ const STEPS: Record<Model, readonly string[]> = {
   forecast: ["forecast"],
 };
 
-/** The steps the real worker reports for a run, in order. */
-export function stepsFor(model: Model, input: EarthquakeInput): readonly string[] {
-  return input.flood ? [...STEPS[model], "inundation"] : STEPS[model];
+/** The steps the real worker reports for a job, in order. */
+export function stepsFor(model: Model, kind: JobKind): readonly string[] {
+  return kind === "flood" ? ["inundation"] : STEPS[model];
 }
 
 export interface CannedFile {

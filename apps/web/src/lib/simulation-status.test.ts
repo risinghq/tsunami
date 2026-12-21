@@ -26,42 +26,53 @@ describe("simulation status", () => {
 describe("milestones", () => {
   const states = (input: Parameters<typeof milestonesOf>[0]) =>
     milestonesOf(input).map((m) => m.state);
+  const wave = (status: string, step: string | null = null) => ({
+    ...job,
+    kind: "wave" as const,
+    status,
+    step,
+  });
   const start = {
     status: "queued",
-    step: null,
+    jobs: [wave("queued")],
     hasSource: false,
     hasArrivals: false,
-    floods: false,
   };
 
   it.each([
     [
-      "a queued job waits on the first",
+      "a queued run waits on the first",
       start,
       ["current", "pending", "pending", "pending", "pending"],
     ],
     [
-      "a running job with its source works on arrivals",
-      { ...start, status: "running", hasSource: true },
+      "a running run with its source works on arrivals",
+      { ...start, status: "running", jobs: [wave("running")], hasSource: true },
       ["done", "done", "current", "pending", "pending"],
     ],
     [
       "a map step means the wave has crossed",
-      { ...start, status: "running", step: "max_height_map", hasSource: true, hasArrivals: true },
+      {
+        status: "running",
+        jobs: [wave("running", "max_height_map")],
+        hasSource: true,
+        hasArrivals: true,
+      },
       ["done", "done", "done", "done", "current"],
     ],
     [
-      "a completed job has every milestone",
-      { ...start, status: "completed", hasSource: true, hasArrivals: true },
+      "a completed run has every milestone",
+      { status: "completed", jobs: [wave("completed")], hasSource: true, hasArrivals: true },
       ["done", "done", "done", "done", "done"],
     ],
   ])("%s", (_name, input, expected) => {
     expect(states(input)).toEqual(expected);
   });
 
-  it("ends a coast's run on its flood", () => {
-    const flooding = { ...start, status: "running", step: "inundation", floods: true };
-    expect(milestonesOf({ ...flooding, hasSource: true, hasArrivals: true }).at(-1)).toEqual({
+  it("ends a coast's run on its flood job", () => {
+    const flood = { ...job, kind: "flood" as const, step: "inundation" };
+    const run = { status: "running", hasSource: true, hasArrivals: true };
+    expect(milestonesOf({ ...run, jobs: [wave("completed"), flood] }).at(-1)).toEqual({
       label: "Inundación de la costa",
       state: "current",
     });

@@ -11,7 +11,7 @@ Browser
   |
   v
 SvelteKit web app, a Cloudflare Worker
-  |-- users, sessions, simulations and their run queue in D1
+  |-- users, sessions, simulations and their job queue in D1
   |-- run outputs, forecast copies and quake maps in R2
   ^
   |  HTTPS: /api/worker/ (claim, beat, report, upload)
@@ -57,35 +57,37 @@ mise.toml                 Project tasks
 The web app owns:
 
 - users, sessions, accounts, and verification records;
-- simulations: owner, submitted parameters, status, progress, results and the
-  names of their output files;
-- the run queue: leases, attempts, retry times and enrolled workers;
+- simulations: owner, submitted parameters, status, results and the names of
+  their output files;
+- the job queue: each run's wave and flood jobs, their progress, leases,
+  attempts, retry times and enrolled workers;
 - forecasts and quakes, written through its service routes;
 - authentication, ownership checks, and user-facing responses.
 
 ### Worker
 
-A worker owns its run while it holds the lease:
+A worker owns its job while it holds the lease:
 
 - the work directory and checkpoints on its host;
 - the engine run and its progress reports;
-- uploading the outputs before it reports the run complete.
+- uploading the outputs before it reports the job complete.
 
-It knows nothing about users or sessions. A lost lease (409) stops the run.
+It knows nothing about users or sessions. A lost lease (409) stops the job.
 
 ### Shared state across hosts
 
-Several workers on several hosts act on the same runs. Each row names the state,
+Several workers on several hosts act on the same jobs. Each row names the state,
 who may move it and when. [Jobs](jobs.md#states) holds the transition rules.
 
 | State                         | Moved by                        | When                                                                                             |
 | ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Run `queued`                  | The Worker                      | A run is submitted, a worker shuts down, or a transient failure or lapsed lease leaves attempts. |
-| Run `running`, lease          | A worker on any host            | It claims a queued run and renews the lease with each beat. One worker holds a lease.            |
-| Run `completed`, `failed`     | The worker that holds the lease | The lease token matches. A worker whose lease lapsed gets 409 and writes nothing.                |
-| Run failed after its attempts | The Worker, on the next claim   | Its lease lapsed and no attempt is left.                                                         |
+| Job `queued`                  | The Worker                      | A run is submitted, a worker shuts down, or a transient failure or lapsed lease leaves attempts. |
+| Job `running`, lease          | A worker on any host            | It claims a queued job and renews the lease with each beat. One worker holds a lease.            |
+| Job `completed`, `failed`     | The worker that holds the lease | The lease token matches. A worker whose lease lapsed gets 409 and writes nothing.                |
+| Job failed after its attempts | The Worker, on the next claim   | Its lease lapsed and no attempt is left.                                                         |
+| Run status                    | The Worker                      | Recomputed from its jobs after every change to one of them.                                      |
 | Output objects                | The worker that holds the lease | It uploads before it reports `completed`. An R2 lifecycle rule deletes them after 90 days.       |
-| Workspace and checkpoints     | The worker on that host         | Under the workspace lock. No other host reads it, so a run that moves starts over.               |
+| Workspace and checkpoints     | The worker on that host         | Under the workspace lock. No other host reads it, so a job that moves starts over.               |
 
 ### Simulation engine
 
@@ -110,7 +112,7 @@ No worker runs, so a run submitted in the preview stays queued. The launcher,
 
 The worker uses local disk while a simulation runs. The work directory holds
 intermediate files and the checkpoints that recovery needs. Checkpoints stay on
-the host that wrote them, so a run that moves to another host starts over.
+the host that wrote them, so a job that moves to another host starts over.
 
 R2 stores the large output files under `simulations/{id}/outputs/`: grids, PDFs,
 SVG and CSV. Small JSON outputs and the calculation live in the simulation row
@@ -181,27 +183,30 @@ decides that it is unhealthy. A worker started without
 
 ### Web app
 
-| Behavior                                 | Code                                            |
-| ---------------------------------------- | ----------------------------------------------- |
-| D1 tables                                | `apps/web/src/lib/server/db/schema.ts`          |
-| Submission and simulation queries        | `apps/web/src/lib/server/simulations.ts`        |
-| Run queue: enqueue, claim, lease, finish | `apps/web/src/lib/server/jobs/runs.ts`          |
-| Worker routes                            | `apps/web/src/lib/server/jobs/worker-api.ts`    |
-| Enrollment and worker credentials        | `apps/web/src/lib/server/jobs/workers.ts`       |
-| Service routes for forecasts             | `apps/web/src/lib/server/jobs/service-api.ts`   |
-| Output files a run publishes             | `packages/tsdhn/tsdhn/data/outputs.json`        |
-| Output downloads from R2                 | `apps/web/src/lib/server/run-files.ts`          |
-| Simulation view for pages                | `apps/web/src/lib/server/simulation-details.ts` |
-| Forecast pages                           | `apps/web/src/lib/server/forecasts.ts`          |
-| Quake storage and feed                   | `apps/web/src/lib/server/quakes.ts`             |
-| Quake and forecast join into events      | `apps/web/src/lib/server/events.ts`             |
-| Admin check                              | `apps/web/src/lib/server/admin.ts`              |
-| Service token check                      | `apps/web/src/lib/server/service-auth.ts`       |
-| Estimate of a source and its arrivals    | `apps/web/src/lib/server/estimate/`             |
-| Calculation request and result types     | `apps/web/src/lib/schema/compute.ts`            |
-| Preview launcher and refusal rules       | `apps/web/scripts/preview.ts`                   |
-| Preview seed data                        | `apps/web/src/lib/server/preview/database.ts`   |
-| Preview demo sign-in                     | `apps/web/src/lib/server/preview/hook.ts`       |
+| Behavior                                | Code                                            |
+| --------------------------------------- | ----------------------------------------------- |
+| D1 tables                               | `apps/web/src/lib/server/db/schema.ts`          |
+| Submission and simulation queries       | `apps/web/src/lib/server/simulations.ts`        |
+| Run queue: enqueue and claim            | `apps/web/src/lib/server/jobs/runs.ts`          |
+| A held lease: heartbeat, complete, fail | `apps/web/src/lib/server/jobs/leases.ts`        |
+| Run status settled from its jobs        | `apps/web/src/lib/server/jobs/settle.ts`        |
+| Worker routes                           | `apps/web/src/lib/server/jobs/worker-api.ts`    |
+| Enrollment and worker credentials       | `apps/web/src/lib/server/jobs/workers.ts`       |
+| Worker and queue view for admin pages   | `apps/web/src/lib/server/jobs/overview.ts`      |
+| Service routes for forecasts            | `apps/web/src/lib/server/jobs/service-api.ts`   |
+| Output files a run publishes            | `packages/tsdhn/tsdhn/data/outputs.json`        |
+| Output downloads from R2                | `apps/web/src/lib/server/run-files.ts`          |
+| Simulation view for pages               | `apps/web/src/lib/server/simulation-details.ts` |
+| Forecast pages                          | `apps/web/src/lib/server/forecasts.ts`          |
+| Quake storage and feed                  | `apps/web/src/lib/server/quakes.ts`             |
+| Quake and forecast join into events     | `apps/web/src/lib/server/events.ts`             |
+| Admin check                             | `apps/web/src/lib/server/admin.ts`              |
+| Service token check                     | `apps/web/src/lib/server/service-auth.ts`       |
+| Estimate of a source and its arrivals   | `apps/web/src/lib/server/estimate/`             |
+| Calculation request and result types    | `apps/web/src/lib/schema/compute.ts`            |
+| Preview launcher and refusal rules      | `apps/web/scripts/preview.ts`                   |
+| Preview seed data                       | `apps/web/src/lib/server/preview/database.ts`   |
+| Preview demo sign-in                    | `apps/web/src/lib/server/preview/hook.ts`       |
 
 ### Parity
 

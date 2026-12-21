@@ -32,6 +32,7 @@ def _start(work_dir: Path, write_progress: Any = _accepted) -> asyncio.Task[obje
         workspace.run_kernel(
             INPUT,
             work_dir,
+            job="wave",
             attempt=1,
             model="forecast",
             write_progress=write_progress,
@@ -212,7 +213,13 @@ async def test_a_kernel_cancelled_before_its_thread_starts_never_runs(
 
     kernel.cancel(claim)
     result = await asyncio.to_thread(
-        kernel.run, claim, INPUT, tmp_path, resume=False, model="forecast"
+        kernel.run,
+        claim,
+        INPUT,
+        tmp_path,
+        resume=False,
+        model="forecast",
+        job="wave",
     )
     claim.release()
 

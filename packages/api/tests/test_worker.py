@@ -49,11 +49,11 @@ def test_main_ends_the_process_with_the_exit_code_of_its_settings(
     assert served == (["served"] if code == 0 else [])
 
 
-def test_a_mistyped_flood_setting_stops_the_worker(
+def test_a_mistyped_job_kind_stops_the_worker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Read as "none", it would leave every coast flood in the queue unclaimed.
-    monkeypatch.setenv("TSDHN_WORKER_FLOODS", "onyl")
+    # Read as the default, it would leave every coast flood in the queue unclaimed.
+    monkeypatch.setenv("TSDHN_WORKER_KINDS", "flod")
 
-    with pytest.raises(SystemExit, match="use none, also or only"):
+    with pytest.raises(SystemExit, match="use wave, flood or wave,flood"):
         runpy.run_path(settings.__file__)

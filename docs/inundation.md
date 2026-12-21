@@ -19,9 +19,9 @@ Invalid value: Value error, no coast nowhere; there is chimbote, callao,
 chorrillos, pisco
 ```
 
-On the site, the new-run form offers the same coasts and models, and a worker
-started with `TSDHN_WORKER_FLOODS` set to `also` or `only` takes those runs
-([Jobs](jobs.md#claim)).
+On the site, the new-run form offers the same coasts and models. A run that
+floods a coast gets a flood job, which only a worker started with `flood` in
+`TSDHN_WORKER_KINDS` takes ([Jobs](jobs.md#claim)).
 
 ## Coasts
 

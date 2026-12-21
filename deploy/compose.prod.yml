@@ -44,7 +44,7 @@ services:
       retries: 3
       start_period: 60s
 
-  # Claims only the runs that flood a coast. One takes over an hour, so it runs
+  # Claims only the flood jobs. One takes over an hour, so it runs
   # beside the worker and gives the CPU up to a forecast. It is the same worker
   # to the site: it waits for the credential the worker above enrolls for.
   floods:
@@ -55,7 +55,7 @@ services:
     cpu_shares: 128
     environment:
       <<: *worker-environment
-      TSDHN_WORKER_FLOODS: only
+      TSDHN_WORKER_KINDS: flood
       TSDHN_WORKER_CONCURRENCY: 1
 
   # Maps every earthquake IGP's accelerometers record; see docs/quakes.md.

@@ -23,11 +23,11 @@ export async function submitSimulation(
 }
 
 export async function listSimulations(userId: string, now: Date): Promise<SimulationDetails[]> {
-  const rows = await db
-    .select()
-    .from(simulation)
-    .where(eq(simulation.userId, userId))
-    .orderBy(desc(simulation.createdAt));
+  const rows = await db.query.simulation.findMany({
+    where: eq(simulation.userId, userId),
+    orderBy: desc(simulation.createdAt),
+    with: { jobs: true },
+  });
   return rows.map((row) => toSimulationDetails(row, now));
 }
 
@@ -39,6 +39,7 @@ export async function getSimulation(
 ): Promise<SimulationPage | undefined> {
   const row = await db.query.simulation.findFirst({
     where: and(eq(simulation.id, id), eq(simulation.userId, userId)),
+    with: { jobs: true },
   });
   return row && { ...toSimulationDetails(row, now), documents: row.documents };
 }

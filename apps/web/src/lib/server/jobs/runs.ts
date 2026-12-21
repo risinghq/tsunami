@@ -1,49 +1,56 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, isNull, lt, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 
-import type {
-  CompletionReport,
-  FailureReport,
-  FloodClaims,
-  ProgressReport,
-} from "#lib/schema/job.js";
+import { type JobKind, kindsOf } from "#lib/schema/job.js";
 import { db } from "#lib/server/db/index.js";
-import { type NewSimulation, type Simulation, simulation } from "#lib/server/db/schema.js";
+import {
+  type Job,
+  job,
+  type NewSimulation,
+  type Simulation,
+  simulation,
+} from "#lib/server/db/schema.js";
+
+import { FAILED_DETAILS, settle, stopQueued } from "./settle.js";
 
 /**
- * The life of a run, kept in its `simulation` row. A row is `queued` until a worker claims it,
- * `running` while a worker holds its lease, then `completed` or `failed`. Every write a worker
- * makes names its lease token, so a worker whose lease another claim took over changes nothing.
- * Nothing runs on a timer: each claim first fails the lapsed leases that have no attempts left,
- * then may take over a lapsed lease that has.
+ * The queue of runs. A run is a `simulation` row and the jobs it splits into: a wave job, and a
+ * flood job when the input floods a coast. The two run in parallel on different workers.
+ *
+ * A job is `queued` until a worker claims it, `running` while a worker holds its lease
+ * (leases.ts), then `completed` or `failed`. Nothing runs on a timer: each claim first fails the
+ * lapsed leases that have no attempts left, then may take over a lapsed lease that has.
  */
 
 /** A remote worker heartbeats over the internet, so the lease allows a few missed beats. */
 export const LEASE_SECONDS = 120;
-const MAX_ATTEMPTS = 3;
-const FAILED_DETAILS = "Pipeline failed - check error logs";
+export const MAX_ATTEMPTS = 3;
 const LAPSED_ERROR = "Simulation stopped without reporting a result";
 
-/** Seconds before attempt N's transient failure runs again: 15, 30, 60. */
-function retryBackoffSeconds(attempt: number): number {
-  return 15 * 2 ** (attempt - 1);
-}
-
-/** Queue a run. It is claimable at once. */
+/** Queue a run and its jobs. They are claimable at once. */
 export async function enqueue(
   row: Pick<NewSimulation, "id" | "userId" | "params" | "model" | "checkOf">,
   now: Date,
 ): Promise<void> {
-  await db
-    .insert(simulation)
-    .values({ ...row, status: "queued", availableAt: now, createdAt: now });
+  const jobs = kindsOf(row.params).map((kind) => ({
+    id: randomUUID(),
+    simulationId: row.id,
+    kind,
+    status: "queued" as const,
+    availableAt: now,
+    createdAt: now,
+  }));
+  await db.batch([
+    db.insert(simulation).values({ ...row, status: "queued", createdAt: now }),
+    db.insert(job).values(jobs),
+  ]);
 }
 
-/** Fail every lapsed lease whose run has used all its attempts. */
+/** Fail every lapsed lease whose job has used all its attempts. */
 async function failLapsed(now: Date): Promise<void> {
-  await db
-    .update(simulation)
+  const lapsed = await db
+    .update(job)
     .set({
       status: "failed",
       details: FAILED_DETAILS,
@@ -54,229 +61,82 @@ async function failLapsed(now: Date): Promise<void> {
     })
     .where(
       and(
-        eq(simulation.status, "running"),
-        lt(simulation.leaseExpiresAt, now),
-        sql`${simulation.attempt} >= ${MAX_ATTEMPTS}`,
+        eq(job.status, "running"),
+        lt(job.leaseExpiresAt, now),
+        sql`${job.attempt} >= ${MAX_ATTEMPTS}`,
       ),
-    );
+    )
+    .returning({ simulationId: job.simulationId });
+  const runs = lapsed.map(({ simulationId }) => simulationId);
+  if (runs.length > 0) await db.batch([stopQueued(now, ...runs), settle(...runs)]);
 }
 
 /**
- * What a worker may take: runs with custom points, checks that recompute another's run, and runs
- * that flood a coast.
+ * What a worker may take: the kinds of job it runs, runs with custom points, and checks that
+ * recompute another's run.
  */
-export type Accepts = { points: boolean; checks: boolean; floods: FloodClaims };
+export type Accepts = { kinds: readonly JobKind[]; points: boolean; checks: boolean };
 
-const flood = sql`json_extract(${simulation.params}, '$.flood')`;
-const FLOOD_FILTER: Record<FloodClaims, SQL | undefined> = {
-  none: sql`${flood} is null`,
-  also: undefined,
-  only: sql`${flood} is not null`,
-};
+export type Claimed = { job: Job; simulation: Simulation };
 
-/**
- * Lease the oldest claimable run to `workerId`, or return null when none is. A worker that cannot
- * report custom points skips the runs that have them; one that may not verify skips checks.
- */
-export async function claim(
-  workerId: string,
-  now: Date,
-  { points, checks, floods }: Accepts,
-): Promise<Simulation | null> {
-  await failLapsed(now);
-  const next = db
-    .select({ id: simulation.id })
-    .from(simulation)
+/** The oldest job a worker that `accepts` may claim at `now`, as a subquery. */
+function claimable(now: Date, { kinds, points, checks }: Accepts) {
+  return db
+    .select({ id: job.id })
+    .from(job)
+    .innerJoin(simulation, eq(simulation.id, job.simulationId))
     .where(
       and(
+        inArray(job.kind, [...kinds]),
         or(
-          and(eq(simulation.status, "queued"), lte(simulation.availableAt, now)),
+          and(eq(job.status, "queued"), lte(job.availableAt, now)),
           and(
-            eq(simulation.status, "running"),
-            lt(simulation.leaseExpiresAt, now),
-            lt(simulation.attempt, MAX_ATTEMPTS),
+            eq(job.status, "running"),
+            lt(job.leaseExpiresAt, now),
+            lt(job.attempt, MAX_ATTEMPTS),
           ),
         ),
         points
           ? undefined
           : sql`coalesce(json_array_length(${simulation.params}, '$.points'), 0) = 0`,
         checks ? undefined : isNull(simulation.checkOf),
-        FLOOD_FILTER[floods],
       ),
     )
-    .orderBy(asc(simulation.createdAt))
+    .orderBy(asc(job.createdAt))
     .limit(1);
-  const [row] = await db
-    .update(simulation)
+}
+
+/**
+ * Lease the oldest claimable job to `workerId`, or return null when none is. A worker that cannot
+ * report custom points skips the runs that have them; one that may not verify skips checks.
+ */
+export async function claim(
+  workerId: string,
+  now: Date,
+  accepts: Accepts,
+): Promise<Claimed | null> {
+  await failLapsed(now);
+  const rows = await db
+    .update(job)
     .set({
       status: "running",
       details: "Simulation worker started",
       error: null,
       finishedAt: null,
-      attempt: sql`${simulation.attempt} + 1`,
+      attempt: sql`${job.attempt} + 1`,
       availableAt: null,
       leaseToken: randomUUID(),
       leaseExpiresAt: new Date(now.getTime() + LEASE_SECONDS * 1000),
       workerId,
-      startedAt: sql`coalesce(${simulation.startedAt}, ${now.getTime()})`,
+      startedAt: sql`coalesce(${job.startedAt}, ${now.getTime()})`,
     })
-    .where(inArray(simulation.id, next))
+    .where(inArray(job.id, claimable(now, accepts)))
     .returning();
-  return row ?? null;
-}
-
-/** The lease `workerId` holds on run `id` under `token`. */
-function held(id: string, workerId: string, token: string) {
-  return and(
-    eq(simulation.id, id),
-    eq(simulation.workerId, workerId),
-    eq(simulation.leaseToken, token),
-    eq(simulation.status, "running"),
-  );
-}
-
-/** The run `id`, while `workerId` holds its lease under `token`. */
-export function heldRun(
-  id: string,
-  workerId: string,
-  token: string,
-): Promise<Simulation | undefined> {
-  return db.query.simulation.findFirst({ where: held(id, workerId, token) });
-}
-
-/** The running run `id` under lease `token`, for an upload URL that carries only the token. */
-export function leasedRun(id: string, token: string): Promise<Simulation | undefined> {
-  return db.query.simulation.findFirst({
-    where: and(
-      eq(simulation.id, id),
-      eq(simulation.leaseToken, token),
-      eq(simulation.status, "running"),
-    ),
-  });
-}
-
-/** Extend the lease. False when the worker no longer holds it. */
-export async function heartbeat(
-  id: string,
-  workerId: string,
-  token: string,
-  now: Date,
-): Promise<boolean> {
-  const rows = await db
-    .update(simulation)
-    .set({ leaseExpiresAt: new Date(now.getTime() + LEASE_SECONDS * 1000) })
-    .where(held(id, workerId, token))
-    .returning({ id: simulation.id });
-  return rows.length > 0;
-}
-
-/** Record one progress update. False when the worker no longer holds the lease. */
-export async function progress(
-  id: string,
-  workerId: string,
-  report: ProgressReport,
-): Promise<boolean> {
-  const rows = await db
-    .update(simulation)
-    .set({
-      details: report.message,
-      // Drizzle leaves a column alone when its value is undefined.
-      step: report.step ?? undefined,
-      stepIndex: report.step_index ?? undefined,
-      totalSteps: report.total_steps ?? undefined,
-      // A step that reports no share must not keep the share of the step before it.
-      stepFraction: typeof report.step === "string" ? (report.fraction ?? null) : undefined,
-      ...(report.calculation ? { calculation: report.calculation } : {}),
-      ...(report.travel_times ? { travelTimes: report.travel_times } : {}),
-    })
-    .where(held(id, workerId, report.lease_token))
-    .returning({ id: simulation.id });
-  return rows.length > 0;
-}
-
-/** Record the finished run and end the lease. Null when the worker no longer holds it. */
-export async function complete(
-  id: string,
-  workerId: string,
-  report: CompletionReport,
-  now: Date,
-): Promise<Simulation | null> {
-  const rows = await db
-    .update(simulation)
-    .set({
-      status: "completed",
-      details: "Simulation completed",
-      calculation: report.calculation,
-      travelTimes: report.travel_times,
-      outputs: report.outputs,
-      documents: report.documents,
-      finishedAt: now,
-      leaseToken: null,
-      leaseExpiresAt: null,
-    })
-    .where(held(id, workerId, report.lease_token))
-    .returning();
-  return rows.at(0) ?? null;
-}
-
-/**
- * Queue the run again for a worker that is shutting down. The attempt does not count, so deploys
- * cannot use up a long run's attempts. Returns whether the worker still held the lease.
- */
-export async function release(
-  id: string,
-  workerId: string,
-  token: string,
-  now: Date,
-): Promise<boolean> {
-  const rows = await db
-    .update(simulation)
-    .set({
-      status: "queued",
-      details: "Waiting for the worker to restart",
-      attempt: sql`${simulation.attempt} - 1`,
-      availableAt: now,
-      leaseToken: null,
-      leaseExpiresAt: null,
-    })
-    .where(held(id, workerId, token))
-    .returning({ id: simulation.id });
-  return rows.length > 0;
-}
-
-/**
- * End the attempt with an error. A transient error runs again after a backoff while attempts
- * last. Users see only the error type and the step, since messages carry server paths. Returns
- * null when the worker no longer holds the lease.
- */
-export async function fail(
-  id: string,
-  workerId: string,
-  report: FailureReport,
-  now: Date,
-): Promise<{ will_retry: boolean } | null> {
-  const run = await heldRun(id, workerId, report.lease_token);
-  if (!run) return null;
-  const willRetry = report.transient && run.attempt < MAX_ATTEMPTS;
-  const ended = willRetry
-    ? {
-        status: "queued" as const,
-        details: `Retrying after transient error (${report.error_type})`,
-        availableAt: new Date(now.getTime() + retryBackoffSeconds(run.attempt) * 1000),
-      }
-    : {
-        status: "failed" as const,
-        details: FAILED_DETAILS,
-        error:
-          run.step === null
-            ? `Simulation failed (${report.error_type})`
-            : `Simulation failed at step '${run.step}' (${report.error_type})`,
-        finishedAt: now,
-      };
-  const rows = await db
-    .update(simulation)
-    .set({ ...ended, leaseToken: null, leaseExpiresAt: null })
-    .where(held(id, workerId, report.lease_token))
-    .returning({ id: simulation.id });
-  return rows.length > 0 ? { will_retry: willRetry } : null;
+  const claimed = rows.at(0);
+  if (claimed === undefined) return null;
+  const [, [run]] = await db.batch([
+    settle(claimed.simulationId),
+    db.select().from(simulation).where(eq(simulation.id, claimed.simulationId)),
+  ]);
+  return { job: claimed, simulation: run };
 }

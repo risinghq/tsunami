@@ -2,8 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { calculationFor } from "#lib/server/preview/canned.js";
 import type { SimulationDetails } from "#lib/server/simulation-details.js";
+import type { JobProgress } from "#lib/simulation-status.js";
 
 import { summarize } from "./simulation-summary";
+
+function wave(overrides: Partial<JobProgress>): JobProgress {
+  return {
+    kind: "wave",
+    status: "queued",
+    step: null,
+    stepIndex: null,
+    totalSteps: null,
+    stepFraction: null,
+    ...overrides,
+  };
+}
 
 function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
   return {
@@ -13,10 +26,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
     createdAt: new Date("2026-10-09T21:05:00Z"),
     status: "completed",
     details: null,
-    step: null,
-    stepIndex: null,
-    totalSteps: null,
-    stepFraction: null,
+    jobs: [wave({ status: "completed" })],
     calculation: null,
     travelTimes: { arrival_times: { Arica: "2026-10-10T00:19:00Z" }, distances: {} },
     error: null,
@@ -48,7 +58,10 @@ describe("simulation summary", () => {
 
   it("reports progress only while the simulation moves", () => {
     const running = summarize(
-      sim({ status: "running", step: "uplift", stepIndex: 2, totalSteps: 8 }),
+      sim({
+        status: "running",
+        jobs: [wave({ status: "running", step: "uplift", stepIndex: 2, totalSteps: 8 })],
+      }),
     );
 
     expect(running.progress).toMatchObject({

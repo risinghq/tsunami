@@ -11,7 +11,7 @@ import {
   progressReportSchema,
   uploadRequestSchema,
 } from "#lib/schema/job.js";
-import { simulation, worker } from "#lib/server/db/schema.js";
+import { job, worker } from "#lib/server/db/schema.js";
 
 import { claim, enqueue } from "./runs.js";
 import { claimJob, jobAction } from "./worker-api.js";
@@ -47,30 +47,32 @@ async function addWorker(id: string): Promise<string> {
   return token;
 }
 
-const post = (token: string, body: unknown) =>
-  new Request("https://tsunami.test/api/worker/jobs/run/release", {
+const post = (id: string, token: string, body: unknown) =>
+  new Request(`https://tsunami.test/api/worker/jobs/${id}/release`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 
 describe("the release action", () => {
-  it("gives the run back to the queue once, and only for the lease holder", async () => {
+  it("gives the job back to the queue once, and only for the lease holder", async () => {
     const holder = await addWorker("w1");
     const other = await addWorker("w2");
     await enqueue({ id: "run", userId: null, params: INPUT, model: "forecast" }, T0);
-    const run = await claim("w1", T0, { points: true, checks: true, floods: "also" });
-    const body = { lease_token: run?.leaseToken };
+    const claimed = await claim("w1", T0, { kinds: ["wave"], points: true, checks: true });
+    if (!claimed) throw new Error("w1 claimed nothing");
+    const id = claimed.job.id;
+    const body = { lease_token: claimed.job.leaseToken };
+    const act = (token: string) =>
+      jobAction(id, "release", post(id, token, body), "https://tsunami.test");
 
-    const stranger = await jobAction("run", "release", post(other, body), "https://tsunami.test");
-    expect(stranger.status).toBe(409);
+    expect((await act(other)).status).toBe(409);
 
-    const released = await jobAction("run", "release", post(holder, body), "https://tsunami.test");
-    expect(released.status).toBe(204);
-    const [row] = await db.select().from(simulation).where(eq(simulation.id, "run"));
+    expect((await act(holder)).status).toBe(204);
+    const [row] = await db.select().from(job).where(eq(job.id, id));
     expect(row).toMatchObject({ status: "queued", attempt: 0, leaseToken: null });
 
-    const again = await jobAction("run", "release", post(holder, body), "https://tsunami.test");
+    const again = await act(holder);
     expect(again.status).toBe(409);
     expect(await again.json()).toEqual({
       detail: "This worker no longer holds the job; stop running it",
@@ -109,7 +111,7 @@ describe("the worker protocol", () => {
 
     expect(await response.json()).toEqual({
       ...recorded,
-      job_id: "claimed",
+      job_id: expect.any(String) as unknown,
       compute_job_id: "claimed",
       simulation_id: "claimed",
       lease_token: expect.any(String) as unknown,

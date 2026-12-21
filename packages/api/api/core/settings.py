@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
-from typing import Literal, cast, get_args
+from typing import cast, get_args
+
+from tsdhn.engine import JobKind
 
 __all__ = [
     "COMPUTE_TOKEN",
@@ -16,10 +18,9 @@ __all__ = [
     "WORKER_API_URL",
     "WORKER_CONCURRENCY",
     "WORKER_CREDENTIAL_FILE",
-    "WORKER_FLOODS",
     "WORKER_HEARTBEAT_FILE",
+    "WORKER_KINDS",
     "WORKER_NAME",
-    "Floods",
 ]
 
 JOBS_DIR: Path = Path(os.environ.get("TSDHN_JOBS_DIR", "jobs")).resolve()
@@ -30,21 +31,20 @@ LOG_LEVEL = os.environ.get("TSDHN_LOG_LEVEL", "INFO").upper()
 # time unless a deployment says otherwise.
 WORKER_CONCURRENCY = int(os.environ.get("TSDHN_WORKER_CONCURRENCY", "1"))
 
-# Whether the worker claims runs that flood a coast. One takes over an hour, so
-# a host runs them in a second process that takes `only` them, and a forecast
-# never waits behind one.
-Floods = Literal["none", "also", "only"]
 
-
-def _floods(value: str) -> Floods:
-    if value not in get_args(Floods):
+# The kinds of job the worker claims, comma-separated. A flood job takes over an
+# hour, so a host runs floods in a second process that takes only `flood`, and
+# a wave job never waits behind one.
+def _kinds(value: str) -> tuple[JobKind, ...]:
+    kinds = tuple(dict.fromkeys(kind.strip() for kind in value.split(",")))
+    if not kinds or any(kind not in get_args(JobKind) for kind in kinds):
         raise SystemExit(
-            f"error: TSDHN_WORKER_FLOODS is {value!r}; use none, also or only"
+            f"error: TSDHN_WORKER_KINDS is {value!r}; use wave, flood or wave,flood"
         )
-    return cast(Floods, value)
+    return cast(tuple[JobKind, ...], kinds)
 
 
-WORKER_FLOODS = _floods(os.environ.get("TSDHN_WORKER_FLOODS") or "none")
+WORKER_KINDS = _kinds(os.environ.get("TSDHN_WORKER_KINDS") or "wave")
 
 # The worker touches this file while the site's worker routes answer. When
 # unset, the worker does not write a heartbeat file.

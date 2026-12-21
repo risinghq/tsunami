@@ -90,8 +90,8 @@ def test_floods_run_apart_from_forecasts_as_the_same_worker(tmp_path: Path) -> N
     services = _services(tmp_path, MAIN_ENV, "compose.prod.yml")
     worker, floods = services["worker"], services["floods"]
 
-    assert "TSDHN_WORKER_FLOODS" not in worker["environment"]
-    assert floods["environment"]["TSDHN_WORKER_FLOODS"] == "only"
+    assert "TSDHN_WORKER_KINDS" not in worker["environment"]
+    assert floods["environment"]["TSDHN_WORKER_KINDS"] == "flood"
     assert floods["volumes"] == worker["volumes"]
     # The worker spends the enrollment code; a second start with it would fail.
     assert floods["depends_on"]["worker"]["condition"] == "service_healthy"

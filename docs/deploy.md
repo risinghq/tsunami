@@ -17,24 +17,24 @@ the host that deploys itself from master, and
 The worker and quakes services read these environment variables. Defaults apply
 when a variable is unset.
 
-| Variable                       | Default                                 | Meaning                                                                              |
-| ------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| `TSDHN_WORKER_API_URL`         | none (required by the worker)           | Base URL of the worker routes, `https://SITE/api/worker/`                            |
-| `TSDHN_ENROLLMENT_CODE`        | empty                                   | One-time code a worker trades for its token on first start                           |
-| `TSDHN_WORKER_NAME`            | the host name                           | Name a worker enrolls under                                                          |
-| `TSDHN_WORKER_CREDENTIAL_FILE` | `/var/lib/tsdhn/worker-credential.json` | File that keeps a worker's token                                                     |
-| `TSDHN_WORKER_CONCURRENCY`     | `1`                                     | Simulations a worker runs at once                                                    |
-| `TSDHN_WORKER_FLOODS`          | `none`                                  | Runs that flood a coast: `none`, `also` or `only` ([Claim](jobs.md#claim))           |
-| `TSDHN_WORKER_HEARTBEAT_FILE`  | empty                                   | File the worker touches while the site's worker routes answer                        |
-| `TSDHN_REVISION`               | set by the release build                | Commit the worker reports on each claim ([Trust](jobs.md#trust))                     |
-| `TSDHN_JOBS_DIR`               | `jobs`                                  | Directory that holds one workspace per simulation                                    |
-| `TSDHN_NUMBA_THREADS`          | all visible CPUs                        | Threads for the solver                                                               |
-| `TSDHN_QUAKE_POLL_SECONDS`     | `300`                                   | Seconds between two [quake](quakes.md) polls of ACELDAT                              |
-| `TSDHN_QUAKE_HEARTBEAT_FILE`   | empty                                   | File the quakes service touches between events and after each poll                   |
-| `TSDHN_SITE_URL`               | empty, required by the quakes service   | Site the quakes service publishes its [maps](quakes.md) to                           |
-| `TSDHN_COMPUTE_URL`            | empty, required by the quakes service   | The site's `/api`, through which the quakes service stores [forecasts](forecasts.md) |
-| `COMPUTE_API_TOKEN`            | none (required by the quakes service)   | Bearer token of the site's compute routes                                            |
-| `TSDHN_LOG_LEVEL`              | `INFO`                                  | Log level                                                                            |
+| Variable                       | Default                                 | Meaning                                                                                  |
+| ------------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `TSDHN_WORKER_API_URL`         | none (required by the worker)           | Base URL of the worker routes, `https://SITE/api/worker/`                                |
+| `TSDHN_ENROLLMENT_CODE`        | empty                                   | One-time code a worker trades for its token on first start                               |
+| `TSDHN_WORKER_NAME`            | the host name                           | Name a worker enrolls under                                                              |
+| `TSDHN_WORKER_CREDENTIAL_FILE` | `/var/lib/tsdhn/worker-credential.json` | File that keeps a worker's token                                                         |
+| `TSDHN_WORKER_CONCURRENCY`     | `1`                                     | Jobs a worker runs at once                                                               |
+| `TSDHN_WORKER_KINDS`           | `wave`                                  | Kinds of job the worker claims: `wave`, `flood` or `wave,flood` ([Claim](jobs.md#claim)) |
+| `TSDHN_WORKER_HEARTBEAT_FILE`  | empty                                   | File the worker touches while the site's worker routes answer                            |
+| `TSDHN_REVISION`               | set by the release build                | Commit the worker reports on each claim ([Trust](jobs.md#trust))                         |
+| `TSDHN_JOBS_DIR`               | `jobs`                                  | Directory that holds one workspace per job                                               |
+| `TSDHN_NUMBA_THREADS`          | all visible CPUs                        | Threads for the solver                                                                   |
+| `TSDHN_QUAKE_POLL_SECONDS`     | `300`                                   | Seconds between two [quake](quakes.md) polls of ACELDAT                                  |
+| `TSDHN_QUAKE_HEARTBEAT_FILE`   | empty                                   | File the quakes service touches between events and after each poll                       |
+| `TSDHN_SITE_URL`               | empty, required by the quakes service   | Site the quakes service publishes its [maps](quakes.md) to                               |
+| `TSDHN_COMPUTE_URL`            | empty, required by the quakes service   | The site's `/api`, through which the quakes service stores [forecasts](forecasts.md)     |
+| `COMPUTE_API_TOKEN`            | none (required by the quakes service)   | Bearer token of the site's compute routes                                                |
+| `TSDHN_LOG_LEVEL`              | `INFO`                                  | Log level                                                                                |
 
 The run queue's lease, retry limits and output expiry live in the Worker;
 [Jobs](jobs.md) states them, and what a user sees once a run's outputs have
@@ -156,11 +156,11 @@ the simulation's input in D1, so a lost file costs a rerun, not data.
 [`deploy/compose.prod.yml`](../deploy/compose.prod.yml) runs three services on
 one host. It builds nothing: it pulls the image you name.
 
-| Service  | Does                                                                                |
-| -------- | ----------------------------------------------------------------------------------- |
-| `worker` | Claims runs like the worker of any other host                                       |
-| `floods` | Claims only the runs that flood a coast, and gives the CPU up to the other services |
-| `quakes` | Maps IGP's accelerometer records and queues forecasts ([Quakes](quakes.md))         |
+| Service  | Does                                                                        |
+| -------- | --------------------------------------------------------------------------- |
+| `worker` | Claims wave jobs like the worker of any other host                          |
+| `floods` | Claims only flood jobs, and gives the CPU up to the other services          |
+| `quakes` | Maps IGP's accelerometer records and queues forecasts ([Quakes](quakes.md)) |
 
 `floods` uses the credential that `worker` enrolls for, so the site sees one
 worker. The services only make outbound requests: all of them to the site, and
