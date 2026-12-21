@@ -18,6 +18,8 @@ import { isFinished, type JobProgress, milestonesOf } from "#lib/simulation-stat
 /** The part of a run that changes while it computes. */
 interface LiveRun {
   status: string;
+  /** What a person reads about the run; once it failed, why. */
+  details: string | null;
   jobs: JobProgress[];
   calculation: Calculation | null;
   travelTimes: TravelTimes | null;
@@ -33,14 +35,16 @@ export interface RunSource extends LiveRun {
   outputsExpiredAt: Date | null;
 }
 
-function liveRun({ status, jobs, calculation, travelTimes, error, outputs }: RunSource): LiveRun {
-  return { status, jobs, calculation, travelTimes, error, outputs };
+function liveRun(source: RunSource): LiveRun {
+  const { status, details, jobs, calculation, travelTimes, error, outputs } = source;
+  return { status, details, jobs, calculation, travelTimes, error, outputs };
 }
 
 // A frame leaves out what it has no news of, so the source and the arrivals stay once known.
 function nextRun(run: LiveRun, frame: JobFrame): LiveRun {
   return {
     status: frame.status,
+    details: frame.details,
     jobs: frame.jobs,
     calculation: frame.calculation ?? run.calculation,
     travelTimes: frame.travel_times ?? run.travelTimes,

@@ -57,6 +57,13 @@
       "when": 1797877070913,
       "tag": "0007_job_events",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797888121966,
+      "tag": "0008_failure_details",
+      "breakpoints": true
     }
   ]
 }

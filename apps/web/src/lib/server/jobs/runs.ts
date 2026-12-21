@@ -61,7 +61,7 @@ async function failLapsed(now: Date): Promise<void> {
       .update(job)
       .set({
         status: "failed",
-        details: FAILED_DETAILS,
+        details: FAILED_DETAILS.lost,
         error: LAPSED_ERROR,
         finishedAt: now,
         leaseToken: null,

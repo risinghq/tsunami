@@ -100,7 +100,7 @@
     {#if live.status === "failed"}
       <div class="stack">
         <Alert tone="error" title="La simulación falló">
-          No se generaron los resultados. Puede intentarlo de nuevo con los mismos datos.
+          {live.details ?? "No se generaron los resultados."}
           {#if live.error}
             <Disclosure summary="Detalle técnico" variant="inset">
               <pre class="t-mono-xs trace">{live.error}</pre>
