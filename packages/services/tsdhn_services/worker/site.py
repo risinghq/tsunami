@@ -2,14 +2,13 @@
 
 import asyncio
 import gzip
-import traceback
 from typing import Any
 
 import httpx2
 
 from tsdhn.domain import JobKind
 from tsdhn.engine import SimulationResult
-from tsdhn_services.worker.errors import TransientInfraError
+from tsdhn_services.worker.errors import Failure, TransientInfraError
 from tsdhn_services.worker.schemas import ClaimedJob, UploadTargets
 
 __all__ = [
@@ -24,8 +23,6 @@ __all__ = [
 
 # The site holds a claim open for up to 20 seconds, so a read waits longer.
 HTTP_TIMEOUT = httpx2.Timeout(30.0, read=60.0)
-# A failure report keeps the end of the traceback, where the error is.
-TRACEBACK_CHARS = 8000
 # The protocol this image speaks. The site refuses a claim below its MIN_PROTOCOL
 # (apps/web/src/lib/schema/job.ts) with 426.
 PROTOCOL = 3
@@ -182,12 +179,12 @@ class Site:
     async def release(self, job: ClaimedJob) -> None:
         await self._job_post(job, "release")
 
-    async def fail(self, job: ClaimedJob, error: Exception, *, transient: bool) -> None:
+    async def fail(self, job: ClaimedJob, failure: Failure) -> None:
         await self._job_post(
             job,
             "fail",
-            error_type=type(error).__name__,
-            message=str(error)[:2000],
-            traceback="".join(traceback.format_exception(error))[-TRACEBACK_CHARS:],
-            transient=transient,
+            error_type=failure.error_type,
+            message=failure.message,
+            traceback=failure.traceback,
+            transient=failure.transient,
         )

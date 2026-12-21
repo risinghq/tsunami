@@ -13,6 +13,7 @@ import httpx2
 import pytest
 from finished_run import finished_run
 
+from tsdhn_services.worker.errors import Failure
 from tsdhn_services.worker.schemas import ClaimedJob
 from tsdhn_services.worker.site import Site
 
@@ -59,7 +60,7 @@ async def test_the_worker_sends_the_recorded_requests(tmp_path: Path) -> None:
         result = finished_run(tmp_path)
         outputs = await site.upload(job, result)
         await site.complete(job, result, outputs)
-        await site.fail(job, ValueError("the grid is missing"), transient=False)
+        await site.fail(job, Failure.of(ValueError("the grid is missing")))
         await site.release(job)
 
     assert sent == PROTOCOL["requests"]
