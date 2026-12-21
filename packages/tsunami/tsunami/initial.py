@@ -50,7 +50,10 @@ def seafloor(grid: Grid, faults: Sequence[Subfault]) -> tuple[Grid, Array]:
 
 
 def window(grid: Grid, faults: Sequence[Subfault]) -> tuple[slice, slice]:
-    """Return the rows and columns within MARGIN of the subfaults."""
+    """Return the rows and columns within MARGIN of the subfaults.
+
+    The subfaults and the grid share one longitude convention.
+    """
     reach = MARGIN + max(max(f.length, f.width) for f in faults) / (2 * DEGREE)
     lon = np.array([f.lon for f in faults])
     lat = np.array([f.lat for f in faults])
@@ -131,4 +134,9 @@ class _Blocks:
 
 def _span(axis: Array, low: float, high: float) -> slice:
     inside = np.flatnonzero((axis >= low) & (axis <= high))
+    if not inside.size:
+        raise ValueError(
+            f"the source's window, {low:.2f} to {high:.2f}, lies outside the "
+            f"grid's {axis[0]:.2f} to {axis[-1]:.2f}"
+        )
     return slice(int(inside[0]), int(inside[-1]) + 1)

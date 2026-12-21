@@ -91,8 +91,10 @@ def read_elevation(
     """Cut a domain from a GEBCO or ETOPO 2022 grid in NetCDF-4.
 
     The domain runs eastward from west to east, so west=120 and east=-70 spans
-    the Pacific across the antimeridian. Cells whose centres fall inside the
-    bounds are read. With a step in degrees, the cut is averaged down to it.
+    the Pacific across the antimeridian. The grid's longitudes increase from
+    west as given, so west=-240 gives the same cells from -240 on. Cells whose
+    centres fall inside the bounds are read. With a step in degrees, the cut is
+    averaged down to it.
     The step must be a whole multiple of the file's own (15 arc-seconds for
     GEBCO 2024, 15, 30 or 60 for ETOPO 2022). Only the window is read from
     disk. The file may be global or a `crop` of one.
@@ -137,8 +139,8 @@ def _cut(
     """Return the longitudes, latitudes and elevation inside the bounds."""
     if north <= south:
         raise ValueError("north must lie above south")
-    west = (west + 180.0) % 360.0 - 180.0
     span = (east - west) % 360.0 or 360.0
+    turn = 360.0 * np.floor((west + 180.0) / 360.0)
     with h5py.File(path, "r") as nc:
         name = next((v for v in _ELEVATION if v in nc), None)
         if name is None:
@@ -152,7 +154,7 @@ def _cut(
         pieces: list[tuple[Array, Array]] = []
         # A global file's longitudes lie in [-180, 180). A crop's may run past
         # 180. The shifts bring either onto the window's.
-        for shift in (-360.0, 0.0, 360.0):
+        for shift in (turn - 360.0, turn, turn + 360.0):
             cols = np.flatnonzero(
                 (lon + shift >= west - _SPACING_TOL)
                 & (lon + shift <= west + span + _SPACING_TOL)
