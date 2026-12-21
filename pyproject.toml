@@ -117,6 +117,8 @@ fail_under = 90
 
 [tool.coverage.run]
 branch = true
+# The worker runs each simulation in a spawned process.
+concurrency = ["multiprocessing", "thread"]
 # tsdhn-parity is a comparison harness against legacy MATLAB/Fortran
 # reference outputs, not shipped product code (see its readme). Whether
 # the harness itself is well-tested is a different question from whether
