@@ -5,6 +5,7 @@
   import Pane from "#lib/components/admin/Pane.svelte";
   import PageHeader from "#lib/components/PageHeader.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
+  import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import Status from "#lib/components/ui/Status.svelte";
   import { modelLabel, runTime, shortId } from "#lib/admin-overview.js";
   import { formatCoordinates, formatMagnitude } from "#lib/format.js";
@@ -72,6 +73,11 @@
             {job.status === "queued" ? "Ningún equipo la ha tomado todavía." : "No se guardó el historial de esta parte."}
           </p>
         {/if}
+        <div class="gutter input">
+          <Disclosure summary="Ver la entrada que recibe el equipo" variant="inset">
+            <pre class="t-mono-xs code">{JSON.stringify(job.input, null, 2)}</pre>
+          </Disclosure>
+        </div>
       </Pane>
     </div>
   {/each}
@@ -102,6 +108,14 @@
 
   .empty {
     padding-block: 24px;
+  }
+
+  .input {
+    padding-bottom: 16px;
+  }
+
+  .code {
+    overflow-x: auto;
   }
 
   @media (min-width: 768px) {

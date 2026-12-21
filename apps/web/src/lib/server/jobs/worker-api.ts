@@ -113,7 +113,6 @@ export async function claimJob(request: Request): Promise<Response> {
         });
   if (!claimed) return new Response(null, { status: 204, headers });
   const { job, simulation: run } = claimed;
-  const { flood, ...wave } = run.params;
   return Response.json(
     {
       job_id: job.id,
@@ -122,7 +121,7 @@ export async function claimJob(request: Request): Promise<Response> {
       attempt: job.attempt,
       lease_seconds: runs.LEASE_SECONDS,
       model: run.model,
-      input: job.kind === "flood" ? { ...wave, flood } : wave,
+      input: runs.inputOf(job.kind, run.params),
     },
     { headers },
   );
