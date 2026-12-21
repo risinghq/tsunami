@@ -6,10 +6,11 @@ from typing import Any
 
 import pytest
 import urllib3
-from compute_catalogue import SITE, Catalogue
+from site_catalogue import SITE, Catalogue
 
-from api import quakes
-from api.site_client import Site
+from tsdhn_services.quakes import main, maps
+from tsdhn_services.quakes.aceldat import Aceldat
+from tsdhn_services.quakes.site import Site
 from tsunami.strongmotion import EVENTS, STATIONS
 
 DATA = Path(__file__).parents[2] / "tsunami" / "tests" / "data"
@@ -51,9 +52,9 @@ class _Igp:
 
 
 def _poll(igp: _Igp, catalogue: Catalogue, tmp_path: Path) -> int:
-    source = quakes.Aceldat(igp, tmp_path)  # type: ignore[arg-type]
+    source = Aceldat(igp, tmp_path)  # type: ignore[arg-type]
     site = Site(catalogue.client_pool(), SITE, "token")  # type: ignore[arg-type]
-    return quakes.poll(source, site, NOW)
+    return maps.poll(source, site, NOW)
 
 
 def test_poll_maps_every_new_event_and_lists_it_newest_first(tmp_path: Path) -> None:
@@ -109,7 +110,7 @@ def test_an_event_that_cannot_be_mapped_is_listed_with_the_reason(
     def broken(*_: Any) -> None:
         raise ValueError("no Vs30 grid")
 
-    monkeypatch.setattr(quakes, "shakemap", broken)
+    monkeypatch.setattr(maps, "shakemap", broken)
 
     catalogue = Catalogue()
     assert _poll(_Igp(), catalogue, tmp_path) == 3
@@ -147,3 +148,12 @@ def test_a_site_outage_ends_the_poll_before_anything_is_mapped(
     with pytest.raises(urllib3.exceptions.HTTPError, match="503"):
         _poll(igp, catalogue, tmp_path)
     assert igp.asked == []
+
+
+def test_the_service_does_not_start_without_a_site(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(main, "SITE_URL", "")
+
+    with pytest.raises(SystemExit, match="TSDHN_SITE_URL is not set"):
+        main.main()

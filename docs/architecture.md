@@ -44,7 +44,7 @@ model/                    Model inputs and Fortran reference programs
 packages/tsdhn/           Simulation engine, its two models and researcher CLI
 packages/tsunami/         Okada sources, propagation, flooding, observations, strong motion, hazard
 packages/tsdhn-ttt/       Travel-time grids from a bathymetry grid
-packages/api/             Worker, forecasts and quakes services
+packages/services/        Worker, forecasts and quakes services
 packages/tsdhn-parity/    Comparison with MATLAB and Fortran output
 scripts/                  Parity tools, fixture capture, Slab2 data, env setup and CI path filter
 mise.toml                 Project tasks
@@ -171,15 +171,20 @@ decides that it is unhealthy. A worker started without
 
 ### Simulation hosts
 
-| Behavior                                  | Code                                    |
-| ----------------------------------------- | --------------------------------------- |
-| Worker entry point                        | `packages/api/api/worker.py`            |
-| Enroll, claim, beat, report and upload    | `packages/api/api/remote_worker.py`     |
-| Workspace lock and sweep                  | `packages/api/api/workspace.py`         |
-| Start-time check for model data           | `packages/api/api/core/model_assets.py` |
-| Automatic forecasts                       | `packages/api/api/forecasts.py`         |
-| Forecasts' client for the Worker's routes | `packages/api/api/compute_client.py`    |
-| Quake poll and maps                       | `packages/api/api/quakes.py`            |
+The worker and the quakes service share one package, `packages/services`, and
+one image. The paths below start at `packages/services/tsdhn_services/`.
+
+| Behavior                               | Code                            |
+| -------------------------------------- | ------------------------------- |
+| Worker entry point and settings        | `worker/main.py`, `settings.py` |
+| Enroll, claim, beat, report and upload | `worker/remote_worker.py`       |
+| Workspace lock and sweep               | `worker/workspace.py`           |
+| Start-time check for model data        | `worker/model_assets.py`        |
+| Quakes entry point and settings        | `quakes/main.py`, `settings.py` |
+| Quake poll and maps                    | `quakes/maps.py`                |
+| Automatic forecasts                    | `quakes/forecasts.py`           |
+| Client for the site's service routes   | `quakes/site.py`                |
+| Clients for the earthquake catalogues  | `quakes/aceldat.py`, `usgs.py`  |
 
 ### Web app
 

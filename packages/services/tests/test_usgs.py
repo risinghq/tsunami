@@ -2,8 +2,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from api.usgs import parse_events, preferred_mechanism
 from tsdhn.domain import Mechanism
+from tsdhn_services.quakes.usgs import parse_events, preferred_mechanism
 
 DATA = Path(__file__).parent / "data"
 

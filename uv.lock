@@ -9,8 +9,8 @@ resolution-markers = [
 [manifest]
 members = [
     "tsdhn",
-    "tsdhn-api",
     "tsdhn-parity",
+    "tsdhn-services",
     "tsdhn-ttt",
     "tsdhn-workspace",
     "tsunami",
@@ -1102,25 +1102,6 @@ requires-dist = [
 ]
 
 [[package]]
-name = "tsdhn-api"
-version = "0.0.1"
-source = { editable = "packages/api" }
-dependencies = [
-    { name = "httpx2" },
-    { name = "pydantic" },
-    { name = "tsdhn" },
-    { name = "urllib3" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx2", specifier = ">=2.18.1" },
-    { name = "pydantic", specifier = ">=2.14.3" },
-    { name = "tsdhn", editable = "packages/tsdhn" },
-    { name = "urllib3", specifier = ">=2.8.1" },
-]
-
-[[package]]
 name = "tsdhn-parity"
 version = "0.0.1"
 source = { editable = "packages/tsdhn-parity" }
@@ -1135,6 +1116,25 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "tsdhn", editable = "packages/tsdhn" },
+]
+
+[[package]]
+name = "tsdhn-services"
+version = "0.0.1"
+source = { editable = "packages/services" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "pydantic" },
+    { name = "tsdhn" },
+    { name = "urllib3" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2.18.1" },
+    { name = "pydantic", specifier = ">=2.14.3" },
+    { name = "tsdhn", editable = "packages/tsdhn" },
+    { name = "urllib3", specifier = ">=2.8.1" },
 ]
 
 [[package]]
@@ -1174,8 +1174,8 @@ dev = [
     { name = "ruff" },
     { name = "scipy-stubs" },
     { name = "tsdhn" },
-    { name = "tsdhn-api" },
     { name = "tsdhn-parity" },
+    { name = "tsdhn-services" },
     { name = "tsdhn-ttt" },
     { name = "tsunami" },
 ]
@@ -1197,8 +1197,8 @@ dev = [
     { name = "ruff", specifier = ">=0.17.4" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
     { name = "tsdhn", editable = "packages/tsdhn" },
-    { name = "tsdhn-api", editable = "packages/api" },
     { name = "tsdhn-parity", editable = "packages/tsdhn-parity" },
+    { name = "tsdhn-services", editable = "packages/services" },
     { name = "tsdhn-ttt", editable = "packages/tsdhn-ttt" },
     { name = "tsunami", editable = "packages/tsunami" },
 ]

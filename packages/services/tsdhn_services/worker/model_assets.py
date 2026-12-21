@@ -10,7 +10,7 @@ __all__ = ["require_model_assets"]
 def require_model_assets(*, floods: bool) -> None:
     """Exit with the engine's own message instead of failing on the first job.
 
-    The service runs both models, so it also needs the forecast bathymetry that
+    The worker runs both models, so it also needs the forecast bathymetry that
     the model bundle leaves out. A worker that takes floods needs every coast's
     file.
     """

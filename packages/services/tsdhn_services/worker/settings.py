@@ -5,16 +5,11 @@ from typing import cast, get_args
 from tsdhn.engine import JobKind
 
 __all__ = [
-    "COMPUTE_TOKEN",
-    "COMPUTE_URL",
     "ENROLLMENT_CODE",
     "JOBS_DIR",
     "LOG_LEVEL",
     "NUMBA_THREADS",
-    "QUAKE_HEARTBEAT_FILE",
-    "QUAKE_POLL_SECONDS",
     "REVISION",
-    "SITE_URL",
     "WORKER_API_URL",
     "WORKER_CONCURRENCY",
     "WORKER_CREDENTIAL_FILE",
@@ -69,18 +64,6 @@ WORKER_CREDENTIAL_FILE = Path(
         "TSDHN_WORKER_CREDENTIAL_FILE", "/var/lib/tsdhn/worker-credential.json"
     )
 )
-
-QUAKE_POLL_SECONDS = int(os.environ.get("TSDHN_QUAKE_POLL_SECONDS", "300"))
-QUAKE_HEARTBEAT_FILE: Path | None = (
-    Path(os.environ["TSDHN_QUAKE_HEARTBEAT_FILE"])
-    if os.environ.get("TSDHN_QUAKE_HEARTBEAT_FILE")
-    else None
-)
-# The quakes service publishes its maps to the site and queues forecasts
-# through the site's compute routes.
-SITE_URL = os.environ.get("TSDHN_SITE_URL", "")
-COMPUTE_URL = os.environ.get("TSDHN_COMPUTE_URL", "")
-COMPUTE_TOKEN = os.environ.get("COMPUTE_API_TOKEN", "")
 
 # Unset means Numba uses the CPUs visible to the process.
 NUMBA_THREADS: int | None = (

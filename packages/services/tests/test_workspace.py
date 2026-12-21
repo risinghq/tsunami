@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from api import workspace
-from api.core.errors import TransientInfraError
 from tsdhn.domain import EarthquakeInput
+from tsdhn_services.worker import workspace
+from tsdhn_services.worker.errors import TransientInfraError
 
 workspace_module: Any = workspace
 

@@ -85,10 +85,10 @@ description = "Compare Python checkpoints with the MATLAB and Fortran references
 run = "uv run pytest packages/tsdhn/tests/parity packages/tsdhn-parity/tests"
 
 [tasks."build:py"]
-description = "Build the tsdhn, tsdhn-api, tsdhn-ttt and tsunami distributions"
+description = "Build the tsdhn, tsdhn-services, tsdhn-ttt and tsunami distributions"
 run = [
   "uv build --package tsdhn --out-dir dist/tsdhn",
-  "uv build --package tsdhn-api --out-dir dist/api",
+  "uv build --package tsdhn-services --out-dir dist/services",
   "uv build --package tsdhn-ttt --out-dir dist/ttt",
   "uv build --package tsunami --out-dir dist/tsunami",
 ]

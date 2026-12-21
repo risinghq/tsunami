@@ -14,7 +14,8 @@ from uuid import uuid4
 import httpx2
 import pytest
 
-from api.remote_worker import (
+from tsdhn.domain import EarthquakeInput
+from tsdhn_services.worker.remote_worker import (
     PROTOCOL,
     REFUSED_FIRST_SECONDS,
     ComputeApi,
@@ -23,9 +24,8 @@ from api.remote_worker import (
     run_job,
     sweep_stale_workspaces,
 )
-from api.schemas import ClaimedJob
-from api.workspace import WORK_DIR_TTL
-from tsdhn.domain import EarthquakeInput
+from tsdhn_services.worker.schemas import ClaimedJob
+from tsdhn_services.worker.workspace import WORK_DIR_TTL
 
 
 @pytest.mark.asyncio
@@ -105,7 +105,7 @@ async def test_a_worker_that_shuts_down_gives_its_job_back_and_keeps_the_workspa
         computing.set()
         stop.wait()
 
-    monkeypatch.setattr("api.workspace.run_simulation", simulate)
+    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", simulate)
     job = _job(lease_seconds=120)
     calls: list[tuple[str, object]] = []
 
@@ -157,7 +157,7 @@ async def test_a_worker_stops_a_job_whose_lease_it_lost(
         finally:
             unwound.set()
 
-    monkeypatch.setattr("api.workspace.run_simulation", simulate)
+    monkeypatch.setattr("tsdhn_services.worker.workspace.run_simulation", simulate)
     job = _job(lease_seconds=0.04)
     calls: list[str] = []
 
@@ -197,7 +197,7 @@ async def test_a_refused_worker_asks_less_often_until_a_claim_is_accepted(
         if len(waits) == 3:
             raise _Stopped
 
-    monkeypatch.setattr("api.remote_worker.asyncio.sleep", wait)
+    monkeypatch.setattr("tsdhn_services.worker.remote_worker.asyncio.sleep", wait)
     transport = httpx2.MockTransport(
         lambda _: httpx2.Response(next(answers), json={"detail": "unsigned"})
     )

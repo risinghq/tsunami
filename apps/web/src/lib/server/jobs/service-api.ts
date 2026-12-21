@@ -12,8 +12,8 @@ import { outputSpec, outputsExpiredAt } from "./output-specs.js";
 import { enqueue } from "./runs.js";
 
 /**
- * The routes packages/api/api/compute_client.py calls for the forecasts service. Errors carry
- * `detail`, which the client quotes when it raises.
+ * The job routes packages/services/tsdhn_services/quakes/site.py calls. Errors carry `detail`,
+ * which the client quotes when it raises.
  */
 
 function refuse(status: number, detail: string): Response {

@@ -31,9 +31,8 @@ when a variable is unset.
 | `TSDHN_NUMBA_THREADS`          | all visible CPUs                        | Threads for the solver                                                                   |
 | `TSDHN_QUAKE_POLL_SECONDS`     | `300`                                   | Seconds between two [quake](quakes.md) polls of ACELDAT                                  |
 | `TSDHN_QUAKE_HEARTBEAT_FILE`   | empty                                   | File the quakes service touches between events and after each poll                       |
-| `TSDHN_SITE_URL`               | empty, required by the quakes service   | Site the quakes service publishes its [maps](quakes.md) to                               |
-| `TSDHN_COMPUTE_URL`            | empty, required by the quakes service   | The site's `/api`, through which the quakes service stores [forecasts](forecasts.md)     |
-| `COMPUTE_API_TOKEN`            | none (required by the quakes service)   | Bearer token of the site's compute routes                                                |
+| `TSDHN_SITE_URL`               | empty, required by the quakes service   | Site the quakes service sends its [maps](quakes.md) and [forecasts](forecasts.md) to     |
+| `COMPUTE_API_TOKEN`            | none (required by the quakes service)   | Bearer token of the site's service routes                                                |
 | `TSDHN_LOG_LEVEL`              | `INFO`                                  | Log level                                                                                |
 
 The run queue's lease, retry limits and output expiry live in the Worker;
@@ -74,7 +73,7 @@ rm -rf apps/web/.cloudflare/state .tsdhn
 ## Web Worker
 
 The site is the `tsunami` Worker, built from `apps/web`. It renders the pages,
-serves the worker routes and the compute routes, and streams every download from
+serves the worker routes and the service routes, and streams every download from
 R2. Workers and the quakes service reach it over HTTPS; it calls nothing on the
 hosts.
 

@@ -26,16 +26,16 @@ from typing import Any
 
 import httpx2
 
-from api.core.errors import TransientInfraError
-from api.schemas import ClaimedJob, UploadTargets
-from api.workspace import (
+from tsdhn.engine import JobKind, SimulationResult
+from tsdhn_services.worker.errors import TransientInfraError
+from tsdhn_services.worker.schemas import ClaimedJob, UploadTargets
+from tsdhn_services.worker.workspace import (
     WORK_DIR_TTL,
     WORKSPACE_LOCK_SUFFIX,
     AbandonedAttempt,
     remove_workspace,
     run_kernel,
 )
-from tsdhn.engine import JobKind, SimulationResult
 
 __all__ = [
     "ComputeApi",

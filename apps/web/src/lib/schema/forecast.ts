@@ -28,9 +28,10 @@ export const mechanismSchema = z.object({
 
 /**
  * The forecasts service's summary of one large earthquake near the sea, as
- * packages/api/api/schemas.py ForecastSummary writes it. Depth is in kilometres. `fault` is
- * `usgs` for the moment tensor in `mechanism`, `table` for the mecfoc table's. `files` names the
- * run's outputs once it completes. Forecasts queued before triggers were recorded have none.
+ * packages/services/tsdhn_services/quakes/schemas.py ForecastSummary writes it. Depth is in
+ * kilometres. `fault` is `usgs` for the moment tensor in `mechanism`, `table` for the mecfoc
+ * table's. `files` names the run's outputs once it completes. Forecasts queued before triggers were
+ * recorded have none.
  */
 export const forecastSummarySchema = z.object({
   event: z.string().regex(FORECAST_EVENT),

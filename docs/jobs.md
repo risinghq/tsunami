@@ -12,7 +12,7 @@ through those stages and states the rules that keep them consistent.
 The queue lives in `apps/web/src/lib/server/jobs/runs.ts`. A worker's actions
 under a lease are in `leases.ts`, the run status settled from its jobs is in
 `settle.ts`, the worker routes are in `worker-api.ts`, and the Python side is
-`packages/api/api/remote_worker.py`.
+`packages/services/tsdhn_services/worker/remote_worker.py`.
 
 ## States
 

@@ -16,9 +16,9 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from api.core.errors import TransientInfraError
 from tsdhn.domain import EarthquakeInput, Model
 from tsdhn.engine import JobKind, SimulationResult, run_simulation
+from tsdhn_services.worker.errors import TransientInfraError
 
 __all__ = [
     "WORKSPACE_LOCK_SUFFIX",

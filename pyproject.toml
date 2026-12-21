@@ -12,7 +12,7 @@ authors = [
 [tool.uv.workspace]
 members = [
     "packages/tsdhn",
-    "packages/api",
+    "packages/services",
     "packages/tsdhn-parity",
     "packages/tsdhn-ttt",
     "packages/tsunami",
@@ -20,7 +20,7 @@ members = [
 
 [tool.uv.sources]
 tsdhn = { workspace = true }
-tsdhn-api = { workspace = true }
+tsdhn-services = { workspace = true }
 tsdhn-parity = { workspace = true }
 tsdhn-ttt = { workspace = true }
 tsunami = { workspace = true }
@@ -29,7 +29,7 @@ tsunami = { workspace = true }
 dev = [
     # The members, so `uv run` keeps every package and its dependencies installed.
     "tsdhn",
-    "tsdhn-api",
+    "tsdhn-services",
     "tsdhn-parity",
     "tsdhn-ttt",
     "tsunami",
@@ -65,7 +65,7 @@ select = [
 ignore = ["PLW0603"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["tsdhn", "api", "tsdhn_parity", "tsdhn_ttt", "tsunami"]
+known-first-party = ["tsdhn", "tsdhn_parity", "tsdhn_services", "tsdhn_ttt", "tsunami"]
 
 [tool.ruff.lint.per-file-ignores]
 # Fakes mirror the real signatures, kernel tests reach solver internals, and
@@ -123,7 +123,7 @@ branch = true
 # the product is, so it is not measured here.
 source = [
     "packages/tsdhn/tsdhn",
-    "packages/api/api",
+    "packages/services/tsdhn_services",
     "packages/tsunami/tsunami",
 ]
 omit = [
@@ -144,7 +144,7 @@ exclude_lines = [
 [tool.pytest.ini_options]
 testpaths = [
     "packages/tsdhn/tests",
-    "packages/api/tests",
+    "packages/services/tests",
     "packages/tsdhn-parity/tests",
     "packages/tsdhn-ttt/tests",
     "packages/tsunami/tests",

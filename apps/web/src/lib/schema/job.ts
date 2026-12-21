@@ -8,7 +8,10 @@ export const JOB_STATUSES = ["queued", "running", "completed", "failed"] as cons
 
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
-/** Request bodies of the worker protocol, as packages/api/api/remote_worker.py sends them. */
+/**
+ * Request bodies of the worker protocol, as
+ * packages/services/tsdhn_services/worker/remote_worker.py sends them.
+ */
 const leaseToken = z.uuid();
 const outputName = z.string().regex(/^[a-z0-9_]{1,64}$/u);
 
@@ -86,8 +89,8 @@ export const failureReportSchema = z.object({
 });
 
 /**
- * A run a service queues, as packages/api/api/compute_client.py submits it. The worker checks the
- * input again with packages/tsdhn/tsdhn/domain.py EarthquakeInput when it claims the run.
+ * A run a service queues, as packages/services/tsdhn_services/quakes/site.py submits it. The worker
+ * checks the input again with packages/tsdhn/tsdhn/domain.py EarthquakeInput when it claims the run.
  */
 export const serviceJobSchema = z
   .object({

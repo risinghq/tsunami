@@ -5,7 +5,7 @@ Every poll takes the earthquakes of the last REVISIT that USGS or IGP lists,
 and keeps those of at least MIN_MAGNITUDE, at most MAX_DEPTH kilometres deep,
 whose forecast domain the bathymetry covers. An earthquake both list is
 USGS's. Each new one within COAST kilometres of the sea gets a forecast job
-through the compute API, and its summary records why. The fault is the plane
+through the site, and its summary records why. The fault is the plane
 of USGS's preferred moment tensor; until USGS publishes one the job takes the
 mecfoc table's, and the event runs again once the tensor appears. So an event
 runs at most twice.
@@ -21,13 +21,12 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from api.coast import kilometres
-from api.compute_client import Compute, ComputeError
-from api.schemas import Fault, ForecastSummary, Source, Trigger
-from api.site_client import Site
-from api.usgs import Event, Usgs
 from tsdhn.domain import EarthquakeInput, Mechanism
 from tsdhn.forecast import reaches
+from tsdhn_services.quakes.coast import kilometres
+from tsdhn_services.quakes.schemas import Fault, ForecastSummary, Source, Trigger
+from tsdhn_services.quakes.site import Site, SiteError
+from tsdhn_services.quakes.usgs import Event, Usgs
 
 __all__ = [
     "COAST",
@@ -54,7 +53,7 @@ SAME_SECONDS = 90.0
 SAME_KM = 150.0
 
 # Job ids are uuid5 names under this namespace, so a repeated poll asks for
-# the same job and the compute API returns it instead of queueing another.
+# the same job and the site returns it instead of queueing another.
 NAMESPACE = uuid.UUID("5d7c4b1e-2f0a-4c55-9a43-7c2b8e1f6a30")
 
 type Coast = Callable[[float, float], float | None]
@@ -67,7 +66,6 @@ def simulation_id(event: str, fault: str) -> str:
 def poll(
     usgs: Usgs,
     site: Site,
-    compute: Compute,
     coast: Coast,
     now: datetime,
     stopping: Callable[[], bool] = lambda: False,
@@ -79,13 +77,13 @@ def poll(
     when the sea is further than COAST. Each change is stored as it happens,
     so a restart loses nothing.
     """
-    index = {forecast["event"]: forecast for forecast in compute.forecasts()}
+    index = {forecast["event"]: forecast for forecast in site.forecasts()}
     changed = 0
 
     def publish(entry: dict[str, Any]) -> None:
         nonlocal changed
         index[entry["event"]] = entry
-        compute.put_forecast(entry)
+        site.put_forecast(entry)
         changed += 1
 
     listed = usgs.events(now - REVISIT, now, MIN_MAGNITUDE)
@@ -96,7 +94,7 @@ def poll(
         if run is None:
             continue
         key, mechanism, trigger = run
-        entry = _queue(compute, key, event, mechanism, trigger)
+        entry = _queue(site, key, event, mechanism, trigger)
         publish(entry)
         logger.info(
             "queued the forecast of %s (M%.1f, %s) with the %s fault",
@@ -111,7 +109,7 @@ def poll(
             return changed
         if entry["status"] in FINAL:
             continue
-        followed = _follow(compute, entry)
+        followed = _follow(site, entry)
         if followed != entry:
             publish(followed)
     return changed
@@ -223,7 +221,7 @@ def _same(event: Event, origin: datetime, lon: float, lat: float) -> bool:
 
 
 def _queue(
-    compute: Compute,
+    site: Site,
     key: str,
     event: Event,
     mechanism: Mechanism | None,
@@ -241,8 +239,8 @@ def _queue(
     )
     error = None
     try:
-        status = compute.submit(job, data)
-    except ComputeError as refused:
+        status = site.submit(job, data)
+    except SiteError as refused:
         status, error = "failed", str(refused)
     return ForecastSummary(
         event=key,
@@ -263,13 +261,13 @@ def _queue(
     ).model_dump(mode="json")
 
 
-def _follow(compute: Compute, entry: dict[str, Any]) -> dict[str, Any]:
+def _follow(site: Site, entry: dict[str, Any]) -> dict[str, Any]:
     """Return the entry with its job's progress."""
     job = entry["simulation_id"]
     try:
-        state = compute.job(job)
-        files = compute.outputs(job) if state["status"] == "completed" else {}
-    except ComputeError as error:
+        state = site.job(job)
+        files = site.outputs(job) if state["status"] == "completed" else {}
+    except SiteError as error:
         return _updated(entry, status="failed", error=str(error))
     update: dict[str, Any] = {
         "status": state["status"],

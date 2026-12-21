@@ -23,8 +23,9 @@ import { afterComplete, verifies } from "./verify.js";
 import { enroll, recordSeen, requireWorker, type Worker } from "./workers.js";
 
 /**
- * The HTTP side of the worker protocol that packages/api/api/remote_worker.py speaks. Errors
- * carry `detail`, which the worker reads from a 409.
+ * The HTTP side of the worker protocol that
+ * packages/services/tsdhn_services/worker/remote_worker.py speaks. Errors carry `detail`, which the
+ * worker reads from a 409.
  */
 
 const CLAIM_HOLD_MS = 20_000;

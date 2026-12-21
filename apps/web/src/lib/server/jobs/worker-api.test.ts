@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import protocol from "../../../../../../packages/api/tests/data/worker-protocol.json" with { type: "json" };
+import protocol from "../../../../../../packages/services/tests/data/worker-protocol.json" with { type: "json" };
 import { openTestDatabase } from "../../../../test/d1.ts";
 import {
   claimRequestSchema,
