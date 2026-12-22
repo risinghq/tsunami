@@ -22,11 +22,12 @@
   {#if forecast}
     {#if first}
       <Figure label="Primera ola" value={formatDuration((first.arrival ?? 0) / 60)} detail={first.name} />
-    {:else if stations}
-      <p class="t-body-md">La ola no llega a ninguna estación.</p>
     {/if}
     {#if peak}
       <Figure label="Altura máxima" value={formatPeak(peak)} detail={peak.name} />
+      {#if !first}
+        <p class="t-body-md small">La ola no alcanza 1 cm en ninguna estación.</p>
+      {/if}
     {/if}
   {:else if arrivals.length > 0}
     <Figure
@@ -42,5 +43,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
+  }
+
+  .small {
+    flex-basis: 100%;
   }
 </style>
