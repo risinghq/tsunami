@@ -14,7 +14,7 @@
     <tr><td>Mapa en la página</td><td>Altura, arribo y evolución</td><td>Altura, arribo y evolución</td></tr>
     <tr><td>Mareogramas</td><td>En la página, por puerto</td><td>Archivos SVG, por puerto</td></tr>
     <tr><td>Mapas en PDF</td><td>No</td><td>Altura máxima y tiempos de arribo</td></tr>
-    <tr><td>Inundación de una costa</td><td>Opcional, suma más de una hora</td><td>No</td></tr>
+    <tr><td>Inundación de una costa</td><td>Opcional, suma de una a tres horas</td><td>No</td></tr>
   </tbody>
 </table>
 
