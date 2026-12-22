@@ -130,13 +130,20 @@
       width: 420px;
     }
 
-    /* The card sits in the bottom corner, above the map credits and below the zoom buttons. */
+    /* The card hangs from the top, level with the left panel, so its controls stay in place when its
+       contents change. The zoom buttons and the map credits keep the corner below it. */
     .right {
+      top: 16px;
       right: 16px;
-      bottom: 48px;
       width: var(--right-width);
       max-height: calc(100% - 184px);
       padding: 20px;
+    }
+
+    .stage :global(.zoom) {
+      top: auto;
+      right: 16px;
+      bottom: 52px;
     }
 
     .stage :global(.maplibregl-ctrl-attrib) {

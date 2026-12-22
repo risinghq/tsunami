@@ -2,7 +2,7 @@ import { prefersReducedMotion } from "svelte/motion";
 
 import { formatDuration } from "#lib/arrivals.js";
 import { errorMessage } from "#lib/error-message.js";
-import type { Corner, GridImage } from "#lib/forecast-grid.js";
+import type { Corner, Grid, GridImage } from "#lib/forecast-grid.js";
 import type { ForecastGrids } from "#lib/forecast.js";
 import {
   ARRIVAL_RAMP,
@@ -40,6 +40,9 @@ export interface ForecastSource {
 // one of 120 frames in fifteen. The last frame holds a beat before the loop starts again.
 const FRAME_MS = 125;
 
+/** The top of a depth or height scale, at least the centimetre a calm sea needs. */
+const scaleTop = (grid: Grid): number => Math.max(gridQuantile(grid, 0.995), 0.01);
+
 /**
  * What a forecast map shows: the chosen layer painted as an image, its stations, and the
  * reading under the pointer. The map and the key that steers it read one instance, so a
@@ -50,9 +53,7 @@ export class ForecastView {
   surfaceError = $state<string | null>(null);
   frame = $state(0);
   playing = $state(false);
-  heightTop = $state(0);
   arrivalTop = $state(0);
-  floodTop = $state(0);
   pointer = $state<Corner | null>(null);
 
   readonly #source: () => ForecastSource;
@@ -88,15 +89,9 @@ export class ForecastView {
       };
     });
 
-    // Heights: a few cells near the source dwarf the coast, so the scale tops at the 99.5th
-    // percentile and the reader can raise it. Arrivals: the slider is a clock, and cells the
-    // wave reaches later stay clear.
+    // The arrival slider is a clock: cells the wave reaches later stay clear.
     $effect.pre(() => {
-      const grids = this.grids;
-      if (!grids) return;
-      this.heightTop = Math.max(gridQuantile(grids.height, 0.995), 0.01);
-      this.arrivalTop = gridMax(grids.arrival);
-      this.floodTop = grids.flood ? Math.max(gridQuantile(grids.flood, 0.995), 0.01) : 0;
+      if (this.grids) this.arrivalTop = this.arrivalMax;
     });
   }
 
@@ -131,8 +126,11 @@ export class ForecastView {
 
   readonly heightMax = $derived(this.grids ? gridMax(this.grids.height) : 0);
   readonly arrivalMax = $derived(this.grids ? gridMax(this.grids.arrival) : 0);
-
   readonly floodMax = $derived(this.grids?.flood ? gridMax(this.grids.flood) : 0);
+
+  // A few cells near the source dwarf the coast, so these scales top at the 99.5th percentile.
+  readonly heightTop = $derived(this.grids ? scaleTop(this.grids.height) : 0);
+  readonly floodTop = $derived(this.grids?.flood ? scaleTop(this.grids.flood) : 0);
 
   readonly #surfaceRows = $derived(this.surface ? mercatorRows(this.surface.header) : null);
   readonly surfaceTime = $derived(this.surface ? this.surface.header.time[this.frame] : 0);
@@ -149,7 +147,7 @@ export class ForecastView {
         ? this.heightTop
         : this.arrivalTop,
   );
-  /** The largest value of the layer, which its scale can be raised to. */
+  /** The largest value of the layer, which its scale may stop short of. */
   readonly max = $derived(
     this.layer === "flood"
       ? this.floodMax
