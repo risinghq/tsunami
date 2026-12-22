@@ -51,6 +51,10 @@ PAD = 0.1
 # Seconds between the samples one level passes to the next.
 SAMPLE = 5.0
 
+# float32 rounds a level to half a millimetre over the deepest sea and to a
+# micron at the shore. docs/performance.md compares a run in each precision.
+PRECISION = np.float32
+
 
 @dataclass(frozen=True)
 class Quake:
@@ -200,7 +204,8 @@ def inundate(
             start
             for grid, sea in starts
             for start in (grid.x0, grid.y0, grid.dx, grid.dy, grid.z, sea)
-        ]
+        ],
+        PRECISION,
     )
     saved = checkpoint and checkpoint.load(key, [grid.shape for grid, _ in starts])
     runs: list[Flood] = []
@@ -209,7 +214,7 @@ def inundate(
         if runs:
             feeds.append(Feed(runs[-1], grid))
         sides: Sequence[Side] = feeds[-1].sides() if feeds else ["open"] * 4
-        runs.append(Flood(grid, sea, manning=manning, sides=sides))
+        runs.append(Flood(grid, sea, manning=manning, sides=sides, dtype=PRECISION))
         # Before the next feed, which records this run at the time it has.
         if saved:
             runs[-1].restore(saved[i])

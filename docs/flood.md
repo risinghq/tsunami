@@ -33,6 +33,8 @@ depth_on_land = np.where(bed > 0, flood.max_depth, 0.0)
   Okushiri 8" grid an outflow over a 500 m step in the bed at the north edge fed
   itself until the sea there stood 2000 m low.
 - On a spherical grid `dx` and `dy` are degrees.
+- `dtype` is the precision of the fields, float64 by default. `inundate` runs in
+  [float32](performance.md#flood-in-float32).
 
 A level is a function of time in seconds that returns the sea level held along
 that side, one value or one per cell from south to north or west to east. It is
@@ -140,7 +142,7 @@ marked test.
 
 | Case                                                              | Result                                                                                | Test |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---- |
-| Lake at rest over a rough, partly dry bed                         | discharge below 1e-10, level exact to 1e-10, both schemes, both grids                 | yes  |
+| Lake at rest over a rough, partly dry bed                         | discharge and level error below 1e-10, below 1e-4 in float32; both schemes and grids  | yes  |
 | Dam break onto a dry bed, Ritter (1892)                           | L1 depth error below 1%; the front within 3% of the exact position                    | yes  |
 | Planar surface in a parabolic bowl, Thacker (1981)                | depth error below 3% after a quarter, half and whole period                           | yes  |
 | BP1: solitary wave on a 1:19.85 beach, H/d 0.019 (Synolakis 1987) | profile maxima within 4.1% at t/τ 35 to 70; run-up within 5% of 2.831 √cot (H/d)^1.25 | yes  |

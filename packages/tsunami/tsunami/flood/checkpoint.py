@@ -9,6 +9,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
+import numpy.typing as npt
 
 from tsunami.flood.solver import Flood, State
 from tsunami.source.geo import Array
@@ -17,12 +18,12 @@ logger = logging.getLogger(__name__)
 
 # Bump when the solver, the nesting or the fields of State change the numbers
 # a run gives, so an old checkpoint is not continued by new code.
-_VERSION = 1
+_VERSION = 2
 
 
-def fingerprint(starts: Iterable[Array | float]) -> str:
-    """Name a cascade by everything it starts from."""
-    digest = hashlib.sha256(f"{_VERSION}".encode())
+def fingerprint(starts: Iterable[Array | float], dtype: npt.DTypeLike) -> str:
+    """Name a cascade by everything it starts from and the precision it steps in."""
+    digest = hashlib.sha256(f"{_VERSION} {np.dtype(dtype)}".encode())
     for start in starts:
         values = np.ascontiguousarray(start, dtype=np.float64)
         digest.update(repr(values.shape).encode())

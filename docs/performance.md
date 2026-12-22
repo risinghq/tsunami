@@ -88,6 +88,26 @@ about a quarter.
   back under the same load. The records agree to float32 rounding: at most
   7.8e-8 m, 3e-6 of the peak.
 
+## Flood in float32
+
+`inundate` runs its nested grids in float32. One flood of Callao on the glo30
+terrain, 11,117 s of sea after an Mw 8.5 source, ran in each precision back to
+back on one four-core host:
+
+| Quantity               | float32   | float64   | Difference        |
+| ---------------------- | --------- | --------- | ----------------- |
+| Wall time              | 9,836 s   | 13,052 s  | 24.6% less        |
+| Flooded area           | 4.967 km² | 4.962 km² | 0.11%             |
+| Deepest water          | 7.124 m   | 7.099 m   | 0.34%, same cell  |
+| Reach inland           | 0.587 km  | 0.587 km  | none              |
+| Cells deeper than 1 cm | 242,768   | 242,757   | 15 cells disagree |
+
+Over the 366,000 cells of the finest grid, the greatest depths differ by 5 mm on
+average, by 2.4 cm at the 99th percentile and by 29 cm at most.
+
+`Flood` itself defaults to float64, and the benchmarks in [flood.md](flood.md)
+run in it.
+
 ## Numba and Rust
 
 A Rust port of the two-sweep leapfrog gave the same field and was no faster than

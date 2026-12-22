@@ -14,8 +14,9 @@ def _strip(z: np.ndarray, rows: int = 3) -> np.ndarray:
 
 @pytest.mark.parametrize("scheme", ["chen-noelle", "audusse"])
 @pytest.mark.parametrize("spherical", [False, True])
+@pytest.mark.parametrize(("dtype", "still"), [(np.float64, 1e-10), (np.float32, 1e-4)])
 def test_still_water_stays_still_over_a_rough_partly_dry_bed(
-    scheme: Scheme, spherical: bool
+    scheme: Scheme, spherical: bool, dtype: type[np.floating], still: float
 ) -> None:
     rng = np.random.default_rng(7)
     ny, nx = 30, 40
@@ -28,14 +29,17 @@ def test_still_water_stays_still_over_a_rough_partly_dry_bed(
     surface = np.maximum(0.0, z)
     surface[0, -1] = 1e-300
     grid = Grid(z, step, step, x0=-76.0, y0=-60.0, spherical=spherical)
-    flood = Flood(grid, surface, manning=0.025, sides="wall", scheme=scheme)
+    flood = Flood(
+        grid, surface, manning=0.025, sides="wall", scheme=scheme, dtype=dtype
+    )
     before = flood.volume()
     flood.run(600.0)
+    assert flood.depth.dtype == dtype
     qx, qy = flood.discharge
-    assert np.abs(qx).max() < 1e-10
-    assert np.abs(qy).max() < 1e-10
-    assert np.abs(flood.level - np.maximum(0.0, z)).max() < 1e-10
-    assert flood.volume() == pytest.approx(before, rel=1e-13)
+    assert np.abs(qx).max() < still
+    assert np.abs(qy).max() < still
+    assert np.abs(flood.level - np.maximum(0.0, z)).max() < still
+    assert flood.volume() == pytest.approx(before, rel=1e-3 * still)
 
 
 @pytest.mark.jit
