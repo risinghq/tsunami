@@ -20,7 +20,7 @@ export type SimulationPage = SimulationDetails &
   };
 
 /** How many public runs the gallery lists, newest first. */
-export const GALLERY_SIZE = 60;
+const GALLERY_SIZE = 60;
 
 /** Queue a run for `userId` and return its id. */
 export async function submitSimulation(
