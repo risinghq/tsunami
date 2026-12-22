@@ -73,7 +73,7 @@ def main(env: Mapping[str, str] = os.environ) -> None:  # pragma: no cover
             return maps.poll(source, site, datetime.now(UTC), checkpoint)
 
     def forecast(now: datetime) -> int:
-        return forecasts.poll(usgs, site, coast, now, checkpoint)
+        return forecasts.poll(usgs, site, coast, now, settings.revision, checkpoint)
 
     if len(sys.argv) > 1:
         # `tsdhn-quakes REPLAY_AT` runs one forecast poll as at that ISO
@@ -85,6 +85,9 @@ def main(env: Mapping[str, str] = os.environ) -> None:  # pragma: no cover
         settings.poll_seconds,
     )
     while not stop.is_set():
+        # A connection left idle for five minutes is dropped without a close, and
+        # the next request on it hangs until the read timeout.
+        http.clear()
         _attempt("ACELDAT", map_events)
         if not stop.is_set():
             _attempt("USGS", lambda: forecast(datetime.now(UTC)))

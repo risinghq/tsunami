@@ -12,6 +12,8 @@ class QuakesSettings:
     # The site the service publishes its maps to and queues forecasts on.
     site_url: str
     service_token: str
+    # The commit the image was built from; empty in a checkout.
+    revision: str
     log_level: str
     poll_seconds: int
     # The service touches this file between events and polls.
@@ -33,6 +35,7 @@ class QuakesSettings:
         return cls(
             site_url=site_url,
             service_token=env.get("COMPUTE_API_TOKEN", ""),
+            revision=env.get("TSDHN_REVISION", ""),
             log_level=env.get("TSDHN_LOG_LEVEL", "INFO").upper(),
             poll_seconds=int(poll),
             heartbeat_file=Path(heartbeat) if heartbeat else None,

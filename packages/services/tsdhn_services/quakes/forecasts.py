@@ -7,8 +7,9 @@ whose forecast domain the bathymetry covers. An earthquake both list is
 USGS's. Each new one within COAST kilometres of the sea gets a forecast job
 through the site, and its summary records why. The fault is the plane
 of USGS's preferred moment tensor; until USGS publishes one the job takes the
-mecfoc table's, and the event runs again once the tensor appears. So an event
-runs at most twice.
+mecfoc table's, and the event runs again once the tensor appears. A failed
+forecast runs again on the next release, which may have fixed the cause. So an
+event runs at most twice per release.
 
 Each change of a forecast's summary goes to the site. The site keeps it, and
 when the summary first reports the job completed it copies the job's large
@@ -59,8 +60,8 @@ NAMESPACE = uuid.UUID("5d7c4b1e-2f0a-4c55-9a43-7c2b8e1f6a30")
 type Coast = Callable[[float, float], float | None]
 
 
-def simulation_id(event: str, fault: str) -> str:
-    return str(uuid.uuid5(NAMESPACE, f"{event}/{fault}"))
+def simulation_id(event: str, fault: str, revision: str) -> str:
+    return str(uuid.uuid5(NAMESPACE, f"{event}/{fault}/{revision}"))
 
 
 def poll(
@@ -68,14 +69,15 @@ def poll(
     site: Site,
     coast: Coast,
     now: datetime,
+    revision: str,
     stopping: Callable[[], bool] = lambda: False,
 ) -> int:
     """Queue the forecasts new events need, follow the open ones, and return
     how many forecasts changed.
 
     `coast` gives an epicentre's distance to the sea in kilometres, or None
-    when the sea is further than COAST. Each change is stored as it happens,
-    so a restart loses nothing.
+    when the sea is further than COAST. `revision` is the commit the service
+    runs. Each change is stored as it happens, so a restart loses nothing.
     """
     index = {forecast["event"]: forecast for forecast in site.forecasts()}
     changed = 0
@@ -90,11 +92,12 @@ def poll(
     for source, event in _candidates(listed, site.quakes(), now):
         if stopping():
             return changed
-        run = _run(usgs, coast, source, event, _known(index.values(), event))
+        known = _known(index.values(), event)
+        run = _run(usgs, coast, source, event, known, revision)
         if run is None:
             continue
         key, mechanism, trigger = run
-        entry = _queue(site, key, event, mechanism, trigger)
+        entry = _queue(site, key, event, mechanism, trigger, revision)
         publish(entry)
         logger.info(
             "queued the forecast of %s (M%.1f, %s) with the %s fault",
@@ -121,12 +124,14 @@ def _run(
     source: Source,
     event: Event,
     known: dict[str, Any] | None,
+    revision: str,
 ) -> tuple[str, Mechanism | None, Trigger | None] | None:
     """Return the key, mechanism and trigger of the run `event` needs, or
     None when it needs none.
 
     A new event runs when it is near the sea. A forecast that ran on the
-    table fault runs again, under its own key, once USGS has a tensor.
+    table fault runs again, under its own key, once USGS has a tensor. One that
+    failed on another revision runs again on this one.
     """
     if known is None:
         sea = coast(event.lon, event.lat)
@@ -140,11 +145,17 @@ def _run(
             sea=round(sea, 1),
         )
         return event.id, mechanism, trigger
-    if known["fault"] != "table" or source != "usgs":
+    retry = known["status"] == "failed" and known["simulation_id"] != simulation_id(
+        known["event"], known["fault"], revision
+    )
+    if not retry and (known["fault"] != "table" or source != "usgs"):
         return None
-    mechanism = usgs.mechanism(event.id)
+    mechanism = usgs.mechanism(event.id) if source == "usgs" else None
     if mechanism is None:
-        return None
+        if not retry:
+            return None
+        used = known.get("mechanism")
+        mechanism = None if used is None else Mechanism.model_validate(used)
     previous = known.get("trigger")
     kept = None if previous is None else Trigger.model_validate(previous)
     return known["event"], mechanism, kept
@@ -226,9 +237,10 @@ def _queue(
     event: Event,
     mechanism: Mechanism | None,
     trigger: Trigger | None,
+    revision: str,
 ) -> dict[str, Any]:
     fault: Fault = "table" if mechanism is None else "usgs"
-    job = simulation_id(key, fault)
+    job = simulation_id(key, fault, revision)
     data = EarthquakeInput(
         Mw=event.magnitude,
         h=event.depth,
