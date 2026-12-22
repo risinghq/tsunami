@@ -62,7 +62,7 @@
 
   const eventLabel = $derived(`Sismo del ${formatInstant(new Date(params.origin))} UTC`);
   const duration = $derived.by(() => {
-    if (params.flood) return "Tarda de una a tres horas según la costa, casi todo en la inundación.";
+    if (params.flood) return "Tarda de una a tres horas según la costa y el sismo, casi todo en la inundación.";
     return data.sim.model === "forecast" ? "Tarda unos minutos." : "Tarda unos 15 minutos.";
   });
 

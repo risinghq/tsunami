@@ -14,7 +14,12 @@
     Sobre el modelo de elevación
     <a href="/docs/modelos#elevacion" class="link">{terrainText(flood.terrain).name}</a>,
     en las primeras {formatDuration(flood.seconds / 60)} tras el sismo.
-  </p>
+    {#if flood.datum === "mhw"}
+      El mar parte de la pleamar media, {formatHeight(flood.sea_level)} sobre el nivel medio.
+    {:else}
+      El mar parte de su nivel medio, sin marea.
+    {/if}
+</p>
 </div>
 {#if flood.area > 0}
   <div class="figures">

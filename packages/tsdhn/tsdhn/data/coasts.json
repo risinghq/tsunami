@@ -3,24 +3,28 @@
     "id": "chimbote",
     "name": "Chimbote",
     "box": { "west": -78.66, "east": -78.48, "south": -9.22, "north": -9.02 },
-    "terrains": ["deltadtm", "glo30"]
+    "terrains": ["deltadtm", "glo30"],
+    "gauge": "chimb"
   },
   {
     "id": "callao",
     "name": "Callao",
     "box": { "west": -77.22, "east": -77.08, "south": -12.12, "north": -11.98 },
-    "terrains": ["deltadtm", "gem15", "glo30"]
+    "terrains": ["deltadtm", "gem15", "glo30"],
+    "gauge": "call"
   },
   {
     "id": "chorrillos",
     "name": "Chorrillos",
     "box": { "west": -77.07, "east": -76.95, "south": -12.25, "north": -12.13 },
-    "terrains": ["deltadtm", "gem15", "glo30"]
+    "terrains": ["deltadtm", "gem15", "glo30"],
+    "gauge": "call"
   },
   {
     "id": "pisco",
     "name": "Pisco",
     "box": { "west": -76.36, "east": -76.17, "south": -13.92, "north": -13.68 },
-    "terrains": ["deltadtm", "gem15", "glo30"]
+    "terrains": ["deltadtm", "gem15", "glo30"],
+    "gauge": "pisco"
   }
 ]

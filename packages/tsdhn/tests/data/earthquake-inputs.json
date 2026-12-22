@@ -144,6 +144,30 @@
     }
   },
   {
+    "name": "a flood at mean high water",
+    "valid": true,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "flood": { "coast": "callao", "terrain": "deltadtm", "datum": "mhw" }
+    }
+  },
+  {
+    "name": "a flood at an unknown sea level",
+    "valid": false,
+    "input": {
+      "Mw": 8.4,
+      "h": 25,
+      "lat0": -12.1,
+      "lon0": -77.2,
+      "origin": "2026-12-01T11:50:00Z",
+      "flood": { "coast": "callao", "terrain": "deltadtm", "datum": "hat" }
+    }
+  },
+  {
     "name": "a flood of an unknown coast",
     "valid": false,
     "input": {

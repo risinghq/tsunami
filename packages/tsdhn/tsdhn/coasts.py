@@ -13,13 +13,15 @@ __all__ = ["FloodCoast", "load_coasts"]
 class FloodCoast:
     """A coast with a prepared file in the model directory.
 
-    terrains names the grounds the file holds, the default first.
+    terrains names the grounds the file holds, the default first. gauge is the
+    IOC code of the tide gauge whose tide stands for the coast's.
     """
 
     id: str
     name: str
     box: Box
     terrains: tuple[str, ...]
+    gauge: str
 
     @property
     def file(self) -> str:
@@ -36,6 +38,7 @@ def load_coasts() -> dict[str, FloodCoast]:
             name=coast["name"],
             box=Box(**coast["box"]),
             terrains=tuple(coast["terrains"]),
+            gauge=coast["gauge"],
         )
         for coast in json.loads(text)
     }

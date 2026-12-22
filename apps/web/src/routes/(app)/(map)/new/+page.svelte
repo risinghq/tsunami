@@ -19,6 +19,7 @@
   import {
     completePoints,
     completeQuake,
+    DATUM_CHOICES,
     formProblems,
     MODEL_CHOICES,
     NUMBER_FIELDS,
@@ -181,7 +182,7 @@
       <FieldGroup legend="Inundación (opcional)">
         <p class="t-body-sm muted">
           Elija una costa para ver hasta dónde entraría el agua. La simulación tarda entonces de una a tres
-          horas, según la costa.
+          horas, según la costa y el sismo.
         </p>
         <Field id="coast" label="Costa" error={$errors.coast}>
           {#snippet children(props)}
@@ -194,7 +195,7 @@
           {/snippet}
         </Field>
         {#if coast}
-          <fieldset class="terrain">
+          <fieldset class="choice">
             <legend class="t-label-md">Modelo de elevación del terreno</legend>
             <ChoiceCards
               name="terrain"
@@ -205,6 +206,15 @@
             <p class="t-body-sm muted">
               <a href="/docs/modelos#elevacion">En qué se diferencian</a>
             </p>
+          </fieldset>
+          <fieldset class="choice">
+            <legend class="t-label-md">Nivel del mar al llegar la ola</legend>
+            <ChoiceCards
+              name="datum"
+              choices={DATUM_CHOICES}
+              bind:value={$form.datum}
+              error={$errors.datum}
+            />
           </fieldset>
         {/if}
       </FieldGroup>
@@ -252,14 +262,14 @@
     max-width: 10rem;
   }
 
-  .terrain {
+  .choice {
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-width: 0;
   }
 
-  .terrain legend {
+  .choice legend {
     margin-bottom: 8px;
   }
 

@@ -82,7 +82,7 @@ const SEEDED: Seeded[] = [
       h: 20,
       lat0: -12.3,
       lon0: -77.9,
-      flood: { coast: "callao", terrain: "deltadtm" },
+      flood: { coast: "callao", terrain: "deltadtm", datum: "mhw" },
     },
     model: "forecast",
     job: { status: "completed", minutes: 85 },
