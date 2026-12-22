@@ -103,11 +103,11 @@ several-pass solver is the one this replaced:
 | Reach inland           | 0.587 km          | 0.587 km                | 0.587 km                |
 | Cells deeper than 1 cm | 242,757           | 242,768                 | 242,757                 |
 
-The deepest water is in the same cell in all three. Over the 366,000 cells of the
-finest grid, the greatest depths of the one-pass solver differ from the float64
-run by 1.6 mm on average, by 3.1 cm at the 99th percentile and by 32 cm at most;
-6 cells disagree on being deeper than 1 cm. The several-pass float32 run differs
-from it by 5 mm on average and 29 cm at most.
+The deepest water is in the same cell in all three. Over the 366,000 cells of
+the finest grid, the greatest depths of the one-pass solver differ from the
+float64 run by 1.6 mm on average, by 3.1 cm at the 99th percentile and by 32 cm
+at most; 6 cells disagree on being deeper than 1 cm. The several-pass float32
+run differs from it by 5 mm on average and 29 cm at most.
 
 The one-pass float32 run took 825 s on a Ryzen 7 5700G with eight cores, and
 gave the same depths bit for bit.
