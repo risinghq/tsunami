@@ -51,6 +51,7 @@ The run writes under `inundation/` in its run directory
 | --------------- | -------------------------------------------------------------------------- |
 | `flood.u16`     | The deepest water on land in each 1″ cell, in metres                       |
 | `flood.json`    | The grid's bounds, size and scale, as `tsunami.gridfile` says              |
+| `flood.tif`     | The same depths as a float32 GeoTIFF on EPSG:4326, for a GIS               |
 | `flooding.json` | The coast, the model, the sea level, the run length and the measures below |
 
 `flooding.json` gives the flooded area in km² (`area`), the deepest water on

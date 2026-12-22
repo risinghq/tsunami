@@ -21,6 +21,7 @@ from tsunami.flood import Checkpoint
 from tsunami.gridfile import NODATA
 from tsunami.inundation.box import Box
 from tsunami.inundation.coast import Coast
+from tsunami.inundation.geotiff import read_geotiff
 from tsunami.inundation.nested import Ground, Inundation, Quake
 from tsunami.scenario import Scenario
 
@@ -114,6 +115,10 @@ def test_the_water_on_land_is_written_for_the_box(
     assert not wet[:, :7].any()
     assert wet[:, 8:].all()
     assert values[wet] * header["scale"] == pytest.approx(2.0, rel=1e-3)
+    tiff = read_geotiff(folder / "flood.tif")
+    assert tiff.lon[[0, -1]] == pytest.approx([header["west"], header["east"]])
+    assert tiff.lat[[0, -1]] == pytest.approx([header["south"], header["north"]])
+    np.testing.assert_array_equal(np.isfinite(tiff.depth), wet)
 
 
 @pytest.mark.parametrize("coast", load_coasts().values(), ids=lambda c: c.id)

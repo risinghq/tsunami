@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tsunami.inundation.geotiff import read_geotiff
+from tsunami.inundation.geotiff import read_geotiff, write_geotiff
 
 DATA = Path(__file__).parent / "data" / "geotiff"
 
@@ -45,6 +45,21 @@ def test_read_geotiff_reads_zstd_and_leaves_missing_pixels_nan() -> None:
     values[0, 0] = np.nan
     grid = read_geotiff(DATA / "glo30-zstd.tif")
     np.testing.assert_array_equal(-grid.depth, values[::-1])
+
+
+@pytest.mark.parametrize("width", [3, 4])
+def test_write_geotiff_reads_back(tmp_path: Path, width: int) -> None:
+    lon = -77.2 + np.arange(width) / 3600
+    lat = -12.1 + np.arange(5) / 3600
+    values = np.arange(5.0 * width).reshape(5, width) / 4
+    values[1, 2] = np.nan
+
+    write_geotiff(tmp_path / "out.tif", lon, lat, values)
+
+    grid = read_geotiff(tmp_path / "out.tif")
+    np.testing.assert_allclose(grid.lon, lon, atol=1e-9)
+    np.testing.assert_allclose(grid.lat, lat, atol=1e-9)
+    np.testing.assert_array_equal(-grid.depth, values)
 
 
 def test_read_geotiff_refuses_other_files(tmp_path: Path) -> None:

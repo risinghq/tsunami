@@ -144,6 +144,14 @@
     "storage": "document"
   },
   {
+    "name": "flood_geotiff",
+    "path": "inundation/flood.tif",
+    "content_type": "image/tiff",
+    "job": "flood",
+    "required": false,
+    "storage": "object"
+  },
+  {
     "name": "flood_summary",
     "path": "inundation/flooding.json",
     "content_type": "application/json",

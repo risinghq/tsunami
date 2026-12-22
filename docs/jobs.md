@@ -113,8 +113,9 @@ up to a minute, and gives up after six failures.
 
 [`packages/tsdhn/tsdhn/data/outputs.json`](../packages/tsdhn/tsdhn/data/outputs.json)
 lists every output and the kind of job that makes it. The flood job makes
-`flood_grid`, `flood_grid_header` and `flood_summary`; the wave job makes the
-rest. The engine and the site both read it. Each output has one storage:
+`flood_grid`, `flood_grid_header`, `flood_geotiff`, `flood_summary` and
+`flood_runtime`; the wave job makes the rest. The engine and the site both read
+it. Each output has one storage:
 
 | Storage    | Where                                   | Examples                                      |
 | ---------- | --------------------------------------- | --------------------------------------------- |
@@ -139,11 +140,12 @@ without it.
 a wave job the calculation and the arrival times. The Worker checks that every
 listed output belongs to the job's kind, that every required output of that kind
 is listed (for a wave job: input, runtime, calculation, both arrival-time files;
-for a flood job: all three of its outputs), that the documents are exactly the
-listed document outputs, and that R2 holds every listed object. A missing piece
-answers 422 and the job stays `running`. When all hold, one batch adds the
-outputs and documents to the run, stores a wave job's result on the run, marks
-the job `completed` and clears its lease. The worker then removes its workspace.
+for a flood job: the grid, its header and the summary), that the documents are
+exactly the listed document outputs, and that R2 holds every listed object. A
+missing piece answers 422 and the job stays `running`. When all hold, one batch
+adds the outputs and documents to the run, stores a wave job's result on the
+run, marks the job `completed` and clears its lease. The worker then removes its
+workspace.
 
 ## Trust
 

@@ -10,6 +10,7 @@ const MAIN_FILES: readonly RunFile[] = [
   { name: "max_height_map", label: "Mapa de altura máxima", kind: "PDF" },
   { name: "arrival_time_map", label: "Mapa de tiempos de arribo", kind: "PDF" },
   { name: "mareogram", label: "Mareogramas por puerto", kind: "SVG" },
+  { name: "flood_geotiff", label: "Mapa de inundación para SIG", kind: "GeoTIFF" },
 ];
 
 const OTHER_FILES: readonly RunFile[] = [
