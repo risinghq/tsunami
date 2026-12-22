@@ -38,7 +38,7 @@
       <p class="t-h4">Todavía no tiene simulaciones.</p>
       <p class="t-body-md muted">
         Una simulación calcula la altura de la ola y la hora de llegada a cada puerto para un sismo
-        que usted define. Tarda unos 15 minutos; su estado se actualiza en esta lista.
+        que usted define. Está lista en unos minutos y su estado se actualiza en esta lista.
       </p>
       <div class="empty-actions">
         <Button href="/new">Nueva simulación</Button>

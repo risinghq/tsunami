@@ -3,7 +3,7 @@
   import { superForm } from "sveltekit-superforms";
   import { zod4Client } from "sveltekit-superforms/adapters";
 
-  import { coastById, COASTS, terrainText } from "#lib/coasts.js";
+  import { coastById, terrainText } from "#lib/coasts.js";
   import EstimatePanel from "#lib/components/new-run/EstimatePanel.svelte";
   import PointsEditor from "#lib/components/new-run/PointsEditor.svelte";
   import Alert from "#lib/components/ui/Alert.svelte";
@@ -17,11 +17,13 @@
   import type { Corner } from "#lib/forecast-grid.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
   import {
+    COAST_CHOICES,
     completePoints,
     completeQuake,
     DATUM_CHOICES,
     formProblems,
     MODEL_CHOICES,
+    NO_COAST,
     NUMBER_FIELDS,
     type NumberKey,
     type PointErrors,
@@ -50,6 +52,11 @@
       await tick();
       summary?.focus();
     },
+  });
+
+  const wait = $derived.by(() => {
+    if ($form.model === "legacy") return "Tarda unos 15 minutos.";
+    return $form.coast ? "Tarda de una a tres horas." : "Tarda unos minutos.";
   });
 
   const coast = $derived(coastById($form.coast));
@@ -179,21 +186,17 @@
     </FieldGroup>
 
     {#if $form.model === "forecast"}
-      <FieldGroup legend="Inundación (opcional)">
+      <FieldGroup legend="Inundación">
         <p class="t-body-sm muted">
-          Elija una costa para ver hasta dónde entraría el agua. La simulación tarda entonces de una a tres
-          horas, según la costa y el sismo.
+          Elija una costa si quiere ver hasta dónde entraría el agua. Con ella la simulación tarda de una a tres
+          horas.
         </p>
-        <Field id="coast" label="Costa" error={$errors.coast}>
-          {#snippet children(props)}
-            <select {...props} bind:value={() => $form.coast, chooseCoast} class="control">
-              <option value={null}>Ninguna</option>
-              {#each COASTS as option (option.id)}
-                <option value={option.id}>{option.name}</option>
-              {/each}
-            </select>
-          {/snippet}
-        </Field>
+        <ChoiceCards
+          name="coast"
+          choices={COAST_CHOICES}
+          bind:value={() => $form.coast ?? NO_COAST, (id) => chooseCoast(id === NO_COAST ? null : id)}
+          error={$errors.coast}
+        />
         {#if coast}
           <fieldset class="choice">
             <legend class="t-label-md">Modelo de elevación del terreno</legend>
@@ -231,7 +234,10 @@
       {#if $message}
         <Alert tone="error">{$message}</Alert>
       {/if}
-      <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>
+      <div class="start">
+        <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>
+        <p class="t-body-sm muted">{wait} Puede cerrar la página: el resultado queda en Simulaciones.</p>
+      </div>
     </div>
   </form>
 {/snippet}
@@ -278,6 +284,16 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+  }
+
+  .start {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .start :global(button) {
+    flex: none;
   }
 
   /* The form scrolls inside its card, so the button stays in reach at its foot. The negative

@@ -68,7 +68,8 @@
 {/if}
 
 {#if tides}
-  <div class="basis" role="radiogroup" aria-label="Marea bajo la ola">
+  <p id="basis-label" class="t-body-sm muted basis-label">Marea que se suma a la ola</p>
+  <div class="basis" role="radiogroup" aria-labelledby="basis-label">
     <label class="option t-label-md" class:on={basis === "predicted"}>
       <input type="radio" bind:group={basis} value="predicted" />
       Marea prevista
@@ -93,9 +94,7 @@
     {#each stations as s (s.name)}
       {@const sLevel = levelOf(s)}
       <tr class:current={s.name === station?.name}>
-        <th scope="row">
-          <button type="button" onclick={() => (chosen = s.name)}>{s.name}</button>
-        </th>
+        <th scope="row">{s.name}</th>
         <td class="num">{s.arrival === null ? "No llega" : formatDuration(s.arrival / 60)}</td>
         <td class="num">{formatPeak(s)}</td>
         {#if tides}
@@ -181,6 +180,10 @@
     stroke-width: 1;
   }
 
+  .basis-label {
+    margin-bottom: 6px;
+  }
+
   .basis {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -251,13 +254,7 @@
     font-weight: 400;
   }
 
-  tbody button {
-    min-height: 28px;
-    text-align: left;
-  }
-
-  tbody button:hover,
-  .current button {
+  .current th {
     color: var(--tide-ink);
   }
 
