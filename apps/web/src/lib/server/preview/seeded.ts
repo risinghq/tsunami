@@ -135,6 +135,7 @@ type JobState =
 
 const FAILED_STEP = 3;
 const FAILED_MINUTES = 20;
+const FLOOD_FRACTION = 0.42;
 
 /** A run's rows as the worker protocol leaves them in each state, with its uploaded files. */
 export function seededRun({ id, userId, input, model, createdAt, job: state }: RunSeed): SeededRun {
@@ -231,7 +232,11 @@ function seededJob(
   };
   switch (state.status) {
     case "running":
-      return { ...started, ...at(state.stepIndex) };
+      return {
+        ...started,
+        ...at(state.stepIndex),
+        stepFraction: kind === "flood" ? FLOOD_FRACTION : null,
+      };
     case "failed":
       return {
         ...started,

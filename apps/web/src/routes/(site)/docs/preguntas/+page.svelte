@@ -26,14 +26,14 @@
     celdas).
   </li>
   <li><strong>DHN:</strong> unos 13 minutos, desde la cola hasta el final.</li>
-  <li><strong>Con inundación:</strong> más de una hora, en equipos dedicados que no retrasan a las demás.</li>
+  <li><strong>Con inundación:</strong> de una a tres horas, según la costa. No retrasa los pronósticos de los demás.</li>
 </ul>
 <p>Si hay otras simulaciones en cola, súmele la espera. Puede cerrar la página: el avance queda en Simulaciones.</p>
 
 <h2>Mi simulación quedó en cola mucho tiempo</h2>
 <p>
-  Cada equipo corre una simulación a la vez, y las simulaciones se atienden en el orden en que llegaron. Si hay varias
-  delante, o un pronóstico automático en curso, la suya espera. No necesita volver a enviarla.
+  Las simulaciones se atienden en el orden en que llegaron. Si hay varias delante, o un pronóstico automático en curso,
+  la suya espera. No necesita volver a enviarla.
 </p>
 
 <h2>Mi simulación falló</h2>
