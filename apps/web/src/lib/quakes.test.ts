@@ -13,6 +13,7 @@ import {
   loadQuakeLayer,
   parseQuakeStations,
   QUAKE_LAYERS,
+  quakeFile,
   quakePage,
   regimeLabel,
 } from "./quakes";
@@ -49,6 +50,22 @@ describe("layersOf", () => {
 
   it("offers nothing for a map that failed", () => {
     expect(layersOf([])).toEqual([]);
+  });
+});
+
+describe("quakeFile", () => {
+  it("names a file by the quantity it holds", () => {
+    const label = (name: string) => quakeFile(name).label;
+    const { label: intensity } = QUAKE_LAYERS[0];
+
+    expect(label("mmi.u16")).toBe(`Grilla: ${intensity}`);
+    expect(label("mmi-sigma.json")).toBe(`Cabecera de la grilla: ${intensity}, incertidumbre`);
+    // The period carries a dot of its own.
+    expect(label("psa0.3.geojson")).toMatch(/^Estaciones: .*0[.,]3/u);
+  });
+
+  it("keeps the name of a file it does not know", () => {
+    expect(quakeFile("notes.txt").label).toBe("notes.txt");
   });
 });
 

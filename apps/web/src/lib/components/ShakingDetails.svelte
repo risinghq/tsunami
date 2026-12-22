@@ -7,6 +7,7 @@
   import Alert from "#lib/components/ui/Alert.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
+  import FileList from "#lib/components/ui/FileList.svelte";
   import type { Corner } from "#lib/forecast-grid.js";
   import { formatInstant } from "#lib/format.js";
   import { getMapStage } from "#lib/map-stage.svelte.js";
@@ -18,6 +19,7 @@
     layersOf,
     loadQuakeLayer,
     parseQuakeStations,
+    quakeFile,
     type QuakeLayer,
     type QuakeLayerData,
     regimeLabel,
@@ -70,7 +72,7 @@
     }
   });
   const showIntensity = $derived(stations.some((s) => s.intensity !== undefined));
-  const files = $derived([...quake.files].sort());
+  const files = $derived([...quake.files].sort().map(quakeFile));
 
   const shaking = new QuakeView(() => ({ layer, data: loaded, stations }));
 
@@ -204,11 +206,7 @@
       <section aria-labelledby="files-title" class="part">
         <h2 id="files-title" class="t-label-lg">Archivos</h2>
         <Disclosure summary="Grillas, estaciones y mapa ({files.length})" variant="inset">
-          <ul>
-            {#each files as name (name)}
-              <li><a href="{base}/{name}" class="other t-mono-xs" download>{name}</a></li>
-            {/each}
-          </ul>
+          <FileList {base} {files} />
         </Disclosure>
       </section>
     {/if}
@@ -296,16 +294,5 @@
   .end {
     padding-left: 12px;
     text-align: right;
-  }
-
-  .other {
-    display: flex;
-    min-height: 44px;
-    align-items: center;
-    transition: color 0.2s;
-  }
-
-  .other:hover {
-    color: var(--tide-ink);
   }
 </style>
