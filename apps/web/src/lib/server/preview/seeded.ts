@@ -1,6 +1,7 @@
 import type { EarthquakeInput } from "#lib/schema/earthquake.js";
 import { type JobKind, kindsOf } from "#lib/schema/job.js";
 import type { Model } from "#lib/schema/model.js";
+import type { Visibility } from "#lib/schema/visibility.js";
 import type { NewJob, NewSimulation } from "#lib/server/db/schema.js";
 import { outputKey } from "#lib/server/jobs/output-specs.js";
 
@@ -31,6 +32,8 @@ interface Seeded {
   input: Omit<EarthquakeInput, "origin">;
   model?: Model;
   job: SeededState;
+  /** Who besides the demo user can open it; private by default. */
+  visibility?: Visibility;
 }
 
 const SEEDED: Seeded[] = [
@@ -83,6 +86,7 @@ const SEEDED: Seeded[] = [
     },
     model: "forecast",
     job: { status: "completed", minutes: 85 },
+    visibility: "public",
   },
   {
     id: "00000000-0000-4000-8000-000000000009",
@@ -243,14 +247,15 @@ function seededJob(
 
 /** The demo user's simulations, dated back from `now`. */
 export function seededSimulations(now: number): SeededRun[] {
-  return SEEDED.map(({ id, ago, input, model = "legacy", job }) =>
-    seededRun({
+  return SEEDED.map(({ id, ago, input, model = "legacy", job, visibility = "private" }) => {
+    const run = seededRun({
       id,
       userId: DEMO_USER.id,
       input: { ...input, origin: new Date(now - (ago + 5) * MINUTE).toISOString() },
       model,
       createdAt: new Date(now - ago * MINUTE),
       job,
-    }),
-  );
+    });
+    return { ...run, row: { ...run.row, visibility } };
+  });
 }

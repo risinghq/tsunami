@@ -7,6 +7,7 @@
   import FloodResults from "#lib/components/run/FloodResults.svelte";
   import RunFiles from "#lib/components/run/RunFiles.svelte";
   import RunProgress from "#lib/components/run/RunProgress.svelte";
+  import RunSharing from "#lib/components/run/RunSharing.svelte";
   import RunSummary from "#lib/components/run/RunSummary.svelte";
   import SourceDetails from "#lib/components/SourceDetails.svelte";
   import StationRecords from "#lib/components/StationRecords.svelte";
@@ -22,7 +23,7 @@
   import { RunView } from "#lib/run-view.svelte.js";
   import { mapPoints } from "#lib/stations.js";
 
-  let { data } = $props();
+  let { data, form } = $props();
 
   const params = $derived(data.sim.params);
   const reload = () => void invalidateAll();
@@ -73,6 +74,7 @@
 
 <svelte:head>
   <title>Mw {formatMagnitude(params.Mw)} · Simulaciones · Tsunami</title>
+  {#if data.sim.visibility !== "public"}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
 {#snippet key()}
@@ -82,7 +84,11 @@
 {#snippet side()}
   <aside class="side" aria-labelledby="sim-title">
     <header class="head">
-      <a href="/simulations" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Simulaciones</a>
+      {#if data.sim.owned}
+        <a href="/simulations" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Simulaciones</a>
+      {:else}
+        <a href="/gallery" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Galería</a>
+      {/if}
       <div class="title-row">
         <h1 id="sim-title" class="t-h4">
           Mw {formatMagnitude(params.Mw)}
@@ -107,7 +113,9 @@
             </Disclosure>
           {/if}
         </Alert>
-        <div><Button href="/new?from={data.sim.id}">Intentar de nuevo</Button></div>
+        {#if data.sim.owned}
+          <div><Button href="/new?from={data.sim.id}">Intentar de nuevo</Button></div>
+        {/if}
       </div>
     {:else if !run.finished}
       <RunProgress
@@ -130,6 +138,12 @@
         <Alert tone="error">No se pudieron leer los mapas: {run.error}</Alert>
       {/if}
       <div><Button href="/new?from={data.sim.id}" variant="secondary">Repetir con otros datos</Button></div>
+    {/if}
+
+    {#if data.sim.owned && run.completed}
+      <section class="part">
+        <RunSharing visibility={data.sim.visibility} error={form?.shareError} />
+      </section>
     {/if}
 
     {#if run.flood}

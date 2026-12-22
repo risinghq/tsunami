@@ -7,6 +7,7 @@ import type { ForecastSummary } from "#lib/schema/forecast.js";
 import { JOB_EVENT_KINDS, JOB_KINDS, JOB_STATUSES, VERDICTS } from "#lib/schema/job.js";
 import { MODELS } from "#lib/schema/model.js";
 import type { Quake } from "#lib/schema/quake.js";
+import { VISIBILITIES } from "#lib/schema/visibility.js";
 
 import { user } from "./auth.schema";
 
@@ -41,8 +42,12 @@ export const simulation = sqliteTable(
     // A check row runs run `checkOf` again on a verifier; no user owns it. verify.ts owns both.
     checkOf: text("check_of"),
     verdict: text("verdict", { enum: VERDICTS }),
+    visibility: text("visibility", { enum: VISIBILITIES }).notNull().default("private"),
   },
-  (table) => [index("simulation_user_created_at_idx").on(table.userId, table.createdAt)],
+  (table) => [
+    index("simulation_user_created_at_idx").on(table.userId, table.createdAt),
+    index("simulation_visibility_finished_at_idx").on(table.visibility, table.finishedAt),
+  ],
 );
 
 /**

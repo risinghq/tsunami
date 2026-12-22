@@ -46,6 +46,7 @@ const ROW: SimulationWithJobs = {
   error: null,
   checkOf: null,
   verdict: "match",
+  visibility: "private",
   createdAt: new Date("2025-12-31T23:59:00Z"),
   startedAt: STARTED,
   finishedAt: null,

@@ -15,15 +15,16 @@ import {
   toSimulationInput,
 } from "#lib/schema/simulation.js";
 import { getQuake, quakeNumber } from "#lib/server/quakes.js";
-import { getSimulation, submitSimulation } from "#lib/server/simulations.js";
+import { openSimulation, submitSimulation } from "#lib/server/simulations.js";
 
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const from = url.searchParams.get("from");
+  // The user's own run, or one shared with them, repeated as a starting point.
   const past =
     from !== null && locals.user
-      ? await getSimulation(locals.user.id, from, new Date())
+      ? await openSimulation(locals.user.id, from, new Date())
       : undefined;
   const values = past
     ? simulationFromInput(past.params, past.model)

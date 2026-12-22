@@ -40,6 +40,7 @@ export function toSimulationDetails(row: SimulationWithJobs, now: Date): Simulat
     createdAt: row.createdAt,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
+    visibility: row.visibility,
     outputsExpiredAt: outputsExpiredAt(row.startedAt, now),
   };
 }

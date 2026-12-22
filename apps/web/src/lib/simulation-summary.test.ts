@@ -34,6 +34,7 @@ function sim(overrides: Partial<SimulationDetails>): SimulationDetails {
     startedAt: null,
     finishedAt: null,
     outputsExpiredAt: null,
+    visibility: "private",
     ...overrides,
   };
 }
