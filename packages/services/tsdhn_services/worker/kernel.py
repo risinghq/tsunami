@@ -32,7 +32,7 @@ __all__ = ["AbandonedAttempt", "ProgressWriter", "run_kernel"]
 _CONTEXT = multiprocessing.get_context("spawn")
 # SIGTERM ends the kernel at once. SIGKILL follows if it has not.
 STOP_SECONDS = 2.0
-# A flood takes over an hour and a forecast a few minutes, so a flood yields
+# A flood takes an hour or more and a forecast a few minutes, so a flood yields
 # the CPU to any forecast on the same host.
 FLOOD_NICENESS = 10
 # linux/prctl.h

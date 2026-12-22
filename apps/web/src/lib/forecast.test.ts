@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { documentsFor } from "#lib/server/preview/canned.js";
+
 import {
   floodExtent,
   type ForecastDocuments,
@@ -158,6 +160,23 @@ describe("readFlood", () => {
     const flood = readFlood({ ...FLOODED, flood_summary: dry });
     expect(flood?.area).toBe(0);
     expect(floodExtent(FLOODED, flood)).toBeNull();
+  });
+
+  it.each([
+    ["msl", 0],
+    ["mhw", 0.27],
+  ] as const)("reads the preview's flood at %s", (datum, level) => {
+    const flooded = documentsFor("forecast", {
+      Mw: 8.9,
+      h: 20,
+      lat0: -12.3,
+      lon0: -77.9,
+      origin: "2026-10-09T23:30:00Z",
+      flood: { coast: "callao", terrain: "deltadtm", datum },
+    });
+    const flood = readFlood(flooded);
+    expect(flood).toMatchObject({ coast: "callao", datum, sea_level: level });
+    expect(floodExtent(flooded, flood)).toHaveLength(4);
   });
 
   it("has no flood for a run without a coast", () => {

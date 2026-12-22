@@ -95,7 +95,7 @@ def _slot_kinds(
 ) -> list[tuple[JobKind, ...]]:
     """The kinds each slot claims.
 
-    A flood job takes over an hour. When the worker has a slot to spare, its
+    A flood job takes an hour or more. When the worker has a slot to spare, its
     first slot claims only wave jobs, so a forecast never waits behind floods.
     """
     if concurrency > 1 and "wave" in kinds:
