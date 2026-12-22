@@ -45,12 +45,12 @@
   <figure class="chart">
     <figcaption class="head">
       <label class="t-body-sm">
-        <span class="muted">Mareograma en</span>
+        <span class="muted">Estación</span>
         <select bind:value={() => station.name, (name) => (chosen = name)} class="t-label-md">
           {#each stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
         </select>
       </label>
-      <span class="t-mono-xs muted">±{formatHeight(amplitude)}</span>
+      <span class="t-mono-xs muted">Escala ±{formatHeight(amplitude)}</span>
     </figcaption>
     <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" role="img" aria-label="Nivel del mar en {station.name}">
       <line x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} class="axis" />

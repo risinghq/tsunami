@@ -87,6 +87,11 @@
     margin: 0;
   }
 
+  /* The fieldset's gap does not reach its legend. */
+  legend {
+    margin-bottom: 12px;
+  }
+
   .muted {
     color: var(--ink-alpha-64);
   }

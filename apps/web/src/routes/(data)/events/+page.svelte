@@ -142,7 +142,7 @@
   }
 
   .in-range {
-    margin-left: 8px;
+    display: inline-block;
     padding: 2px 6px;
     border: 1px solid var(--tide-100);
     border-radius: 4px;
@@ -197,11 +197,18 @@
     flex: 1;
   }
 
-  .title,
-  .detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* A phone has no room for one line, so the badge and the details wrap there. */
+  @media (min-width: 640px) {
+    .in-range {
+      margin-left: 8px;
+    }
+
+    .title,
+    .detail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .coords {
