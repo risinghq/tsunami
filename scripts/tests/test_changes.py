@@ -168,15 +168,15 @@ def test_manual_and_tag_runs_always_build_the_images(repo, event, ref):
 SHIP = {"release": "false", "images": "true"}
 
 
-@pytest.mark.parametrize("paths", CODE + NO_IMAGE_PATHS[1:])
-def test_master_push_that_changes_code_builds_the_images(repo, paths):
+@pytest.mark.parametrize("paths", IMAGE_PATHS[:6] + NO_IMAGE_PATHS[1:3])
+def test_master_push_that_changes_the_image_builds_the_images(repo, paths):
     commit_files(repo, paths, "code")
     before = git(repo, "rev-parse", "HEAD^")
     assert run(repo, "release", "push", "refs/heads/master", before) == SHIP
 
 
-@pytest.mark.parametrize("paths", DOCS_ONLY)
-def test_master_push_that_changes_only_docs_ships_nothing(repo, paths):
+@pytest.mark.parametrize("paths", DOCS_ONLY + NO_IMAGE_PATHS[3:] + CODE[1:2])
+def test_master_push_that_leaves_the_image_alone_ships_nothing(repo, paths):
     commit_files(repo, paths, "docs")
     before = git(repo, "rev-parse", "HEAD^")
     expected = {"release": "false", "images": "false"}
@@ -190,6 +190,6 @@ def test_master_push_without_a_base_builds_the_images(repo):
 
 def test_master_push_sees_every_commit_since_the_previous_head(repo):
     before = git(repo, "rev-parse", "HEAD")
-    commit_files(repo, ["apps/web/src/lib/page.ts"], "code")
-    commit_files(repo, ["docs/release.md"], "docs")
+    commit_files(repo, ["packages/tsdhn/tsdhn/pipeline/stage.py"], "code")
+    commit_files(repo, ["apps/web/src/lib/page.ts"], "web")
     assert run(repo, "release", "push", "refs/heads/master", before) == SHIP

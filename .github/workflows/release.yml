@@ -6,8 +6,8 @@ name: Release
 #
 # A pull request builds the image and runs its smoke test only when it changes
 # one of its inputs (scripts/ci/changes.py lists them). A manual run and a tag
-# run everything. A push to master that changes more than docs builds,
-# smoke-tests and promotes the image; the simulation host pulls it.
+# run everything. A push to master that changes what the image holds
+# builds, smoke-tests and promotes it; the simulation host pulls it.
 on:
   push:
     branches: ["master"]
