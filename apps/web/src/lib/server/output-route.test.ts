@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { openTestDatabase } from "../../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
-import { GET } from "../../routes/(app)/(map)/simulations/[id]/outputs/[name]/+server";
+import { GET } from "../../routes/(data)/(map)/simulations/[id]/outputs/[name]/+server";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
@@ -33,7 +33,13 @@ const finished = (id: string, startedDaysAgo: number) => ({
   calculation: calculation as never,
   startedAt: new Date(Date.now() - startedDaysAgo * DAY_MS),
 });
-await db.insert(simulation).values([finished("sim-1", 1), finished("sim-old", 91)]);
+await db
+  .insert(simulation)
+  .values([
+    finished("sim-1", 1),
+    finished("sim-old", 91),
+    { ...finished("sim-unlisted", 1), visibility: "unlisted" },
+  ]);
 await env.FILES.put("simulations/sim-1/outputs/travel_times.csv", CSV, {
   httpMetadata: { contentType: "text/csv", contentEncoding: "gzip" },
 });
@@ -68,10 +74,11 @@ describe("downloading a run's output", () => {
   });
 
   it.each([
-    ["a document", "input", input],
-    ["a result column", "calculation", calculation],
-  ])("answers %s from the run's row", async (_, name, expected) => {
-    const response = await download("sim-1", name);
+    ["a document", "sim-1", "input", "user-1", input],
+    ["a result column", "sim-1", "calculation", "user-1", calculation],
+    ["a document of a shared run, signed out", "sim-unlisted", "input", null, input],
+  ])("answers %s from the run's row", async (_, id, name, user, expected) => {
+    const response = await download(id, name, user);
 
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(await response.json()).toEqual(expected);

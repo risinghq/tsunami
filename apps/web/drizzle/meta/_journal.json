@@ -71,6 +71,13 @@
       "when": 1797888419321,
       "tag": "0009_release_retired",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797903873891,
+      "tag": "0010_visibility",
+      "breakpoints": true
     }
   ]
 }

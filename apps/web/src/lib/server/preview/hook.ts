@@ -8,7 +8,7 @@ import { DEMO_USER } from "./canned.js";
  * here because a signed-in user is redirected past it. */
 const SIGNED_OUT_PAGES = new Set(["/", "/login", "/signup", "/forgot-password", "/reset-password"]);
 /** Public pages keep whatever session the visitor has, so a reviewer sees them as a reader does. */
-const PUBLIC_PREFIXES = ["/events", "/files", "/docs"];
+const PUBLIC_PREFIXES = ["/events", "/files", "/docs", "/gallery"];
 
 interface Options {
   auth: typeof Auth;

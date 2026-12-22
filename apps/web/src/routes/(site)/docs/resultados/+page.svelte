@@ -95,3 +95,20 @@
     Descargue lo que quiera guardar.
   </p>
 </div>
+
+<h2 id="compartir">Compartir una simulación</h2>
+<p>
+  Una simulación terminada se puede compartir. En su página, la sección <strong>Quién puede verla</strong> ofrece tres opciones:
+</p>
+<ul>
+  <li><strong>Privada</strong>: solo usted la ve. Es la opción inicial.</li>
+  <li>
+    <strong>Con enlace</strong>: la ve quien tenga el enlace, sin iniciar sesión. No aparece en la
+    <a href="/gallery">galería</a> ni en los buscadores.
+  </li>
+  <li><strong>Pública</strong>: aparece en la galería y en los buscadores.</li>
+</ul>
+<p>
+  Quien la abre ve el sismo, el mapa, la llegada a los puertos y los archivos para descargar. No ve su nombre ni su
+  correo. Puede volver a hacerla privada cuando quiera; el enlace deja de funcionar en ese momento.
+</p>

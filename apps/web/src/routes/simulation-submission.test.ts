@@ -6,7 +6,7 @@ import { openTestDatabase } from "../../test/d1.ts";
 import { simulation } from "#lib/server/db/schema.js";
 
 import { actions } from "./(app)/(map)/new/+page.server";
-import { GET as status } from "./(app)/(map)/simulations/[id]/status/+server";
+import { GET as status } from "./(data)/(map)/simulations/[id]/status/+server";
 
 const mocks = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
