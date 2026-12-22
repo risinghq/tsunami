@@ -85,8 +85,7 @@
     gap: 8px;
   }
 
-  /* The skeleton and the result share one height, so the card keeps its size when the
-     estimate lands; the card is anchored at the bottom and would otherwise grow upward. */
+  /* The skeleton and the result share one height, so the card keeps its size when the estimate lands. */
   .result,
   .skeleton {
     min-height: 376px;

@@ -19,7 +19,8 @@
   }
 
   .legend {
-    margin-bottom: 4px;
+    /* The fieldset's gap does not reach its legend. */
+    margin-bottom: 12px;
     color: var(--ink-alpha-64);
     letter-spacing: 0.04em;
     text-transform: uppercase;

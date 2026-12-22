@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Disclosure from "#lib/components/ui/Disclosure.svelte";
+  import FileList from "#lib/components/ui/FileList.svelte";
   import { formatDate } from "#lib/format.js";
   import { runFiles } from "#lib/run-outputs.js";
 
@@ -25,30 +26,26 @@
 {:else if outputs.length === 0}
   <p class="t-body-md muted">La simulación terminó, pero no dejó archivos.</p>
 {:else}
-  <ul class="files">
-    {#each files.main as file (file.name)}
-      <li>
-        <a href="{base}/{file.name}" class="file">
-          <span class="t-label-lg">{file.label}</span>
-          <span class="kind t-mono-xs">{file.kind}</span>
-          <ArrowIcon class="download" />
-        </a>
-      </li>
-    {/each}
-  </ul>
+  {#if files.main.length > 0}
+    <ul class="files">
+      {#each files.main as file (file.name)}
+        <li>
+          <a href="{base}/{file.name}" class="file">
+            <span class="t-label-lg">{file.label}</span>
+            <span class="kind t-mono-xs">{file.kind}</span>
+            <ArrowIcon class="download" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if files.other.length > 0}
     <div>
-      <Disclosure summary="Otros archivos ({files.other.length})" variant="inset">
-        <ul>
-          {#each files.other as file (file.name)}
-            <li>
-              <a href="{base}/{file.name}" class="other t-body-md">
-                {file.label}
-                <span class="kind t-mono-xs">{file.kind}</span>
-              </a>
-            </li>
-          {/each}
-        </ul>
+      <Disclosure
+        summary="{files.main.length > 0 ? 'Otros archivos' : 'Datos del cálculo'} ({files.other.length})"
+        variant="inset"
+      >
+        <FileList {base} files={files.other} />
       </Disclosure>
     </div>
   {/if}
@@ -101,18 +98,5 @@
 
   .kind {
     color: var(--ink-alpha-64);
-  }
-
-  .other {
-    display: flex;
-    min-height: 44px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    transition: color 0.2s;
-  }
-
-  .other:hover {
-    color: var(--tide-ink);
   }
 </style>

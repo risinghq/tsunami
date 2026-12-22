@@ -95,8 +95,8 @@
           <span class="sr-only">en</span>
           <span class="coords t-body-md muted">{formatCoordinates(params.lat0, params.lon0)}</span>
         </h1>
-        <Status status={live.status} />
-      </div>
+        {#if !run.completed}<Status status={live.status} />{/if}
+</div>
       <p class="t-body-sm muted">
         {eventLabel} · creada
         <time datetime={data.sim.createdAt.toISOString()}>{formatWhen(data.sim.createdAt)}</time>
@@ -140,12 +140,6 @@
       <div><Button href="/new?from={data.sim.id}" variant="secondary">Repetir con otros datos</Button></div>
     {/if}
 
-    {#if data.sim.owned && run.completed}
-      <section class="part">
-        <RunSharing visibility={data.sim.visibility} error={form?.shareError} />
-      </section>
-    {/if}
-
     {#if run.flood}
       <section aria-labelledby="flood-title" class="part">
         <FloodResults flood={run.flood} />
@@ -179,6 +173,12 @@
 
     {#if live.calculation}
       <div class="part"><SourceDetails calculation={live.calculation} variant="inset" /></div>
+    {/if}
+
+    {#if data.sim.owned && run.completed}
+      <section class="part">
+        <RunSharing visibility={data.sim.visibility} error={form?.shareError} />
+      </section>
     {/if}
 
     {#if !run.hasGrids}

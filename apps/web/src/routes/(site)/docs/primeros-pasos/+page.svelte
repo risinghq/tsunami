@@ -36,7 +36,7 @@
 <h2>4. Elija el modelo</h2>
 <p>
   <strong>Pronóstico</strong> está listo en unos minutos. <strong>DHN</strong> sigue el procedimiento de la DHN, tarda
-  unos 13 minutos y entrega mapas en PDF y mareogramas para descargar. Vea <a href="/docs/modelos">Modelos</a>.
+  unos 15 minutos y entrega mapas en PDF y mareogramas para descargar. Vea <a href="/docs/modelos">Modelos</a>.
 </p>
 
 <h2>5. Envíe y espere</h2>
@@ -60,7 +60,7 @@
 
 <h2>7. Compare con lo medido</h2>
 <p>
-  Con el modelo Pronóstico, abra <strong>Estaciones</strong> y elija el Callao. La ola más alta de la curva llega a unos
+  Con el modelo Pronóstico, baje a <strong>Mareogramas</strong> y elija el Callao. La ola más alta de la curva llega a unos
   0.89 m. El mareógrafo del Callao registró 1.08 m. La hora de llegada es la salida más confiable; la altura acierta en
   orden de magnitud. <a href="/docs/validacion">Validación y límites</a> muestra la misma comparación para otros
   sismos y puertos.

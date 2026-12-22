@@ -2,10 +2,13 @@
   interface Choice {
     value: Value;
     title: string;
-    text: string;
+    text?: string;
   }
 
-  /** One choice among a few, each with a line that says what it means. Put it in a fieldset. */
+  /**
+   * One choice among a few, each with a line that says what it means unless its title says it all.
+   * Put it in a fieldset. Choices without a line sit two to a row.
+   */
   interface Props {
     /** Names the group; each radio's id is the name, a hyphen and its value. */
     name: string;
@@ -20,13 +23,13 @@
 {#if error?.[0]}
   <p class="t-body-sm error">{error[0]}</p>
 {/if}
-<div class="choices">
+<div class="choices" class:pairs={choices.every((choice) => !choice.text)}>
   {#each choices as choice (choice.value)}
     <label class="choice">
       <input id="{name}-{choice.value}" type="radio" {name} value={choice.value} bind:group={value} />
       <span class="choice-text">
         <strong class="t-label-md">{choice.title}</strong>
-        <span class="t-body-sm muted">{choice.text}</span>
+        {#if choice.text}<span class="t-body-sm muted">{choice.text}</span>{/if}
       </span>
     </label>
   {/each}
@@ -42,6 +45,11 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .choices.pairs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   .choice {

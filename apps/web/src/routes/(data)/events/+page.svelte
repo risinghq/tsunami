@@ -39,8 +39,8 @@
 <PageHeader compact>
   {#snippet title()}Sismos{/snippet}
   {#snippet description()}
-    Sismos con mapa de sacudimiento de la red acelerográfica del IGP y sismos grandes en el mar con pronóstico de
-    tsunami automático, en hora de Perú. Los marcados como simulables están en el rango del modelo de tsunami.
+    Sismos registrados por el IGP, con su mapa de sacudimiento, y sismos grandes en el mar, con pronóstico de
+    tsunami. En hora de Perú.
     <a href="/events/feed.xml" class="feed" type="application/atom+xml">Suscribirse al feed</a>
   {/snippet}
 </PageHeader>
@@ -67,13 +67,9 @@
                       · {quake ? formatCoordinates(event.lat, event.lon) : forecast?.place}
                     </span>
                     {#if forecast}
-                      <span class="t-label-xs in-range" title="Pronóstico de tsunami automático">
-                        {FORECAST_BADGE[forecast.status] ?? "Pronóstico"}
-                      </span>
+                      <span class="t-label-xs in-range">{FORECAST_BADGE[forecast.status] ?? "Pronóstico"}</span>
                     {:else if quake && canSimulate(earthquakeFromQuake(quake))}
-                      <span class="t-label-xs in-range" title="El modelo de tsunami acepta este sismo">
-                        Simulable
-                      </span>
+                      <span class="t-label-xs in-range quiet">Se puede simular</span>
                     {/if}
                   </p>
                   <p class="t-body-sm muted detail num">
@@ -92,9 +88,7 @@
                 </div>
                 <div class="side">
                   {#if quake?.largest_intensity !== null && quake?.largest_intensity !== undefined}
-                    <span class="t-label-md degree" title="Mayor intensidad registrada">
-                      {formatIntensity(quake.largest_intensity)}
-                    </span>
+                    <span class="t-label-md degree">Intensidad {formatIntensity(quake.largest_intensity)}</span>
                   {/if}
                   <time class="t-body-sm muted num" datetime={event.origin} title={formatWhen(origin)}>
                     {formatPeruClock(origin)}
@@ -148,12 +142,18 @@
   }
 
   .in-range {
-    margin-left: 8px;
+    display: inline-block;
     padding: 2px 6px;
     border: 1px solid var(--tide-100);
     border-radius: 4px;
     color: var(--tide-ink);
     vertical-align: 2px;
+  }
+
+  /* An offer weighs less than a forecast that already exists. */
+  .in-range.quiet {
+    border-color: var(--border-muted);
+    color: var(--ink-alpha-64);
   }
 
   .pages {
@@ -197,11 +197,18 @@
     flex: 1;
   }
 
-  .title,
-  .detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* A phone has no room for one line, so the badge and the details wrap there. */
+  @media (min-width: 640px) {
+    .in-range {
+      margin-left: 8px;
+    }
+
+    .title,
+    .detail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .coords {

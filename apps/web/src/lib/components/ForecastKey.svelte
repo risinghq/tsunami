@@ -17,6 +17,13 @@
   } = $props();
 </script>
 
+{#snippet reading(meaning: string, hint: string)}
+  <div class="t-body-sm">
+    <p class="muted">{meaning}</p>
+    <p class="readout" class:muted={!view.readout} aria-live="polite">{view.readout ?? hint}</p>
+  </div>
+{/snippet}
+
 <div class="controls">
   <MapLayers
     name="forecast-layer"
@@ -71,9 +78,7 @@
         </label>
       </div>
 
-      <p class="readout t-body-sm muted" aria-live="polite">
-        {view.readout ?? "Rojo: el mar sube. Azul: baja. Toque el mar para leer su altura."}
-      </p>
+      {@render reading("Rojo: el mar sube. Azul: baja.", "Toque el mar para leer su altura.")}
     {:else if view.surfaceError}
       <p class="t-body-sm warn">No se pudo leer la evolución: {view.surfaceError}</p>
     {:else}
@@ -89,46 +94,19 @@
     </div>
 
     {#if view.layer === "flood"}
-      <label class="scale t-body-sm">
-        <span>Tope de la escala</span>
-        <input
-          type="range"
-          min={0.01}
-          max={Math.max(view.floodMax, 0.01)}
-          step={Math.max(view.floodMax / 200, 0.01)}
-          bind:value={view.floodTop}
-        />
-      </label>
+      {@render reading("El agua más profunda sobre la tierra.", "Toque la costa para leer su profundidad.")}
     {:else if view.layer === "height"}
-      <label class="scale t-body-sm">
-        <span>Tope de la escala</span>
-        <input
-          type="range"
-          min={0.01}
-          max={Math.max(view.heightMax, 0.01)}
-          step={Math.max(view.heightMax / 200, 0.01)}
-          bind:value={view.heightTop}
-        />
-      </label>
+      {@render reading("La ola más alta en cada punto.", "Toque el mar para leer su altura.")}
     {:else}
       <label class="scale t-body-sm">
-        <span>Ola a los {formatDuration(view.arrivalTop / 60)}</span>
+        <span class="clock">Hasta dónde llegó la ola a los {formatDuration(view.arrivalTop / 60)}</span>
         <input type="range" min={0} max={view.arrivalMax} step={60} bind:value={view.arrivalTop} />
       </label>
+      {@render reading("Cuándo llega la primera ola.", "Toque el mar para leer cuándo.")}
     {/if}
-
-    <p class="readout t-body-sm muted" aria-live="polite">
-      {view.readout ??
-        {
-          flood: "El agua más profunda sobre la tierra. Toque la costa para leer su profundidad.",
-          height: "La ola más alta en cada punto. Toque el mar para leer su altura.",
-          arrival: "Cuándo llega la primera ola. Toque el mar para leer cuándo.",
-        }[view.layer]}
-    </p>
   {:else if error}
     <p class="t-body-sm warn">No se pudieron leer los mapas: {error}</p>
   {:else}
-    <!-- Holds the height of the legend, scale and readout, so the card does not grow when they arrive. -->
     <p class="pending t-body-sm muted" aria-live="polite"><DotSpinner /> Cargando la grilla…</p>
   {/if}
 </div>
@@ -213,15 +191,15 @@
     fill: currentColor;
   }
 
+  /* The hint and the value each fit one line, so pointing at the map never resizes the card. */
   .readout {
-    min-height: 1.5em;
     font-variant-numeric: tabular-nums;
   }
 
-  /* The height of the loaded legend, scale and readout, so a phone's in-flow panel keeps its size. */
+  /* The height of the loaded legend and readout, so a phone's in-flow panel keeps its size. */
   .pending {
     display: flex;
-    min-height: 140px;
+    min-height: 82px;
     align-items: center;
     justify-content: center;
     gap: 8px;

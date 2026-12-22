@@ -45,12 +45,12 @@
   <figure class="chart">
     <figcaption class="head">
       <label class="t-body-sm">
-        <span class="muted">Mareograma en</span>
+        <span class="muted">Estación</span>
         <select bind:value={() => station.name, (name) => (chosen = name)} class="t-label-md">
           {#each stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
         </select>
       </label>
-      <span class="t-mono-xs muted">±{formatHeight(amplitude)}</span>
+      <span class="t-mono-xs muted">Escala ±{formatHeight(amplitude)}</span>
     </figcaption>
     <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" role="img" aria-label="Nivel del mar en {station.name}">
       <line x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} class="axis" />
@@ -68,7 +68,8 @@
 {/if}
 
 {#if tides}
-  <div class="basis" role="radiogroup" aria-label="Marea bajo la ola">
+  <p id="basis-label" class="t-body-sm muted basis-label">Marea que se suma a la ola</p>
+  <div class="basis" role="radiogroup" aria-labelledby="basis-label">
     <label class="option t-label-md" class:on={basis === "predicted"}>
       <input type="radio" bind:group={basis} value="predicted" />
       Marea prevista
@@ -93,9 +94,7 @@
     {#each stations as s (s.name)}
       {@const sLevel = levelOf(s)}
       <tr class:current={s.name === station?.name}>
-        <th scope="row">
-          <button type="button" onclick={() => (chosen = s.name)}>{s.name}</button>
-        </th>
+        <th scope="row">{s.name}</th>
         <td class="num">{s.arrival === null ? "No llega" : formatDuration(s.arrival / 60)}</td>
         <td class="num">{formatPeak(s)}</td>
         {#if tides}
@@ -181,6 +180,10 @@
     stroke-width: 1;
   }
 
+  .basis-label {
+    margin-bottom: 6px;
+  }
+
   .basis {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -251,13 +254,7 @@
     font-weight: 400;
   }
 
-  tbody button {
-    min-height: 28px;
-    text-align: left;
-  }
-
-  tbody button:hover,
-  .current button {
+  .current th {
     color: var(--tide-ink);
   }
 

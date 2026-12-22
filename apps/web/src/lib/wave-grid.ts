@@ -1,7 +1,7 @@
 import { RIPPLE_SPEED, type Ripple, cellLight, liveRipples } from "#lib/wavefront.js";
 
-const CELL = 22;
-const GAP = 4;
+const CELL = 12;
+const GAP = 3;
 // A new epicentre every 1.4 s keeps two or three rings on screen at once.
 const SPAWN_EVERY = 1.4;
 
@@ -14,6 +14,8 @@ export class WaveGrid {
   #ink = "#000";
   #tide = "#1d8fd6";
   #ripples: Ripple[] = [];
+  /** The cells, by index, whose still look is on the canvas in the current size and colours. */
+  #settled: boolean[] = [];
   #frame = 0;
   #nextSpawn = 0;
   #start = performance.now();
@@ -33,6 +35,7 @@ export class WaveGrid {
     const style = getComputedStyle(this.#node);
     this.#ink = style.getPropertyValue("--ink").trim() || this.#ink;
     this.#tide = style.getPropertyValue("--tide-100").trim() || this.#tide;
+    this.#settled = [];
   }
 
   resize(): void {
@@ -42,31 +45,40 @@ export class WaveGrid {
     this.#node.width = Math.round(this.#width * ratio);
     this.#node.height = Math.round(this.#height * ratio);
     this.#context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.#settled = [];
   }
 
   draw(now: number): void {
-    const context = this.#context;
-    context.clearRect(0, 0, this.#width, this.#height);
     const columns = Math.ceil(this.#width / CELL);
     const rows = Math.ceil(this.#height / CELL);
     // Centre the lattice so its seams fall the same on both sides.
     const left = (this.#width - columns * CELL) / 2;
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
-        this.#drawCell(left + column * CELL + GAP / 2, row * CELL + GAP / 2, now);
+        const x = left + column * CELL;
+        const y = row * CELL;
+        const light = cellLight(x + CELL / 2, y + CELL / 2, this.#ripples, now);
+        const lit = light > 0.02;
+        const index = row * columns + column;
+        // A still cell that is already on the canvas needs no work; most cells are still.
+        if (!lit && this.#settled[index]) continue;
+        this.#drawCell(x, y, lit ? light : 0);
+        this.#settled[index] = !lit;
       }
     }
-    context.globalAlpha = 1;
+    this.#context.globalAlpha = 1;
   }
 
-  #drawCell(x: number, y: number, now: number): void {
+  #drawCell(left: number, top: number, light: number): void {
     const context = this.#context;
+    const x = left + GAP / 2;
+    const y = top + GAP / 2;
     const size = CELL - GAP;
-    const light = cellLight(x + size / 2, y + size / 2, this.#ripples, now);
+    context.clearRect(left, top, CELL, CELL);
     context.globalAlpha = 0.05;
     context.fillStyle = this.#ink;
     context.fillRect(x, y, size, size);
-    if (light <= 0.02) return;
+    if (light === 0) return;
     context.globalAlpha = light * 0.85;
     context.fillStyle = this.#tide;
     context.fillRect(x, y, size, size);

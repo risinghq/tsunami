@@ -51,9 +51,12 @@
       </div>
     {/if}
 
-    <p class="readout t-body-sm muted" aria-live="polite">
-      {view.readout ?? "Toque el mapa para leer el valor. Los puntos son las estaciones."}
-    </p>
+    <div class="t-body-sm">
+      <p class="muted">Los puntos son las estaciones.</p>
+      <p class="readout" class:muted={!view.readout} aria-live="polite">
+        {view.readout ?? "Toque el mapa para leer el valor."}
+      </p>
+    </div>
   {:else if error}
     <p class="t-body-sm warn">No se pudo leer el mapa: {error}</p>
   {:else}
@@ -101,8 +104,8 @@
     margin-top: 4px;
   }
 
+  /* The hint and the value each fit one line, so pointing at the map never resizes the card. */
   .readout {
-    min-height: 3em;
     font-variant-numeric: tabular-nums;
   }
 

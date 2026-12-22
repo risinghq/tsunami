@@ -25,7 +25,7 @@
     <strong>Pronóstico:</strong> alrededor de un minuto de cálculo para un sismo como Pisco 2007 (1.9 millones de
     celdas).
   </li>
-  <li><strong>DHN:</strong> unos 13 minutos, desde la cola hasta el final.</li>
+  <li><strong>DHN:</strong> unos 15 minutos, desde la cola hasta el final.</li>
   <li><strong>Con inundación:</strong> de una a tres horas, según la costa y el sismo. No retrasa los pronósticos de los demás.</li>
 </ul>
 <p>Si hay otras simulaciones en cola, súmele la espera. Puede cerrar la página: el avance queda en Simulaciones.</p>

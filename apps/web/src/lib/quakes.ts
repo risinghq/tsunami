@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { type Grid, parseGrid, type Ramp } from "#lib/forecast-grid.js";
+import type { RunFile } from "#lib/run-outputs.js";
 
 /**
  * A quake map's layers, as `tsunami.strongmotion.write` names its files. Each
@@ -17,6 +18,24 @@ export const QUAKE_LAYERS = [
 ] as const;
 
 export type QuakeLayer = (typeof QUAKE_LAYERS)[number];
+
+const FILE_KINDS: Partial<Record<string, { what: string; kind: string }>> = {
+  u16: { what: "Grilla", kind: "u16" },
+  json: { what: "Cabecera de la grilla", kind: "JSON" },
+  geojson: { what: "Estaciones", kind: "GeoJSON" },
+};
+
+/** A quake map's file, named by what it holds. The name splits at its last dot: `psa0.3-sigma.u16`. */
+export function quakeFile(name: string): RunFile {
+  if (name === "map.json") return { name, label: "Composición del mapa", kind: "JSON" };
+  const dot = name.lastIndexOf(".");
+  const [grid, sigma] = name.slice(0, dot).split("-");
+  const layer = QUAKE_LAYERS.find((candidate) => candidate.grid === grid);
+  const file = FILE_KINDS[name.slice(dot + 1)];
+  if (!layer || !file) return { name, label: name, kind: "" };
+  const quantity = sigma ? `${layer.label}, incertidumbre` : layer.label;
+  return { name, label: `${file.what}: ${quantity}`, kind: file.kind };
+}
 
 /** The layers whose files a map has, in display order. */
 export function layersOf(files: string[]): QuakeLayer[] {

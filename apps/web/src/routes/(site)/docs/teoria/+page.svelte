@@ -13,7 +13,7 @@
   salen de relaciones empíricas entre magnitud y tamaño de ruptura (Papazachos y otros, 2004). El momento sísmico sale
   de la magnitud (Hanks y Kanamori), y el deslizamiento medio reparte ese momento sobre el área de la falla.
 </p>
-<pre class="formula">L  = 10^(0.55·Mw − 2.19)   km
+<pre>L  = 10^(0.55·Mw − 2.19)   km
 W  = 10^(0.31·Mw − 0.63)   km
 M0 = 10^(1.5·Mw + 9.1)     N·m
 D  = M0 / (μ · L · W)
@@ -51,7 +51,7 @@ D  = M0 / (μ · L · W)
   La ola se mueve con las ecuaciones lineales de aguas someras sobre la esfera. Un tsunami es mucho más largo que el
   mar es profundo, así que su velocidad depende solo de la profundidad:
 </p>
-<pre class="formula">c = √(g · h)</pre>
+<pre>c = √(g · h)</pre>
 <p>
   A 4 000 m de profundidad eso son unos 710 km/h; cerca de la costa, a 50 m, unos 80 km/h. Por eso la ola se frena y
   crece al llegar a la plataforma. El esquema numérico es TUNAMI-F1, la forma esférica de TUNAMI-N1, un salto de rana sobre una grilla escalonada. La

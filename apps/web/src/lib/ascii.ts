@@ -59,7 +59,7 @@ export function waveAt(travel: number): AsciiShape {
 export const waveShape: AsciiShape = waveAt(1);
 
 /** Seconds for one crest to cross the field; `swellAt` repeats with this period. */
-export const SWELL_PERIOD = 8;
+export const SWELL_PERIOD = 4.5;
 
 /** How far apart the crests run, as a fraction of a crossing. */
 const CREST_OFFSETS = [0, 0.5];

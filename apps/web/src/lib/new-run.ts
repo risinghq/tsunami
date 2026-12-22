@@ -1,3 +1,4 @@
+import { COASTS } from "#lib/coasts.js";
 import type { Problem } from "#lib/components/ui/ErrorSummary.svelte";
 import {
   type Datum,
@@ -48,6 +49,14 @@ export const MODEL_CHOICES: { value: Model; title: string; text: string }[] = [
   },
 ];
 
+/** The coast choice of a run without a flood, which the form holds as null. */
+export const NO_COAST = "none";
+
+export const COAST_CHOICES: { value: string; title: string }[] = [
+  { value: NO_COAST, title: "Ninguna" },
+  ...COASTS.map(({ id, name }) => ({ value: id, title: name })),
+];
+
 /** The still sea a flood starts from, the planning choice first. */
 export const DATUM_CHOICES: { value: Datum; title: string; text: string }[] = [
   {
@@ -67,7 +76,7 @@ const FIELD_INPUTS = [
   ...NUMBER_FIELDS.map(({ key }) => ({ key, id: key })),
   { key: "datetime", id: "datetime" },
   { key: "model", id: "model-forecast" },
-  { key: "coast", id: "coast" },
+  { key: "coast", id: `coast-${NO_COAST}` },
   // Every coast offers DeltaDTM.
   { key: "terrain", id: "terrain-deltadtm" },
   { key: "datum", id: "datum-mhw" },

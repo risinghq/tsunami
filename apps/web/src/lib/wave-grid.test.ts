@@ -8,8 +8,8 @@ interface Fill {
   y: number;
 }
 
-const CELL = 22;
-const SIZE = 18;
+const CELL = 12;
+const SIZE = 9;
 
 function fakeContext() {
   const fills: Fill[] = [];
@@ -70,8 +70,33 @@ describe("WaveGrid", () => {
   it("draws the whole lattice faint in ink while the sea is still", () => {
     const { grid, fills } = setup();
     grid.draw(0);
-    expect(fills).toHaveLength(10 * 5);
+    expect(fills).toHaveLength(19 * 10);
     expect(fills.every((fill) => fill.style === "#111" && fill.alpha === 0.05)).toBe(true);
+  });
+
+  it("returns a cell to ink once its ring has passed, then leaves it alone", () => {
+    const { grid, fills } = setup();
+    grid.open();
+    grid.draw(0.2);
+    const passed = lit(fills).length;
+    fills.length = 0;
+    grid.draw(60);
+    expect(fills).toHaveLength(passed);
+    expect(lit(fills)).toEqual([]);
+    fills.length = 0;
+    grid.draw(61);
+    expect(fills).toEqual([]);
+  });
+
+  it("redraws the whole lattice in the new colours when the scheme changes", () => {
+    const { grid, fills } = setup();
+    grid.draw(0);
+    fills.length = 0;
+    colors["--ink"] = "#eee";
+    grid.readColors();
+    grid.draw(0);
+    expect(fills).toHaveLength(19 * 10);
+    expect(fills.every((fill) => fill.style === "#eee")).toBe(true);
   });
 
   it("lights cells at the ring's front and leaves the sea ahead of it still", () => {
