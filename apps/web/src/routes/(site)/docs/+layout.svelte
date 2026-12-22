@@ -374,12 +374,17 @@
   }
 
   .prose :global(code),
-  .prose :global(.formula) {
+  .prose :global(pre) {
     font-family: var(--font-mono);
     font-size: 0.875em;
   }
 
-  .prose :global(.formula) {
+  .prose :global(pre code) {
+    font-size: inherit;
+  }
+
+  /* A long line scrolls inside its box, never over the outline beside it. */
+  .prose :global(pre) {
     margin: 16px 0;
     padding: 14px 18px;
     overflow-x: auto;
