@@ -189,7 +189,7 @@ python -m tsunami.inundation flood --etopo60 ETOPO_2022_v1_60s_N90W180_bed.nc \
 python -m tsunami.inundation report runs/mw88-ours --box -77.07 -76.95 -12.25 -12.18
 ```
 
-A `flood` run of 2.5 hours takes about 36 minutes on twenty threads.
+[performance.md](performance.md#flood-in-float32) gives the time a full run takes.
 
 ## References
 
