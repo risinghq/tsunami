@@ -74,8 +74,9 @@
   <li><strong>Alcance desde la orilla</strong>: la distancia entre la orilla y el punto mojado más lejano.</li>
 </ul>
 <p>
-  También dice qué <a href="/docs/modelos#elevacion">modelo de elevación</a> usó. Dos simulaciones del mismo sismo con
-  modelos distintos no dan la misma inundación.
+  También dice qué <a href="/docs/modelos#elevacion">modelo de elevación</a> y qué
+  <a href="/docs/modelos#inundacion">nivel del mar</a> usó. Si cambia cualquiera de los dos, el mismo sismo da otra
+  inundación.
 </p>
 
 <h2>Modelo DHN</h2>

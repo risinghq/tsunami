@@ -196,14 +196,18 @@ def test_run_command_floods_a_coast_on_its_first_terrain(
     monkeypatch.setattr(cli_module, "run_simulation", simulate)
     run = ["run", "--work-dir", str(tmp_path)]
 
-    for flags in ([], ["--coast", "callao"]):
+    for flags in ([], ["--coast", "callao"], ["--coast", "callao", "--datum", "mhw"]):
         result = RUNNER.invoke(cli_module.app, [*run, *flags])
         assert result.exit_code == 0, result.output
-    assert seen == [None, Flood(coast="callao", terrain="deltadtm")]
+    assert seen == [
+        None,
+        Flood(coast="callao", terrain="deltadtm", datum="msl"),
+        Flood(coast="callao", terrain="deltadtm", datum="mhw"),
+    ]
 
-    for flags in (["--coast", "lima"], ["--terrain", "glo30"]):
+    for flags in (["--coast", "lima"], ["--terrain", "glo30"], ["--datum", "mhw"]):
         assert RUNNER.invoke(cli_module.app, [*run, *flags]).exit_code == 2
-    assert len(seen) == 2
+    assert len(seen) == 3
 
 
 def test_run_command_reports_invalid_parameters_with_exit_code_2(

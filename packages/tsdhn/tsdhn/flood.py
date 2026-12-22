@@ -13,6 +13,7 @@ from pathlib import Path
 from tsdhn.coasts import FloodCoast, load_coasts
 from tsdhn.domain import EarthquakeInput, Flood
 from tsdhn.forecast import BATHYMETRY
+from tsdhn.tides import load_tides
 from tsunami import gridfile
 from tsunami.domain import read_elevation, spacing
 from tsunami.flood import Checkpoint
@@ -56,6 +57,7 @@ def run_flood(
     coarse = read_elevation(
         bathymetry, domain.west, domain.east, domain.south, domain.north
     )
+    sea_level = _sea_level(coast, flood)
     ground = Coast.read(model_dir / coast.file).on(coarse, flood.terrain)
     fault = scaling_rectangle(
         scenario.mw,
@@ -78,13 +80,18 @@ def run_flood(
 
     result = inundate(
         [fault],
-        ground,
+        ground.under(sea_level),
         coast.box,
         seconds,
         on_sample=on_sample,
         checkpoint=Checkpoint(work_dir / CHECKPOINT),
     )
-    _write(result, flood, seconds, work_dir / INUNDATION_DIR)
+    _write(result, flood, sea_level, seconds, work_dir / INUNDATION_DIR)
+
+
+def _sea_level(coast: FloodCoast, flood: Flood) -> float:
+    """The still sea's height in metres above mean sea level."""
+    return load_tides()[coast.gauge].mhw if flood.datum == "mhw" else 0.0
 
 
 def _gauge(coast: FloodCoast) -> Gauge:
@@ -107,7 +114,9 @@ def _domain(lon: float, lat: float, coast: FloodCoast, native: float) -> Window:
     return domain
 
 
-def _write(result: Inundation, flood: Flood, seconds: float, folder: Path) -> None:
+def _write(
+    result: Inundation, flood: Flood, sea_level: float, seconds: float, folder: Path
+) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     water = result.on_land()
     gridfile.write(folder / "flood", water.lon, water.lat, water.depth, "m")
@@ -115,6 +124,8 @@ def _write(result: Inundation, flood: Flood, seconds: float, folder: Path) -> No
     summary = {
         "coast": flood.coast,
         "terrain": flood.terrain,
+        "datum": flood.datum,
+        "sea_level": sea_level,
         "seconds": round(seconds),
         "area": measured.area,
         "deepest": measured.deepest,

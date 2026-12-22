@@ -44,8 +44,14 @@ describe("the coast to flood", () => {
   it("is sent with a forecast and comes back when the run is repeated", () => {
     const values = form({ coast: "pisco", terrain: "glo30" });
     const input = toSimulationInput(values);
-    expect(input.flood).toEqual({ coast: "pisco", terrain: "glo30" });
+    expect(input.flood).toEqual({ coast: "pisco", terrain: "glo30", datum: "mhw" });
     expect(simulationFromInput(input, "forecast")).toEqual(values);
+  });
+
+  it("repeats a run that names no sea level at the mean one it used", () => {
+    const { flood: _, ...input } = toSimulationInput(form());
+    const flood = { coast: "pisco", terrain: "glo30" };
+    expect(simulationFromInput({ ...input, flood }, "forecast").datum).toBe("msl");
   });
 
   it("is ignored by the model that cannot flood", () => {

@@ -15,6 +15,8 @@ const SCALE = 0.001;
 const NODATA = 65535;
 /** Metres of water at the shore. */
 const SHORE_DEPTH = 5;
+/** Metres of mean high water above mean sea level. */
+const HIGH_WATER = 0.27;
 /** Kilometres from the shore to the furthest wet cell. */
 const REACH = 1.4;
 
@@ -51,6 +53,7 @@ export function floodFiles({ flood }: EarthquakeInput): Record<string, CannedFil
     }),
     flood_summary: jsonFile("flooding.json", {
       ...flood,
+      sea_level: flood.datum === "mhw" ? HIGH_WATER : 0,
       seconds: 3 * 3600,
       area: Math.round(wet * KM_PER_CELL ** 2 * 100) / 100,
       deepest: SHORE_DEPTH,

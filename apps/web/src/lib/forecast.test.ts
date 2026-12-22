@@ -65,6 +65,8 @@ const DOCUMENTS: ForecastDocuments = {
 const FLOOD = {
   coast: "callao",
   terrain: "deltadtm",
+  datum: "mhw",
+  sea_level: 0.2655,
   seconds: 10800,
   area: 1.4,
   deepest: 5.2,
@@ -143,6 +145,12 @@ describe("readFlood", () => {
     const flood = readFlood(FLOODED);
     expect(flood).toMatchObject({ coast: "callao", area: 1.4, reach: 0.6 });
     expect(floodExtent(FLOODED, flood)).toHaveLength(4);
+  });
+
+  it("reads a flood that predates the sea level as one at mean sea level", () => {
+    const { datum: _, sea_level: __, ...older } = FLOOD;
+    const flood = readFlood({ ...FLOODED, flood_summary: older });
+    expect(flood).toMatchObject({ datum: "msl", sea_level: 0 });
   });
 
   it("has nothing to frame when the sea stayed out", () => {

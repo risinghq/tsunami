@@ -23,6 +23,8 @@ A `wave` job computes the source, the arrival times and the wave. A `flood` job
 floods the coast the input names. Neither reads the other's files.
 """
 
+Datum = Literal["msl", "mhw"]
+
 
 class Mechanism(BaseModel):
     """A fault plane in degrees, in the Aki and Richards convention."""
@@ -62,10 +64,16 @@ class Point(BaseModel):
 
 
 class Flood(BaseModel):
-    """A coast to flood after the forecast, and the elevation model of its land."""
+    """A coast to flood after the forecast, and the elevation model of its land.
+
+    datum is the still sea the wave rides on: mean sea level, or the mean high
+    water of the coast's tide gauge. Inputs stored before the choice existed
+    name none, and ran at mean sea level.
+    """
 
     coast: str
     terrain: str
+    datum: Datum = "msl"
 
     @model_validator(mode="after")
     def in_catalogue(self) -> Self:

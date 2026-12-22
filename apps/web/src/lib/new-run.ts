@@ -1,5 +1,6 @@
 import type { Problem } from "#lib/components/ui/ErrorSummary.svelte";
 import {
+  type Datum,
   type EarthquakeForm,
   earthquakeSchema,
   type Point,
@@ -47,6 +48,20 @@ export const MODEL_CHOICES: { value: Model; title: string; text: string }[] = [
   },
 ];
 
+/** The still sea a flood starts from, the planning choice first. */
+export const DATUM_CHOICES: { value: Datum; title: string; text: string }[] = [
+  {
+    value: "mhw",
+    title: "Pleamar media",
+    text: "El promedio de las mareas altas. Es lo prudente para planificar.",
+  },
+  {
+    value: "msl",
+    title: "Nivel medio del mar",
+    text: "El promedio de todas las horas, unos 30 cm más bajo.",
+  },
+];
+
 /** The form's fields in reading order, each with the input its error links to. */
 const FIELD_INPUTS = [
   ...NUMBER_FIELDS.map(({ key }) => ({ key, id: key })),
@@ -55,6 +70,7 @@ const FIELD_INPUTS = [
   { key: "coast", id: "coast" },
   // Every coast offers DeltaDTM.
   { key: "terrain", id: "terrain-deltadtm" },
+  { key: "datum", id: "datum-mhw" },
 ] as const;
 
 export type PointErrors = Record<number, Partial<Record<keyof Point, string[]>> | undefined>;

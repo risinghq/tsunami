@@ -94,9 +94,16 @@ const pointsSchema = z
     });
   });
 
-/** A coast to flood after the forecast, and an elevation model the catalogue has for it. */
+/** The still sea a flood rides on: mean sea level, or the mean high water of the coast's gauge. */
+export const DATUMS = ["msl", "mhw"] as const;
+export type Datum = (typeof DATUMS)[number];
+
+/**
+ * A coast to flood after the forecast, and an elevation model the catalogue has for it. An input
+ * without a datum floods from mean sea level.
+ */
 const floodSchema = z
-  .object({ coast: z.string(), terrain: z.string() })
+  .object({ coast: z.string(), terrain: z.string(), datum: z.enum(DATUMS).optional() })
   .refine((flood) => coastById(flood.coast)?.terrains.includes(flood.terrain), {
     message: "No such coast or elevation model",
   });

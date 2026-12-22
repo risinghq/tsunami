@@ -5,7 +5,7 @@ A run that nests its own grids starts each of them with `Quake.on`.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Self
 
@@ -109,6 +109,25 @@ class Ground:
     coarse: Grid
     approach: Grid
     fine: Grid
+
+    def under(self, sea_level: float) -> Self:
+        """The same ground measured from a sea that many metres higher.
+
+        The solver's still water is at zero, so a tide enters a run as deeper
+        sea and lower land. Everything the run reports is then relative to it.
+        """
+        if sea_level == 0:
+            return self
+        return replace(
+            self,
+            coarse=_deeper(self.coarse, sea_level),
+            approach=_deeper(self.approach, sea_level),
+            fine=_deeper(self.fine, sea_level),
+        )
+
+
+def _deeper(grid: Grid, metres: float) -> Grid:
+    return replace(grid, depth=grid.depth + metres)
 
 
 def read_ground(elevation: Elevation, domain: Box, box: Box) -> Ground:

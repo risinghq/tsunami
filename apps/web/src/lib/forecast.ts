@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { errorMessage } from "#lib/error-message.js";
 import { type Grid, gridCorners, parseGrid, parseGridHeader } from "#lib/forecast-grid.js";
+import { type Datum, DATUMS } from "#lib/schema/earthquake.js";
 import {
   type Frames,
   type FramesHeader,
@@ -30,6 +31,9 @@ export interface ForecastGrids {
 export interface FloodSummary {
   coast: string;
   terrain: string;
+  datum: Datum;
+  /** Metres of the still sea above mean sea level; the figures below are measured from it. */
+  sea_level: number;
   /** The simulated time, in seconds. */
   seconds: number;
   /** Square kilometres of land under water; 0 when the sea stayed out. */
@@ -81,6 +85,9 @@ export function gridExtent(documents: ForecastDocuments): ReturnType<typeof grid
 const floodSchema = z.object({
   coast: z.string(),
   terrain: z.string(),
+  // A flood that predates the choice ran at mean sea level and says neither.
+  datum: z.enum(DATUMS).default("msl"),
+  sea_level: z.number().default(0),
   seconds: z.number(),
   area: z.number(),
   deepest: z.number(),

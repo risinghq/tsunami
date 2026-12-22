@@ -19,9 +19,13 @@ Invalid value: Value error, no coast nowhere; there is chimbote, callao,
 chorrillos, pisco
 ```
 
-On the site, the new-run form offers the same coasts and models. A run that
-floods a coast gets a flood job, which only a worker started with `flood` in
-`TSDHN_WORKER_KINDS` takes ([Jobs](jobs.md#claim)).
+`--datum` picks the still sea the wave rides on: `msl`, mean sea level and the
+default, or `mhw`, mean high water ([Sea level](#sea-level)).
+
+On the site, the new-run form offers the same coasts, models and sea levels, and
+starts at mean high water. A run that floods a coast gets a flood job, which
+only a worker started with `flood` in `TSDHN_WORKER_KINDS` takes
+([Jobs](jobs.md#claim)).
 
 ## Coasts
 
@@ -32,8 +36,8 @@ floods a coast gets a flood job, which only a worker started with `flood` in
 | `chorrillos` | `deltadtm`, `gem15`, `glo30` |
 | `pisco`      | `deltadtm`, `gem15`, `glo30` |
 
-`packages/tsdhn/tsdhn/data/coasts.json` holds each coast's box and models. The
-model directory needs the coast's prepared file at `coasts/ID.h5`
+`packages/tsdhn/tsdhn/data/coasts.json` holds each coast's box, models and tide
+gauge. The model directory needs the coast's prepared file at `coasts/ID.h5`
 ([Prepared coasts](#prepared-coasts)). The outer grid must reach from the source
 to the coast at the bathymetry's own 1′ step, so a source too far away is
 refused before the run starts.
@@ -43,16 +47,19 @@ refused before the run starts.
 The run writes under `inundation/` in its run directory
 ([`tsdhn/flood.py`](../packages/tsdhn/tsdhn/flood.py)):
 
-| File            | Holds                                                         |
-| --------------- | ------------------------------------------------------------- |
-| `flood.u16`     | The deepest water on land in each 1″ cell, in metres          |
-| `flood.json`    | The grid's bounds, size and scale, as `tsunami.gridfile` says |
-| `flooding.json` | The coast, the model, the run length and the measures below   |
+| File            | Holds                                                                      |
+| --------------- | -------------------------------------------------------------------------- |
+| `flood.u16`     | The deepest water on land in each 1″ cell, in metres                       |
+| `flood.json`    | The grid's bounds, size and scale, as `tsunami.gridfile` says              |
+| `flooding.json` | The coast, the model, the sea level, the run length and the measures below |
 
 `flooding.json` gives the flooded area in km² (`area`), the deepest water on
 land in metres and where it stands (`deepest`, `deepest_at`), and how far inland
 the water reached in km and where (`reach`, `reach_at`). A coast that stays dry
 has no place, so its `deepest_at` and `reach_at` are `null`.
+
+Its `datum` names the sea level the run used, and `sea_level` gives that level
+in metres above mean sea level. A summary without them ran at mean sea level.
 
 ## Grids
 
@@ -73,6 +80,29 @@ ETOPO 15″. Friction is one Manning coefficient, 0.025, on land and sea.
 
 Land that the earthquake lowers below the sea counts as flooded: the measures
 subtract the uplift from the bed before they decide what was land.
+
+## Sea level
+
+The wave rides on a still sea for the whole run. Mean high water is the planning
+basis, as in NOAA's forecast models
+([Tang et al. 2009](https://doi.org/10.1029/2009JC005476)). Its height is the
+`mhw` of the coast's gauge
+([Tide at the stations](science.md#tide-at-the-stations)):
+
+| Coast                  | Gauge   | Mean high water (m) |
+| ---------------------- | ------- | ------------------: |
+| `chimbote`             | `chimb` |                0.33 |
+| `callao`, `chorrillos` | `call`  |                0.27 |
+| `pisco`                | `pisco` |                0.29 |
+
+The solver's still water is at zero, so the run lowers the ground of every grid
+by that height instead (`Ground.under`). Land is what stands above the chosen
+sea: ground that high water already covers does not count as flooded, and depth
+and reach are measured from the raised sea and its shore.
+
+A fixed level leaves out the tide's rise and fall during the run and its
+currents. On an open coast the tide and the wave add up almost linearly
+([Zhang et al. 2011](https://doi.org/10.1016/j.ocemod.2011.09.005)).
 
 ## Elevation models
 

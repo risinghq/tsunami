@@ -42,6 +42,11 @@
   Cerca de la orilla usa celdas de unos 30 metros y calcula hasta dónde entra el agua y qué profundidad alcanza.
 </p>
 <p>El sismo tiene que estar al alcance de la costa que elija. El formulario le avisa cuando no lo está.</p>
+<p>
+  También elige el nivel del mar sobre el que llega la ola. La pleamar media es el promedio de las mareas altas, entre 27
+  y 33 centímetros sobre el nivel medio en estas costas, y es lo prudente para planificar. El nivel se queda fijo durante
+  toda la simulación: no sube ni baja con la marea.
+</p>
 
 <h2 id="elevacion">Modelos de elevación</h2>
 <p>
