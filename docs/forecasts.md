@@ -35,7 +35,9 @@ wins. Going newest first:
 2. A forecast that used the provisional fault is queued again, under the same
    key, once USGS lists the earthquake with a moment tensor. An IGP forecast
    moves to the USGS fault this way.
-3. Any other earthquake is left alone.
+3. A forecast that failed on an earlier release is queued again, once per
+   release, since the new one may have fixed the cause.
+4. Any other earthquake is left alone.
 
 Each forecast records its `trigger`: the catalogue that reported it, the
 magnitude, the depth and the distance to the sea in kilometres (0 under the
@@ -48,8 +50,8 @@ completed run's outputs and a failed run's `error`.
 The fault plane comes from USGS's preferred moment tensor (the one with the
 largest `preferredWeight`), using the nodal plane with the smaller dip. Until
 USGS publishes a tensor, the job uses the plane of the mecfoc table, as a
-simulation submitted with no mechanism does. So an event runs at most twice, and
-the second run replaces the first.
+simulation submitted with no mechanism does. Each later run of an event replaces
+the one before.
 
 If USGS or the Worker does not answer, the poll stops and the next one starts
 again.
@@ -65,10 +67,11 @@ docker exec tsdhn-prod-quakes-1 tsdhn-quakes 2024-06-28T06:00:00Z
 
 A forecast is an ordinary `forecast`-model run, submitted to `POST /api/jobs`
 with `COMPUTE_API_TOKEN`, so it waits in the same queue as a member's simulation
-and runs on any worker. Its `simulation_id` is a UUIDv5 of `{event}/{fault}`,
-where `fault` is `table` or `usgs`. A repeated poll asks for the same id, and
-the Worker answers with the run it already holds. A refused submission is listed
-as failed, with the Worker's answer as its `error`.
+and runs on any worker. Its `simulation_id` is a UUIDv5 of
+`{event}/{fault}/{revision}`, where `fault` is `table` or `usgs` and `revision`
+is the service's `TSDHN_REVISION`. A repeated poll asks for the same id, and the
+Worker answers with the run it already holds. A refused submission is listed as
+failed, with the Worker's answer as its `error`.
 
 A forecast run's row has no owner, so it appears in no member's list.
 

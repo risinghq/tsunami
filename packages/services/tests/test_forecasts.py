@@ -105,14 +105,15 @@ class _World:
         return _Answer(201, {"simulation_id": body["simulation_id"], "status": status})
 
 
-def _poll(world: _World) -> int:
+def _poll(world: _World, revision: str = "a1") -> int:
     http: Any = world
     return forecasts.poll(
-        Usgs(http),
-        Site(http, SITE, "token"),
-        world.coast,
-        NOW,
+        Usgs(http), Site(http, SITE, "token"), world.coast, NOW, revision
     )
+
+
+def _id(event: str, fault: str, revision: str = "a1") -> str:
+    return forecasts.simulation_id(event, fault, revision)
 
 
 def test_an_offshore_event_gets_a_forecast_with_the_usgs_fault() -> None:
@@ -122,7 +123,7 @@ def test_an_offshore_event_gets_a_forecast_with_the_usgs_fault() -> None:
 
     [body] = world.submitted
     assert body["model"] == "forecast"
-    assert body["simulation_id"] == forecasts.simulation_id(EVENT, "usgs")
+    assert body["simulation_id"] == _id(EVENT, "usgs")
     assert body["input"]["Mw"] == 7.4
     assert body["input"]["mechanism"] == {
         "strike": 233.13,
@@ -160,7 +161,7 @@ def test_an_igp_quake_runs_only_when_it_passes_every_threshold() -> None:
     _poll(world)
 
     [body] = world.submitted
-    assert body["simulation_id"] == forecasts.simulation_id("igp1", "table")
+    assert body["simulation_id"] == _id("igp1", "table")
     assert body["input"]["h"] == 30.0
     assert body["input"]["mechanism"] is None
     [entry] = world.catalogue.listed("forecasts")
@@ -188,8 +189,8 @@ def test_usgs_takes_over_the_forecast_of_an_igp_quake_it_lists() -> None:
     _poll(world)
 
     assert [body["simulation_id"] for body in world.submitted] == [
-        forecasts.simulation_id("igp7", "table"),
-        forecasts.simulation_id("igp7", "usgs"),
+        _id("igp7", "table"),
+        _id("igp7", "usgs"),
     ]
     [entry] = world.catalogue.listed("forecasts")
     assert (entry["event"], entry["fault"], entry["lon"]) == ("igp7", "usgs", ATTU[0])
@@ -202,9 +203,7 @@ def test_usgs_is_preferred_to_igp_for_one_earthquake() -> None:
 
     _poll(world)
 
-    assert [body["simulation_id"] for body in world.submitted] == [
-        forecasts.simulation_id(EVENT, "usgs")
-    ]
+    assert [body["simulation_id"] for body in world.submitted] == [_id(EVENT, "usgs")]
 
 
 def test_an_inland_event_is_not_forecast() -> None:
@@ -236,8 +235,8 @@ def test_the_table_fault_is_replaced_once_usgs_publishes_a_tensor() -> None:
     _poll(world)
 
     assert [body["simulation_id"] for body in world.submitted] == [
-        forecasts.simulation_id(EVENT, "table"),
-        forecasts.simulation_id(EVENT, "usgs"),
+        _id(EVENT, "table"),
+        _id(EVENT, "usgs"),
     ]
     [entry] = world.catalogue.listed("forecasts")
     assert (entry["fault"], entry["status"]) == ("usgs", "completed")
@@ -256,6 +255,40 @@ def test_a_failed_job_is_listed_with_its_error() -> None:
         "diverged",
         [],
     )
+
+
+def test_a_failed_forecast_runs_again_once_on_the_next_release() -> None:
+    world = _World()
+    world.outcome = "failed"
+    _poll(world)
+    assert _poll(world) == 0
+
+    _poll(world, "b2")
+    assert _poll(world, "b2") == 0
+    world.outcome = "completed"
+    _poll(world, "c3")
+    assert _poll(world, "d4") == 0
+
+    assert [body["simulation_id"] for body in world.submitted] == [
+        _id(EVENT, "usgs", revision) for revision in ("a1", "b2", "c3")
+    ]
+    [entry] = world.catalogue.listed("forecasts")
+    assert (entry["status"], entry["error"]) == ("completed", None)
+    assert entry["trigger"]["source"] == "usgs"
+
+
+def test_a_failed_forecast_keeps_its_fault_when_usgs_drops_the_quake() -> None:
+    world = _World()
+    world.outcome = "failed"
+    _poll(world)
+    world.usgs_lists = False
+    world.quake(9, origin="2026-11-30T03:08:00Z", lon=ATTU[0], lat=ATTU[1])
+
+    _poll(world, "b2")
+
+    first, second = world.submitted
+    assert second["simulation_id"] == _id(EVENT, "usgs", "b2")
+    assert second["input"]["mechanism"] == first["input"]["mechanism"]
 
 
 def test_a_refused_job_is_listed_as_failed() -> None:
