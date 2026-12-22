@@ -8,8 +8,8 @@
 
   // The server and a reduced-motion visitor see this frame: the first crest breaking, spray in the air.
   const STILL = SWELL_PERIOD * 0.72;
-  // Fifteen frames a second keeps a breaking crest from stuttering.
-  const FRAME_MS = 66;
+  // Twenty frames a second keeps a breaking crest from stuttering.
+  const FRAME_MS = 50;
 
   let seconds = $state(STILL);
   let node: HTMLPreElement;
