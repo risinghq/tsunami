@@ -4,8 +4,8 @@ Tsunami simulates tsunamis from earthquake source parameters. Researchers use it
 to estimate source dimensions, port arrival times and wave propagation across
 the Pacific Ocean, and to flood a coast of Peru on the elevation model they
 pick, from the `tsdhn` command line or a web app. The model grid covers the
-Pacific from 76°S to 61°N, and the 17 report ports are on the coast of Peru and
-at Arica.
+Pacific from 60°S to 65°N, and the web form takes epicentres from 60°S to 61°N.
+The 17 report ports are on the coast of Peru and at Arica.
 
 ## Install
 

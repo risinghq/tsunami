@@ -28,7 +28,7 @@
     <thead><tr><th>Fuente</th><th>Qué aporta</th><th>Cada cuánto</th></tr></thead>
     <tbody>
       <tr><td>IGP, red de acelerógrafos</td><td>Los sismos del Perú y su sacudimiento</td><td>Cada 5 minutos</td></tr>
-      <tr><td>USGS</td><td>Sismos M7+ en el Pacífico, para los pronósticos</td><td>Tras cada consulta al IGP</td></tr>
+      <tr><td>USGS</td><td>Sismos M6.5+ cerca del mar en el Pacífico, para los pronósticos</td><td>Tras cada consulta al IGP</td></tr>
       <tr><td>ETOPO 2022 (NOAA)</td><td>La profundidad del mar para el modelo Pronóstico</td><td>Fija</td></tr>
       <tr>
         <td><a href="/docs/modelos#elevacion">DeltaDTM, GEM-15 y GLO-30</a></td>

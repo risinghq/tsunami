@@ -34,8 +34,8 @@
 
 <h2>Tiempos de llegada</h2>
 <p>
-  Los tiempos usan el método de la DHN, que corrige la integración con factores empíricos. Úselos como guía de minutos,
-  no de segundos.
+  Con el modelo DHN, los tiempos usan el método de la DHN, que corrige la integración con factores empíricos. Con el
+  modelo Pronóstico, salen de la simulación. En los dos casos, úselos como guía de minutos, no de segundos.
 </p>
 
 <h2>Dominio del modelo</h2>

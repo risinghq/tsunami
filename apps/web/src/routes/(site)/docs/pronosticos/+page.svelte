@@ -5,13 +5,15 @@
 </p>
 
 <h2>Cuándo se crea uno</h2>
-<p>Tsunami revisa la lista de sismos del USGS cada cinco minutos. Simula un sismo cuando:</p>
+<p>Tsunami revisa cada cinco minutos las listas de sismos del USGS y del IGP. Simula un sismo cuando:</p>
 <ul>
-  <li>tiene magnitud 7 o más,</li>
+  <li>tiene magnitud 6.5 o más,</li>
   <li>ocurrió en los últimos tres días,</li>
-  <li>el USGS lo marca como sismo en el océano,</li>
-  <li>y su epicentro cae dentro del mapa del modelo.</li>
+  <li>su foco está a 100 km de profundidad o menos,</li>
+  <li>su epicentro está en el mar o a menos de 50 km de él,</li>
+  <li>y el mapa del fondo marino del pronóstico cubre su zona.</li>
 </ul>
+<p>Si los dos institutos reportan el mismo sismo, Tsunami usa el dato del USGS.</p>
 
 <h2>Por qué cambia</h2>
 <p>
