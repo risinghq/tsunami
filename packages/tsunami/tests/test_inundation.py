@@ -317,7 +317,7 @@ def _shelf(box: Box, step: float) -> Grid:
 
 @pytest.mark.jit
 def test_a_run_that_died_continues_to_the_same_numbers(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     box = Box(-77.03, -76.97, -12.03, -11.97)
     ground = Ground(
@@ -365,3 +365,10 @@ def test_a_run_that_died_continues_to_the_same_numbers(
         assert seen[0] == 5.0
         assert "starting over" in caplog.text
         caplog.clear()
+
+    # The file of a run in the other precision.
+    path.write_bytes(left)
+    monkeypatch.setattr("tsunami.inundation.nested.PRECISION", np.float64)
+    flood()
+    assert seen[0] == 5.0
+    assert "starting over" in caplog.text

@@ -201,7 +201,7 @@ class State:
 
         def field(name: str) -> Array:
             value = data[prefix + name]
-            if value.shape != padded or value.dtype != np.float64:
+            if value.shape != padded:
                 raise ValueError(f"{prefix}{name} does not fit the grid")
             return value
 
@@ -229,7 +229,7 @@ class Flood:
     lets a wave out into a still sea at the level each edge cell started at.
     eps bounds the velocity of a film thinner than it, and a
     cell under dry metres holds no discharge. A cell counts as wet for the
-    maxima when deeper than wet metres.
+    maxima when deeper than wet metres. dtype is the precision of the fields.
     """
 
     def __init__(
@@ -247,6 +247,7 @@ class Flood:
         eps: float = 1e-3,
         dry: float = 1e-6,
         wet: float = 1e-3,
+        dtype: npt.DTypeLike = np.float64,
     ) -> None:
         self.grid = grid
         kinds = _sides(sides)
@@ -265,27 +266,27 @@ class Flood:
         shape = (ny + 2 * _PAD, nx + 2 * _PAD)
         inner = (slice(_PAD, -_PAD), slice(_PAD, -_PAD))
         self._inner = inner
-        self._z = _pad_bed(np.asarray(grid.z, dtype=np.float64), self._sides)
+        self._z = _pad_bed(np.asarray(grid.z, dtype=dtype), self._sides)
         depth = np.maximum(np.broadcast_to(surface, grid.shape) - grid.z, 0.0)
         depth = np.where(depth > dry, depth, 0.0)
-        self._h = np.zeros(shape)
+        self._h = np.zeros(shape, dtype)
         self._h[inner] = depth
-        self._qx = np.zeros(shape)
+        self._qx = np.zeros(shape, dtype)
         self._qx[inner] = depth * np.broadcast_to(u, grid.shape)
-        self._qy = np.zeros(shape)
+        self._qy = np.zeros(shape, dtype)
         self._qy[inner] = depth * np.broadcast_to(v, grid.shape)
-        self._n = np.zeros(shape)
+        self._n = np.zeros(shape, dtype)
         self._n[inner] = np.broadcast_to(manning, grid.shape)
-        self._w = np.zeros(shape)
-        self._u = np.zeros(shape)
-        self._v = np.zeros(shape)
-        self._fx = np.zeros((4, *shape))
-        self._fy = np.zeros((4, *shape))
-        self._dh = np.zeros(shape)
-        self._dqx = np.zeros(shape)
-        self._dqy = np.zeros(shape)
-        self._edges = np.zeros((4, max(shape)))
-        self._flows = np.zeros((4, max(shape)))
+        self._w = np.zeros(shape, dtype)
+        self._u = np.zeros(shape, dtype)
+        self._v = np.zeros(shape, dtype)
+        self._fx = np.zeros((4, *shape), dtype)
+        self._fy = np.zeros((4, *shape), dtype)
+        self._dh = np.zeros(shape, dtype)
+        self._dqx = np.zeros(shape, dtype)
+        self._dqy = np.zeros(shape, dtype)
+        self._edges = np.zeros((4, max(shape)), dtype)
+        self._flows = np.zeros((4, max(shape)), dtype)
         start = depth + grid.z
         for side, kind in enumerate(kinds):
             if kind == "open":
