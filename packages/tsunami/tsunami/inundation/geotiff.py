@@ -1,4 +1,4 @@
-"""Read elevation from a single-band float32 GeoTIFF, such as a Copernicus tile.
+"""Read and write single-band float32 GeoTIFFs, such as a Copernicus tile.
 
 Copernicus GLO-30 (https://registry.opendata.aws/copernicus-dem/) ships one
 tile per degree as a cloud-optimised GeoTIFF: 1 arc-second float32, Deflate
@@ -8,6 +8,8 @@ rest: classic TIFF (not BigTIFF) of either byte order, strips or tiles, no
 compression, Deflate or ZSTD, predictor 1 or 3, and a georeference by
 ModelPixelScale and ModelTiepoint. Only the first image is read. The overviews
 after it are skipped.
+
+`write_geotiff` writes a grid for a GIS: one Deflate strip on WGS 84 degrees.
 """
 
 import struct
@@ -24,12 +26,18 @@ from tsunami.source.geo import Array
 _Bytes = npt.NDArray[np.uint8]
 _Float32 = npt.NDArray[np.float32]
 
+# A tag, the struct code of its type and its values.
+_Field = tuple[int, str, tuple[float, ...] | bytes]
+
+_HEADER_SIZE = 8
+
 _WIDTH, _LENGTH = 256, 257
 _BITS, _COMPRESSION, _SAMPLES, _FORMAT = 258, 259, 277, 339
 _STRIP_OFFSETS, _ROWS_PER_STRIP, _STRIP_BYTES = 273, 278, 279
 _TILE_WIDTH, _TILE_LENGTH, _TILE_OFFSETS, _TILE_BYTES = 322, 323, 324, 325
 _PREDICTOR = 317
 _PIXEL_SCALE, _TIEPOINT, _GEOKEYS = 33550, 33922, 34735
+_PHOTOMETRIC = 262
 
 # GDAL writes the value that marks a missing pixel here, as text.
 _NODATA = 42113
@@ -43,6 +51,10 @@ _TYPES = {1: "B", 2: "s", 3: "H", 4: "I", 11: "f", 12: "d", 16: "Q"}
 _DEFLATE = (8, 32946)
 _ZSTD = 50000
 _FLOATING_POINT = 3
+
+# Version 1.1.0 and three keys: geographic coordinates (GTModelType 2), pixels
+# as areas (GTRasterType 1) and EPSG:4326 (GeodeticCRS).
+_WGS84 = (1, 1, 1, 3, 1024, 0, 1, 2, _RASTER_TYPE, 0, 1, 1, 2048, 0, 1, 4326)
 
 
 def read_geotiff(path: Path) -> Grid:
@@ -64,6 +76,65 @@ def read_geotiff(path: Path) -> Grid:
     if _NODATA in tags:
         depth[depth == -tags[_NODATA][0]] = np.nan
     return Grid(lon=lon, lat=lat[::-1], depth=depth)
+
+
+def write_geotiff(path: Path, lon: Array, lat: Array, values: Array) -> None:
+    """Write values, rows ordered south to north as lat is, as float32.
+
+    lon and lat are evenly spaced cell centres in degrees. NaN marks a missing
+    cell.
+    """
+    length, width = values.shape
+    dx = float(lon[-1] - lon[0]) / (width - 1)
+    dy = float(lat[-1] - lat[0]) / (length - 1)
+    corner = (0.0, 0.0, 0.0, float(lon[0]) - dx / 2, float(lat[-1]) + dy / 2, 0.0)
+    strip = zlib.compress(values[::-1].astype("<f4").tobytes())
+    # TIFF wants the tags in increasing order.
+    fields: list[_Field] = [
+        (_WIDTH, "I", (width,)),
+        (_LENGTH, "I", (length,)),
+        (_BITS, "H", (32,)),
+        (_COMPRESSION, "H", (_DEFLATE[0],)),
+        (_PHOTOMETRIC, "H", (1,)),
+        (_STRIP_OFFSETS, "I", (_HEADER_SIZE,)),
+        (_SAMPLES, "H", (1,)),
+        (_ROWS_PER_STRIP, "I", (length,)),
+        (_STRIP_BYTES, "I", (len(strip),)),
+        (_FORMAT, "H", (3,)),
+        (_PIXEL_SCALE, "d", (dx, dy, 0.0)),
+        (_TIEPOINT, "d", corner),
+        (_GEOKEYS, "H", _WGS84),
+        (_NODATA, "s", b"nan\0"),
+    ]
+    path.write_bytes(_file(strip, fields))
+
+
+def _file(strip: bytes, fields: list[_Field]) -> bytes:
+    """Return the header, the strip, the fields too long for an entry and the entries."""
+    kinds = {code: kind for kind, code in _TYPES.items()}
+    body = bytearray(strip)
+    entries = b""
+    for tag, code, value in fields:
+        packed = (
+            value
+            if isinstance(value, bytes)
+            else struct.pack(f"<{len(value)}{code}", *value)
+        )
+        if len(packed) > 4:
+            _pad(body)
+            at = _HEADER_SIZE + len(body)
+            body += packed
+            packed = struct.pack("<I", at)
+        entries += struct.pack("<HHI4s", tag, kinds[code], len(value), packed)
+    _pad(body)
+    header = struct.pack("<2sHI", b"II", 42, _HEADER_SIZE + len(body))
+    count, no_next = struct.pack("<H", len(fields)), struct.pack("<I", 0)
+    return header + bytes(body) + count + entries + no_next
+
+
+def _pad(body: bytearray) -> None:
+    # TIFF offsets are even.
+    body += b"\0" * (len(body) % 2)
 
 
 def _directory(data: bytes, order: str, offset: int) -> dict[int, tuple[float, ...]]:

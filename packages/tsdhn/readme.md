@@ -83,6 +83,7 @@ coast adds:
 | -------------------------- | -------------------------------------------------------------- |
 | `inundation/flood.u16`     | Deepest water over each cell of land that was dry before       |
 | `inundation/flood.json`    | That grid's axes, scale and unit                               |
+| `inundation/flood.tif`     | The same depths as a GeoTIFF, for a GIS                        |
 | `inundation/flooding.json` | Flooded area, deepest water and reach inland, and their places |
 
 [Pipeline](../../docs/pipeline.md) describes the raw solver files and the report

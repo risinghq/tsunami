@@ -19,6 +19,7 @@ from tsunami.domain import read_elevation, spacing
 from tsunami.flood import Checkpoint
 from tsunami.gauges import Gauge
 from tsunami.inundation.coast import Coast
+from tsunami.inundation.geotiff import write_geotiff
 from tsunami.inundation.nested import Inundation, inundate
 from tsunami.scenario import Scenario, Window, duration, window
 from tsunami.source import scaling_rectangle
@@ -120,6 +121,7 @@ def _write(
     folder.mkdir(parents=True, exist_ok=True)
     water = result.on_land()
     gridfile.write(folder / "flood", water.lon, water.lat, water.depth, "m")
+    write_geotiff(folder / "flood.tif", water.lon, water.lat, water.depth)
     measured = result.flooding()
     summary = {
         "coast": flood.coast,

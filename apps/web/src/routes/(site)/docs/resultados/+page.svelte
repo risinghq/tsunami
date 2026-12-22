@@ -78,6 +78,11 @@
   <a href="/docs/modelos#inundacion">nivel del mar</a> usó. Si cambia cualquiera de los dos, el mismo sismo da otra
   inundación.
 </p>
+<p>
+  En <strong>Archivos</strong> puede bajar la inundación como GeoTIFF y abrirla en un SIG como QGIS. Cada celda mide un
+  segundo de arco, unos 30 metros, y guarda la mayor profundidad del agua en metros. Las celdas que no se inundaron no
+  tienen valor.
+</p>
 
 <h2>Modelo DHN</h2>
 <p>Además del mapa, entrega los documentos del procedimiento de la DHN para descargar:</p>
