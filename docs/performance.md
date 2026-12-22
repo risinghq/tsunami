@@ -90,20 +90,35 @@ about a quarter.
 
 ## Flood in float32
 
-`inundate` runs its nested grids in float32. One flood of Callao on the glo30
-terrain, 11,117 s of sea after an Mw 8.5 source, ran in each precision back to
-back on one four-core host:
+`inundate` runs its nested grids in float32, and each stage advances the rows in
+one vectorised pass. One flood of Callao on the glo30 terrain, 11,117 s of sea
+after an Mw 8.5 source, on one four-core host that other work shared. The
+several-pass solver is the one this replaced:
 
-| Quantity               | float32   | float64   | Difference        |
-| ---------------------- | --------- | --------- | ----------------- |
-| Wall time              | 9,836 s   | 13,052 s  | 24.6% less        |
-| Flooded area           | 4.967 km² | 4.962 km² | 0.11%             |
-| Deepest water          | 7.124 m   | 7.099 m   | 0.34%, same cell  |
-| Reach inland           | 0.587 km  | 0.587 km  | none              |
-| Cells deeper than 1 cm | 242,768   | 242,757   | 15 cells disagree |
+| Quantity               | One pass, float32 | Several passes, float32 | Several passes, float64 |
+| ---------------------- | ----------------- | ----------------------- | ----------------------- |
+| Wall time              | 3,556 s           | 9,836 s                 | 13,052 s                |
+| Flooded area           | 4.962 km²         | 4.967 km²               | 4.962 km²               |
+| Deepest water          | 7.084 m           | 7.124 m                 | 7.099 m                 |
+| Reach inland           | 0.587 km          | 0.587 km                | 0.587 km                |
+| Cells deeper than 1 cm | 242,757           | 242,768                 | 242,757                 |
 
-Over the 366,000 cells of the finest grid, the greatest depths differ by 5 mm on
-average, by 2.4 cm at the 99th percentile and by 29 cm at most.
+The deepest water is in the same cell in all three. Over the 366,000 cells of
+the finest grid, the greatest depths of the one-pass solver differ from the
+float64 run by 1.6 mm on average, by 3.1 cm at the 99th percentile and by 32 cm
+at most; 6 cells disagree on being deeper than 1 cm. The several-pass float32
+run differs from it by 5 mm on average and 29 cm at most.
+
+The one-pass float32 run took 825 s on a Ryzen 7 5700G with eight cores, and
+gave the same depths bit for bit.
+
+Milliseconds per step on a synthetic coast of 888 by 888 cells, four threads on
+the same four-core host:
+
+| Precision | Several passes | One pass |
+| --------- | -------------- | -------- |
+| float32   | 63 to 64       | 25 to 28 |
+| float64   | 75 to 86       | 41 to 42 |
 
 `Flood` itself defaults to float64, and the benchmarks in [flood.md](flood.md)
 run in it.
@@ -149,7 +164,19 @@ synthetic margin, the CPU's with the earlier two-sweep kernel:
 | Core i5-6500      | float32   | 0.74 ms, HD 530 | 0.58 ms       | 0.30 ms, 4 threads    |
 | Core i5-6500      | float64   | 1.72 ms, HD 530 | 1.36 ms       | 1.06 ms, 4 threads    |
 
-A discrete GPU has not been measured.
+The leapfrog has not been measured on a discrete GPU. The flood solver has: a
+CUDA port that compiles the solver's own flux functions for the device, on a
+synthetic coast of 884 by 884 cells. Milliseconds per step:
+
+| Precision | Ryzen 7 5700G, 8 cores | RTX 4070 Ti SUPER | Greatest depths differ by |
+| --------- | ---------------------- | ----------------- | ------------------------- |
+| float32   | 7.4                    | 1.4 to 1.7        | 9e-5 m of 188 m           |
+| float64   | 13.4                   | 3.9               | 2e-13 m of 188 m          |
+
+A float32 step takes as long on 116 by 116 cells as on 884 by 884, so on grids
+of this size the time goes to launching kernels and copying the sides, not to
+the arithmetic. The port covers one grid and not the nesting. The solver has no
+GPU backend, because no host that runs floods for users has a discrete GPU.
 
 Intel's NPU does not suit the leapfrog. It
 [computes in float16](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html),

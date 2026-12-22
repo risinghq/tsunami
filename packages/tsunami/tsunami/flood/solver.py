@@ -18,9 +18,10 @@ docs/flood.md gives the equations, the papers and the benchmarks it passes.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Literal, Self
+from dataclasses import dataclass, replace
+from typing import Any, Literal, Self, cast
 
+import numba
 import numpy as np
 import numpy.typing as npt
 from scipy import ndimage
@@ -48,9 +49,14 @@ class Nest:
 
 type Side = Literal["wall", "open"] | Level | Nest
 type Scheme = Literal["chen-noelle", "audusse"]
+type _Fields = tuple[Array, Array, Array]
+"""Depth, east discharge and north discharge."""
 
 G = 9.81
 _PAD = kernel.GHOST
+# More than one band of rows per thread lets a thread that finds dry land take
+# another while the rest are still at sea.
+_BANDS = 4
 
 
 @dataclass(frozen=True)
@@ -102,6 +108,11 @@ class _Metrics:
     area: Array
     width: Array
     height: float
+
+    def cast(self, dtype: type[np.floating]) -> Self:
+        """The same lengths in the precision of the fields."""
+        lengths: dict[str, Any] = {k: dtype(v) for k, v in vars(self).items()}
+        return replace(self, **lengths)
 
 
 def _metrics(grid: Grid) -> _Metrics:
@@ -247,7 +258,7 @@ class Flood:
         eps: float = 1e-3,
         dry: float = 1e-6,
         wet: float = 1e-3,
-        dtype: npt.DTypeLike = np.float64,
+        dtype: type[np.floating] = np.float64,
     ) -> None:
         self.grid = grid
         kinds = _sides(sides)
@@ -255,13 +266,14 @@ class Flood:
         self._levels = [
             (s, k) for s, k in enumerate(kinds) if callable(k) or isinstance(k, Nest)
         ]
-        self._metrics = _metrics(grid)
+        self._metrics = _metrics(grid).cast(dtype)
         self._cn = scheme == "chen-noelle"
-        self._g = g
+        self._kind = cast(Callable[[float], float], dtype)
+        self._g = self._kind(g)
         self._cfl = cfl
-        self._eps = eps
-        self._dry = dry
-        self._wet = wet
+        self._eps = self._kind(eps)
+        self._dry = self._kind(dry)
+        self._wet = self._kind(wet)
         ny, nx = grid.shape
         shape = (ny + 2 * _PAD, nx + 2 * _PAD)
         inner = (slice(_PAD, -_PAD), slice(_PAD, -_PAD))
@@ -280,11 +292,12 @@ class Flood:
         self._w = np.zeros(shape, dtype)
         self._u = np.zeros(shape, dtype)
         self._v = np.zeros(shape, dtype)
-        self._fx = np.zeros((4, *shape), dtype)
-        self._fy = np.zeros((4, *shape), dtype)
-        self._dh = np.zeros(shape, dtype)
-        self._dqx = np.zeros(shape, dtype)
-        self._dqy = np.zeros(shape, dtype)
+        self._state = (self._h, self._qx, self._qy)
+        self._stage = (
+            np.zeros(shape, dtype),
+            np.zeros(shape, dtype),
+            np.zeros(shape, dtype),
+        )
         self._edges = np.zeros((4, max(shape)), dtype)
         self._flows = np.zeros((4, max(shape)), dtype)
         start = depth + grid.z
@@ -296,7 +309,7 @@ class Flood:
                 )
         self.t = 0.0
         self.steps = 0
-        self._prepare(0.0)
+        self._prepare(self._state, 0.0)
         self._hmax = self._h.copy()
         self._wmax = np.where(self._h > wet, self._w, -np.inf)
 
@@ -314,46 +327,52 @@ class Flood:
             along = np.broadcast_to(np.asarray(level, dtype=np.float64), (n,))
             self._edges[side, : n + 2 * _PAD] = np.pad(along, _PAD, mode="edge")
 
-    def _prepare(self, t: float) -> None:
-        """Levels, ghost cells and velocities of the state at time t."""
+    def _prepare(self, state: _Fields, t: float) -> None:
+        """Levels, ghost cells and velocities of a state at time t."""
+        h, qx, qy = state
         self._hold(t)
-        kernel.levels(self._h, self._z, self._w)
+        kernel.levels(h, self._z, self._w)
         kernel.boundaries(
-            self._h,
+            h,
             self._w,
-            self._qx,
-            self._qy,
+            qx,
+            qy,
             self._z,
             self._sides,
             self._edges,
             self._flows,
             self._g,
         )
-        kernel.velocities(self._h, self._qx, self._qy, self._eps, self._u, self._v)
+        kernel.velocities(h, qx, qy, self._eps, self._u, self._v)
 
-    def _rates(self) -> None:
+    def _advance(self, start: _Fields, end: _Fields, dt: float, keep: float) -> None:
+        """One stage from a prepared state into end, keeping part of end."""
         m = self._metrics
-        kernel.x_faces(self._h, self._w, self._u, self._v, self._g, self._cn, self._fx)
-        kernel.y_faces(self._h, self._w, self._u, self._v, self._g, self._cn, self._fy)
-        kernel.rates(
-            self._h,
+        kernel.advance(
+            *start,
             self._w,
-            self._fx,
-            self._fy,
+            self._u,
+            self._v,
             m.side,
             m.south,
             m.north,
             m.area,
             self._g,
-            self._dh,
-            self._dqx,
-            self._dqy,
+            self._cn,
+            self._kind(dt),
+            self._kind(keep),
+            self._dry,
+            min(self.grid.shape[0], _BANDS * numba.get_num_threads()),
+            *end,
         )
+        self._prepare(end, self.t + dt)
 
     def stable_step(self) -> float:
         """The largest time step the CFL condition allows now."""
         m = self._metrics
-        top = kernel.speed_limit(self._h, self._u, self._v, m.width, m.height, self._g)
+        top = float(
+            kernel.speed_limit(self._h, self._u, self._v, m.width, m.height, self._g)
+        )
         return self._cfl / top if top > 0.0 else np.inf
 
     def step(self, limit: float = np.inf) -> float:
@@ -361,26 +380,8 @@ class Flood:
         dt = min(self.stable_step(), limit)
         if not np.isfinite(dt):
             raise ValueError("no water on the grid and no step limit")
-        h0 = self._h.copy()
-        qx0 = self._qx.copy()
-        qy0 = self._qy.copy()
-        for keep in (0.0, 0.5):
-            self._rates()
-            kernel.combine(
-                self._h,
-                self._qx,
-                self._qy,
-                h0,
-                qx0,
-                qy0,
-                self._dh,
-                self._dqx,
-                self._dqy,
-                dt,
-                keep,
-                self._dry,
-            )
-            self._prepare(self.t + dt)
+        self._advance(self._state, self._stage, dt, 0.0)
+        self._advance(self._stage, self._state, dt, 0.5)
         kernel.friction(
             self._h,
             self._qx,
@@ -388,11 +389,11 @@ class Flood:
             self._u,
             self._v,
             self._n,
-            dt,
+            self._kind(dt),
             self._g,
+            self._eps,
             self._dry,
         )
-        kernel.velocities(self._h, self._qx, self._qy, self._eps, self._u, self._v)
         kernel.track(self._h, self._w, self._wet, self._hmax, self._wmax)
         self.t += dt
         self.steps += 1
@@ -459,5 +460,5 @@ class Flood:
 
     def volume(self) -> float:
         """Water volume in cubic metres, or grid units on a Cartesian grid."""
-        area = self._metrics.area[_PAD:-_PAD, None]
+        area = _metrics(self.grid).area[_PAD:-_PAD, None]
         return float((self._h[self._inner] * area).sum())

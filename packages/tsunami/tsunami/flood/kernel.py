@@ -6,6 +6,17 @@ the padded cells. Each face stores four fluxes: mass, the normal momentum
 seen by the cell before it, the same seen by the cell after it, and the
 tangential momentum. The two normal values differ by the hydrostatic
 reconstruction's interface source, which is what keeps the lake at rest.
+
+A normal momentum flux is stored without the pressure g h^2 / 2 of the cell's
+own side of the face. That pressure cancels against the bed slope source, all
+but -g h times the change of level across the cell. Leaving both out is exact,
+and it spares float32 the difference of two large numbers.
+
+The loops over cells are written to compile to SIMD code. numba reads a float
+literal as float64 and widens float32 cells to it, so constants take the
+fields' dtype first and the caller passes g and the other scalars in it. Cases
+are chosen by value and not by branch, and error_model="numpy" drops the check
+for a zero divisor.
 """
 
 import numba
@@ -22,47 +33,50 @@ LEVEL = 1
 OPEN = 2
 
 
-@numba.njit(cache=True, inline="always")
-def _minmod(a: float, b: float) -> float:
-    if a * b <= 0.0:
-        return 0.0
-    return a if abs(a) < abs(b) else b
+@numba.njit(cache=True, inline="always", error_model="numpy")
+def _slope(a: float, b: float, half: float, zero: float) -> float:
+    """Half the minmod of a and b."""
+    return half * (max(min(a, b), zero) + min(max(a, b), zero))
 
 
-@numba.njit(cache=True, inline="always")
-def _hll(hl: float, ul: float, hr: float, ur: float, g: float) -> tuple[float, float]:
-    """Mass and normal momentum flux between two states (Toro 2001, 10.3)."""
-    if hl <= 0.0 and hr <= 0.0:
-        return 0.0, 0.0
+@numba.njit(cache=True, inline="always", error_model="numpy")
+def _hll(
+    hl: float, ul: float, hr: float, ur: float, g: float, half: float, zero: float
+) -> tuple[float, float, float]:
+    """Mass and normal momentum flux between two states (Toro 2001, 10.3).
+
+    The momentum comes twice, less the pressure of the left state and less
+    that of the right one. Clipping the wave speeds at zero turns the average
+    into the upwind flux when both waves run the same way. Two dry sides carry
+    no flux.
+    """
+    one = half + half
+    two = one + one
     cl = np.sqrt(g * hl)
     cr = np.sqrt(g * hr)
-    if hl <= 0.0:
-        sl = ur - 2.0 * cr
-        sr = ur + cr
-    elif hr <= 0.0:
-        sl = ul - cl
-        sr = ul + 2.0 * cl
-    else:
-        root = 0.5 * (cl + cr) + 0.25 * (ul - ur)
-        cs = max(root, 0.0)
-        us = 0.5 * (ul + ur) + cl - cr
-        sl = min(ul - cl, us - cs)
-        sr = max(ur + cr, us + cs)
+    cs = max(half * (cl + cr) + half * half * (ul - ur), zero)
+    us = half * (ul + ur) + cl - cr
+    sl = min(ul - cl, us - cs)
+    sr = max(ur + cr, us + cs)
+    sl = ul - cl if hr <= zero else sl
+    sr = ul + two * cl if hr <= zero else sr
+    sl = ur - two * cr if hl <= zero else sl
+    sr = ur + cr if hl <= zero else sr
+    sl = min(sl, zero)
+    sr = max(sr, zero)
     ql = hl * ul
     qr = hr * ur
-    fl = ql * ul + 0.5 * g * hl * hl
-    fr = qr * ur + 0.5 * g * hr * hr
-    if sl >= 0.0:
-        return ql, fl
-    if sr <= 0.0:
-        return qr, fr
+    jump = half * g * (hr - hl) * (hr + hl)
+    fl = ql * ul
+    fr = qr * ur + jump
     span = sr - sl
+    span = span if span > zero else one
     mass = (sr * ql - sl * qr + sl * sr * (hr - hl)) / span
     momentum = (sr * fl - sl * fr + sl * sr * (qr - ql)) / span
-    return mass, momentum
+    return mass, momentum, momentum - jump
 
 
-@numba.njit(cache=True, inline="always")
+@numba.njit(cache=True, inline="always", error_model="numpy")
 def _face(
     hl: float,
     wl: float,
@@ -74,6 +88,8 @@ def _face(
     vr: float,
     g: float,
     chen_noelle: bool,
+    half: float,
+    zero: float,
 ) -> tuple[float, float, float, float]:
     """Fluxes through one face from its two reconstructed sides.
 
@@ -85,33 +101,75 @@ def _face(
     zr = wr - hr
     if chen_noelle:
         zf = min(max(zl, zr), wl, wr)
-        hm = max(0.0, min(wl - zf, hl))
-        hp = max(0.0, min(wr - zf, hr))
+        hm = max(zero, min(wl - zf, hl))
+        hp = max(zero, min(wr - zf, hr))
     else:
         zf = max(zl, zr)
-        hm = max(0.0, wl - zf)
-        hp = max(0.0, wr - zf)
-    mass, momentum = _hll(hm, ul, hp, ur, g)
+        hm = max(zero, wl - zf)
+        hp = max(zero, wr - zf)
+    mass, left, right = _hll(hm, ul, hp, ur, g, half, zero)
     if chen_noelle:
-        left = momentum + 0.5 * g * (hl + hm) * (zf - zl)
-        right = momentum + 0.5 * g * (hr + hp) * (zf - zr)
-    else:
-        left = momentum + 0.5 * g * (hl * hl - hm * hm)
-        right = momentum + 0.5 * g * (hr * hr - hp * hp)
-    tangent = mass * (vl if mass > 0.0 else vr)
+        left += half * g * (hl + hm) * ((hm - hl) + (zf - zl))
+        right += half * g * (hr + hp) * ((hp - hr) + (zf - zr))
+    tangent = mass * (vl if mass > zero else vr)
     return mass, left, right, tangent
 
 
-@numba.njit(cache=True, parallel=True)
+type _Around = tuple[Array, Array, Array, Array]
+"""One field in the two cells before each face of a row and the two after it."""
+
+
+@numba.njit(cache=True, inline="always", error_model="numpy")
+def _sides(q: _Around, i: int, half: float, zero: float) -> tuple[float, float]:
+    """A field on both sides of face i, reconstructed from its slopes."""
+    before = q[1][i] - q[0][i]
+    across = q[2][i] - q[1][i]
+    after = q[3][i] - q[2][i]
+    return (
+        q[1][i] + _slope(before, across, half, zero),
+        q[2][i] - _slope(across, after, half, zero),
+    )
+
+
+@numba.njit(cache=True, inline="always", error_model="numpy")
+def _faces(
+    h: _Around, w: _Around, u: _Around, v: _Around, g: float, cn: bool, out: Array
+) -> None:
+    """Fluxes through a row of faces, into out[4, faces].
+
+    u is the velocity normal to the faces and v the one along them.
+    """
+    kind = h[0].dtype.type
+    half, zero = kind(0.5), kind(0.0)
+    mass, left, right, tangent = out[0], out[1], out[2], out[3]
+    for i in range(mass.size):
+        hl, hr = _sides(h, i, half, zero)
+        wl, wr = _sides(w, i, half, zero)
+        ul, ur = _sides(u, i, half, zero)
+        vl, vr = _sides(v, i, half, zero)
+        mass[i], left[i], right[i], tangent[i] = _face(
+            hl, wl, ul, vl, hr, wr, ur, vr, g, cn, half, zero
+        )
+
+
+@numba.njit(cache=True, inline="always", error_model="numpy")
+def _per_depth(d: float, e4: float, root: float, zero: float, one: float) -> float:
+    """1/d, bounded as d goes to zero (Kurganov 2007). root is sqrt(2)."""
+    d4 = d * d * d * d
+    scale: float = root * d / np.sqrt(d4 + max(d4, e4) if d > zero else one)
+    return scale
+
+
+@numba.njit(cache=True, parallel=True, error_model="numpy")
 def velocities(h: Array, qx: Array, qy: Array, eps: float, u: Array, v: Array) -> None:
-    """Velocity from discharge, bounded as h goes to zero (Kurganov 2007)."""
+    """Velocity from discharge over the whole padded grid."""
     ny, nx = h.shape
-    e4 = eps**4
+    kind = h.dtype.type
+    zero, one, root = kind(0.0), kind(1.0), kind(np.sqrt(2.0))
+    e4 = eps * eps * eps * eps
     for j in prange(ny):
         for i in range(nx):
-            d = h[j, i]
-            d4 = d**4
-            scale = np.sqrt(2.0) * d / np.sqrt(d4 + max(d4, e4)) if d > 0.0 else 0.0
+            scale = _per_depth(h[j, i], e4, root, zero, one)
             u[j, i] = qx[j, i] * scale
             v[j, i] = qy[j, i] * scale
 
@@ -258,190 +316,141 @@ def boundaries(
                     w[ghost, i] = h[ghost, i] + z[ghost, i]
 
 
-@numba.njit(cache=True, parallel=True)
-def x_faces(
-    h: Array, w: Array, u: Array, v: Array, g: float, cn: bool, out: Array
-) -> None:
-    """Fluxes through the x faces of the interior rows, into out[4, ny, nx]."""
-    ny, nx = h.shape
-    for j in prange(GHOST, ny - GHOST):
-        for i in range(GHOST, nx - GHOST + 1):
-            a = i - 1
-            sh = 0.5 * _minmod(h[j, a] - h[j, a - 1], h[j, i] - h[j, a])
-            sw = 0.5 * _minmod(w[j, a] - w[j, a - 1], w[j, i] - w[j, a])
-            su = 0.5 * _minmod(u[j, a] - u[j, a - 1], u[j, i] - u[j, a])
-            sv = 0.5 * _minmod(v[j, a] - v[j, a - 1], v[j, i] - v[j, a])
-            th = 0.5 * _minmod(h[j, i] - h[j, a], h[j, i + 1] - h[j, i])
-            tw = 0.5 * _minmod(w[j, i] - w[j, a], w[j, i + 1] - w[j, i])
-            tu = 0.5 * _minmod(u[j, i] - u[j, a], u[j, i + 1] - u[j, i])
-            tv = 0.5 * _minmod(v[j, i] - v[j, a], v[j, i + 1] - v[j, i])
-            mass, left, right, tangent = _face(
-                h[j, a] + sh,
-                w[j, a] + sw,
-                u[j, a] + su,
-                v[j, a] + sv,
-                h[j, i] - th,
-                w[j, i] - tw,
-                u[j, i] - tu,
-                v[j, i] - tv,
-                g,
-                cn,
-            )
-            out[0, j, i] = mass
-            out[1, j, i] = left
-            out[2, j, i] = right
-            out[3, j, i] = tangent
+@numba.njit(cache=True, inline="always")
+def _along(q: Array, j: int) -> _Around:
+    """The cells around each interior x face of row j."""
+    row = q[j]
+    n = row.size - 2 * GHOST + 1
+    return row[:n], row[1 : n + 1], row[2 : n + 2], row[3 : n + 3]
 
 
-@numba.njit(cache=True, parallel=True)
-def y_faces(
-    h: Array, w: Array, u: Array, v: Array, g: float, cn: bool, out: Array
-) -> None:
-    """Fluxes through the y faces of the interior columns, into out[4, ny, nx].
-
-    The normal velocity is v and the tangential one u.
-    """
-    ny, nx = h.shape
-    for j in prange(GHOST, ny - GHOST + 1):
-        a = j - 1
-        for i in range(GHOST, nx - GHOST):
-            sh = 0.5 * _minmod(h[a, i] - h[a - 1, i], h[j, i] - h[a, i])
-            sw = 0.5 * _minmod(w[a, i] - w[a - 1, i], w[j, i] - w[a, i])
-            su = 0.5 * _minmod(u[a, i] - u[a - 1, i], u[j, i] - u[a, i])
-            sv = 0.5 * _minmod(v[a, i] - v[a - 1, i], v[j, i] - v[a, i])
-            th = 0.5 * _minmod(h[j, i] - h[a, i], h[j + 1, i] - h[j, i])
-            tw = 0.5 * _minmod(w[j, i] - w[a, i], w[j + 1, i] - w[j, i])
-            tu = 0.5 * _minmod(u[j, i] - u[a, i], u[j + 1, i] - u[j, i])
-            tv = 0.5 * _minmod(v[j, i] - v[a, i], v[j + 1, i] - v[j, i])
-            mass, left, right, tangent = _face(
-                h[a, i] + sh,
-                w[a, i] + sw,
-                v[a, i] + sv,
-                u[a, i] + su,
-                h[j, i] - th,
-                w[j, i] - tw,
-                v[j, i] - tv,
-                u[j, i] - tu,
-                g,
-                cn,
-            )
-            out[0, j, i] = mass
-            out[1, j, i] = left
-            out[2, j, i] = right
-            out[3, j, i] = tangent
+@numba.njit(cache=True, inline="always")
+def _across(q: Array, j: int) -> _Around:
+    """The cells around each interior y face south of row j."""
+    inner = q[:, GHOST:-GHOST]
+    return inner[j - 2], inner[j - 1], inner[j], inner[j + 1]
 
 
-@numba.njit(cache=True, parallel=True)
-def rates(
+@numba.njit(cache=True, parallel=True, error_model="numpy")
+def advance(
     h: Array,
+    qx: Array,
+    qy: Array,
     w: Array,
-    fx: Array,
-    fy: Array,
+    u: Array,
+    v: Array,
     side: Array,
     south: Array,
     north: Array,
     area: Array,
     g: float,
-    dh: Array,
-    dqx: Array,
-    dqy: Array,
+    cn: bool,
+    dt: float,
+    keep: float,
+    dry: float,
+    bands: int,
+    ho: Array,
+    qxo: Array,
+    qyo: Array,
 ) -> None:
-    """Time derivative of every interior cell from its face fluxes.
+    """One Runge-Kutta stage from h, qx, qy into ho, qxo, qyo, interior cells.
+
+    ho = keep*ho + (1 - keep)*(h + dt*rate), likewise q. keep = 0 is a
+    forward Euler stage and keep = 1/2 closes SSP-RK2 onto the state the step
+    began with. A cell shallower than dry holds no discharge; rounding can
+    leave the depth a hair below zero, which is clipped.
 
     side is the length of a row's x faces, south and north of its y faces,
-    area its cell area. The bed slope source is centred in the cell on its
-    reconstructed faces; on a lon-lat grid it carries the term of the
-    narrowing north face, so still water stays still at every latitude.
+    area its cell area. The pressure on the cell's faces and the bed slope
+    source, both taken at the reconstructed faces, come to -g h times the
+    change of level across the cell. On a lon-lat grid the source carries the
+    term of the narrowing north face, which cancels too, so still water stays
+    still at every latitude.
+
+    The rows are split into bands, at most one per interior row. A thread
+    holds the fluxes of one row of its band at a time, so they stay in its
+    cache. The y faces between two bands are worked out by both. The caller
+    counts the bands: reading the thread count here would keep numba from
+    caching the compiled code.
     """
     ny, nx = h.shape
-    for j in prange(GHOST, ny - GHOST):
-        lx = side[j]
-        ls = south[j]
-        ln = north[j]
-        a = area[j]
-        for i in range(GHOST, nx - GHOST):
-            sh = 0.5 * _minmod(h[j, i] - h[j, i - 1], h[j, i + 1] - h[j, i])
-            sw = 0.5 * _minmod(w[j, i] - w[j, i - 1], w[j, i + 1] - w[j, i])
-            he = h[j, i] + sh
-            hw = h[j, i] - sh
-            slope_x = (w[j, i] + sw - he) - (w[j, i] - sw - hw)
-            th = 0.5 * _minmod(h[j, i] - h[j - 1, i], h[j + 1, i] - h[j, i])
-            tw = 0.5 * _minmod(w[j, i] - w[j - 1, i], w[j + 1, i] - w[j, i])
-            hn = h[j, i] + th
-            hs = h[j, i] - th
-            slope_y = (w[j, i] + tw - hn) - (w[j, i] - tw - hs)
-            sx = -g * 0.5 * (he + hw) * slope_x * lx
-            sy = -g * 0.5 * (hn + hs) * slope_y * 0.5 * (ln + ls) + 0.25 * g * (
-                hn * hn + hs * hs
-            ) * (ln - ls)
-            dh[j, i] = (
-                -(fx[0, j, i + 1] - fx[0, j, i]) * lx
-                - (fy[0, j + 1, i] * ln - fy[0, j, i] * ls)
-            ) / a
-            dqx[j, i] = (
-                -(fx[1, j, i + 1] - fx[2, j, i]) * lx
-                - (fy[3, j + 1, i] * ln - fy[3, j, i] * ls)
-                + sx
-            ) / a
-            dqy[j, i] = (
-                -(fx[3, j, i + 1] - fx[3, j, i]) * lx
-                - (fy[1, j + 1, i] * ln - fy[2, j, i] * ls)
-                + sy
-            ) / a
+    kind = h.dtype.type
+    half, zero, one = kind(0.5), kind(0.0), kind(1.0)
+    stage = one - keep
+    rows, n = ny - 2 * GHOST, nx - 2 * GHOST
+    for band in prange(bands):
+        first = GHOST + band * rows // bands
+        last = GHOST + (band + 1) * rows // bands
+        fx = np.empty((4, n + 1), h.dtype)
+        fy = np.empty((2, 4, n), h.dtype)
+        _faces(
+            _across(h, first),
+            _across(w, first),
+            _across(v, first),
+            _across(u, first),
+            g,
+            cn,
+            fy[first % 2],
+        )
+        for j in range(first, last):
+            _faces(_along(h, j), _along(w, j), _along(u, j), _along(v, j), g, cn, fx)
+            _faces(
+                _across(h, j + 1),
+                _across(w, j + 1),
+                _across(v, j + 1),
+                _across(u, j + 1),
+                g,
+                cn,
+                fy[(j + 1) % 2],
+            )
+            fs, fn = fy[j % 2], fy[(j + 1) % 2]
+            lx, ls, ln = side[j], south[j], north[j]
+            per_area = dt / area[j]
+            for k in range(n):
+                i = k + GHOST
+                east = _slope(w[j, i] - w[j, i - 1], w[j, i + 1] - w[j, i], half, zero)
+                up = _slope(w[j, i] - w[j - 1, i], w[j + 1, i] - w[j, i], half, zero)
+                weight = g * h[j, i]
+                dh = (fx[0, k] - fx[0, k + 1]) * lx + (fs[0, k] * ls - fn[0, k] * ln)
+                dqx = (
+                    (fx[2, k] - fx[1, k + 1]) * lx
+                    + (fs[3, k] * ls - fn[3, k] * ln)
+                    - weight * (east + east) * lx
+                )
+                dqy = (
+                    (fx[3, k] - fx[3, k + 1]) * lx
+                    + (fs[2, k] * ls - fn[1, k] * ln)
+                    - weight * up * (ln + ls)
+                )
+                d = keep * ho[j, i] + stage * (h[j, i] + per_area * dh)
+                px = keep * qxo[j, i] + stage * (qx[j, i] + per_area * dqx)
+                py = keep * qyo[j, i] + stage * (qy[j, i] + per_area * dqy)
+                ho[j, i] = max(d, zero)
+                qxo[j, i] = px if d > dry else zero
+                qyo[j, i] = py if d > dry else zero
 
 
-@numba.njit(cache=True, parallel=True)
+@numba.njit(cache=True, parallel=True, error_model="numpy")
 def speed_limit(h: Array, u: Array, v: Array, dx: Array, dy: float, g: float) -> float:
-    """The largest (|u| + c)/dx + (|v| + c)/dy over interior cells."""
+    """The largest (|u| + c)/dx + (|v| + c)/dy over interior cells.
+
+    A dry cell has no velocity, so it adds nothing.
+    """
     ny, nx = h.shape
-    rows = np.zeros(ny)
+    kind = h.dtype.type
+    zero, one = kind(0.0), kind(1.0)
+    rows = np.zeros(ny, h.dtype)
     for j in prange(GHOST, ny - GHOST):
-        top = 0.0
+        per_x, per_y = one / dx[j], one / dy
+        top = zero
         for i in range(GHOST, nx - GHOST):
-            if h[j, i] > 0.0:
-                c = np.sqrt(g * h[j, i])
-                top = max(top, (abs(u[j, i]) + c) / dx[j] + (abs(v[j, i]) + c) / dy)
+            c = np.sqrt(g * h[j, i])
+            top = max(top, (abs(u[j, i]) + c) * per_x + (abs(v[j, i]) + c) * per_y)
         rows[j] = top
     return rows.max()
 
 
-@numba.njit(cache=True, parallel=True)
-def combine(
-    h: Array,
-    qx: Array,
-    qy: Array,
-    h0: Array,
-    qx0: Array,
-    qy0: Array,
-    dh: Array,
-    dqx: Array,
-    dqy: Array,
-    dt: float,
-    keep: float,
-    dry: float,
-) -> None:
-    """h = keep*h0 + (1 - keep)*(h + dt*dh), likewise q, on interior cells.
-
-    keep = 0 is a forward Euler stage and keep = 1/2 closes SSP-RK2. A cell
-    shallower than dry holds no discharge; rounding can leave h a hair
-    below zero, which is clipped.
-    """
-    ny, nx = h.shape
-    stage = 1.0 - keep
-    for j in prange(GHOST, ny - GHOST):
-        for i in range(GHOST, nx - GHOST):
-            d = keep * h0[j, i] + stage * (h[j, i] + dt * dh[j, i])
-            if d <= dry:
-                h[j, i] = max(d, 0.0)
-                qx[j, i] = 0.0
-                qy[j, i] = 0.0
-            else:
-                h[j, i] = d
-                qx[j, i] = keep * qx0[j, i] + stage * (qx[j, i] + dt * dqx[j, i])
-                qy[j, i] = keep * qy0[j, i] + stage * (qy[j, i] + dt * dqy[j, i])
-
-
-@numba.njit(cache=True, parallel=True)
+@numba.njit(cache=True, parallel=True, error_model="numpy")
 def friction(
     h: Array,
     qx: Array,
@@ -451,22 +460,31 @@ def friction(
     n: Array,
     dt: float,
     g: float,
+    eps: float,
     dry: float,
 ) -> None:
     """Manning friction as an implicit split step, which cannot reverse flow.
 
     Cells at or below dry hold no discharge, and skipping them keeps
-    h**(4/3) from underflowing to zero under a zero speed.
+    h**(4/3) from underflowing to zero under a zero speed. u and v end as
+    velocities() would give them, to the last digit: a run read back from a
+    checkpoint starts from those.
     """
     ny, nx = h.shape
+    kind = h.dtype.type
+    zero, one, power = kind(0.0), kind(1.0), kind(4.0 / 3.0)
+    root, e4 = kind(np.sqrt(2.0)), eps * eps * eps * eps
     for j in prange(GHOST, ny - GHOST):
         for i in range(GHOST, nx - GHOST):
             d = h[j, i]
-            if d > dry and n[j, i] > 0.0:
-                speed = np.sqrt(u[j, i] ** 2 + v[j, i] ** 2)
-                damp = 1.0 + dt * g * n[j, i] ** 2 * speed / d ** (4.0 / 3.0)
+            if d > dry and n[j, i] > zero:
+                speed = np.sqrt(u[j, i] * u[j, i] + v[j, i] * v[j, i])
+                damp = one + dt * g * n[j, i] * n[j, i] * speed / d**power
+                scale = _per_depth(d, e4, root, zero, one)
                 qx[j, i] /= damp
                 qy[j, i] /= damp
+                u[j, i] = qx[j, i] * scale
+                v[j, i] = qy[j, i] * scale
 
 
 @numba.njit(cache=True, parallel=True)
@@ -476,10 +494,9 @@ def track(h: Array, w: Array, wet: float, hmax: Array, wmax: Array) -> None:
     for j in prange(GHOST, ny - GHOST):
         for i in range(GHOST, nx - GHOST):
             d = h[j, i]
-            if d > hmax[j, i]:
-                hmax[j, i] = d
-            if d > wet and w[j, i] > wmax[j, i]:
-                wmax[j, i] = w[j, i]
+            level = w[j, i] if d > wet else wmax[j, i]
+            hmax[j, i] = max(hmax[j, i], d)
+            wmax[j, i] = max(wmax[j, i], level)
 
 
 @numba.njit(cache=True, parallel=True)
