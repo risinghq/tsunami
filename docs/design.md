@@ -381,9 +381,9 @@ The stories the screens must keep working:
 - **Simulation.** `PageHeader` with a back link, the magnitude and muted
   coordinates, the event description, and `Status` plus the repeat action.
   Alerts for failure carry a "Detalle técnico" `Disclosure`. Running jobs show
-  "Avance" with the step and a progress bar. Completed jobs show "Resultados"
-  (files as rows, others in a `Disclosure`), the arrivals table, the source
-  parameters and the map.
+  "Avance": the milestones, and the percent of a flood under way. Completed jobs
+  show "Resultados" (files as rows, others in a `Disclosure`), the arrivals
+  table, the source parameters and the map.
 - **Errors.** `ErrorState` for 404 and other failures, inside and outside the
   signed-in shell.
 
@@ -394,8 +394,9 @@ The stories the screens must keep working:
   element. Inputs add a `--tide-12` halo.
 - Focus order follows the DOM. In the signed-in shell the skip link is the first
   focusable element and leads to `#contenido`.
-- Both progress bars are `role="progressbar"`: the navigation bar is labelled
-  "Cargando" and the job bar "Avance de la simulación".
+- The navigation bar is a `role="progressbar"` labelled "Cargando". The run's
+  milestones are a polite live region, and the percent beside one is left out of
+  it.
 - Decorative layers (`PageRails`, connectors, arcs, the ASCII field, sheen,
   markers) are `aria-hidden`.
 - State is never colour alone: `Status` always prints the label.

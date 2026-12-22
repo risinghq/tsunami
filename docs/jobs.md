@@ -102,12 +102,12 @@ renews the lease, so a lease survives a few lost beats.
 
 The engine reports its step, step index and total, and once known the
 calculation and arrival times. A long step also reports the fraction of it that
-is done. `POST .../progress` stores the fields it was given on the job and
-leaves the others alone; a new step clears the fraction. The run keeps the
-calculation and arrival times from its wave job only. The simulation page polls
-`/simulations/{id}/status` every 2 seconds until the run finishes. A failed poll
-retries after 5 seconds, doubling up to a minute, and gives up after six
-failures.
+is done, which the simulation page shows as a percent. `POST .../progress`
+stores the fields it was given on the job and leaves the others alone; a new
+step clears the fraction. The run keeps the calculation and arrival times from
+its wave job only. The simulation page polls `/simulations/{id}/status` every 2
+seconds until the run finishes. A failed poll retries after 5 seconds, doubling
+up to a minute, and gives up after six failures.
 
 ### Outputs
 

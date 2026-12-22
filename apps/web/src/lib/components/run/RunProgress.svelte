@@ -35,6 +35,10 @@
           {/if}
         </span>
         <span class="t-body-md">{step.label}</span>
+        {#if step.percent !== null}
+          <!-- The list announces each milestone, not each percent. -->
+          <span class="t-body-sm num muted" aria-live="off">{step.percent}%</span>
+        {/if}
       </li>
     {/each}
   </ol>
