@@ -70,12 +70,15 @@ describe("milestones", () => {
   });
 
   it("ends a coast's run on its flood job", () => {
-    const flood = { ...job, kind: "flood" as const, step: "inundation" };
+    const flood = { ...job, kind: "flood" as const, step: "inundation", stepFraction: 0.42 };
     const run = { status: "running", hasSource: true, hasArrivals: true };
-    expect(milestonesOf({ ...run, jobs: [wave("completed"), flood] }).at(-1)).toEqual({
+    const milestones = milestonesOf({ ...run, jobs: [wave("completed"), flood] });
+    expect(milestones.at(-1)).toEqual({
       label: "Inundación de la costa",
       state: "current",
+      percent: 42,
     });
+    expect(milestones.slice(0, -1).map((m) => m.percent)).toEqual([null, null, null, null]);
   });
 });
 

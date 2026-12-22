@@ -107,7 +107,7 @@ export async function claimJob(request: Request): Promise<Response> {
     caller.approvedAt === null
       ? await wait(CLAIM_HOLD_MS).then(() => null)
       : await claimBefore(caller.id, Date.now() + CLAIM_HOLD_MS, {
-          // A lent machine's flood would need a recheck of over an hour, so only ours run them.
+          // A lent machine's flood would need a recheck as long as itself, so only ours run them.
           kinds: verifies(caller) ? body.kinds : ["wave"],
           checks: verifies(caller),
         });

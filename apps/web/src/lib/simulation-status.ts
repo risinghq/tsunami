@@ -48,6 +48,8 @@ export type MilestoneState = "done" | "current" | "pending";
 export interface Milestone {
   label: string;
   state: MilestoneState;
+  /** 0 to 100 for the current milestone when its job reports a share, or null. */
+  percent: number | null;
 }
 
 /** One job of a run: the wave, or the flood of a coast that runs beside it. */
@@ -92,9 +94,11 @@ export function milestonesOf(run: {
     flood ? ["Inundación de la costa", completed(flood)] : ["Mapas y mareogramas", completed(wave)],
   ];
   const current = milestones.findIndex(([, done]) => !done);
+  const share = currentJob(run.jobs)?.stepFraction ?? null;
   return milestones.map(([label, done], i) => ({
     label,
     state: done ? "done" : i === current ? "current" : "pending",
+    percent: i === current && share !== null ? Math.round(share * 100) : null,
   }));
 }
 

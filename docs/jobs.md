@@ -37,8 +37,8 @@ to now. The browser opens `/simulations/{id}`. The model is `legacy` (the
 pipeline and its reports) or `forecast` (grids and station records,
 [Pipeline](pipeline.md#forecast-model)). The input of a `forecast` run may name
 a `flood`: a coast and the elevation model of its land. The run then gets a
-flood job beside its wave job ([Inundation](inundation.md)), which takes over an
-hour.
+flood job beside its wave job ([Inundation](inundation.md)), which can take over
+an hour.
 
 The forecasts service on zeus submits its runs through `POST /api/jobs` with the
 bearer `COMPUTE_API_TOKEN`. It names the run ID itself, so a repeated request
@@ -80,7 +80,7 @@ niceness 10
 ([`kernel.py`](../packages/services/tsdhn_services/worker/kernel.py)), so a
 forecast on the same host takes the CPU from it. The site reads `kinds` from our
 own workers only. A lent machine gets only wave jobs, because a flood's
-[recompute](#recompute) would cost over an hour.
+[recompute](#recompute) can cost over an hour.
 
 A claim writes a new `lease_token`, raises `attempt` by one, sets the lease to
 expire in 120 seconds and keeps the first `started_at`. The worker gets the job
@@ -102,12 +102,12 @@ renews the lease, so a lease survives a few lost beats.
 
 The engine reports its step, step index and total, and once known the
 calculation and arrival times. A long step also reports the fraction of it that
-is done. `POST .../progress` stores the fields it was given on the job and
-leaves the others alone; a new step clears the fraction. The run keeps the
-calculation and arrival times from its wave job only. The simulation page polls
-`/simulations/{id}/status` every 2 seconds until the run finishes. A failed poll
-retries after 5 seconds, doubling up to a minute, and gives up after six
-failures.
+is done, which the simulation page shows as a percent. `POST .../progress`
+stores the fields it was given on the job and leaves the others alone; a new
+step clears the fraction. The run keeps the calculation and arrival times from
+its wave job only. The simulation page polls `/simulations/{id}/status` every 2
+seconds until the run finishes. A failed poll retries after 5 seconds, doubling
+up to a minute, and gives up after six failures.
 
 ### Outputs
 
@@ -213,8 +213,8 @@ server paths, so they go to the job's history, which only an admin sees.
 
 A worker that is told to stop, as each deploy does, calls `POST .../release`.
 The job goes back to `queued` at once and the attempt does not count, so deploys
-cannot use up the attempts of a job that takes over an hour. The worker waits 5
-seconds for the answer, within the 10 that Docker gives a container to stop.
+cannot use up the attempts of a job that can take over an hour. The worker waits
+5 seconds for the answer, within the 10 that Docker gives a container to stop.
 
 A worker that dies stops heartbeating, and its lease lapses after at most 120
 seconds. The next claim takes the job over with the attempt that follows, or

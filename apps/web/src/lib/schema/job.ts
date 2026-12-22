@@ -45,8 +45,8 @@ export const MIN_PROTOCOL = 3;
 
 /**
  * The jobs a run splits into. A `wave` job computes the source, the arrival times and the wave.
- * A `flood` job floods the coast the input names, which lasts over an hour. A worker process
- * names the kinds it takes.
+ * A `flood` job floods the coast the input names, which can take over an hour. A worker
+ * process names the kinds it takes.
  */
 export const JOB_KINDS = ["wave", "flood"] as const;
 
