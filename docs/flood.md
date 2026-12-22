@@ -124,6 +124,12 @@ has at the shore.
 | Desingularised velocity u = 2h(hu) / (h² + max(h², ε²)) | Kurganov and Petrova (2007) | A cell a micron deep does not produce a huge velocity from rounding.                                                                                                                      |
 | Implicit Manning step                                   | Liang and Marche (2009)     | Friction stays stable at any depth and cannot reverse the flow.                                                                                                                           |
 
+The pressure gh²/2 on a cell's faces and the bed slope source are large and
+almost cancel. The code never forms either: together they equal −gh times the
+change of level across the cell, and that is what it adds. The result is the
+same in exact arithmetic, and still water stays still to the last digit in
+float32 too.
+
 Three depth thresholds set what counts as water. Below `dry`, 1 μm by default, a
 cell holds no discharge, and the friction step skips it: there h^(4/3) can
 underflow to zero. `eps`, 1 mm, is the desingularisation depth. `wet`, 1 mm,
@@ -142,7 +148,7 @@ marked test.
 
 | Case                                                              | Result                                                                                | Test |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---- |
-| Lake at rest over a rough, partly dry bed                         | discharge and level error below 1e-10, below 1e-4 in float32; both schemes and grids  | yes  |
+| Lake at rest over a rough, partly dry bed                         | discharge and level error below 1e-10, in float64 and float32; both schemes and grids | yes  |
 | Dam break onto a dry bed, Ritter (1892)                           | L1 depth error below 1%; the front within 3% of the exact position                    | yes  |
 | Planar surface in a parabolic bowl, Thacker (1981)                | depth error below 3% after a quarter, half and whole period                           | yes  |
 | BP1: solitary wave on a 1:19.85 beach, H/d 0.019 (Synolakis 1987) | profile maxima within 4.1% at t/τ 35 to 70; run-up within 5% of 2.831 √cot (H/d)^1.25 | yes  |

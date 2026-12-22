@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 # Bump when the solver, the nesting or the fields of State change the numbers
 # a run gives, so an old checkpoint is not continued by new code.
-_VERSION = 2
+_VERSION = 3
 
 
 def fingerprint(starts: Iterable[Array | float], dtype: npt.DTypeLike) -> str:
