@@ -15,7 +15,7 @@
   const WIDTH = 600;
   const HEIGHT = 160;
 
-  // Stations the wave reaches first lead; those it never reaches go last.
+  // Stations the wave reaches first lead; those where it stays under 1 cm go last.
   const stations = $derived(
     [...records.stations].sort((a, b) => (a.arrival ?? Infinity) - (b.arrival ?? Infinity)),
   );
@@ -50,7 +50,7 @@
           {#each stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
         </select>
       </label>
-      <span class="t-mono-xs muted">Escala ±{formatHeight(amplitude)}</span>
+      <span class="t-mono-xs muted">{level ? "Ola y marea" : "Ola"}, ±{formatHeight(amplitude)}</span>
     </figcaption>
     <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" role="img" aria-label="Nivel del mar en {station.name}">
       <line x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} class="axis" />
@@ -95,7 +95,7 @@
       {@const sLevel = levelOf(s)}
       <tr class:current={s.name === station?.name}>
         <th scope="row">{s.name}</th>
-        <td class="num">{s.arrival === null ? "No llega" : formatDuration(s.arrival / 60)}</td>
+        <td class="num">{s.arrival === null ? "—" : formatDuration(s.arrival / 60)}</td>
         <td class="num">{formatPeak(s)}</td>
         {#if tides}
           <td class="num at-arrival">{sLevel?.arrival == null ? "—" : formatHeight(sLevel.arrival)}</td>
@@ -111,6 +111,9 @@
       ? `Marea prevista para el sismo del ${formatInstant(new Date(tides.origin))} UTC.`
       : "Pleamar media de cada mareógrafo, para planificar sin la hora del sismo."}
   </p>
+{/if}
+{#if stations.some((s) => s.arrival === null)}
+  <p class="t-body-sm muted note">El arribo es la hora en que la ola alcanza 1 cm. Con «—» no lo alcanza.</p>
 {/if}
 {#if stations.some((s) => s.range)}
   <p class="t-body-sm muted note">
