@@ -182,7 +182,7 @@
       <FieldGroup legend="Inundación (opcional)">
         <p class="t-body-sm muted">
           Elija una costa para ver hasta dónde entraría el agua. La simulación tarda entonces de una a tres
-          horas, según la costa.
+          horas, según la costa y el sismo.
         </p>
         <Field id="coast" label="Costa" error={$errors.coast}>
           {#snippet children(props)}
