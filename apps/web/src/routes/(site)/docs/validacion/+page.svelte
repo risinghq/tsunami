@@ -3,8 +3,9 @@
 </script>
 
 <p class="lead">
-  Un modelo se prueba contra lo que pasó. Tsunami se compara con el código original de la DHN, con soluciones de
-  referencia y con lo que midieron las boyas en cuatro sismos reales.
+  Tsunami se compara con el código original de la DHN, con soluciones de referencia y con lo que midieron las boyas y
+  los mareógrafos en cuatro sismos reales. Al final están los límites que conviene tener presentes al leer un
+  resultado.
 </p>
 
 <h2>Contra el código original</h2>
@@ -59,3 +60,49 @@
     en un puerto puede quedar corta o pasarse por un factor de dos.
   </p>
 </div>
+
+<h2 id="limites">Límites</h2>
+
+<h3>No es una alerta</h3>
+<p>
+  Los resultados son estimaciones para estudio y planificación. No reemplazan los boletines de la DHN ni las
+  indicaciones de las autoridades.
+</p>
+
+<h3>Una sola falla rectangular</h3>
+<p>
+  El sismo se representa con una falla plana y un deslizamiento parejo. Un sismo real rompe en parches desiguales, y la
+  ola cerca de la costa puede ser mayor o menor que la calculada.
+</p>
+
+<h3>Orientación de la falla</h3>
+<p>
+  La simulación toma la orientación de una tabla regional, no del sismo mismo. Si el sismo rompió de otra forma, los
+  tiempos cambian poco, pero las alturas pueden cambiar bastante.
+</p>
+
+<h3>Altura en mar abierto</h3>
+<p>
+  El mapa de altura máxima da la altura del mar sobre la malla del océano, con celdas de 1,8 km en el modelo Pronóstico
+  y de unos 7 km en el DHN. No dice cuánto entra el agua en tierra ni la altura en una playa concreta. La ola crece al
+  llegar a aguas poco profundas.
+</p>
+
+<h3>Inundación</h3>
+<p>
+  Solo se calcula si la pide, y solo en las <a href="/docs/modelos#inundacion">costas preparadas</a>. El resultado
+  depende mucho de la altura del suelo, y ningún levantamiento en estas costas ha comprobado los modelos de elevación.
+  Una celda de 30 metros no ve un muro ni una calle angosta. No use el resultado para trazar rutas de evacuación.
+</p>
+
+<h3>Tiempos de llegada</h3>
+<p>
+  Con el modelo DHN, los tiempos usan el método de la DHN, que corrige la integración con factores empíricos. Con el
+  modelo Pronóstico, salen de la simulación. En los dos casos, úselos como guía de minutos, no de segundos.
+</p>
+
+<h3>Dominio del modelo</h3>
+<p>
+  El modelo cubre el océano Pacífico entre las latitudes -60 y 61. Fuera de ese dominio el formulario no acepta el
+  sismo.
+</p>

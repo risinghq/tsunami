@@ -24,16 +24,28 @@
     sacudimiento. No necesita cuenta.
   </li>
   <li>
-    <strong>Ver los pronósticos automáticos.</strong> Para cada sismo grande en el mar que publica el USGS, Tsunami
-    corre una simulación por su cuenta. No necesita cuenta.
+    <strong>Ver los pronósticos automáticos.</strong> Para cada sismo grande en el mar que publican el USGS o el IGP,
+    Tsunami corre una simulación por su cuenta. No necesita cuenta.
   </li>
 </ul>
 
-<h2>Para quién es</h2>
-<p>
-  Para investigadores, estudiantes y operadores que necesitan una estimación rápida y reproducible. El cálculo sigue el
-  procedimiento de la Dirección de Hidrografía y Navegación (DHN) y su código es abierto.
-</p>
+<h2>Por dónde empezar</h2>
+<ul>
+  <li>
+    <strong>Si quiere usar la app</strong>, empiece por <a href="/docs/primeros-pasos">Primera simulación</a>: simula
+    el sismo de Pisco 2007 y lo compara con lo medido. <a href="/docs/conceptos">Conceptos básicos</a> explica los
+    términos.
+  </li>
+  <li>
+    <strong>Si investiga</strong>, lea <a href="/docs/teoria">El modelo físico</a>,
+    <a href="/docs/validacion">Validación y límites</a> y <a href="/docs/reproducir">Reproducir y citar</a>. El cálculo
+    sigue el procedimiento de la Dirección de Hidrografía y Navegación (DHN) y el código es abierto.
+  </li>
+  <li>
+    <strong>Si quiere aportar</strong> un equipo de cálculo o cambios al código, vea
+    <a href="/docs/aportar">Aportar al proyecto</a>.
+  </li>
+</ul>
 
 <div class="note">
   <p>

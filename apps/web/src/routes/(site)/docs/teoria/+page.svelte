@@ -102,4 +102,7 @@ D  = M0 / (μ · L · W)
   <li>La dispersión, que importa en olas cortas.</li>
   <li>Una ruptura con deslizamiento variable: la falla es un rectángulo uniforme.</li>
 </ul>
-<p>Vea <a href="/docs/limites">Límites del cálculo</a> y <a href="/docs/validacion">Validación</a>.</p>
+<p>
+  <a href="/docs/validacion">Validación y límites</a> compara estas fórmulas con lo medido. Para correr el mismo cálculo
+  en su computadora, vea <a href="/docs/reproducir">Reproducir y citar</a>.
+</p>

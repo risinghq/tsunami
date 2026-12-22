@@ -7,9 +7,11 @@ warning: DHN issues tsunami alerts for Peru, and every forecast page says so.
 
 ## The poll
 
-Each quake poll ends with a forecast poll (`api/forecasts.py`). It reads two
-catalogues: the USGS event feed and the IGP quakes the Worker already holds. It
-keeps the earthquakes of the last three days that meet every threshold:
+Each quake poll ends with a forecast poll
+([`quakes/forecasts.py`](../packages/services/tsdhn_services/quakes/forecasts.py)).
+It reads two catalogues: the USGS event feed and the IGP quakes the Worker
+already holds. It keeps the earthquakes of the last three days that meet every
+threshold:
 
 | Threshold | Value                                                          |
 | --------- | -------------------------------------------------------------- |
@@ -20,7 +22,9 @@ keeps the earthquakes of the last three days that meet every threshold:
 
 The 50 km is about the rupture length of a magnitude 7, so a coastal epicentre
 can still lift the sea floor. The coast test reads the bathymetry grid the image
-ships (`api/coast.py`); land below sea level counts as sea.
+ships
+([`quakes/coast.py`](../packages/services/tsdhn_services/quakes/coast.py)); land
+below sea level counts as sea.
 
 When both catalogues report one earthquake (origins 90 seconds apart and
 epicentres 150 km apart at most, the rule the event pages use), the USGS record

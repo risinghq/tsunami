@@ -19,10 +19,33 @@
   cuenta aparte. Entre con el correo de su cuenta original.
 </p>
 
+<h2 id="cuanto-tarda-una-simulacion">¿Cuánto tarda una simulación?</h2>
+<ul>
+  <li>
+    <strong>Pronóstico:</strong> alrededor de un minuto de cálculo para un sismo como Pisco 2007 (1.9 millones de
+    celdas).
+  </li>
+  <li><strong>DHN:</strong> unos 13 minutos, desde la cola hasta el final.</li>
+  <li><strong>Con inundación:</strong> más de una hora, en equipos dedicados que no retrasan a las demás.</li>
+</ul>
+<p>Si hay otras simulaciones en cola, súmele la espera. Puede cerrar la página: el avance queda en Simulaciones.</p>
+
 <h2>Mi simulación quedó en cola mucho tiempo</h2>
 <p>
-  Las simulaciones se atienden en orden. Si hay varias delante, o un pronóstico automático en curso, la suya espera. No
-  necesita volver a enviarla.
+  Cada equipo corre una simulación a la vez, y las simulaciones se atienden en el orden en que llegaron. Si hay varias
+  delante, o un pronóstico automático en curso, la suya espera. No necesita volver a enviarla.
+</p>
+
+<h2>Mi simulación falló</h2>
+<p>
+  Un error del equipo, como un reinicio, se reintenta solo hasta tres veces. Si el cálculo mismo se detiene, la
+  simulación queda como <em>Falló</em> y la página dice el motivo.
+</p>
+
+<h2>¿Cuánto tiempo se guardan los resultados?</h2>
+<p>
+  Los archivos de una simulación se guardan 90 días. Cada enlace de descarga vale 15 minutos; la página genera uno nuevo
+  cada vez que hace clic. Los pronósticos automáticos no vencen.
 </p>
 
 <h2>¿Por qué el formulario no acepta mi sismo?</h2>
@@ -34,8 +57,8 @@
 
 <h2>¿Puedo usar los resultados en un trabajo?</h2>
 <p>
-  Sí. Cite el sitio y la fecha. Para un resultado oficial, consulte a la DHN. El código del cálculo es abierto y está en
-  <a href="https://github.com/risinghq/tsunami">GitHub</a>.
+  Sí. <a href="/docs/reproducir#como-citar">Reproducir y citar</a> dice cómo citarlo. Para un resultado oficial,
+  consulte a la DHN.
 </p>
 
 <h2>¿Quién hace Tsunami?</h2>

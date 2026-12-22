@@ -13,17 +13,22 @@ export const DOC_SECTIONS: readonly { title: string; pages: readonly DocPage[] }
       {
         href: "/docs",
         title: "Qué es Tsunami",
-        summary: "Qué calcula, para quién es y qué no hace.",
+        summary: "Qué calcula, qué no hace y por dónde seguir.",
       },
       {
         href: "/docs/primeros-pasos",
         title: "Primera simulación",
-        summary: "De crear la cuenta a leer el primer resultado.",
+        summary: "Simule el sismo de Pisco 2007 y compárelo con lo medido.",
+      },
+      {
+        href: "/docs/conceptos",
+        title: "Conceptos básicos",
+        summary: "Magnitud, falla, mareograma y las demás palabras de la guía.",
       },
     ],
   },
   {
-    title: "Simulaciones",
+    title: "Usar la app",
     pages: [
       {
         href: "/docs/datos-del-sismo",
@@ -40,36 +45,6 @@ export const DOC_SECTIONS: readonly { title: string; pages: readonly DocPage[] }
         title: "Leer los resultados",
         summary: "Horas de llegada, mapas y mareogramas.",
       },
-    ],
-  },
-  {
-    title: "Cómo funciona",
-    pages: [
-      {
-        href: "/docs/teoria",
-        title: "El modelo físico",
-        summary: "De la falla bajo el mar a la ola en la costa.",
-      },
-      {
-        href: "/docs/proceso",
-        title: "Qué pasa al simular",
-        summary: "La cola, el equipo de cálculo y cada etapa.",
-      },
-      {
-        href: "/docs/validacion",
-        title: "Validación",
-        summary: "La comparación con la DHN y con boyas en sismos reales.",
-      },
-      {
-        href: "/docs/arquitectura",
-        title: "Arquitectura",
-        summary: "Las piezas del sistema y cómo aportar un equipo.",
-      },
-    ],
-  },
-  {
-    title: "Páginas públicas",
-    pages: [
       {
         href: "/docs/sismos",
         title: "Sismos",
@@ -83,21 +58,53 @@ export const DOC_SECTIONS: readonly { title: string; pages: readonly DocPage[] }
     ],
   },
   {
-    title: "Referencia",
+    title: "Investigar",
     pages: [
       {
-        href: "/docs/limites",
-        title: "Límites del cálculo",
-        summary: "Lo que el modelo no cubre.",
+        href: "/docs/teoria",
+        title: "El modelo físico",
+        summary: "Las fórmulas de la falla, la deformación y la propagación.",
       },
+      {
+        href: "/docs/validacion",
+        title: "Validación y límites",
+        summary: "Cuánto se acerca a lo medido y qué no cubre.",
+      },
+      {
+        href: "/docs/reproducir",
+        title: "Reproducir y citar",
+        summary: "Correr el mismo cálculo, sus datos de entrada y cómo citarlo.",
+      },
+    ],
+  },
+  {
+    title: "Desarrollar",
+    pages: [
+      {
+        href: "/docs/aportar",
+        title: "Aportar al proyecto",
+        summary: "Las piezas del sistema, el código y cómo sumar un equipo.",
+      },
+    ],
+  },
+  {
+    title: "Ayuda",
+    pages: [
       {
         href: "/docs/preguntas",
         title: "Preguntas frecuentes",
-        summary: "Respuestas cortas a dudas comunes.",
+        summary: "Cuentas, tiempos de espera, archivos y errores comunes.",
       },
     ],
   },
 ];
+
+/** Guide pages that moved, by their old slug. The `[slug]` route sends old links here. */
+export const MOVED_DOCS: Readonly<Record<string, string>> = {
+  arquitectura: "/docs/aportar",
+  limites: "/docs/validacion#limites",
+  proceso: "/docs/preguntas#cuanto-tarda-una-simulacion",
+};
 
 const PAGES = DOC_SECTIONS.flatMap((section) => section.pages);
 
