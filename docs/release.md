@@ -3,9 +3,11 @@
 The `Release` workflow, [`release.yml`](../.github/workflows/release.yml),
 builds the wheels, the model bundle and the simulation host's container image.
 It publishes them when you push a tag that matches `v*.*.*`. A push to master
-that changes more than documentation builds the image and tags it
-`sha-<short commit>`; the production host deploys it
-([Deploys](deploy.md#deploys)).
+that changes what the image holds (`packages/`, `model/`, `deploy/` and the lock
+files, listed in [`changes.py`](../scripts/ci/changes.py)) builds the image and
+tags it `sha-<short commit>`; the production host deploys it
+([Deploys](deploy.md#deploys)). A change to the web app alone builds no image,
+so it does not restart the workers.
 
 ## What a release ships
 

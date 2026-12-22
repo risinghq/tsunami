@@ -27,6 +27,9 @@ IMAGE_INPUTS = (
     "packages/*/pyproject.toml",
     "model/*",
 )
+# What the image holds. A change outside it, such as the web app, leaves the
+# image as it was, so releasing it would only restart the production worker.
+IMAGE_CONTENT = (*IMAGE_INPUTS, "packages/*")
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:
@@ -70,10 +73,11 @@ def release(
     event: str, ref: str, files: list[str] | None, *, fork: bool
 ) -> dict[str, bool]:
     if event == "push" and ref == "refs/heads/master":
-        # Every merge that can change what production runs gets released
-        # images, which the production host then pulls. The pull request
-        # already ran the package and notes checks.
-        return {"release": False, "images": not docs_only(files)}
+        # Every merge that changes the image gets released images, which the
+        # production host then pulls. The pull request already ran the
+        # package and notes checks.
+        ships = files is None or any(matches(path, IMAGE_CONTENT) for path in files)
+        return {"release": False, "images": ships and not docs_only(files)}
     # A fork's token cannot push candidate images, so a fork builds none.
     images = not fork and (event != "pull_request" or touches_images(files))
     return {"release": True, "images": images}
