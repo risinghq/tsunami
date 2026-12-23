@@ -1,7 +1,7 @@
 import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { describe, expect, it } from "vitest";
 
-import { load } from "../routes/(site)/docs/[slug]/+page.server";
+import { load } from "../routes/docs/[slug]/+page.server";
 import { docAt, headingId, MOVED_DOCS } from "./docs";
 
 describe("docAt", () => {
