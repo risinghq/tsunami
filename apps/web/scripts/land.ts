@@ -2,7 +2,7 @@
  * Writes `src/lib/data/land.json`, the coarse land mask of the landing page's sea, from the
  * public domain Natural Earth 1:50m land outline:
  *
- *   bun scripts/land.ts ne_50m_land.geojson
+ *   bun run data:land ne_50m_land.geojson
  */
 import { z } from "zod";
 import type { LandMask } from "../src/lib/pacific.ts";

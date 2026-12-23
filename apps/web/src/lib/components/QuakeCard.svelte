@@ -131,6 +131,13 @@
     text-align: right;
   }
 
+  /* The card floats narrow over the map, with smaller text in its fields. */
+  @media (min-width: 996px) {
+    .control {
+      width: 104px;
+    }
+  }
+
   /* The longest answer fits, so the button under it never moves. */
   .answer {
     display: flex;
