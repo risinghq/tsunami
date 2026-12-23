@@ -68,6 +68,7 @@ case "$1 $2" in
 "image inspect")
     name=${last##*/}
     echo "ghcr.io/risinghq/${name%%:*}@sha256:$(printf '%064d' 7)" ;;
+"image ls") printf '%s' "$LOCAL_IMAGES" ;;
 "manifest inspect")
     case " $RELEASED " in *" ${last##*:sha-} "*) ;; *) exit 1 ;; esac ;;
 "run --rm")
@@ -154,6 +155,28 @@ def test_deploy_pins_the_promoted_image_and_moves_the_clone(
     log = Path(env["DOCKER_LOG"]).read_text()
     assert f"pull --quiet ghcr.io/risinghq/tsdhn-api:sha-{shas[1][:7]}" in log
     assert "--remove-orphans" in log
+
+
+def test_deploy_keeps_only_the_running_and_the_previous_image(
+    deploy_host: tuple[dict[str, str], Path, list[str]],
+) -> None:
+    env, root, shas = deploy_host
+    repo = "ghcr.io/risinghq/tsdhn-api"
+    running, previous, older = (f"{repo}@sha256:{n:064d}" for n in (7, 6, 5))
+    (root / "images.env").write_text(f"API_IMAGE={previous}\n")
+    env["LOCAL_IMAGES"] = (
+        f"{running} {repo}:sha-running\n"
+        f"{previous} {repo}:sha-previous\n"
+        f"{older} {repo}:sha-older\n"
+        f"{older} {repo}:master\n"
+    )
+
+    result = deploy(env, root, shas[1])
+
+    assert result.returncode == 0, result.stderr
+    log = Path(env["DOCKER_LOG"]).read_text().splitlines()
+    removed = [line for line in log if line.startswith("image rm")]
+    assert removed == [f"image rm {repo}:sha-older"]
 
 
 def test_deploy_restores_the_previous_release_when_the_stack_fails(

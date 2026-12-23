@@ -49,6 +49,22 @@ verify_signature() {
 		die "$image is not signed by the release workflow for $sha: $out"
 }
 
+# Removes the commit images that neither images.env nor its previous copy pins.
+# Nothing else on the host deletes them, and each is over 1 GB.
+remove_old_images() {
+	local name pinned ref
+	for name in "${IMAGES[@]}"; do
+		docker image ls --digests \
+			--format '{{.Repository}}@{{.Digest}} {{.Repository}}:{{.Tag}}' \
+			"$REGISTRY/tsdhn-$name" |
+			while read -r pinned ref; do
+				[[ $ref == *:sha-* ]] || continue
+				grep -qsF "$pinned" "$IMAGES_FILE" "$IMAGES_FILE.previous" ||
+					docker image rm "$ref" >/dev/null
+			done
+	done
+}
+
 # The EXIT trap after the switch: any failure, including die, lands here.
 rollback() {
 	local status=$?
@@ -107,6 +123,7 @@ main() {
 	compose up -d --wait --wait-timeout 600 --remove-orphans
 	trap - EXIT
 	echo "deployed $sha"
+	remove_old_images || echo "deploy: some old images were not removed" >&2
 }
 
 # The checkout replaces this file mid-run; exit before bash reads past main.
