@@ -1,11 +1,15 @@
 <script lang="ts">
-  import CornerConnector from "#lib/components/CornerConnector.svelte";
-  import EstimateTool, { type Preset } from "#lib/components/EstimateTool.svelte";
-  import WaveGrid from "#lib/components/WaveGrid.svelte";
+  import { portArrivals } from "#lib/arrivals.js";
+  import ArrivalTable from "#lib/components/ArrivalTable.svelte";
+  import QuakeCard from "#lib/components/QuakeCard.svelte";
+  import QuakeTabs, { type Preset } from "#lib/components/QuakeTabs.svelte";
+  import SeaMap from "#lib/components/SeaMap.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
-  import Button from "#lib/components/ui/Button.svelte";
+  import { EstimateView } from "#lib/estimate-view.svelte.js";
   import { formatMagnitude, formatWhen } from "#lib/format.js";
   import { REPO_URL } from "#lib/links.js";
+  import type { Place } from "#lib/pacific.js";
+  import { canSimulate, type EarthquakeForm } from "#lib/schema/earthquake.js";
 
   interface Quake {
     number: number;
@@ -19,108 +23,119 @@
     signedIn,
   }: { presets: Preset[]; latest: Quake | undefined; signedIn: boolean } = $props();
 
-  let intro = $state<HTMLElement>();
+  let picked = $state(0);
+  /** The visitor's own quake, once they change a preset. */
+  let own = $state.raw<EarthquakeForm>();
+  const quake = $derived(own ?? presets[picked].values);
+
+  const estimate = new EstimateView(() => (canSimulate(quake) ? quake : null));
+  const shown = $derived(estimate.shown);
+  const arrivals = $derived(
+    shown && !estimate.stale ? portArrivals(shown.preview.travel_times, shown.input.origin) : [],
+  );
+
+  /** A quake the visitor changes is no longer the historical one, so it happens now. */
+  function edit(change: Partial<EarthquakeForm>) {
+    const datetime = own?.datetime ?? new Date().toISOString().slice(0, 16);
+    own = { ...quake, datetime, ...change };
+  }
+
+  function pick(index: number) {
+    own = undefined;
+    picked = index;
+  }
+
+  const move = ({ lat, lon }: Place) =>
+    edit({ latitude: Number(lat.toFixed(2)), longitude: Number(lon.toFixed(2)) });
+
+  const COLUMN = 1112;
+  const CARD = 272;
+
+  /** From Ecuador to the south of Chile. On a wide window Peru lies between the headline and the card. */
+  function frame(width: number) {
+    const parallels = { north: 4, south: -39, lon: -70.3 };
+    if (width < 996) return { ...parallels, x: width * 0.68 };
+    const right = (width + Math.min(COLUMN, width - 32)) / 2;
+    return { ...parallels, x: right - CARD - 24 - 128 };
+  }
 </script>
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="intro gutter" bind:this={intro}>
-    <div class="sea">
-      <WaveGrid target={intro} />
+  <div class="stage">
+    <div class="intro gutter">
+      {#if latest}
+        <a class="badge t-body-sm" href="/events/{latest.number}">
+          <span class="dot" aria-hidden="true"></span>
+          Último sismo · <span class="num">M {formatMagnitude(latest.magnitude)}</span> ·
+          {formatWhen(new Date(latest.origin))}
+          <ArrowIcon />
+        </a>
+      {:else}
+        <a class="badge t-body-sm" href={REPO_URL}>Código abierto · MIT <ArrowIcon /></a>
+      {/if}
+      <h1 id="hero-title" class="t-h1">
+        Tiempos de llegada de tsunami <span class="accent">para la costa del Perú</span>
+      </h1>
+      <p class="t-body-xl lead">
+        Mueva el epicentro en el mapa y vea cuánto tarda la primera ola en llegar a 17 puertos.
+      </p>
+      <a href="/docs" class="t-label-md how">Cómo funciona <ArrowIcon /></a>
     </div>
 
-    {#if latest}
-      <a class="badge t-body-sm" href="/events/{latest.number}">
-        <span class="dot" aria-hidden="true"></span>
-        Último sismo · <span class="num">M {formatMagnitude(latest.magnitude)}</span> ·
-        {formatWhen(new Date(latest.origin))}
-        <ArrowIcon />
-      </a>
-    {:else}
-      <a class="badge t-body-sm" href={REPO_URL}>Código abierto · MIT <ArrowIcon /></a>
-    {/if}
-    <h1 id="hero-title" class="t-h1">
-      Tiempos de llegada de tsunami <span class="accent">para la costa del Perú</span>
-    </h1>
-    <p class="t-body-xl lead">
-      Con magnitud, profundidad y epicentro, la hora de la primera ola en 17 puertos, de La Cruz a Arica.
-    </p>
-    <div class="ctas">
-      {#if signedIn}
-        <Button href="/new">Abrir la app</Button>
-      {:else}
-        <Button href="/signup">Crear cuenta</Button>
-      {/if}
-      <Button href="/docs" variant="tertiary">Cómo funciona</Button>
+    <div class="sea">
+      <SeaMap
+        epicentre={{ lat: quake.latitude, lon: quake.longitude }}
+        {arrivals}
+        {frame}
+        onpick={move}
+      />
+    </div>
+
+    <div class="card">
+      <QuakeCard {quake} {estimate} {signedIn} onedit={edit} />
     </div>
   </div>
 
   <div class="console">
-    <div class="rule top" aria-hidden="true"></div>
-    <CornerConnector class="corner start" />
-    <CornerConnector class="corner end" />
-    <EstimateTool {presets} {signedIn} />
-    <div class="rule bottom" aria-hidden="true"></div>
+    <QuakeTabs {presets} picked={own ? null : picked} onpick={pick} />
+    <div class="result gutter" class:stale={estimate.stale}>
+      {#if shown}
+        <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={6} />
+      {/if}
+    </div>
+    <p class="t-body-sm muted strip gutter">
+      Estimado por el método del DHN. Una simulación completa agrega el mapa de alturas y los mareogramas.
+    </p>
   </div>
 </section>
 
 <style>
-  /* The body clips sideways overflow, so the rules and the sea reach the window's edges. */
-  .hero {
-    position: relative;
-  }
-
-  .intro {
+  .stage {
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 24px;
-    padding-block: 96px;
-    isolation: isolate;
-    text-align: center;
   }
 
-  /* The lattice runs past the column to the window's edges and fades out at
-     every side, so the headline sits on open sea. */
+  .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding-block: 40px 24px;
+  }
+
+  /* The body clips sideways overflow, so the sea reaches the window's edges. */
   .sea {
-    position: absolute;
-    inset: 0 auto 0 50%;
-    z-index: -1;
-    width: 100vw;
-    transform: translateX(-50%);
-    /* The copy sits in a clear well, so the rings frame it and never run
-       under a letter. */
-    mask-image:
-      radial-gradient(ellipse 40% 60% at 50% 52%, transparent 50%, black 95%),
-      linear-gradient(to bottom, transparent, black 15%, black 70%, transparent);
-    mask-composite: intersect;
-  }
-
-  .intro > :not(.sea) {
-    animation: rise 0.9s var(--ease-disclosure) both;
-  }
-
-  .intro > :nth-child(3) {
-    animation-delay: 90ms;
-  }
-
-  .intro > :nth-child(4) {
-    animation-delay: 180ms;
-  }
-
-  .console {
     position: relative;
-    /* Backwards fill only: a finished animation that kept its fill would hold
-       the console in its own stacking layer, under the fixed page rails. */
-    animation: rise 1s var(--ease-disclosure) 280ms backwards;
+    left: 50%;
+    width: 100vw;
+    height: 400px;
+    transform: translateX(-50%);
   }
 
-  @keyframes rise {
-    from {
-      opacity: 0;
-      filter: blur(8px);
-      transform: translateY(20px);
-    }
+  .card {
+    position: relative;
+    margin: -24px 0 16px;
   }
 
   .badge {
@@ -133,15 +148,16 @@
     background: var(--surface);
     box-shadow: var(--float-shadow);
     color: var(--ink);
-    transition: box-shadow 0.2s;
   }
 
-  .badge :global(svg) {
+  .badge :global(svg),
+  .how :global(svg) {
     color: var(--tide-ink);
     transition: transform 0.3s var(--ease-disclosure);
   }
 
-  .badge:hover :global(svg) {
+  .badge:hover :global(svg),
+  .how:hover :global(svg) {
     transform: translateX(3px);
   }
 
@@ -164,78 +180,109 @@
   }
 
   h1 {
-    max-width: 18ch;
+    max-width: 12ch;
     text-wrap: balance;
   }
 
-  .accent {
+  .accent,
+  .how {
     color: var(--tide-ink);
   }
 
   .lead {
-    max-width: 38ch;
+    max-width: 30ch;
     color: var(--ink-alpha-64);
-    text-wrap: balance;
+    text-wrap: pretty;
   }
 
-  .ctas {
+  .how {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .console {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
   }
 
-  .rule {
+  .console::before,
+  .console::after {
     position: absolute;
     left: calc(50% - 50vw);
     width: 100vw;
     height: 1px;
     background: var(--border-faint);
+    content: "";
   }
 
-  .rule.top {
+  .console::before {
     top: 0;
   }
 
-  .rule.bottom {
+  .console::after {
     bottom: -1px;
   }
 
-  .console :global(.corner) {
-    position: absolute;
-    top: -10px;
-    z-index: 1;
-    contain: layout paint;
+  /* As tall as six ports, so the page does not move when the first answer arrives. */
+  .result {
+    min-height: 368px;
+    padding-block: 8px 16px;
+    transition: opacity 0.2s;
   }
 
-  .console :global(.corner.start) {
-    left: -10.5px;
+  .result.stale {
+    opacity: 0.5;
   }
 
-  .console :global(.corner.end) {
-    right: -10.5px;
+  .strip {
+    padding-block: 20px;
+    border-top: 1px solid var(--border-faint);
   }
 
-  @media (min-width: 640px) {
-    .intro {
-      padding-block: 144px 128px;
-    }
+  .muted {
+    color: var(--ink-alpha-64);
   }
 
-  /* On a desktop the intro fills most of the first screen, so the tool starts
-     near the fold instead of crowding the headline. */
   @media (min-width: 996px) {
-    .intro {
-      min-height: min(78vh, 760px);
+    .stage {
+      min-height: clamp(620px, 100svh - var(--header-height) - 96px, 860px);
       justify-content: center;
-      padding-block: 176px 160px;
+    }
+
+    /* The sea under the headline takes the pointer. */
+    .intro {
+      position: relative;
+      z-index: 1;
+      width: 520px;
+      padding-block: 48px;
+      pointer-events: none;
+    }
+
+    .intro > * {
+      pointer-events: auto;
+    }
+
+    /* The sea fades under the headline, so no ring runs behind a letter. */
+    .sea {
+      position: absolute;
+      inset: 0 auto 0 50%;
+      height: auto;
+      mask-image: linear-gradient(to right, #0003, #0003 calc(50% - 120px), black calc(50% + 40px));
+    }
+
+    .card {
+      position: absolute;
+      top: 50%;
+      right: 24px;
+      z-index: 3;
+      width: 272px;
+      margin: 0;
+      transform: translateY(-50%);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .intro > :not(.sea),
-    .console,
     .dot {
       animation: none;
     }

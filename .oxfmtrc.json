@@ -6,7 +6,8 @@
     "**/*.toml",
     "model/**",
     "libs/mail/src/reset.html",
-    "packages/tsdhn/tsdhn/data/tides.json"
+    "packages/tsdhn/tsdhn/data/tides.json",
+    "apps/web/src/lib/data/**"
   ],
   "overrides": [
     {

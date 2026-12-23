@@ -165,33 +165,28 @@ Hover and press feedback is quick (a fraction of a second); opening a panel is
 slower. The owning component sets each duration. Easing curves are the
 `--ease-*` tokens.
 
-| Name                | Trigger                                          | What moves                                       | Owner                |
-| ------------------- | ------------------------------------------------ | ------------------------------------------------ | -------------------- |
-| Button press        | Pointer down                                     | The button scales down slightly                  | `ui/Button`          |
-| Button hover        | Hover                                            | Fill, shadow, sheen opacity                      | `ui/Button`          |
-| Link and row hover  | Hover                                            | Colour and background                            | pages, `Header`      |
-| Row arrow           | Row hover                                        | Arrow shifts 2px                                 | `ui/ArrowIcon`, list |
-| Header compact      | Scroll past 8px (996px and up)                   | Header height                                    | `Header`             |
-| Page entrance       | Navigation to home, new or result                | Opacity, blur and a 10px lift                    | app page shell       |
-| Header item         | Hover, press                                     | Background, colour, slight scale on press        | `Header`             |
-| Menu                | Open                                             | Opacity and a short slide down                   | `Header`             |
-| Disclosure          | Click                                            | Panel height (`--ease-disclosure`), chevron turn | `ui/Disclosure`      |
-| Progress fill       | Progress update                                  | Fill width (`--ease-spring-snap`)                | simulation page      |
-| Content swap        | The first-arrival line changes                   | Opacity, blur and a short slide in               | new-simulation page  |
-| Dot spinner         | A job is queued or running, or data is loading   | 12 dots flash in turn                            | `ui/DotSpinner`      |
-| Shimmer             | The estimate is loading, or progress has no step | Gradient position                                | pages                |
-| Navigation sweep    | A route change is pending                        | A bar crosses a thin track (`--ease-panel`)      | `+layout.svelte`     |
-| Estimate stale      | Inputs change while the old estimate shows       | Estimate fades                                   | new-simulation page  |
-| Hero intro          | Landing load                                     | Badge, title, lead, tool rise out of a blur      | `Hero`               |
-| Wave grid           | The hero is on screen; a press in the hero       | Rings of lit squares spread from an epicentre    | `WaveGrid`           |
-| Swell               | The field is on screen in a shown tab            | ASCII water, 10 frames a second                  | `AsciiSwell`         |
-| Event tab           | A quake is picked                                | The tab's bar grows; the tint moves              | `EstimateTool`       |
-| Port rows           | A new estimate                                   | Rows slide in from the left, 50ms apart          | `EstimateTool`       |
-| Parameters card     | First render (996px and up)                      | The card floats in from the right                | `EstimateTool`       |
-| Arrival bars        | A new estimate or a first render                 | Bars scale from the left (`--ease-spring-pop`)   | `ArrivalTable`       |
-| First-wave scramble | The first-wave line changes                      | The text resolves out of noise                   | `EstimateTool`       |
-| Buoy bars           | The table first reaches 30% in view, once        | Bars scale from the left (`--ease-spring-pop`)   | `BuoyBars`           |
-| Output cell         | Hover                                            | Tint, and a top bar grows across                 | landing page         |
+| Name               | Trigger                                          | What moves                                       | Owner                |
+| ------------------ | ------------------------------------------------ | ------------------------------------------------ | -------------------- |
+| Button press       | Pointer down                                     | The button scales down slightly                  | `ui/Button`          |
+| Button hover       | Hover                                            | Fill, shadow, sheen opacity                      | `ui/Button`          |
+| Link and row hover | Hover                                            | Colour and background                            | pages, `Header`      |
+| Row arrow          | Row hover                                        | Arrow shifts 2px                                 | `ui/ArrowIcon`, list |
+| Header compact     | Scroll past 8px (996px and up)                   | Header height                                    | `Header`             |
+| Page entrance      | Navigation to home, new or result                | Opacity, blur and a 10px lift                    | app page shell       |
+| Header item        | Hover, press                                     | Background, colour, slight scale on press        | `Header`             |
+| Menu               | Open                                             | Opacity and a short slide down                   | `Header`             |
+| Disclosure         | Click                                            | Panel height (`--ease-disclosure`), chevron turn | `ui/Disclosure`      |
+| Progress fill      | Progress update                                  | Fill width (`--ease-spring-snap`)                | simulation page      |
+| Content swap       | The first-arrival line changes                   | Opacity, blur and a short slide in               | new-simulation page  |
+| Dot spinner        | A job is queued or running, or data is loading   | 12 dots flash in turn                            | `ui/DotSpinner`      |
+| Shimmer            | The estimate is loading, or progress has no step | Gradient position                                | pages                |
+| Navigation sweep   | A route change is pending                        | A bar crosses a thin track (`--ease-panel`)      | `+layout.svelte`     |
+| Estimate stale     | Inputs change while the old estimate shows       | Estimate fades                                   | new-simulation page  |
+| Sea map            | The map is on screen in a shown tab              | The wave spreads; ports light as it arrives      | `SeaMap`             |
+| Swell              | The field is on screen in a shown tab            | ASCII water, 10 frames a second                  | `AsciiSwell`         |
+| Arrival bars       | A new estimate or a first render                 | Bars scale from the left (`--ease-spring-pop`)   | `ArrivalTable`       |
+| Buoy bars          | The table first reaches 30% in view, once        | Bars scale from the left (`--ease-spring-pop`)   | `BuoyBars`           |
+| Output cell        | Hover                                            | Tint, and a top bar grows across                 | landing page         |
 
 ### Reduced motion
 
@@ -203,7 +198,7 @@ components show a still frame instead:
 - The navigation bar is a full-width static bar.
 - The shimmer bars and the indeterminate progress fill stop on a plain fill.
 - `AsciiSwell` holds the frame the server rendered.
-- `WaveGrid` draws one still ring and runs no loop.
+- `SeaMap` draws the wave at one hour, with every port lit, and runs no loop.
 - The buoy bars show at full length.
 
 ### No layout shift
@@ -236,9 +231,10 @@ components show a still frame instead:
 | `AuthShell`                     | Centred card for sign-in and sign-up, with the footer link outside it                                                                                                                                                                                |
 | `AsciiField`                    | Decorative `<pre aria-hidden>` in `--tide-100`, drawn from a shape function. A cell shows a glyph with probability equal to its density, from a ramp of increasingly dense glyphs, using an integer hash so it is deterministic. Used on error pages |
 | `AsciiSwell`                    | An `AsciiField` of open water that moves at 10 frames a second while on screen, looping every `SWELL_PERIOD`. Behind the landing's closing band                                                                                                      |
-| `WaveGrid`                      | Canvas lattice of 22px squares behind the hero. Rings of lit `--tide-100` squares spread from a random epicentre every 1.4s or so, and from any press in the hero; `wavefront.ts` holds the ring math. Pauses off screen                             |
-| `Hero`                          | Landing hero: latest-quake badge, title, lead and wave grid, then the estimate tool between full-width rules                                                                                                                                         |
-| `EstimateTool`                  | The landing tool: a column of quake tabs, the first-wave line, the ports in arrival order, a floating parameters card, and a strip with the method and the actions                                                                                   |
+| `Hero`                          | Landing hero. Holds the quake: title and lead over the sea map, then the card, the quake tabs, the ports and the method                                                                                                                              |
+| `SeaMap`                        | The Pacific as a canvas of small squares. A click on the sea or a drag moves the epicentre; the wave spreads at the estimate's own speed. `pacific.ts` holds the land and the projection, `sea-grid.ts` the drawing. Hidden from screen readers      |
+| `QuakeCard`                     | The quake's magnitude, depth and position as inputs, with the first wave and the warning. The way to move the epicentre without a pointer                                                                                                            |
+| `QuakeTabs`                     | Strip of worked quakes to pick                                                                                                                                                                                                                       |
 | `BuoyBars`                      | Measured and simulated wave height per DART buoy as paired bars, with the correlation                                                                                                                                                                |
 | `ErrorState`                    | Error code in mono, `t-h4` title, message, actions, with an `AsciiField` wave                                                                                                                                                                        |
 | `Map`                           | MapLibre map in a framed box; loading overlay with a spinner; failure message                                                                                                                                                                        |
@@ -277,7 +273,7 @@ Messages, in the order the landing page makes them:
 
 | #   | Claim                                                                  | Proof on the page                                                        |
 | --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 1   | Any Pacific quake gives its arrival times in seconds, with no account. | The hero tool: pick a real quake or type one, read the ports.            |
+| 1   | Any Pacific quake gives its arrival times in seconds, with no account. | The hero map: pick a quake or move the epicentre, read the ports.        |
 | 2   | It runs on its own for every real quake.                               | The newest IGP reports and the newest automatic forecast, live.          |
 | 3   | The simulation is checked against the sea, misses included.            | The DART comparison of `docs/events.md`, with the source and grid named. |
 | 4   | A simulation gives the files a study needs.                            | The outputs of one completed run: arrivals, height map, records, report. |
@@ -327,27 +323,21 @@ The stories the screens must keep working:
 - **Landing.** One section per message of the Story, numbered. Headings say what
   the section holds, not a slogan. Each section opens with a spaced
   `SectionLabel`, then a centred `t-h2` and at most one line under it, with wide
-  padding around both. The centred hero has a badge for the newest IGP report
-  (the licence when the feed is down), the title "Tiempos de llegada de tsunami
-  para la costa del Perú", one lead line and the wave grid. The estimate tool
-  sits between two full-width rules. On desktop its left column holds the quakes
-  to pick (the four worked events, the newest in-range IGP report and "Otro
-  sismo"), each with its magnitude and one line of place, date and depth. The
-  right holds the first-wave line and the ports in arrival order with bars, with
-  the five source fields in a card floating over the top right. Below 996px the
-  quakes are a scrolling strip and the card follows the ports. The estimate is
-  open to visitors and limited per address. A strip under the tool gives the
-  method and "Crear cuenta para simular" with "Iniciar sesión", which lead to
-  `/new` with the same values after the account step; a signed-in user sees
-  "Abrir en la app". The hero offers "Crear cuenta" (or "Abrir la app" when
-  signed in) and "Cómo funciona", which opens `/docs`. Then 01 "En vivo" (the
-  three newest IGP reports and the newest forecast, or the line saying none is
-  running), 02 "Validación" (`BuoyBars`), 03 "Resultados" (four cells of one
-  grid), 04 "Código abierto" (licence, repository, a replayed CLI run) and 05
-  "Límites" (the model's range). A closing band with the swell repeats the
-  sign-up. The buoy bars are the one animation that starts on scroll: they grow
-  once, because the comparison is the content. A failed quake or forecast feed
-  hides its rows, never the page.
+  padding around both. The hero is the tool: the Pacific fills its width, the
+  title sits over the open sea on the left and the quake's card over the
+  continent on the right. The visitor moves the epicentre on the map or types it
+  in the card, and the ports on the map and in the list under it follow. A strip
+  holds the quakes to pick (the worked events and the newest in-range IGP
+  report). On a phone the title, the map, the card and the ports stack in that
+  order. The estimate is open to visitors and limited per address. "Simular este
+  sismo" leads to `/new` with the same values, after the account step for a
+  visitor. Then 01 "En vivo" (the three newest IGP reports and the newest
+  forecast, or the line saying none is running), 02 "Validación" (`BuoyBars`),
+  03 "Resultados" (four cells of one grid), 04 "Código abierto" (licence,
+  repository, a replayed CLI run) and 05 "Límites" (the model's range). A
+  closing band with the swell repeats the sign-up. The buoy bars are the one
+  animation that starts on scroll: they grow once, because the comparison is the
+  content. A failed quake or forecast feed hides its rows, never the page.
 - **Quakes.** The reports grouped by day, newest first, 50 per page, with the
   magnitude, the place and a mark for a quake in the model's range.
 - **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
