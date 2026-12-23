@@ -5,7 +5,7 @@ import { DOC_SECTIONS } from "./docs";
 import { type DocEntry, searchDocs } from "./docs-search";
 
 const response = await GET({} as Parameters<typeof GET>[0]);
-const entries: DocEntry[] = await response.json();
+const entries = (await response.json()) as DocEntry[];
 
 describe("the guide's search", () => {
   it("indexes the text of every listed page", () => {
@@ -31,10 +31,8 @@ describe("the guide's search", () => {
   });
 
   it("keeps markup out of the text", () => {
-    expect(
-      entries.filter((entry) =>
-        /<\/?[a-z]|class=|\{[#/@]/u.test(entry.text.replaceAll("<nombre>", "")),
-      ),
-    ).toEqual([]);
+    // "jobs/<fecha y hora>" is text of the guide, so only real tags count.
+    const markup = /<\/?(?:p|a|ul|li|code|pre|strong|table|t[rhd]|h\d|div)\b|class=|\{[#/@]/u;
+    expect(entries.filter((entry) => markup.test(entry.text))).toEqual([]);
   });
 });

@@ -18,7 +18,7 @@
     try {
       const response = await fetch("/docs/search.json");
       if (!response.ok) throw new Error(`search index: ${response.status}`);
-      entries = await response.json();
+      entries = (await response.json()) as DocEntry[];
     } catch {
       failed = true;
     }
