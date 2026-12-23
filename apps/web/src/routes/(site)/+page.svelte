@@ -44,7 +44,7 @@
       ? [
           ...WORKED,
           {
-            label: "Último grande del IGP",
+            label: "Sismo reciente",
             detail: `M ${formatMagnitude(data.reportPreset.values.magnitude)}`,
             values: data.reportPreset.values,
           },

@@ -154,7 +154,7 @@
   /* The longest answer fits, so the button under it never moves. */
   .answer {
     display: flex;
-    min-height: 104px;
+    min-height: 122px;
     flex-direction: column;
     gap: 4px;
     padding-top: 20px;

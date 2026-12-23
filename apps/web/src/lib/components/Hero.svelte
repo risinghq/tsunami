@@ -51,12 +51,15 @@
   const COLUMN = 1112;
   const CARD = 280;
 
+  /** Room to the right of the southernmost port for its name and time. */
+  const LAST_LABEL = 152;
+
   /** From Ecuador to the south of Chile. On a wide window Peru lies between the headline and the card. */
   function frame(width: number) {
     const parallels = { north: 4, south: -39, lon: -70.3 };
-    if (width < 996) return { ...parallels, x: width * 0.68 };
+    if (width < 996) return { ...parallels, x: Math.min(width * 0.68, width - LAST_LABEL) };
     const right = (width + Math.min(COLUMN, width - 32)) / 2;
-    return { ...parallels, x: right - CARD - 24 - 128 };
+    return { ...parallels, x: right - CARD - 24 - LAST_LABEL };
   }
 </script>
 

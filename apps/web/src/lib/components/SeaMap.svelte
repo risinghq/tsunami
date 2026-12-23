@@ -25,6 +25,8 @@
   const LABEL_SPACING = 28;
   /** How close to a port the pointer has to be to name it. */
   const REACH = 32;
+  /** How close a click has to be to count as on the port. The sea past it still takes the epicentre. */
+  const ON_PORT = 12;
   /** Room for the epicentre's mark beside a name on the same line. */
   const MARK_CLEARANCE = 18;
 
@@ -125,22 +127,33 @@
     return isLand(place) ? null : place;
   }
 
-  function point(event: PointerEvent) {
-    overSea = placeAt(event) !== null;
-    pointed = undefined;
-    // The mark sits over the ports nearest the earthquake, and pointing at it is not pointing at them.
-    if (!map || (event.target as HTMLElement).classList.contains("mark")) return;
+  function portNear(event: MouseEvent, reach: number): string | undefined {
+    if (!map) return undefined;
     const box = map.getBoundingClientRect();
-    let nearest = REACH;
+    let nearest = reach;
+    let found: string | undefined;
     for (const { name, x, y } of ports) {
       const distance = Math.hypot(event.clientX - box.left - x, event.clientY - box.top - y);
-      if (distance < nearest) [nearest, pointed] = [distance, name];
+      if (distance < nearest) [nearest, found] = [distance, name];
     }
+    return found;
+  }
+
+  function point(event: PointerEvent) {
+    overSea = placeAt(event) !== null;
+    // The mark sits over the ports nearest the earthquake, and pointing at it is not pointing at them.
+    const onMark = (event.target as HTMLElement).classList.contains("mark");
+    pointed = onMark ? undefined : portNear(event, REACH);
   }
 
   function pick(event: MouseEvent) {
     const place = placeAt(event);
     if (place) onpick(place);
+  }
+
+  /** A tap on a port asks for its time; it must not move the earthquake there. */
+  function click(event: MouseEvent) {
+    if (!portNear(event, ON_PORT)) pick(event);
   }
 
   function drag(event: PointerEvent) {
@@ -156,7 +169,7 @@
   class="map"
   class:over-sea={overSea}
   aria-hidden="true"
-  onclick={pick}
+  onclick={click}
   onpointerdown={point}
   onpointermove={point}
   onpointerleave={(event) => event.pointerType === "mouse" && (pointed = undefined)}

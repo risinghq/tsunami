@@ -82,7 +82,7 @@
     color: var(--ink-alpha-64);
   }
 
-  .head th {
+  .head > * {
     padding-block: 8px;
     border-bottom: 1px solid var(--border-faint);
     font-weight: 450;
