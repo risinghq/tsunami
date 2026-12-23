@@ -7,6 +7,7 @@ import {
   formatHeightRange,
   formatMeasure,
   formatWhen,
+  formatWhenShort,
 } from "./format";
 
 describe("formatting", () => {
@@ -42,6 +43,13 @@ describe("formatting", () => {
     expect(formatWhen(new Date("2026-10-09T15:00:00Z"), now)).toBe("hace 5 h");
     expect(formatWhen(new Date("2026-10-09T19:59:40Z"), now)).toBe("ahora");
     expect(formatWhen(new Date("2026-09-01T12:00:00Z"), now)).toMatch(/2026/u);
+  });
+
+  it("shortens an old time to its day where space is narrow", () => {
+    const now = new Date("2026-10-09T20:00:00Z");
+
+    expect(formatWhenShort(new Date("2026-10-09T15:00:00Z"), now)).toBe("hace 5 h");
+    expect(formatWhenShort(new Date("2026-09-01T12:00:00Z"), now)).toMatch(/^1 set?p?\.?$/u);
   });
 
   it("writes a date in UTC without a time", () => {
