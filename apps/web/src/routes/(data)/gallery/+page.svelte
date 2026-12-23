@@ -34,7 +34,7 @@
       </div>
     </div>
   {:else}
-    <SimulationList simulations={data.simulations} showStatus={false} />
+    <SimulationList simulations={data.simulations} />
   {/if}
 </div>
 

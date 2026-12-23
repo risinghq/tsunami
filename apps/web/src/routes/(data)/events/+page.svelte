@@ -145,7 +145,9 @@
   }
 
   .in-range {
-    display: inline-block;
+    display: block;
+    width: fit-content;
+    margin-block: 4px;
     padding: 2px 6px;
     border: 1px solid var(--tide-100);
     border-radius: 4px;
@@ -201,7 +203,8 @@
   }
 
   /* A phone shows what tells one earthquake from another; its page has the rest. */
-  .extra {
+  .extra,
+  .in-range.quiet {
     display: none;
   }
 
@@ -210,8 +213,10 @@
       display: inline;
     }
 
-    .in-range {
-      margin-left: 8px;
+    .in-range,
+    .in-range.quiet {
+      display: inline-block;
+      margin: 0 0 0 8px;
     }
 
     .title,

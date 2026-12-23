@@ -12,6 +12,13 @@
   let { user }: { user: Viewer | null } = $props();
 
   let open = $state(false);
+  let sheet = $state<HTMLElement | null>(null);
+
+  // The sheet takes the focus itself, so no link in it looks chosen when it opens.
+  function focusSheet(event: Event) {
+    event.preventDefault();
+    sheet?.focus();
+  }
 
   const links = $derived([
     { label: "Nueva simulación", note: "Calcule cuándo llega la ola a cada puerto", href: "/new" },
@@ -46,7 +53,7 @@
 <Dialog.Root bind:open>
   <Dialog.Trigger class="phone-menu-toggle" aria-label="Abrir el menú">{@render icon("M3 7h14M3 13h14")}</Dialog.Trigger>
   <Dialog.Portal>
-    <Dialog.Content class="phone-menu">
+    <Dialog.Content bind:ref={sheet} onOpenAutoFocus={focusSheet} class="phone-menu">
       <Dialog.Title class="sr-only">Menú</Dialog.Title>
       <div class="top">
         <a href="/" class="brand t-label-lg" aria-label="Tsunami, inicio">

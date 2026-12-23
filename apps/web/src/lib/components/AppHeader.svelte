@@ -173,7 +173,8 @@
   /* A phone reaches these through `PhoneMenu`. */
   @media (max-width: 767px) {
     .docs,
-    .end :global(.avatar) {
+    .end :global(.avatar),
+    .end :global(.new[aria-current="page"]) {
       display: none;
     }
   }

@@ -40,6 +40,15 @@
 {@render children()}
 
 <div class="stage" style:--right-width="{RIGHT_WIDTH}px">
+  <div class="left">
+    {#if stage.content?.head}
+      <div class="panel head">{@render stage.content.head()}</div>
+    {/if}
+    <div class="panel body">
+      {#if stage.content}{@render stage.content.left()}{/if}
+    </div>
+  </div>
+
   <Map
     bind:this={map}
     lat={view.lat}
@@ -58,12 +67,8 @@
     class="map"
   />
 
-  <div class="panel left">
-    {#if stage.content}{@render stage.content.left()}{/if}
-  </div>
-
   {#if right}
-    <div class="panel right" class:first={stage.content?.rightFirst}>{@render right()}</div>
+    <div class="panel right" class:first={stage.content?.head}>{@render right()}</div>
   {/if}
 </div>
 
@@ -84,13 +89,22 @@
     background: var(--surface);
   }
 
-  /* On a phone the panels stack under the map; a page may put its right panel first. */
-  .right.first {
-    order: -1;
+  /* On a phone the parts stack: the page's head, the map, its card, then the rest. A page with no
+     head opens on the map and keeps its card last. */
+  .left {
+    display: contents;
+  }
+
+  .head {
+    order: -3;
   }
 
   .stage :global(.map) {
     order: -2;
+  }
+
+  .right.first {
+    order: -1;
   }
 
   @media (min-width: 640px) {
@@ -112,18 +126,31 @@
       height: auto;
     }
 
-    .panel {
+    .left,
+    .right {
       position: absolute;
       z-index: 2;
       overflow-y: auto;
       overscroll-behavior: contain;
-      padding: 24px;
       border: 0;
       border-radius: 12px;
+      background: var(--surface);
       box-shadow: var(--float-shadow);
     }
 
+    .head,
+    .body {
+      padding: 0;
+      border: 0;
+    }
+
+    .head + .body {
+      margin-top: 24px;
+    }
+
     .left {
+      display: block;
+      padding: 24px;
       top: 16px;
       bottom: 16px;
       left: 16px;

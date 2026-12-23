@@ -383,7 +383,8 @@ The stories the screens must keep working:
 - **Quake.** The IGP report and shaking map, open to everyone. "Simular tsunami"
   opens `/new` with the report's values when the quake is in range.
 - **Simulations.** `PageHeader`, then one row per simulation: magnitude and
-  coordinates, the state or progress line, `Status`, the age, and an arrow. Rows
+  coordinates, the warning or progress line, the age, and an arrow. `Status`
+  shows only while a simulation has no result. Rows
   are links with a hover fill. A shortcut hint for the `N` key shows from 768px.
   An empty list redirects to `/new`, so the page has no empty state.
 - **New simulation.** From 996px the map fills the screen under the app bar. The
@@ -399,7 +400,9 @@ The stories the screens must keep working:
   Alerts for failure carry a "Detalle técnico" `Disclosure`. Running jobs show
   "Avance": the milestones, and the percent of a flood under way. Completed jobs
   show "Resultados" (files as rows, others in a `Disclosure`), the arrivals
-  table, the source parameters and the map.
+  table, the source parameters and the map. A quake and a simulation share one
+  order on a phone: the title and its answer, the map, the map's key, then the
+  rest.
 - **Errors.** `ErrorState` for 404 and other failures, inside and outside the
   signed-in shell.
 

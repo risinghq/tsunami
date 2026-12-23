@@ -29,12 +29,15 @@ export interface StageView {
  */
 export interface StageContent {
   readonly view: StageView;
-  /** The panel at the map's left on a wide screen, first below it on a phone. */
+  /**
+   * The page's title and its answer. They open the left panel on a wide screen. On a phone they
+   * stand above the map, and the right card follows the map.
+   */
+  head?: Snippet;
+  /** The panel at the map's left on a wide screen, below the map on a phone. */
   left: Snippet;
   /** The card at the map's top right, or null for none. */
   readonly right: Snippet | null;
-  /** On a phone, the right card comes before the left panel. */
-  rightFirst?: boolean;
 }
 
 /**

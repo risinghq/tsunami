@@ -85,11 +85,11 @@
       <dd class="t-label-lg num">{queue.running}</dd>
     </div>
     <div class="count">
-      <dt class="t-body-sm muted">Completadas en 24 h</dt>
+      <dt class="t-body-sm muted">Completadas en 24&nbsp;h</dt>
       <dd class="t-label-lg num">{queue.completed_last_day}</dd>
     </div>
     <div class="count">
-      <dt class="t-body-sm muted">Fallidas en 24 h</dt>
+      <dt class="t-body-sm muted">Fallidas en 24&nbsp;h</dt>
       <dd class="t-label-lg num" class:danger={queue.failed_last_day > 0}>{queue.failed_last_day}</dd>
     </div>
   </dl>

@@ -90,11 +90,11 @@
           onpointer: (point: Corner | null) => (shaking.pointer = point),
         };
       },
+      head,
       left: side,
       get right() {
         return layer ? key : null;
       },
-      rightFirst: true,
     }),
   );
 
@@ -113,8 +113,8 @@
   {/if}
 {/snippet}
 
-{#snippet side()}
-  <aside class="side" aria-labelledby="event-title">
+{#snippet head()}
+  <div class="side">
     {@render title()}
     <p class="t-body-sm muted">
       Registro del IGP: {formatInstant(new Date(quake.origin))} UTC · {formatDepth(quake.depth)} de profundidad{regime
@@ -140,7 +140,11 @@
     {#if simulable}
       <div><Button href="/new?quake={quake.number}">Simular tsunami</Button></div>
     {/if}
+  </div>
+{/snippet}
 
+{#snippet side()}
+  <aside class="side" aria-labelledby="event-title">
     {#if quake.error}
       <Alert tone="error" title="No se pudo hacer el mapa">
         El IGP publicó el sismo, pero el mapa falló. Se intenta de nuevo si el IGP agrega estaciones en los tres
