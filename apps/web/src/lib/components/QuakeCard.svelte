@@ -139,6 +139,14 @@
     accent-color: var(--tide-100);
   }
 
+  /* 44px to the finger, 28px in the layout. */
+  @media (pointer: coarse) {
+    input[type="range"] {
+      height: 44px;
+      margin-block: -8px;
+    }
+  }
+
   .control {
     width: 128px;
     text-align: right;

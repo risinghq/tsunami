@@ -5,7 +5,14 @@
   import type { SimulationSummary } from "#lib/simulation-summary.js";
 
   /** One row per run, each a link to its page. */
-  let { simulations }: { simulations: SimulationSummary[] } = $props();
+  let {
+    simulations,
+    showStatus = true,
+  }: {
+    simulations: SimulationSummary[];
+    /** Off for a list that holds only finished runs. */
+    showStatus?: boolean;
+  } = $props();
 </script>
 
 <ul>
@@ -15,18 +22,20 @@
         <div class="main">
           <p class="t-label-lg num title">
             Mw {formatMagnitude(sim.magnitude)}
-            <span class="muted coords">· {formatCoordinates(sim.latitude, sim.longitude)}</span>
+            <span class="muted">·</span>
+            <span class="muted coords">{formatCoordinates(sim.latitude, sim.longitude)}</span>
           </p>
           <p class="t-body-sm muted detail">
             {#if sim.progress}
-              {sim.progress.label}{sim.progress.position ? ` · ${sim.progress.position}` : ""}
+              {sim.progress.label}
+              {#if sim.progress.position}· <span class="step">{sim.progress.position}</span>{/if}
             {:else}
               {sim.warning ?? "Sin estimado"}
             {/if}
           </p>
         </div>
         <div class="side">
-          <Status status={sim.status} />
+          {#if showStatus}<Status status={sim.status} />{/if}
           <time
             class="t-body-sm muted"
             datetime={sim.createdAt.toISOString()}
@@ -68,15 +77,13 @@
     flex: 1;
   }
 
-  .title,
-  .detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .coords {
     font-weight: 400;
+  }
+
+  .coords,
+  .step {
+    white-space: nowrap;
   }
 
   .muted {
@@ -105,7 +112,15 @@
     transform: translateX(2px);
   }
 
+  /* A phone has no room for one line, so the place and the warning wrap there. */
   @media (min-width: 640px) {
+    .title,
+    .detail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .row :global(.arrow) {
       display: block;
     }

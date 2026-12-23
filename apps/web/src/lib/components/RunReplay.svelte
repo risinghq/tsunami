@@ -217,6 +217,14 @@
     accent-color: var(--tide-100);
   }
 
+  /* 44px to the finger, 24px in the layout. */
+  @media (pointer: coarse) {
+    .time input {
+      height: 44px;
+      margin-block: -10px;
+    }
+  }
+
   .num {
     font-variant-numeric: tabular-nums;
   }

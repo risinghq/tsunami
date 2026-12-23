@@ -18,7 +18,7 @@
   <title>{problems.length ? "Error: " : ""}Iniciar sesión · Tsunami</title>
 </svelte:head>
 
-<AuthShell title="Iniciar sesión en Tsunami">
+<AuthShell title="Iniciar sesión en Tsunami" lead="Simulación de tsunamis a partir de un sismo.">
   {#if data.passwordChanged && !form}
     <div class="notice"><Alert>Su contraseña cambió. Inicie sesión con la nueva.</Alert></div>
   {/if}
@@ -66,8 +66,11 @@
   }
 
   .forgot {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
     align-self: flex-start;
-    margin-top: -4px;
+    margin-block: -12px;
     color: var(--tide-ink);
     font-weight: 450;
   }

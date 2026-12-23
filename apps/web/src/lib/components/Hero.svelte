@@ -145,7 +145,14 @@
     margin: -24px 0 16px;
   }
 
+  .badge::after {
+    position: absolute;
+    inset: -6px 0;
+    content: "";
+  }
+
   .badge {
+    position: relative;
     display: inline-flex;
     min-height: 32px;
     align-items: center;

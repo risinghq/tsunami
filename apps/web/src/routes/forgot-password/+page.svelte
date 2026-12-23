@@ -14,14 +14,16 @@
   <title>{problems.length ? "Error: " : ""}Restablecer contraseña · Tsunami</title>
 </svelte:head>
 
-<AuthShell title={sent ? "Revise su correo" : "Restablecer contraseña"}>
+<AuthShell
+  title={sent ? "Revise su correo" : "Restablecer contraseña"}
+  lead={sent ? undefined : "Le enviaremos un enlace para elegir una contraseña nueva."}
+>
   {#if sent}
     <div class="sent t-body-md" role="status">
       <p>Si existe una cuenta con <strong>{sent}</strong>, le enviamos un enlace para elegir una contraseña nueva.</p>
       <p>El enlace vence en una hora. Si no llega en unos minutos, revise la carpeta de spam.</p>
     </div>
   {:else}
-    <p class="t-body-md intro">Le enviaremos un enlace para elegir una contraseña nueva.</p>
     <AuthForm {problems} submit="Enviar enlace" pending="Enviando…">
       <Field label="Correo" id="email" error={form?.problems.email}>
         {#snippet children(props)}
@@ -47,11 +49,6 @@
 </AuthShell>
 
 <style>
-  .intro {
-    margin-bottom: 20px;
-    color: var(--ink-alpha-64);
-  }
-
   .sent {
     display: flex;
     flex-direction: column;

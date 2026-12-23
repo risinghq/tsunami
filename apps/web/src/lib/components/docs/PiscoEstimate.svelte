@@ -25,8 +25,8 @@
 
   const edit = (change: Partial<EarthquakeForm>) => (quake = { ...quake, ...change });
 
-  /** Peru's coast, with room for the ports' names on the land. */
-  const frame = (width: number) => ({ north: 1, south: -24, lon: -76, x: width * 0.42 });
+  /** Peru's coast. On a phone it moves left, so the southernmost port's name fits on the land. */
+  const frame = (width: number) => ({ north: 1, south: -24, lon: -76, x: Math.min(width * 0.42, width - 230) });
 </script>
 
 <figure>

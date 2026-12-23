@@ -2,8 +2,6 @@
   import favicon from "#lib/assets/favicon.svg";
   import DocsSearch from "#lib/components/docs/DocsSearch.svelte";
   import Button from "#lib/components/ui/Button.svelte";
-
-  let { signedIn }: { signedIn: boolean } = $props();
 </script>
 
 <header>
@@ -14,11 +12,7 @@
   <div class="search"><DocsSearch /></div>
   <nav aria-label="Principal">
     <a href="/events" class="link t-label-md">Sismos</a>
-    {#if signedIn}
-      <Button href="/simulations" variant="secondary">Abrir la app</Button>
-    {:else}
-      <Button href="/new" variant="secondary">Simular</Button>
-    {/if}
+    <Button href="/new" variant="secondary">Simular</Button>
   </nav>
 </header>
 
@@ -52,6 +46,10 @@
     align-items: center;
     border-radius: 8px;
     padding-inline: 8px;
+  }
+
+  .brand img {
+    flex: none;
   }
 
   .link {

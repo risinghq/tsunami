@@ -166,7 +166,7 @@
   }
 
   .action {
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--border-faint);
     border-radius: 8px;
@@ -243,6 +243,12 @@
     background: var(--tide-100);
     vertical-align: -2px;
     animation: blink 1s steps(1) infinite;
+  }
+
+  @media (min-width: 768px) {
+    .action {
+      min-height: 32px;
+    }
   }
 
   @keyframes blink {

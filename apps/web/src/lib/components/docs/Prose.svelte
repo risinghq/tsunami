@@ -42,6 +42,10 @@
     margin-top: 14px;
   }
 
+  .prose :global(dl + p) {
+    margin-top: 28px;
+  }
+
   .prose :global(ul:not(.plain)),
   .prose :global(ol) {
     display: block;
@@ -99,6 +103,11 @@
     font-size: 0.875em;
   }
 
+  /* A path longer than the screen breaks inside the line. */
+  .prose :global(code) {
+    overflow-wrap: anywhere;
+  }
+
   .prose :global(pre code) {
     font-size: inherit;
   }
@@ -122,11 +131,16 @@
 
   .prose :global(.scroll table) {
     margin: 0;
-    min-width: 520px;
   }
 
   .prose :global(.num) {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A figure keeps its unit on the same line; a table too wide for the screen then scrolls. */
+  .prose :global(td.num),
+  .prose :global(tbody.num td) {
+    white-space: nowrap;
   }
 
   /* A pipeline drawn as numbered boxes joined by a rule, from source to result. */

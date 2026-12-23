@@ -74,15 +74,18 @@
                   </p>
                   <p class="t-body-sm muted detail num">
                     {#if quake}
-                      {formatDepth(quake.depth)} de profundidad · {quake.stations}
-                      {quake.stations === 1 ? "estación" : "estaciones"}
+                      {formatDepth(quake.depth)} de profundidad
+                      <span class="extra">
+                        · {quake.stations} {quake.stations === 1 ? "estación" : "estaciones"}
+                      </span>
                       {#if quake.error}
                         · <span class="warn">Sin mapa</span>
                       {:else if quake.largest_pga !== null && quake.largest_pga !== undefined}
-                        · PGA {formatAcceleration(quake.largest_pga)}
+                        <span class="extra">· PGA {formatAcceleration(quake.largest_pga)}</span>
                       {/if}
                     {:else if forecast}
-                      {formatDepth(forecast.depth * 1000)} de profundidad · sin registro del IGP
+                      {formatDepth(forecast.depth * 1000)} de profundidad
+                      <span class="extra">· sin registro del IGP</span>
                     {/if}
                   </p>
                 </div>
@@ -197,8 +200,16 @@
     flex: 1;
   }
 
-  /* A phone has no room for one line, so the badge and the details wrap there. */
+  /* A phone shows what tells one earthquake from another; its page has the rest. */
+  .extra {
+    display: none;
+  }
+
   @media (min-width: 640px) {
+    .extra {
+      display: inline;
+    }
+
     .in-range {
       margin-left: 8px;
     }
