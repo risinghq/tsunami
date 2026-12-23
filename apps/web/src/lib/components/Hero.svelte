@@ -49,7 +49,7 @@
     edit({ latitude: Number(lat.toFixed(2)), longitude: Number(lon.toFixed(2)) });
 
   const COLUMN = 1112;
-  const CARD = 272;
+  const CARD = 280;
 
   /** From Ecuador to the south of Chile. On a wide window Peru lies between the headline and the card. */
   function frame(width: number) {
@@ -100,7 +100,7 @@
     <QuakeTabs {presets} picked={own ? null : picked} onpick={pick} />
     <div class="result gutter" class:stale={estimate.stale}>
       {#if shown}
-        <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={6} />
+        <ArrivalTable travelTimes={shown.preview.travel_times} origin={shown.input.origin} limit={5} />
       {/if}
     </div>
     <p class="t-body-sm muted strip gutter">
@@ -225,10 +225,10 @@
     bottom: -1px;
   }
 
-  /* As tall as six ports, so the page does not move when the first answer arrives. */
+  /* As tall as five ports, so the page does not move when the first answer arrives. */
   .result {
-    min-height: 368px;
-    padding-block: 8px 16px;
+    min-height: 357px;
+    padding-block: 24px;
     transition: opacity 0.2s;
   }
 
@@ -272,14 +272,19 @@
       mask-image: linear-gradient(to right, #0003, #0003 calc(50% - 120px), black calc(50% + 40px));
     }
 
+    /* Held from the top, so opening the exact figures never moves what the reader clicked. */
     .card {
       position: absolute;
-      top: 50%;
+      top: calc(50% - 192px);
       right: 24px;
       z-index: 3;
-      width: 272px;
+      width: 280px;
       margin: 0;
-      transform: translateY(-50%);
+    }
+
+    .result {
+      min-height: 440px;
+      padding-block: 40px 32px;
     }
   }
 

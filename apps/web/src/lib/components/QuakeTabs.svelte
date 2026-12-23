@@ -5,8 +5,6 @@
     label: string;
     /** The magnitude, in the mono line beside the label. */
     detail: string;
-    /** Where and when, in one short line. */
-    note: string;
     values: EarthquakeForm;
   }
 </script>
@@ -27,11 +25,8 @@
 <div class="tabs" role="group" aria-label="Sismos de ejemplo">
   {#each presets as preset, i (preset.label)}
     <button type="button" class="tab" aria-pressed={picked === i} onclick={() => onpick(i)}>
-      <span class="tab-head">
-        <span class="t-label-lg tab-label">{preset.label}</span>
-        <span class="t-mono-xs num muted">{preset.detail}</span>
-      </span>
-      <span class="t-body-sm muted">{preset.note}</span>
+      <span class="t-label-md tab-label">{preset.label}</span>
+      <span class="t-mono-xs num muted">{preset.detail}</span>
     </button>
   {/each}
 </div>
@@ -39,7 +34,7 @@
 <style>
   .tabs {
     display: grid;
-    grid-auto-columns: minmax(208px, 1fr);
+    grid-auto-columns: minmax(max-content, 1fr);
     grid-auto-flow: column;
     border-bottom: 1px solid var(--border-faint);
     overflow-x: auto;
@@ -49,9 +44,11 @@
   .tab {
     position: relative;
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 16px;
+    min-height: 64px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline: 20px;
     text-align: left;
     transition: background-color 0.25s var(--ease-panel);
   }
@@ -81,13 +78,6 @@
 
   .tab[aria-pressed="true"]::before {
     transform: none;
-  }
-
-  .tab-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
   }
 
   .tab-label {

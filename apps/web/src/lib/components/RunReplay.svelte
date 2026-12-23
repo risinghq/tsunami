@@ -245,8 +245,8 @@
   }
 
   .record {
-    margin-top: 32px;
-    padding-top: 24px;
+    margin-top: 40px;
+    padding-top: 32px;
     border-top: 1px solid var(--border-faint);
   }
 
@@ -254,7 +254,7 @@
     .replay {
       grid-template-columns: 1fr 1fr;
       align-items: center;
-      gap: 48px;
+      gap: 72px;
     }
   }
 </style>

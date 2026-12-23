@@ -161,6 +161,18 @@
     }
   }
 
+  /* A table as wide as a page has the room for taller rows. */
+  @container (min-width: 800px) {
+    tbody th,
+    tbody td {
+      padding-block: 14px;
+    }
+
+    .more {
+      margin-top: 8px;
+    }
+  }
+
   @media (min-width: 768px) {
     .more {
       min-height: 36px;
