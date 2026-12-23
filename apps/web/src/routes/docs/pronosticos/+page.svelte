@@ -1,5 +1,5 @@
 <p class="lead">
-  Tsunami corre simulaciones solo, sin que nadie las pida, para los sismos grandes en el mar de todo el Pacífico. Cada
+  Tsunami simula por su cuenta, sin que nadie lo pida, los sismos grandes en el mar de todo el Pacífico. Cada
   pronóstico aparece en la página <a href="/events">Sismos</a>, junto al mapa de sacudimiento cuando el IGP también
   registró el sismo.
 </p>
@@ -17,8 +17,8 @@
 
 <h2>Por qué cambia</h2>
 <p>
-  En las primeras horas el USGS solo publica la ubicación y la magnitud. Tsunami corre entonces con la orientación de
-  falla de su tabla regional. Cuando el USGS publica el mecanismo del sismo, Tsunami lo corre otra vez con esa falla, y
+  En las primeras horas el USGS solo publica la ubicación y la magnitud. Tsunami usa entonces la orientación de
+  falla de su tabla regional. Cuando el USGS publica el mecanismo del sismo, Tsunami lo simula otra vez con esa falla, y
   el segundo resultado reemplaza al primero.
 </p>
 

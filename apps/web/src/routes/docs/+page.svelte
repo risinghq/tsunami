@@ -25,7 +25,7 @@
   </li>
   <li>
     <strong>Ver los pronósticos automáticos.</strong> Para cada sismo grande en el mar que publican el USGS o el IGP,
-    Tsunami corre una simulación por su cuenta. No necesita cuenta.
+    Tsunami hace una simulación por su cuenta. No necesita cuenta.
   </li>
 </ul>
 

@@ -63,7 +63,7 @@ export const DOC_SECTIONS: readonly { title: string; pages: readonly DocPage[] }
       {
         href: "/docs/teoria",
         title: "El modelo físico",
-        summary: "Las fórmulas de la falla, la deformación y la propagación.",
+        summary: "Las fórmulas de la falla, la deformación, la propagación y la marea.",
       },
       {
         href: "/docs/validacion",
@@ -71,9 +71,19 @@ export const DOC_SECTIONS: readonly { title: string; pages: readonly DocPage[] }
         summary: "Cuánto se acerca a lo medido y qué no cubre.",
       },
       {
+        href: "/docs/inundacion",
+        title: "Cómo se calcula la inundación",
+        summary: "Las mallas, las pruebas y lo medido en Pisco y Chimbote.",
+      },
+      {
+        href: "/docs/peligro",
+        title: "Peligro a 50 años",
+        summary: "Qué tan probable es cada altura de ola en cinco puertos.",
+      },
+      {
         href: "/docs/reproducir",
         title: "Reproducir y citar",
-        summary: "Correr el mismo cálculo, sus datos de entrada y cómo citarlo.",
+        summary: "Repita el cálculo en su computadora, con qué datos y cómo citarlo.",
       },
     ],
   },

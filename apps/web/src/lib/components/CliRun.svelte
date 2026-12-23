@@ -108,7 +108,7 @@
     </span>
   </figcaption>
   <div class="screen t-mono-xs" bind:this={screen}>
-    <div aria-label="Una corrida del cálculo en la terminal">
+    <div aria-label="El cálculo en la terminal">
       {#each lines.slice(0, shown) as line, index (index)}
         {@render row(line)}
       {/each}

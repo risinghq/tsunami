@@ -1,7 +1,7 @@
 <script lang="ts">
   import favicon from "#lib/assets/favicon.svg";
   import CornerArcs from "#lib/components/CornerArcs.svelte";
-  import { EVENTS_DOC_URL, REPO_URL } from "#lib/links.js";
+  import { REPO_URL } from "#lib/links.js";
 
   const columns = [
     {
@@ -15,7 +15,7 @@
       title: "Proyecto",
       links: [
         { label: "Repositorio", href: REPO_URL },
-        { label: "Validación", href: EVENTS_DOC_URL },
+        { label: "Validación", href: "/docs/validacion" },
         { label: "Licencia MIT", href: `${REPO_URL}/blob/master/LICENSE` },
       ],
     },

@@ -11,7 +11,7 @@
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import { formatMagnitude } from "#lib/format.js";
-  import { EVENTS_DOC_URL, REPO_URL } from "#lib/links.js";
+  import { REPO_URL } from "#lib/links.js";
 
   let { data } = $props();
 
@@ -91,7 +91,8 @@
   <div class="intro gutter">
     <h3 class="t-h2">El tsunami de Pisco, <span class="accent">minuto a minuto</span></h3>
     <p class="t-body-lg muted">
-      Una corrida real del modelo de pronóstico para el sismo de 2007, Mw 8.0. Cada sismo M7+ en el mar lanza una igual.
+      Una simulación real del sismo de 2007, Mw 8.0. Tsunami hace una igual para cada sismo de magnitud 6.5 o más en el
+      mar.
     </p>
   </div>
   <div class="gutter run">
@@ -117,7 +118,8 @@
   <div class="table-wrap gutter">
     <BuoyBars rows={buoys} />
     <p class="t-body-sm muted footnote">
-      Falla única, batimetría ETOPO 2022 a 1′. Detalle en <a href={EVENTS_DOC_URL}>docs/events.md</a>.
+      Falla única, batimetría ETOPO 2022 a 1′.
+      <a href="/docs/validacion#contra-las-boyas-dart">Cómo se hizo la comparación</a>
     </p>
   </div>
 </section>
@@ -126,7 +128,7 @@
   <SectionLabel index={3} total={3} spaced title="Código abierto" id="open-title" />
   <div class="intro gutter">
     <h3 class="t-h2">Código abierto, <span class="accent">licencia MIT</span></h3>
-    <p class="t-body-lg muted">La misma estimación corre en la terminal. Esta es la de Pisco 2007.</p>
+    <p class="t-body-lg muted">Haga la misma estimación en su terminal. Esta es la de Pisco 2007.</p>
   </div>
   <div class="gutter open">
     <CliRun />

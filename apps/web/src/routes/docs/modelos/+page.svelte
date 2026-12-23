@@ -3,7 +3,7 @@
 </script>
 
 <p class="lead">
-  Una simulación corre en uno de dos modelos, y los dos parten de la misma falla. Con Pronóstico puede pedir además la
+  Una simulación usa uno de dos modelos, y los dos parten de la misma falla. Con Pronóstico puede pedir además la
   inundación de un tramo de costa, sobre el modelo de elevación que elija.
 </p>
 
@@ -32,7 +32,7 @@
 
 <h2>Cuál elegir</h2>
 <p>
-  Empiece con <strong>Pronóstico</strong>. Si el resultado le sirve y necesita los archivos, corra el mismo sismo con
+  Empiece con <strong>Pronóstico</strong>. Si el resultado le sirve y necesita los archivos, simule el mismo sismo con
   <strong>DHN</strong>. Pida la inundación cuando ya tenga el sismo que le interesa, porque tarda mucho más.
 </p>
 
@@ -47,11 +47,15 @@
   y 33 centímetros sobre el nivel medio en estas costas, y es lo prudente para planificar. El nivel se queda fijo durante
   toda la simulación: no sube ni baja con la marea.
 </p>
+<p>
+  <a href="/docs/inundacion">Cómo se calcula la inundación</a> explica el método y cuánto se acerca a lo medido en Pisco y
+  Chimbote.
+</p>
 
 <h2 id="elevacion">Modelos de elevación</h2>
 <p>
   Un modelo de elevación da la altura del suelo en cada celda. Uno o dos metros de diferencia cambian hasta dónde entra
-  el agua, y por eso puede elegir cuál usar. Para ver cuánto pesa esa elección, corra el mismo sismo con dos modelos y
+  el agua, y por eso puede elegir cuál usar. Para ver cuánto pesa esa elección, simule el mismo sismo con dos modelos y
   compare.
 </p>
 <ScrollRegion label="Modelos de elevación">

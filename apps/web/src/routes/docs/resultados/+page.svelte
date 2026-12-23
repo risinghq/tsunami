@@ -54,7 +54,7 @@
 </ul>
 <p>Toque el mar o pase el puntero sobre él para leer el valor de un punto. El punto azul marca el epicentro.</p>
 <p>
-  El modelo DHN calcula sobre celdas de unos 7 km. El Pronóstico usa celdas de 1,8 km para un sismo frente al Perú y
+  El modelo DHN calcula sobre celdas de unos 7 km. El Pronóstico usa celdas de 1.8 km para un sismo frente al Perú y
   más grandes, hasta 7 km, cuando el área cubre medio Pacífico. Por eso el mapa DHN suele verse más grueso cerca de la
   costa.
 </p>
