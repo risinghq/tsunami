@@ -139,7 +139,7 @@
 
 <h3>Frente a un estudio publicado</h3>
 <p>
-  Dávila y otros (2025) calculan para su sismo mayor hasta 10.1 metros de profundidad y 2.5 km de alcance. Con Mw 9.0
+  Davila y otros (2025) calculan para su sismo mayor hasta 10.1 metros de profundidad y 2.5 km de alcance. Con Mw 9.0
   aquí salen 10.0 metros y 2.2 km, aunque en otro punto: al norte del Morro Solar y no en el sur. Los dos estudios usan
   fallas y suelos distintos, así que la coincidencia no prueba que alguno acierte.
 </p>
