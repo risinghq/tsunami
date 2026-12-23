@@ -117,5 +117,10 @@
     .item {
       padding: 20px 24px;
     }
+
+    /* The first cell starts where the page's text does. */
+    li:first-child .item {
+      padding-left: 56px;
+    }
   }
 </style>
