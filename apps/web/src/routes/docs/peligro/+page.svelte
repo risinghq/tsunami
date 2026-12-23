@@ -45,7 +45,7 @@
     altura frente a cada puerto.
   </li>
 </ol>
-<p>El modelo de sismos es el de Dávila y otros (2025). El reparto en parches sigue a LeVeque y otros (2016).</p>
+<p>El modelo de sismos es el de Davila y otros (2025). El reparto en parches sigue a LeVeque y otros (2016).</p>
 
 <h2>Qué sismos salen</h2>
 <p>Probabilidad de que ocurra al menos un sismo de cada tamaño en 50 años:</p>
@@ -79,7 +79,7 @@
 
 <h2>Frente al estudio publicado</h2>
 <p>
-  La frecuencia de los sismos coincide: Dávila y otros dan menos de 2 % a las rupturas de Mw 8.8 o más, y aquí son
+  La frecuencia de los sismos coincide: Davila y otros dan menos de 2 % a las rupturas de Mw 8.8 o más, y aquí son
   1.67 %. Las olas mayores en Chorrillos también: ellos llegan a 8 m como máximo y aquí, con deslizamiento parejo, van de
   6.1 a 7.3 m.
 </p>

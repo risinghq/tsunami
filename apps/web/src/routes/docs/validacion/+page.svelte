@@ -109,7 +109,7 @@
 <div class="note">
   <p>
     <strong>Lea las alturas como un orden de magnitud.</strong> La hora de llegada es la salida más confiable. La altura
-    en un puerto puede quedar corta o pasarse por un factor de dos.
+    en un puerto puede salir la mitad de la real, o más del triple en una bahía cerrada.
   </p>
 </div>
 
@@ -135,7 +135,7 @@
 
 <h3>Altura en mar abierto</h3>
 <p>
-  El mapa de altura máxima da la altura del mar sobre la malla del océano, con celdas de 1,8 km en el modelo Pronóstico
+  El mapa de altura máxima da la altura del mar sobre la malla del océano, con celdas de 1.8 km en el modelo Pronóstico
   y de unos 7 km en el DHN. No dice cuánto entra el agua en tierra ni la altura en una playa concreta. La ola crece al
   llegar a aguas poco profundas.
 </p>
