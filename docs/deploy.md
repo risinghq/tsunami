@@ -308,9 +308,11 @@ nothing for a commit older than the clone's `HEAD`, and then:
    the release workflow on master signed the digest for this commit;
 2. copies `images.env` to `images.env.previous`;
 3. checks out the commit, writes the digest to `images.env` and runs
-   `up -d --wait --remove-orphans`.
+   `up -d --wait --remove-orphans`;
+4. removes the `sha-` images that neither `images.env` nor
+   `images.env.previous` pins. The registry still has them.
 
-A failure in step 3 restores the previous `images.env` and checkout and starts
+A failure in step 4 does not fail the deploy. A failure in step 3 restores the previous `images.env` and checkout and starts
 the stack again. The host keeps no user data, so a rollback has nothing else to
 restore. To undo a bad merge, revert it on master; the revert deploys like any
 merge.
