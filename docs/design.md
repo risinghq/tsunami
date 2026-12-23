@@ -47,7 +47,7 @@ under `@media (prefers-color-scheme: dark)`. There is no manual switch.
 | `--border-muted`                           | Avatar and key cap borders                                                |
 | `--control-border`, `-hover`               | Input borders, strong enough to be a 3:1 edge                             |
 | `--tide-100`                               | Accent fills and marks. Never text: it does not reach 4.5:1 on the canvas |
-| `--tide-6`                                 | Selected tab and hovered output cell                                      |
+| `--tide-6`                                 | Selected tab and hovered live strip item                                  |
 | `--tide-12`, `-20`, `-24`                  | Focus halo, selection, progress track, pressed chip                       |
 | `--tide-ink`                               | Accent text, links, focus ring                                            |
 | `--button-primary-fill`, `-ink`, `-shadow` | Primary button                                                            |
@@ -130,9 +130,9 @@ below 996px so the row fits a 390px screen.
 - **Section tag.** `SectionLabel` is an `h2` band in mono: a `--tide-100`
   marker, `[ 01 / 02 ] ·` with the index in `--tide-ink`, then the title in
   uppercase. It uses 24px vertical padding on mobile and 44px on desktop. With
-  `spaced`, an empty band of 92px (140px from 996px) between two full-width
-  rules comes first. The landing passes it so each section starts after a clear
-  gap; the app pages do not.
+  `spaced`, an empty band (`SectionSpacer`) between two full-width rules comes
+  first. The landing passes it so each section starts after a clear gap; the app
+  pages do not.
 - **Scroll.** `html` has `scroll-padding-top: var(--header-offset)` and smooth
   scrolling, so anchors land below the header.
 
@@ -155,7 +155,7 @@ pads the hit area and keeps its look.
 Triggers fire on input (hover, press, open, navigation) or on a state change.
 The three app pages enter with a single 420ms opacity, blur and 10px lift; the
 content follows the page header by 70ms. Scroll drives only the header's height
-and the landing's buoy bars, which grow once when first seen. Animations use
+and, once each on the landing, the run replay and the buoy bars. Animations use
 `opacity`, `transform` and `filter`, with three exceptions: the progress fill's
 `width` (inside a fixed-size track), the disclosure's `grid-template-rows` (it
 opens on a click, which the user caused) and the fixed header's `height` (out of
@@ -186,7 +186,7 @@ slower. The owning component sets each duration. Easing curves are the
 | Swell              | The field is on screen in a shown tab            | ASCII water, 10 frames a second                  | `AsciiSwell`         |
 | Arrival bars       | A new estimate or a first render                 | Bars scale from the left (`--ease-spring-pop`)   | `ArrivalTable`       |
 | Buoy bars          | The table first reaches 30% in view, once        | Bars scale from the left (`--ease-spring-pop`)   | `BuoyBars`           |
-| Output cell        | Hover                                            | Tint, and a top bar grows across                 | landing page         |
+| Run replay         | First on screen, once; the play button           | The run's snapshots, 6 a second, to the last one | `RunReplay`          |
 
 ### Reduced motion
 
@@ -199,6 +199,8 @@ components show a still frame instead:
 - The shimmer bars and the indeterminate progress fill stop on a plain fill.
 - `AsciiSwell` holds the frame the server rendered.
 - `SeaMap` draws the wave at one hour, with every port lit, and runs no loop.
+- `RunReplay` opens on the snapshot one hour after the earthquake and waits for
+  the play button.
 - The buoy bars show at full length.
 
 ### No layout shift
@@ -235,6 +237,8 @@ components show a still frame instead:
 | `SeaMap`                        | The Pacific as a canvas of small squares. A click on the sea or a drag moves the epicentre; the wave spreads at the estimate's own speed. `pacific.ts` holds the land and the projection, `sea-grid.ts` the drawing. Hidden from screen readers      |
 | `QuakeCard`                     | The quake's magnitude, depth and position as inputs, with the first wave and the warning. The way to move the epicentre without a pointer                                                                                                            |
 | `QuakeTabs`                     | Strip of worked quakes to pick                                                                                                                                                                                                                       |
+| `LiveStrip`                     | The newest IGP reports and automatic forecast in one row of links, a list on a phone                                                                                                                                                                 |
+| `RunReplay`                     | A finished run with a play button and a time slider. `ReplaySea` draws the sea as squares and picks the nearest port on a click; `ReplayRecord` shows that port's sea level at the same moment. `scripts/replay.ts` writes its data                  |
 | `BuoyBars`                      | Measured and simulated wave height per DART buoy as paired bars, with the correlation                                                                                                                                                                |
 | `ErrorState`                    | Error code in mono, `t-h4` title, message, actions, with an `AsciiField` wave                                                                                                                                                                        |
 | `Map`                           | MapLibre map in a framed box; loading overlay with a spinner; failure message                                                                                                                                                                        |
@@ -275,10 +279,10 @@ Messages, in the order the landing page makes them:
 | --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1   | Any Pacific quake gives its arrival times in seconds, with no account. | The hero map: pick a quake or move the epicentre, read the ports.        |
 | 2   | It runs on its own for every real quake.                               | The newest IGP reports and the newest automatic forecast, live.          |
-| 3   | The simulation is checked against the sea, misses included.            | The DART comparison of `docs/events.md`, with the source and grid named. |
-| 4   | A simulation gives the files a study needs.                            | The outputs of one completed run: arrivals, height map, records, report. |
+| 3   | A simulation shows the whole tsunami, port by port.                    | One real run of Pisco 2007 the reader can move through.                  |
+| 4   | The simulation is checked against the sea, misses included.            | The DART comparison of `docs/events.md`, with the source and grid named. |
 | 5   | It is open.                                                            | The licence, the repository and one CLI command to copy.                 |
-| 6   | It has limits, and says them.                                          | The model's range and "no es una alerta oficial; las emite la DHN".      |
+| 6   | It has limits, and says them.                                          | The range and "no es una alerta oficial" under the hero's ports.         |
 
 Rules for the copy:
 
@@ -331,13 +335,15 @@ The stories the screens must keep working:
   report). On a phone the title, the map, the card and the ports stack in that
   order. The estimate is open to visitors and limited per address. "Simular este
   sismo" leads to `/new` with the same values, after the account step for a
-  visitor. Then 01 "En vivo" (the three newest IGP reports and the newest
-  forecast, or the line saying none is running), 02 "Validación" (`BuoyBars`),
-  03 "Resultados" (four cells of one grid), 04 "Código abierto" (licence,
-  repository, a replayed CLI run) and 05 "Límites" (the model's range). A
-  closing band with the swell repeats the sign-up. The buoy bars are the one
-  animation that starts on scroll: they grow once, because the comparison is the
-  content. A failed quake or forecast feed hides its rows, never the page.
+  visitor. The model's range and "no es una alerta oficial" stand under the
+  hero's ports, beside the input they limit. `LiveStrip` follows without a
+  number: the three newest IGP reports and the newest forecast. Then 01
+  "Simulación" (`RunReplay`, then what every run delivers), 02 "Validación"
+  (`BuoyBars`) and 03 "Código abierto" (licence, repository, a replayed CLI
+  run). A closing band with the swell repeats the sign-up. Two animations start
+  on scroll, once each: the replay plays through and the buoy bars grow, because
+  the wave and the comparison are the content. A failed quake or forecast feed
+  hides its rows, never the page.
 - **Quakes.** The reports grouped by day, newest first, 50 per page, with the
   magnitude, the place and a mark for a quake in the model's range.
 - **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,

@@ -2,6 +2,7 @@ import { error } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
 import { desc, eq } from "drizzle-orm";
 
+import { spanishPlace } from "#lib/place.js";
 import { FORECAST_EVENT, type ForecastDetail, type ForecastSummary } from "#lib/schema/forecast.js";
 import { db } from "#lib/server/db/index.js";
 import { forecast, simulation } from "#lib/server/db/schema.js";
@@ -19,8 +20,14 @@ export function forecastEvent(param: string): string {
 /** Every automatic forecast, newest earthquake first. */
 export async function listForecasts(): Promise<ForecastSummary[]> {
   const rows = await db.select().from(forecast).orderBy(desc(forecast.origin));
-  return rows.map((row) => row.summary);
+  return rows.map((row) => inSpanish(row.summary));
 }
+
+/** The service stores the place as the USGS wrote it. */
+const inSpanish = (summary: ForecastSummary): ForecastSummary => ({
+  ...summary,
+  place: spanishPlace(summary.place),
+});
 
 /**
  * The forecasts service writes the whole summary each time it learns more about the event. The
@@ -60,7 +67,7 @@ async function copyRunObjects(summary: ForecastSummary): Promise<void> {
 async function findForecast(event: string): Promise<ForecastSummary> {
   const row = await db.query.forecast.findFirst({ where: eq(forecast.event, event) });
   if (row === undefined) error(404, NOT_FOUND);
-  return row.summary;
+  return inSpanish(row.summary);
 }
 
 async function forecastRun(summary: ForecastSummary) {
