@@ -174,7 +174,8 @@ slower. The owning component sets each duration. Easing curves are the
 | Header compact     | Scroll past 8px (996px and up)                   | Header height                                    | `Header`             |
 | Page entrance      | Navigation to home, new or result                | Opacity, blur and a 10px lift                    | app page shell       |
 | Header item        | Hover, press                                     | Background, colour, slight scale on press        | `Header`             |
-| Menu               | Open                                             | Opacity and a short slide down                   | `Header`             |
+| Menu               | Open                                             | Opacity and a short slide down                   | `AppHeader`          |
+| Phone menu         | Open, close                                      | Opacity in and out, a short slide down in        | `PhoneMenu`          |
 | Disclosure         | Click                                            | Panel height (`--ease-disclosure`), chevron turn | `ui/Disclosure`      |
 | Progress fill      | Progress update                                  | Fill width (`--ease-spring-snap`)                | simulation page      |
 | Content swap       | The first-arrival line changes                   | Opacity, blur and a short slide in               | new-simulation page  |
@@ -224,6 +225,7 @@ components show a still frame instead:
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Header`                        | Public site bar: brand, Sismos, Pronósticos, Documentación, and "Crear cuenta" or "Abrir la app" by sign-in state                                                                                                                                    |
 | `AppHeader`                     | App bar: brand back to the site, Nueva simulación, Simulaciones, Administración for admins, Documentación and the account menu. Menus open with `preventScroll={false}`, so the page keeps its scrollbar                                             |
+| `PhoneMenu`                     | Below 768px, the one menu of the public, app and guide bars: a full-screen sheet with each place and what it holds, then the account                                                                                                                 |
 | `Footer`                        | Public site only: brand, links to the public pages, the project and the data sources, and the rising.sh credit                                                                                                                                       |
 | `AuthForm`                      | Sign-in, sign-up and recovery forms: `novalidate`, server validation, an `ErrorSummary` that takes focus, a submit button that is never disabled                                                                                                     |
 | `PageRails`                     | Fixed rails at the column edges                                                                                                                                                                                                                      |
