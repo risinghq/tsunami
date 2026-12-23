@@ -28,20 +28,20 @@
       <div class="folded"><DocsContents current={doc.page?.href} /></div>
     </details>
   {/key}
-  <div class="contents"><DocsContents current={doc.page?.href} /></div>
+  <div class="pages"><DocsContents current={doc.page?.href} /></div>
 
   <main id="contenido">
     <article bind:this={article}>
       {#if doc.page}
         <p class="t-label-md group">{doc.section}</p>
-        <h1 class="t-h4">{doc.page.title}</h1>
+        <h1 class="t-h3">{doc.page.title}</h1>
       {/if}
       <Prose>{@render children()}</Prose>
     </article>
     <DocsPager previous={doc.previous} next={doc.next} />
   </main>
 
-  <div class="outline"><DocsOutline {article} /></div>
+  <div class="headings"><DocsOutline {article} /></div>
 </div>
 
 <style>
@@ -81,8 +81,8 @@
     text-wrap: balance;
   }
 
-  .contents,
-  .outline {
+  .pages,
+  .headings {
     display: none;
   }
 
@@ -131,8 +131,8 @@
       padding: 48px 40px 96px;
     }
 
-    .contents,
-    .outline {
+    .pages,
+    .headings {
       position: sticky;
       top: var(--app-header-height);
       box-sizing: border-box;
@@ -141,7 +141,7 @@
       overflow-y: auto;
     }
 
-    .contents {
+    .pages {
       display: block;
       height: calc(100dvh - var(--app-header-height));
       border-right: 1px solid var(--border-faint);
@@ -155,7 +155,7 @@
       grid-template-columns: 264px minmax(0, 1fr) 248px;
     }
 
-    .outline {
+    .headings {
       display: block;
       padding: 52px 24px 28px 0;
     }
