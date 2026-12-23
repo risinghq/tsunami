@@ -64,6 +64,11 @@
     padding: 12px;
   }
 
+  /* The card keeps its own spacing inside the guide's prose. */
+  figure .card :global(p + p) {
+    margin-top: 0;
+  }
+
   button {
     width: 100%;
     min-height: 44px;

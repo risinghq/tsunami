@@ -106,12 +106,12 @@
       <svg viewBox="{-SIDE} 0 {SIDE * 2} {DEEP}">
         <g transform="translate(0 {fault.depth}) rotate({fault.dip})">
           <line x1={-fault.width / 2} x2={fault.width / 2} y1="0" y2="0" class="fault" />
-          <path d="M9 -7H-9M-4 -11L-9 -7L-4 -3" class="slip" />
-          <path d="M-9 7H9M4 3L9 7L4 11" class="slip" />
+          <path d="M10 -11H-10M-5 -15L-10 -11L-5 -7" class="slip" />
+          <path d="M-10 11H10M5 7L10 11L5 15" class="slip" />
         </g>
       </svg>
       <span class="t-body-sm top">Fondo del mar</span>
-      <span class="t-body-sm num low">{DEEP} km de profundidad</span>
+      <span class="t-body-sm num low">−{DEEP} km</span>
       <span class="t-body-sm num low end">{SIDE * 2} km de ancho</span>
     </div>
   </div>
