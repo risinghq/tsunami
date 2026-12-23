@@ -5,7 +5,7 @@
   import ReplaySea from "./ReplaySea.svelte";
   import { formatDuration } from "#lib/arrivals.js";
   import { formatHeight } from "#lib/format.js";
-  import { FULL_COLOUR_METRES, readFrames, type Replay } from "#lib/replay.js";
+  import { CREST, FULL_COLOUR_METRES, readFrames, type Replay, TROUGH } from "#lib/replay.js";
   import type { Frames } from "#lib/surface-frames.js";
   import { prefersReducedMotion, watchVisible } from "#lib/visible.js";
 
@@ -27,9 +27,6 @@
 
   const port = $derived(replay.ports.find(({ name }) => name === chosen) ?? replay.ports[0]);
   const second = $derived(replay.sea.time[frame]);
-  const moment = $derived(
-    second === 0 ? "Al momento del sismo" : `${formatDuration(second / 60)} después del sismo`,
-  );
 
   async function load() {
     failed = false;
@@ -107,7 +104,10 @@
         </svg>
       </button>
       <label class="time">
-        <span class="t-h5 num">{moment}</span>
+        <span class="moment">
+          <span class="t-h5 num">{formatDuration(second / 60)}</span>
+          <span class="t-body-sm muted">después del sismo</span>
+        </span>
         <input
           type="range"
           min={0}
@@ -115,13 +115,13 @@
           step={1}
           bind:value={frame}
           oninput={() => (playing = false)}
-          aria-valuetext={moment}
+          aria-valuetext="{formatDuration(second / 60)} después del sismo"
         />
       </label>
     </div>
     <p class="key t-body-sm muted">
-      <span><span class="swatch crest"></span>El mar sube</span>
-      <span><span class="swatch trough"></span>El mar baja</span>
+      <span><span class="swatch" style:background="rgb({CREST.join(' ')})"></span>El mar sube</span>
+      <span><span class="swatch" style:background="rgb({TROUGH.join(' ')})"></span>El mar baja</span>
       <span>Color pleno: {formatHeight(FULL_COLOUR_METRES)} o más</span>
     </p>
     <div class="record">
@@ -204,6 +204,13 @@
     gap: 4px;
   }
 
+  .moment {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
   .time input {
     width: 100%;
     height: 24px;
@@ -235,14 +242,6 @@
     width: 10px;
     height: 10px;
     border-radius: 2px;
-  }
-
-  .crest {
-    background: rgb(214 58 58);
-  }
-
-  .trough {
-    background: rgb(29 120 214);
   }
 
   .record {

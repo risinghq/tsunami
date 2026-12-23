@@ -32,15 +32,11 @@ const NAMES: Record<string, string> = {
   Taiwan: "Taiwán",
 };
 
-const nameOf = (name: string) =>
-  name
-    .replace(/^the /iu, "")
-    .split(", ")
-    .map(
-      (part) =>
-        NAMES[part] ?? part.replace(/^(.+) region$/iu, (_, of) => `región de ${nameOf(of)}`),
-    )
-    .join(", ");
+function nameOf(name: string): string {
+  const region = / region$/iu.test(name) ? "región de " : "";
+  const parts = name.replace(/^the | region$/giu, "").split(", ");
+  return region + parts.map((part) => NAMES[part] ?? part).join(", ");
+}
 
 /** The USGS's English description of a place, in Spanish. A form it does not know stays as it came. */
 export function spanishPlace(place: string): string {
@@ -51,10 +47,12 @@ export function spanishPlace(place: string): string {
   if (coast) {
     const where = coast[1].toLowerCase() === "off" ? "frente a la costa" : "cerca de la costa";
     const side = SIDES[coast[2]?.toLowerCase()];
-    return `${where}${side ? ` ${side}` : ""} de ${nameOf(coast[3])}`;
+    return [where, side, "de", nameOf(coast[3])].filter(Boolean).join(" ");
   }
 
   const beside = /^(\w+) of (.+)$/u.exec(place);
-  const side = beside && SIDES[beside[1].toLowerCase()];
-  return side ? `al ${side} de ${nameOf(beside[2])}` : nameOf(place);
+  if (beside && beside[1].toLowerCase() in SIDES) {
+    return `al ${SIDES[beside[1].toLowerCase()]} de ${nameOf(beside[2])}`;
+  }
+  return nameOf(place);
 }

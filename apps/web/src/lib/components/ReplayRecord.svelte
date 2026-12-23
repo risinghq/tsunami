@@ -61,15 +61,20 @@
 
 <dl class="facts">
   <div>
-    <dt class="t-body-sm muted">Primer movimiento de 1 cm</dt>
+    <dt class="t-body-sm muted">El mar cambia 1 cm</dt>
     <dd class="t-h5 num">{port.arrival === null ? "No llega" : formatDuration(port.arrival / 60)}</dd>
+    <dd class="t-body-sm muted">después del sismo</dd>
   </div>
   <div>
     <dt class="t-body-sm muted">Nivel más alto</dt>
     <dd class="t-h5 num">{formatHeight(crest.metres)}</dd>
-    <dd class="t-body-sm muted num">{formatDuration(crest.second / 60)} después del sismo</dd>
+    <dd class="t-body-sm muted num">{formatDuration(crest.second / 60)} después</dd>
   </div>
 </dl>
+<p class="t-body-sm muted note">
+  La estimación del inicio mide el viaje desde el epicentro. Aquí la ola sale de toda la falla y se cuenta desde 1 cm,
+  por eso suele llegar antes.
+</p>
 
 <style>
   .muted {
@@ -142,7 +147,7 @@
   .bound {
     position: absolute;
     top: 4px;
-    right: 8px;
+    left: 8px;
   }
 
   .bound.low {
@@ -170,5 +175,10 @@
     grid-template-columns: 1fr 1fr;
     gap: 16px;
     margin-top: 24px;
+  }
+
+  .note {
+    margin-top: 16px;
+    text-wrap: pretty;
   }
 </style>

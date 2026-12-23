@@ -28,8 +28,8 @@ export async function readFrames(header: FramesHeader, file: Blob): Promise<Fram
 /** The height that takes the full colour, in every snapshot, so the wave is seen to lose height. */
 export const FULL_COLOUR_METRES = 0.3;
 
-const CREST = [214, 58, 58];
-const TROUGH = [29, 120, 214];
+export const CREST = [232, 72, 72];
+export const TROUGH = [42, 134, 236];
 
 /** RGBA pixels of one snapshot, a pixel a cell from the north-west: the calm sea and land are clear. */
 export function paintSea(

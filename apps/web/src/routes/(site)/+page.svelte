@@ -100,7 +100,7 @@
   <h4 class="t-label-md gutter outputs-title">Qué entrega cada simulación</h4>
   <dl class="outputs">
     {#each outputs as output (output.title)}
-      <div class="output">
+      <div class="output gutter">
         <dt class="t-label-md">{output.title}</dt>
         <dd class="t-body-md muted">{output.body}</dd>
       </div>
@@ -201,7 +201,7 @@
   }
 
   .output {
-    padding: 16px;
+    padding-block: 16px;
   }
 
   .output + .output {
@@ -283,7 +283,11 @@
     }
 
     .output {
-      padding: 20px 24px 24px;
+      padding-block: 20px 24px;
+    }
+
+    .output:not(:first-child) {
+      padding-inline: 24px;
     }
 
     .output + .output {
