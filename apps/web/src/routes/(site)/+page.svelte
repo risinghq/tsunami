@@ -20,25 +20,21 @@
     {
       label: "Pisco 2007",
       detail: "Mw 8.0",
-      note: "Frente a Ica, Perú. 15 ago 2007, 39 km.",
       values: { magnitude: 8.0, depth: 39, latitude: -13.386, longitude: -76.603, datetime: "2007-08-15T23:40", points: [] },
     },
     {
       label: "Maule 2010",
       detail: "Mw 8.8",
-      note: "Frente a Maule, Chile. 27 feb 2010, 23 km.",
       values: { magnitude: 8.8, depth: 23, latitude: -36.122, longitude: -72.898, datetime: "2010-02-27T06:34", points: [] },
     },
     {
       label: "Iquique 2014",
       detail: "Mw 8.2",
-      note: "Frente a Tarapacá, Chile. 1 abr 2014, 25 km.",
       values: { magnitude: 8.2, depth: 25, latitude: -19.6097, longitude: -70.7691, datetime: "2014-04-01T23:46", points: [] },
     },
     {
       label: "Illapel 2015",
       detail: "Mw 8.3",
-      note: "Frente a Coquimbo, Chile. 16 set 2015, 22 km.",
       values: { magnitude: 8.3, depth: 22, latitude: -31.5729, longitude: -71.6744, datetime: "2015-09-16T22:54", points: [] },
     },
   ];
@@ -48,9 +44,8 @@
       ? [
           ...WORKED,
           {
-            label: "Último reporte IGP",
+            label: "Sismo reciente",
             detail: `M ${formatMagnitude(data.reportPreset.values.magnitude)}`,
-            note: `Reporte n.º ${data.reportPreset.number} del IGP, ${data.reportPreset.values.depth} km.`,
             values: data.reportPreset.values,
           },
         ]
@@ -84,6 +79,7 @@
 
 <Hero {presets} latest={data.recentQuakes?.[0]} signedIn={data.user !== null} />
 
+<SectionSpacer />
 <LiveStrip quakes={data.recentQuakes ?? []} forecast={data.latestForecast?.[0]} />
 
 <section aria-labelledby="run-title">
@@ -193,7 +189,7 @@
   }
 
   .outputs-title {
-    padding-block: 20px;
+    padding-block: 40px 20px;
     border-top: 1px solid var(--border-faint);
   }
 

@@ -235,7 +235,7 @@ components show a still frame instead:
 | `AsciiSwell`                    | An `AsciiField` of open water that moves at 10 frames a second while on screen, looping every `SWELL_PERIOD`. Behind the landing's closing band                                                                                                      |
 | `Hero`                          | Landing hero. Holds the quake: title and lead over the sea map, then the card, the quake tabs, the ports and the method                                                                                                                              |
 | `SeaMap`                        | The Pacific as a canvas of small squares. A click on the sea or a drag moves the epicentre; the wave spreads at the estimate's own speed. `pacific.ts` holds the land and the projection, `sea-grid.ts` the drawing. Hidden from screen readers      |
-| `QuakeCard`                     | The quake's magnitude, depth and position as inputs, with the first wave and the warning. The way to move the epicentre without a pointer                                                                                                            |
+| `QuakeCard`                     | The quake's magnitude, depth and position as inputs, with the first wave and the warning. Depth and position open on request; they move the epicentre without a pointer                                                                              |
 | `QuakeTabs`                     | Strip of worked quakes to pick                                                                                                                                                                                                                       |
 | `LiveStrip`                     | The newest IGP reports and automatic forecast in one row of links, a list on a phone                                                                                                                                                                 |
 | `RunReplay`                     | A finished run with a play button and a time slider. `ReplaySea` draws the sea as squares and picks the nearest port on a click; `ReplayRecord` shows that port's sea level at the same moment. `scripts/replay.ts` writes its data                  |
@@ -331,8 +331,12 @@ The stories the screens must keep working:
   padding around both. The hero is the tool: the Pacific fills its width, the
   title sits over the open sea on the left and the quake's card over the
   continent on the right. The visitor moves the epicentre on the map or types it
-  in the card, and the ports on the map and in the list under it follow. A strip
-  holds the quakes to pick (the worked events and the newest in-range IGP
+  in the card, and the ports on the map and in the list under it follow. One
+  answer leads: at rest the map names the first port and, more quietly, the two
+  ends of the coast; pointing at another port or tapping it names that one, and
+  the list gives them all. The card shows the magnitude, the first wave and the
+  button, and keeps depth and position behind a disclosure. A strip of one-line
+  tabs holds the quakes to pick (the worked events and the newest in-range IGP
   report). On a phone the title, the map, the card and the ports stack in that
   order. The estimate is open to visitors and limited per address. "Simular este
   sismo" leads to `/new` with the same values, after the account step for a

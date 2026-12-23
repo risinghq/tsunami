@@ -21,7 +21,14 @@
     onpick: (place: Place) => void;
   } = $props();
 
-  const LABEL_HEIGHT = 20;
+  /** The least height between two names, so each reads on its own. */
+  const LABEL_SPACING = 28;
+  /** How close to a port the pointer has to be to name it. */
+  const REACH = 32;
+  /** How close a click has to be to count as on the port. The sea past it still takes the epicentre. */
+  const ON_PORT = 12;
+  /** Room for the epicentre's mark beside a name on the same line. */
+  const MARK_CLEARANCE = 18;
 
   let map = $state<HTMLDivElement>();
   let canvas = $state<HTMLCanvasElement>();
@@ -30,6 +37,8 @@
   /** How many ports the wave on screen has reached. */
   let reached = $state(0);
   let overSea = $state(false);
+  /** The port under the pointer. */
+  let pointed = $state<string>();
 
   const mark = $derived(view && toPixels(view, epicentre));
   const order = $derived(new Map(arrivals.map((arrival, index) => [arrival.port, { ...arrival, index }])));
@@ -44,14 +53,30 @@
     }));
   });
 
-  /** The soonest ports whose names fit beside the coast without touching each other. */
+  /** The pointed port, the first the wave reaches and the two ends of the coast, while their names have room. */
   const labels = $derived.by(() => {
-    const placed: typeof ports = [];
-    for (const port of ports.toSorted((a, b) => (a.arrival?.index ?? 0) - (b.arrival?.index ?? 0))) {
-      if (port.arrival && placed.every(({ y }) => Math.abs(y - port.y) >= LABEL_HEIGHT)) placed.push(port);
+    const placed: ((typeof ports)[number] & { start: number })[] = [];
+    const coast = ports.filter(({ arrival }) => arrival).toSorted((a, b) => a.y - b.y);
+    const wanted = [
+      coast.find(({ name }) => name === pointed),
+      coast.find(({ arrival }) => arrival?.index === 0),
+      coast.at(0),
+      coast.at(-1),
+    ];
+    for (const port of wanted) {
+      if (port && placed.every(({ y }) => Math.abs(y - port.y) >= LABEL_SPACING)) {
+        placed.push({ ...port, start: labelStart(port) });
+      }
     }
     return placed;
   });
+
+  /** Beside the port, or past the epicentre's mark when the mark would cover the name. */
+  function labelStart({ x, y }: { x: number; y: number }) {
+    const beside = x + 10;
+    const covered = mark && Math.abs(mark.y - y) < MARK_CLEARANCE + 10 && mark.x > x - MARK_CLEARANCE;
+    return covered && mark.x < x + 160 ? Math.max(beside, mark.x + MARK_CLEARANCE) : beside;
+  }
 
   const showHour = (hours: number) => {
     reached = arrivals.filter(({ minutes }) => minutes <= hours * 60).length;
@@ -102,9 +127,33 @@
     return isLand(place) ? null : place;
   }
 
+  function portNear(event: MouseEvent, reach: number): string | undefined {
+    if (!map) return undefined;
+    const box = map.getBoundingClientRect();
+    let nearest = reach;
+    let found: string | undefined;
+    for (const { name, x, y } of ports) {
+      const distance = Math.hypot(event.clientX - box.left - x, event.clientY - box.top - y);
+      if (distance < nearest) [nearest, found] = [distance, name];
+    }
+    return found;
+  }
+
+  function point(event: PointerEvent) {
+    overSea = placeAt(event) !== null;
+    // The mark sits over the ports nearest the earthquake, and pointing at it is not pointing at them.
+    const onMark = (event.target as HTMLElement).classList.contains("mark");
+    pointed = onMark ? undefined : portNear(event, REACH);
+  }
+
   function pick(event: MouseEvent) {
     const place = placeAt(event);
     if (place) onpick(place);
+  }
+
+  /** A tap on a port asks for its time; it must not move the earthquake there. */
+  function click(event: MouseEvent) {
+    if (!portNear(event, ON_PORT)) pick(event);
   }
 
   function drag(event: PointerEvent) {
@@ -120,19 +169,26 @@
   class="map"
   class:over-sea={overSea}
   aria-hidden="true"
-  onclick={pick}
-  onpointermove={(event) => (overSea = placeAt(event) !== null)}
+  onclick={click}
+  onpointerdown={point}
+  onpointermove={point}
+  onpointerleave={(event) => event.pointerType === "mouse" && (pointed = undefined)}
 >
   <canvas bind:this={canvas}></canvas>
   {#each ports as port (port.name)}
     <span
       class="port"
       class:reached={port.arrival && port.arrival.index < reached}
+      class:pointed={port.name === pointed}
       style:translate="{port.x}px {port.y}px"
     ></span>
   {/each}
   {#each labels as port (port.name)}
-    <span class="label t-body-sm num" class:first={port.arrival?.index === 0} style:translate="{port.x}px {port.y}px">
+    <span
+      class="label num {port.arrival?.index === 0 ? 't-label-md' : 't-body-sm'}"
+      class:quiet={port.arrival?.index !== 0 && port.name !== pointed}
+      style:translate="{port.start}px {port.y}px"
+    >
       <span>{port.name}</span>
       {#if port.arrival}<span class="time">{formatDuration(port.arrival.minutes)}</span>{/if}
     </span>
@@ -185,7 +241,12 @@
     pointer-events: none;
     transition:
       background-color 0.2s,
-      box-shadow 0.2s;
+      box-shadow 0.2s,
+      scale 0.15s var(--ease-disclosure);
+  }
+
+  .port.pointed {
+    scale: 1.4;
   }
 
   .port.reached {
@@ -196,21 +257,22 @@
   .label {
     display: flex;
     gap: 6px;
-    margin: -10px 0 0 10px;
-    padding-inline: 4px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--background-base) 82%, transparent);
-    line-height: 20px;
+    margin-top: -12px;
+    padding-inline: 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--background-base) 88%, transparent);
+    line-height: 24px;
     pointer-events: none;
     white-space: nowrap;
   }
 
-  .label.first {
-    font-weight: 600;
-  }
-
   .time {
     color: var(--tide-ink);
+  }
+
+  .label.quiet,
+  .quiet .time {
+    color: var(--ink-alpha-64);
   }
 
   .mark {
@@ -242,6 +304,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .port,
     .mark::before {
       transition: none;
     }

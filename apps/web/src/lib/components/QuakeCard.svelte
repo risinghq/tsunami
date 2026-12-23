@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatDuration } from "#lib/arrivals.js";
   import Button from "#lib/components/ui/Button.svelte";
+  import Disclosure from "#lib/components/ui/Disclosure.svelte";
   import type { EstimateView } from "#lib/estimate-view.svelte.js";
   import { type EarthquakeForm, earthquakeParams, earthquakeSchema } from "#lib/schema/earthquake.js";
 
@@ -49,24 +50,29 @@
     <div class="line t-body-sm muted num" aria-hidden="true"><span>6.5</span><span>9.5</span></div>
   </div>
 
-  {#each FIELDS as field (field.key)}
-    <div class="line">
-      <label for="{id}-{field.key}" class="t-label-md">{field.label} <span class="muted">({field.unit})</span></label>
-      <input
-        id="{id}-{field.key}"
-        class="control num"
-        type="number"
-        inputmode="decimal"
-        min={field.min}
-        max={field.max}
-        step={field.step}
-        value={Number.isNaN(quake[field.key]) ? "" : quake[field.key]}
-        aria-invalid={issue?.path[0] === field.key}
-        aria-describedby={issue?.path[0] === field.key ? `${id}-issue` : undefined}
-        oninput={(event) => onedit({ [field.key]: event.currentTarget.valueAsNumber })}
-      />
+  <!-- The map sets the epicentre; these are for a reader who has the exact figures or no pointer. -->
+  <Disclosure summary="Profundidad y epicentro" variant="inset">
+    <div class="exact">
+      {#each FIELDS as field (field.key)}
+        <div class="line">
+          <label for="{id}-{field.key}" class="t-label-md">{field.label} <span class="muted">({field.unit})</span></label>
+          <input
+            id="{id}-{field.key}"
+            class="control num"
+            type="number"
+            inputmode="decimal"
+            min={field.min}
+            max={field.max}
+            step={field.step}
+            value={Number.isNaN(quake[field.key]) ? "" : quake[field.key]}
+            aria-invalid={issue?.path[0] === field.key}
+            aria-describedby={issue?.path[0] === field.key ? `${id}-issue` : undefined}
+            oninput={(event) => onedit({ [field.key]: event.currentTarget.valueAsNumber })}
+          />
+        </div>
+      {/each}
     </div>
-  {/each}
+  </Disclosure>
 
   <div class="answer" aria-live="polite">
     {#if issue}
@@ -101,7 +107,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 20px;
+    padding: 24px;
     border-radius: 20px;
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     box-shadow: var(--float-shadow);
@@ -111,6 +117,13 @@
   .field {
     display: flex;
     flex-direction: column;
+  }
+
+  .exact {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 8px;
   }
 
   .line {
@@ -141,10 +154,10 @@
   /* The longest answer fits, so the button under it never moves. */
   .answer {
     display: flex;
-    min-height: 92px;
+    min-height: 122px;
     flex-direction: column;
-    gap: 2px;
-    padding-top: 12px;
+    gap: 4px;
+    padding-top: 20px;
     border-top: 1px solid var(--border-faint);
   }
 

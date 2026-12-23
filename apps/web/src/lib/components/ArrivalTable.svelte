@@ -82,7 +82,7 @@
     color: var(--ink-alpha-64);
   }
 
-  .head th {
+  .head > * {
     padding-block: 8px;
     border-bottom: 1px solid var(--border-faint);
     font-weight: 450;
@@ -158,6 +158,18 @@
   @container (min-width: 440px) {
     .distance {
       display: table-cell;
+    }
+  }
+
+  /* A table as wide as a page has the room for taller rows. */
+  @container (min-width: 800px) {
+    tbody th,
+    tbody td {
+      padding-block: 14px;
+    }
+
+    .more {
+      margin-top: 8px;
     }
   }
 
