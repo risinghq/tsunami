@@ -1,0 +1,248 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+
+  import { formatDuration, type PortArrival } from "#lib/arrivals.js";
+  import { type Place, type SeaView, isLand, seaView, toPixels, toPlace } from "#lib/pacific.js";
+  import { SeaGrid } from "#lib/sea-grid.js";
+  import { STATIONS } from "#lib/stations.js";
+  import { prefersReducedMotion, watchVisible } from "#lib/visible.js";
+
+  let {
+    epicentre,
+    arrivals,
+    frame,
+    onpick,
+  }: {
+    epicentre: Place;
+    /** The ports in order of arrival, or none while they are being calculated. */
+    arrivals: PortArrival[];
+    /** The parallels the map spans, and the meridian it holds at `x` pixels for a given width. */
+    frame: (width: number) => { north: number; south: number; lon: number; x: number };
+    onpick: (place: Place) => void;
+  } = $props();
+
+  const LABEL_HEIGHT = 20;
+
+  let map = $state<HTMLDivElement>();
+  let canvas = $state<HTMLCanvasElement>();
+  let grid = $state.raw<SeaGrid>();
+  let view = $state.raw<SeaView>();
+  /** How many ports the wave on screen has reached. */
+  let reached = $state(0);
+  let overSea = $state(false);
+
+  const mark = $derived(view && toPixels(view, epicentre));
+  const order = $derived(new Map(arrivals.map((arrival, index) => [arrival.port, { ...arrival, index }])));
+
+  const ports = $derived.by(() => {
+    const on = view;
+    if (!on) return [];
+    return STATIONS.map((station) => ({
+      name: station.name,
+      arrival: order.get(station.name),
+      ...toPixels(on, station),
+    }));
+  });
+
+  /** The soonest ports whose names fit beside the coast without touching each other. */
+  const labels = $derived.by(() => {
+    const placed: typeof ports = [];
+    for (const port of ports.toSorted((a, b) => (a.arrival?.index ?? 0) - (b.arrival?.index ?? 0))) {
+      if (port.arrival && placed.every(({ y }) => Math.abs(y - port.y) >= LABEL_HEIGHT)) placed.push(port);
+    }
+    return placed;
+  });
+
+  const showHour = (hours: number) => {
+    reached = arrivals.filter(({ minutes }) => minutes <= hours * 60).length;
+  };
+
+  $effect(() => {
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    // The next effect moves the epicentre; this one must not run again for it.
+    const sea = new SeaGrid(canvas, context, untrack(() => epicentre));
+    grid = sea;
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    const onScheme = () => {
+      sea.readColors();
+      if (reduced) sea.drawStill();
+    };
+    const reduced = prefersReducedMotion();
+    scheme.addEventListener("change", onScheme);
+    const node = canvas;
+    const observer = new ResizeObserver(() => {
+      view = seaView(node.clientHeight, frame(node.clientWidth));
+      sea.resize(view);
+      if (reduced) sea.drawStill();
+      else sea.draw(sea.hours());
+    });
+    observer.observe(node);
+    const unwatch = reduced
+      ? () => {}
+      : watchVisible(node, (visible) => (visible ? sea.play(showHour) : sea.pause()));
+    return () => {
+      unwatch();
+      sea.pause();
+      observer.disconnect();
+      scheme.removeEventListener("change", onScheme);
+    };
+  });
+
+  $effect(() => {
+    if (!grid) return;
+    grid.strike({ lat: epicentre.lat, lon: epicentre.lon });
+    if (prefersReducedMotion()) showHour(grid.drawStill());
+  });
+
+  function placeAt(event: MouseEvent): Place | null {
+    if (!map || !view) return null;
+    const box = map.getBoundingClientRect();
+    const place = toPlace(view, event.clientX - box.left, event.clientY - box.top);
+    return isLand(place) ? null : place;
+  }
+
+  function pick(event: MouseEvent) {
+    const place = placeAt(event);
+    if (place) onpick(place);
+  }
+
+  function drag(event: PointerEvent) {
+    const handle = event.currentTarget as HTMLElement;
+    if (handle.hasPointerCapture(event.pointerId)) pick(event);
+  }
+</script>
+
+<!-- The fields beside the map set the same epicentre from the keyboard, and the table gives the same times. -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<div
+  bind:this={map}
+  class="map"
+  class:over-sea={overSea}
+  aria-hidden="true"
+  onclick={pick}
+  onpointermove={(event) => (overSea = placeAt(event) !== null)}
+>
+  <canvas bind:this={canvas}></canvas>
+  {#each ports as port (port.name)}
+    <span
+      class="port"
+      class:reached={port.arrival && port.arrival.index < reached}
+      style:translate="{port.x}px {port.y}px"
+    ></span>
+  {/each}
+  {#each labels as port (port.name)}
+    <span class="label t-body-sm num" class:first={port.arrival?.index === 0} style:translate="{port.x}px {port.y}px">
+      <span>{port.name}</span>
+      {#if port.arrival}<span class="time">{formatDuration(port.arrival.minutes)}</span>{/if}
+    </span>
+  {/each}
+  {#if mark}
+    <span
+      class="mark"
+      style:translate="{mark.x}px {mark.y}px"
+      onpointerdown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+      onpointermove={drag}
+      onclick={(event) => event.stopPropagation()}
+    ></span>
+  {/if}
+</div>
+
+<style>
+  .map {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .map.over-sea {
+    cursor: crosshair;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .port,
+  .label,
+  .mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .port {
+    width: 7px;
+    height: 7px;
+    margin: -3.5px;
+    border-radius: 2px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--ink-alpha-72);
+    pointer-events: none;
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+
+  .port.reached {
+    background: var(--tide-100);
+    box-shadow: 0 0 0 1.5px var(--tide-ink);
+  }
+
+  .label {
+    display: flex;
+    gap: 6px;
+    margin: -10px 0 0 10px;
+    padding-inline: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--background-base) 82%, transparent);
+    line-height: 20px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .label.first {
+    font-weight: 600;
+  }
+
+  .time {
+    color: var(--tide-ink);
+  }
+
+  .mark {
+    width: 44px;
+    height: 44px;
+    margin: -22px;
+    border-radius: 50%;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .mark:active {
+    cursor: grabbing;
+  }
+
+  .mark::before {
+    position: absolute;
+    inset: 13px;
+    border: 3px solid var(--surface);
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 0 1px var(--danger), 0 2px 8px #00000040;
+    content: "";
+    transition: scale 0.2s var(--ease-disclosure);
+  }
+
+  .mark:hover::before {
+    scale: 1.2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mark::before {
+      transition: none;
+    }
+  }
+</style>
