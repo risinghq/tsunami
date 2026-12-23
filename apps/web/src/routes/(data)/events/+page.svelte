@@ -152,7 +152,6 @@
     border: 1px solid var(--tide-100);
     border-radius: 4px;
     color: var(--tide-ink);
-    vertical-align: 2px;
   }
 
   /* An offer weighs less than a forecast that already exists. */
@@ -217,6 +216,7 @@
     .in-range.quiet {
       display: inline-block;
       margin: 0 0 0 8px;
+      vertical-align: 2px;
     }
 
     .title,

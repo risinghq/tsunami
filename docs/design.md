@@ -384,9 +384,9 @@ The stories the screens must keep working:
   opens `/new` with the report's values when the quake is in range.
 - **Simulations.** `PageHeader`, then one row per simulation: magnitude and
   coordinates, the warning or progress line, the age, and an arrow. `Status`
-  shows only while a simulation has no result. Rows
-  are links with a hover fill. A shortcut hint for the `N` key shows from 768px.
-  An empty list redirects to `/new`, so the page has no empty state.
+  shows only while a simulation has no result. Rows are links with a hover fill.
+  A shortcut hint for the `N` key shows from 768px. An empty list redirects to
+  `/new`, so the page has no empty state.
 - **New simulation.** From 996px the map fills the screen under the app bar. The
   form is a card floating on the left, scrolling inside itself with the submit
   button at its foot, and the estimate is a card on the bottom right. Below
