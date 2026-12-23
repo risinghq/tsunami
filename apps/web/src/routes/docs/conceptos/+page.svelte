@@ -19,7 +19,8 @@
     La superficie donde dos bloques de roca se deslizan. Tsunami la representa como un rectángulo cuyo tamaño depende
     de la magnitud. Tres ángulos la orientan: el <strong>rumbo</strong> (hacia dónde corre), el
     <strong>buzamiento</strong> (cuánto se inclina) y el <strong>deslizamiento</strong> (en qué dirección se mueven los
-    bloques).
+    bloques). En <a href="/docs/teoria#2-la-deformacion-del-fondo">La deformación del fondo</a> puede mover una falla y
+    ver qué levanta.
   </dd>
   <dt>UTC</dt>
   <dd>
