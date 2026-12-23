@@ -354,7 +354,10 @@ The stories the screens must keep working:
   the middle and the page's headings on the right. `lib/docs.ts` lists the pages
   and their groups. Below 1200px the headings go; below 900px the contents fold
   into a menu above the page. The search (`Ctrl K`) looks through the text of
-  every page and links to the heading that holds the match.
+  every page and links to the heading that holds the match. A figure a reader
+  can change sits beside the text it explains: `PiscoEstimate` opens the first
+  guide and leads into the form, and `FaultFigure` draws the sea floor a fault
+  lifts with the forecast model's own formula (`lib/fault.ts`).
 - **Sign-in and sign-up.** `AuthShell` card on the rails. Google and GitHub
   buttons show above the form when their credentials are set. The server checks
   every field and answers with an `ErrorSummary` that takes focus and links to

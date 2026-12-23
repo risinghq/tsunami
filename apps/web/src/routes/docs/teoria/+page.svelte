@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FaultFigure from "#lib/components/docs/FaultFigure.svelte";
   import ScrollRegion from "#lib/components/ScrollRegion.svelte";
 </script>
 
@@ -29,22 +30,17 @@ D  = M0 / (μ · L · W)
   pronósticos automáticos se usa el tensor de momento que publica el USGS cuando existe.
 </p>
 
-<h3>Ejemplo: Mw 8.0</h3>
-<ScrollRegion label="Falla de un sismo Mw 8.0">
-  <table>
-    <thead><tr><th>Largo</th><th>Ancho</th><th>Deslizamiento</th><th>Momento</th></tr></thead>
-    <tbody>
-      <tr class="num"><td>162 km</td><td>71 km</td><td>2.74 m</td><td>1.26 × 10²¹ N·m</td></tr>
-    </tbody>
-  </table>
-</ScrollRegion>
-
 <h2>2. La deformación del fondo</h2>
 <p>
   La solución de Okada (1985) da el desplazamiento vertical del fondo marino que produce la falla en un medio elástico.
   Se supone que el agua copia ese desplazamiento al instante: la superficie del mar arranca con la misma forma que el
   fondo, una zona levantada y otra hundida.
 </p>
+<p>
+  Cambie la falla y vea qué hace el fondo. Una falla más profunda lo mueve menos y en una zona más ancha. Con un
+  punto más de magnitud la falla es unas 3.5 veces más larga y se desliza unas 4 veces más.
+</p>
+<FaultFigure />
 
 <h2>3. La propagación</h2>
 <p>
