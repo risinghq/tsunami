@@ -20,7 +20,7 @@
           <p class="t-body-sm muted detail">
             {#if sim.progress}
               {sim.progress.label}
-              {#if sim.progress.position}· <span class="step">{sim.progress.position}</span>{/if}
+              {#if sim.progress.position}<span class="step">· {sim.progress.position}</span>{/if}
             {:else}
               {sim.warning ?? "Sin estimado"}
             {/if}
