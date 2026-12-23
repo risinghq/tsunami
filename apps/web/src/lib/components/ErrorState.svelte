@@ -1,17 +1,22 @@
 <script lang="ts">
+  import { page } from "$app/state";
+
   import { waveShape } from "#lib/ascii.js";
   import AsciiField from "#lib/components/AsciiField.svelte";
   import Button from "#lib/components/ui/Button.svelte";
 
   let { status, message }: { status: number; message?: string } = $props();
 
+  // The user is missing when the root layout is what failed.
+  const signedIn = $derived(Boolean(page.data.user));
+  const denied = $derived(status === 401 || status === 403);
   const copy = $derived(
     status === 404
       ? {
           title: "No encontramos esa página",
-          hint: "Revise el enlace o vuelva a sus simulaciones.",
+          hint: signedIn ? "Revise el enlace o vuelva a sus simulaciones." : "Revise el enlace o vuelva al inicio.",
         }
-      : status === 401 || status === 403
+      : denied
         ? { title: "No tiene acceso a esta página", hint: "Inicie sesión con la cuenta que la creó." }
         : { title: "Algo salió mal", hint: "No es un problema de sus datos. Intente de nuevo en un momento." },
   );
@@ -27,8 +32,17 @@
   <h1 class="t-h4">{copy.title}</h1>
   <p class="t-body-lg hint">{detail ? `${detail}. ` : ""}{copy.hint}</p>
   <div class="buttons">
-    <Button href="/simulations">Ir a Simulaciones</Button>
-    <Button href="/new" variant="secondary">Nueva simulación</Button>
+    {#if signedIn}
+      <Button href="/simulations">Ir a Simulaciones</Button>
+      <Button href="/new" variant="secondary">Nueva simulación</Button>
+    {:else}
+      {#if denied}
+        <Button href="/login">Iniciar sesión</Button>
+      {:else}
+        <Button href="/">Ir al inicio</Button>
+      {/if}
+      <Button href="/events" variant="secondary">Ver sismos</Button>
+    {/if}
   </div>
 </section>
 

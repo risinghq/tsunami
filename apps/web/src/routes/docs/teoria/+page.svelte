@@ -57,7 +57,7 @@ D  = M0 / (μ · L · W)
   <table>
     <thead><tr><th></th><th>DHN</th><th>Pronóstico</th></tr></thead>
     <tbody>
-      <tr><td>Grilla</td><td class="num">2 461 × 2 056 celdas, 4′ (≈ 7.4 km)</td><td>Hasta 2.5 millones de celdas, 1′ a 4′</td></tr>
+      <tr><td>Grilla</td><td>2 461 × 2 056 celdas, 4′ (≈ 7.4 km)</td><td>Hasta 2.5 millones de celdas, 1′ a 4′</td></tr>
       <tr><td>Paso de tiempo</td><td class="num">3 s</td><td>Según la grilla</td></tr>
       <tr><td>Tiempo simulado</td><td class="num">≈ 28 h</td><td>Hasta el puerto más lejano, más 3 h</td></tr>
       <tr><td>Batimetría</td><td>La grilla del procedimiento DHN</td><td>ETOPO 2022 a 1′</td></tr>

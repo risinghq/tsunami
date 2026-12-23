@@ -18,7 +18,7 @@
   <title>{problems.length ? "Error: " : ""}Crear cuenta · Tsunami</title>
 </svelte:head>
 
-<AuthShell title="Crear cuenta">
+<AuthShell title="Crear cuenta" lead="Simulación de tsunamis a partir de un sismo.">
   <SocialSignIn providers={data.providers} />
 
   <AuthForm {problems} submit="Crear cuenta" pending="Creando…">

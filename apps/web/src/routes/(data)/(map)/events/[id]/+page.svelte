@@ -66,7 +66,8 @@
     align-self: flex-start;
     align-items: center;
     gap: 6px;
-    min-height: 32px;
+    min-height: 44px;
+    margin-block: -6px;
     color: var(--ink-alpha-64);
     transition: color 0.2s;
   }

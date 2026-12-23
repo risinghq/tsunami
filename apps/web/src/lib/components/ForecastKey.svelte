@@ -164,8 +164,8 @@
 
   .play {
     display: grid;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     flex: none;
     place-items: center;
     border: 0;
@@ -203,5 +203,12 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+  }
+
+  @media (min-width: 768px) {
+    .play {
+      width: 32px;
+      height: 32px;
+    }
   }
 </style>

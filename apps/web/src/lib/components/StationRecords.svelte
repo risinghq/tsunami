@@ -143,7 +143,7 @@
   }
 
   select {
-    min-height: 36px;
+    min-height: 44px;
     margin-left: 4px;
     border-radius: 6px;
     background: var(--ink-alpha-4);
@@ -199,7 +199,7 @@
   .option {
     position: relative;
     display: flex;
-    min-height: 36px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
     border-radius: 6px;
@@ -282,5 +282,12 @@
 
   .skipped {
     margin-top: 12px;
+  }
+
+  @media (min-width: 768px) {
+    select,
+    .option {
+      min-height: 36px;
+    }
   }
 </style>

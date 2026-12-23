@@ -90,6 +90,7 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 16px;
+    white-space: nowrap;
   }
 
   select {

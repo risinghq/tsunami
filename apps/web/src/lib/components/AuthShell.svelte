@@ -5,16 +5,17 @@
 
   let {
     title,
+    lead,
     children,
     footer,
-  }: { title: string; children: Snippet; footer: Snippet } = $props();
+  }: { title: string; lead?: string; children: Snippet; footer: Snippet } = $props();
 </script>
 
 <main class="column shell">
   <div class="card">
     <img src={favicon} alt="" width="32" height="32" />
     <h1 class="t-h5">{title}</h1>
-    <p class="t-body-md lead">Simulación de tsunamis a partir de un sismo.</p>
+    {#if lead}<p class="t-body-md lead">{lead}</p>{/if}
     <div class="body">{@render children()}</div>
   </div>
   <p class="t-body-md footer">{@render footer()}</p>

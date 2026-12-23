@@ -81,8 +81,11 @@
     grid-template-rows: 1fr;
   }
 
+  /* Wider than its contents by a focus ring, which the clip would cut at the edge. */
   .clip {
     min-height: 0;
+    margin-inline: -4px;
+    padding-inline: 4px;
     overflow: hidden;
   }
 

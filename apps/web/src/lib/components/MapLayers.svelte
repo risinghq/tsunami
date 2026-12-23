@@ -37,7 +37,7 @@
   .layer {
     position: relative;
     display: flex;
-    min-height: 36px;
+    min-height: 44px;
     flex: 1 0 auto;
     align-items: center;
     justify-content: center;
@@ -70,5 +70,11 @@
     position: absolute;
     opacity: 0;
     pointer-events: none;
+  }
+
+  @media (min-width: 768px) {
+    .layer {
+      min-height: 36px;
+    }
   }
 </style>

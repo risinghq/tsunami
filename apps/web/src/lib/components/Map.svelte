@@ -317,8 +317,8 @@
 
   .zoom button {
     display: grid;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     place-items: center;
     color: var(--ink-alpha-64);
     transition:
@@ -416,6 +416,24 @@
     width: 24px;
     height: 24px;
     border-radius: 6px;
+  }
+
+  /* 44px to the finger, ending at the map's corner. */
+  .frame :global(.maplibregl-ctrl-attrib-button::after) {
+    position: absolute;
+    inset: -12px -8px -8px -12px;
+    content: "";
+  }
+
+  @media (min-width: 768px) {
+    .zoom button {
+      width: 32px;
+      height: 32px;
+    }
+
+    .frame :global(.maplibregl-ctrl-attrib-button::after) {
+      content: none;
+    }
   }
 
   /* The open box keeps the closed box's 24px height, so the button does not jump when clicked. */

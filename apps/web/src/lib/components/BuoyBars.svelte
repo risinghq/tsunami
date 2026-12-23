@@ -138,8 +138,10 @@
 
   .fill {
     display: block;
-    width: calc(var(--share) * 75%);
+    /* The longest bar leaves room for its value. */
+    width: calc(var(--share) * (100% - 56px));
     min-width: 2px;
+    flex: none;
     height: 6px;
     border-radius: 3px;
     transform: scaleX(0);
@@ -161,6 +163,7 @@
 
   .value {
     color: var(--ink-alpha-64);
+    white-space: nowrap;
   }
 
   .end {
