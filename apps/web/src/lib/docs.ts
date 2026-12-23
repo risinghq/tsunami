@@ -108,16 +108,23 @@ export const MOVED_DOCS: Readonly<Record<string, string>> = {
 
 const PAGES = DOC_SECTIONS.flatMap((section) => section.pages);
 
-/** The page at a path, with the pages before and after it in reading order. */
+/** The page at a path, its section's title, and the pages before and after it in reading order. */
 export function docAt(pathname: string): {
   page: DocPage | null;
+  section: string | null;
   previous: DocPage | null;
   next: DocPage | null;
 } {
   const path = pathname.length > 1 ? pathname.replace(/\/$/u, "") : pathname;
   const index = PAGES.findIndex((page) => page.href === path);
-  if (index === -1) return { page: null, previous: null, next: null };
-  return { page: PAGES[index], previous: PAGES[index - 1] ?? null, next: PAGES[index + 1] ?? null };
+  if (index === -1) return { page: null, section: null, previous: null, next: null };
+  const page = PAGES[index];
+  return {
+    page,
+    section: DOC_SECTIONS.find((section) => section.pages.includes(page))?.title ?? null,
+    previous: PAGES[index - 1] ?? null,
+    next: PAGES[index + 1] ?? null,
+  };
 }
 
 /** A URL fragment for a heading: lower case, no accents, words joined by hyphens. */

@@ -352,9 +352,13 @@ The stories the screens must keep working:
   magnitude, the place and a mark for a quake in the model's range.
 - **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
   offshore, the last three days) and links the worked events and the estimate.
-- **Docs.** `/docs`, public, for people who use the site. A sidebar groups the
-  pages from `lib/docs.ts` under Empezar, Simulaciones, Páginas públicas and
-  Referencia; below 900px it folds into a menu above the page.
+- **Docs.** `/docs`, public, for people who use the site. The guide has its own
+  layout (`routes/docs`), without the landing's column, rails or footer: a 56px
+  bar with the search, the contents against the window's left edge, the text in
+  the middle and the page's headings on the right. `lib/docs.ts` lists the pages
+  and their groups. Below 1200px the headings go; below 900px the contents fold
+  into a menu above the page. The search (`Ctrl K`) looks through the text of
+  every page and links to the heading that holds the match.
 - **Sign-in and sign-up.** `AuthShell` card on the rails. Google and GitHub
   buttons show above the form when their credentials are set. The server checks
   every field and answers with an `ErrorSummary` that takes focus and links to

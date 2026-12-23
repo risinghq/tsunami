@@ -49,7 +49,7 @@
     una GPU.
   </li>
   <li>
-    Agregar una página a esta guía: cree <code>apps/web/src/routes/(site)/docs/&lt;nombre&gt;/+page.svelte</code> y
+    Agregar una página a esta guía: cree <code>apps/web/src/routes/docs/&lt;nombre&gt;/+page.svelte</code> y
     regístrela en <code>apps/web/src/lib/docs.ts</code>.
   </li>
 </ul>
