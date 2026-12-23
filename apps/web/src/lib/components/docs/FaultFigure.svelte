@@ -153,10 +153,16 @@
 
   input {
     width: 100%;
-    /* 44px to the finger, 32px in the layout. */
-    height: 44px;
-    margin-block: -6px;
+    height: 32px;
     accent-color: var(--tide-100);
+  }
+
+  /* 44px to the finger, 32px in the layout. */
+  @media (pointer: coarse) {
+    input {
+      height: 44px;
+      margin-block: -6px;
+    }
   }
 
   .section {

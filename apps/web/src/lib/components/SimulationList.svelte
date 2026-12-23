@@ -22,11 +22,13 @@
         <div class="main">
           <p class="t-label-lg num title">
             Mw {formatMagnitude(sim.magnitude)}
-            <span class="muted coords">· {formatCoordinates(sim.latitude, sim.longitude)}</span>
+            <span class="muted">·</span>
+            <span class="muted coords">{formatCoordinates(sim.latitude, sim.longitude)}</span>
           </p>
           <p class="t-body-sm muted detail">
             {#if sim.progress}
-              {sim.progress.label}{sim.progress.position ? ` · ${sim.progress.position}` : ""}
+              {sim.progress.label}
+              {#if sim.progress.position}· <span class="step">{sim.progress.position}</span>{/if}
             {:else}
               {sim.warning ?? "Sin estimado"}
             {/if}
@@ -77,6 +79,10 @@
 
   .coords {
     font-weight: 400;
+  }
+
+  .coords,
+  .step {
     white-space: nowrap;
   }
 
