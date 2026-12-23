@@ -8,7 +8,7 @@
   import Prose from "#lib/components/docs/Prose.svelte";
   import { docAt } from "#lib/docs.js";
 
-  let { children } = $props();
+  let { data, children } = $props();
 
   const doc = $derived(docAt(page.url.pathname));
 
@@ -18,7 +18,7 @@
 <svelte:head><title>{doc.page ? `${doc.page.title} · ` : ""}Documentación · Tsunami</title></svelte:head>
 
 <a href="#contenido" class="skip t-label-md">Saltar al contenido</a>
-<DocsHeader />
+<DocsHeader user={data.user} />
 
 <div class="shell">
   <!-- A phone shows the guide as a closed list above the text; keyed by path so it closes after a link. -->

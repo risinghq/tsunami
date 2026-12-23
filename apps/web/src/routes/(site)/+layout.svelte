@@ -9,7 +9,7 @@
 <a href="#contenido" class="skip t-label-md">Saltar al contenido</a>
 <PageRails />
 
-<Header signedIn={data.user !== null} />
+<Header user={data.user} />
 <main id="contenido" class="column">
   {@render children()}
 </main>

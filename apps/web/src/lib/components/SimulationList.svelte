@@ -4,38 +4,30 @@
   import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
   import type { SimulationSummary } from "#lib/simulation-summary.js";
 
-  /** One row per run, each a link to its page. */
-  let {
-    simulations,
-    showStatus = true,
-  }: {
-    simulations: SimulationSummary[];
-    /** Off for a list that holds only finished runs. */
-    showStatus?: boolean;
-  } = $props();
+  /** One row per run, each a link to its page. A row names its status only while there is no result. */
+  let { simulations }: { simulations: SimulationSummary[] } = $props();
 </script>
 
 <ul>
   {#each simulations as sim (sim.id)}
     <li>
-      <a href="/simulations/{sim.id}" class="row gutter">
+      <a href="/simulations/{sim.id}" class="row gutter" class:pending={sim.status !== "completed"}>
         <div class="main">
           <p class="t-label-lg num title">
             Mw {formatMagnitude(sim.magnitude)}
-            <span class="muted">·</span>
-            <span class="muted coords">{formatCoordinates(sim.latitude, sim.longitude)}</span>
+            <span class="muted coords">· {formatCoordinates(sim.latitude, sim.longitude)}</span>
           </p>
           <p class="t-body-sm muted detail">
             {#if sim.progress}
               {sim.progress.label}
-              {#if sim.progress.position}· <span class="step">{sim.progress.position}</span>{/if}
+              {#if sim.progress.position}<span class="step">· {sim.progress.position}</span>{/if}
             {:else}
               {sim.warning ?? "Sin estimado"}
             {/if}
           </p>
         </div>
         <div class="side">
-          {#if showStatus}<Status status={sim.status} />{/if}
+          {#if sim.status !== "completed"}<Status status={sim.status} />{/if}
           <time
             class="t-body-sm muted"
             datetime={sim.createdAt.toISOString()}
@@ -112,7 +104,35 @@
     transform: translateX(2px);
   }
 
-  /* A phone has no room for one line, so the place and the warning wrap there. */
+  /* A phone gives the warning the row's full width, under the magnitude and the time. */
+  @media (max-width: 639px) {
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-content: center;
+      align-items: baseline;
+      gap: 4px 12px;
+    }
+
+    .main {
+      display: contents;
+    }
+
+    .detail {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
+    /* The status and the time take two lines, so the short progress line sits beside them. */
+    .pending .detail {
+      grid-column: 1;
+    }
+
+    .pending .side {
+      grid-row: 1 / 3;
+    }
+  }
+
   @media (min-width: 640px) {
     .title,
     .detail {

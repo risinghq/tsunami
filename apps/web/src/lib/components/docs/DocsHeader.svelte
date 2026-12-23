@@ -1,7 +1,12 @@
 <script lang="ts">
   import favicon from "#lib/assets/favicon.svg";
   import DocsSearch from "#lib/components/docs/DocsSearch.svelte";
+  import PhoneMenu from "#lib/components/PhoneMenu.svelte";
   import Button from "#lib/components/ui/Button.svelte";
+
+  import type { Viewer } from "../AppHeader.svelte";
+
+  let { user }: { user: Viewer | null } = $props();
 </script>
 
 <header>
@@ -12,7 +17,8 @@
   <div class="search"><DocsSearch /></div>
   <nav aria-label="Principal">
     <a href="/events" class="link t-label-md">Sismos</a>
-    <Button href="/new" variant="secondary">Simular</Button>
+    <Button href="/new" variant="secondary" class="simulate">Simular</Button>
+    <PhoneMenu {user} />
   </nav>
 </header>
 
@@ -88,6 +94,12 @@
     .link {
       display: inline-flex;
       min-height: 36px;
+    }
+  }
+
+  @media (max-width: 767px) {
+    nav :global(.simulate) {
+      display: none;
     }
   }
 </style>

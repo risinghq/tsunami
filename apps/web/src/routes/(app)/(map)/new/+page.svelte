@@ -234,10 +234,8 @@
       {#if $message}
         <Alert tone="error">{$message}</Alert>
       {/if}
-      <div class="start">
-        <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>
-        <p class="t-body-sm muted">{wait} Puede cerrar la página: el resultado queda en Simulaciones.</p>
-      </div>
+      <Button type="submit">{$submitting ? "Iniciando…" : "Iniciar simulación"}</Button>
+      <p class="t-body-sm muted">{wait} Puede cerrar la página: el resultado queda en Simulaciones.</p>
     </div>
   </form>
 {/snippet}
@@ -284,16 +282,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
-  }
-
-  .start {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .start :global(button) {
-    flex: none;
   }
 
   /* The form scrolls inside its card, so the button stays in reach at its foot. The negative

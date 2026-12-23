@@ -52,11 +52,11 @@
           onpointer: (point: Corner | null) => (run.forecast.pointer = point),
         };
       },
+      head,
       left: side,
       get right() {
         return run.hasGrids ? key : null;
       },
-      rightFirst: true,
     }),
   );
 
@@ -81,8 +81,8 @@
   <ForecastKey view={run.forecast} error={run.gridError} />
 {/snippet}
 
-{#snippet side()}
-  <aside class="side" aria-labelledby="sim-title">
+{#snippet head()}
+  <div class="side">
     <header class="head">
       {#if data.sim.owned}
         <a href="/simulations" class="back t-body-sm"><ArrowIcon class="back-arrow" /> Simulaciones</a>
@@ -96,7 +96,7 @@
           <span class="coords t-body-md muted">{formatCoordinates(params.lat0, params.lon0)}</span>
         </h1>
         {#if !run.completed}<Status status={live.status} />{/if}
-</div>
+      </div>
       <p class="t-body-sm muted">
         {eventLabel} · creada
         <time datetime={data.sim.createdAt.toISOString()}>{formatWhen(data.sim.createdAt)}</time>
@@ -134,6 +134,13 @@
       {#if live.calculation}
         <p class="t-body-sm muted">{live.calculation.tsunami_warning}</p>
       {/if}
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet side()}
+  <aside class="side" aria-labelledby="sim-title">
+    {#if run.completed}
       {#if run.error}
         <Alert tone="error">No se pudieron leer los mapas: {run.error}</Alert>
       {/if}

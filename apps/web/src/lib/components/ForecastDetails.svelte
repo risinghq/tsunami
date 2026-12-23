@@ -104,11 +104,11 @@
           onpointer: (point: Corner | null) => (forecast.pointer = point),
         };
       },
+      head,
       left: side,
       get right() {
         return forecastBase ? key : null;
       },
-      rightFirst: true,
     }),
   );
 
@@ -128,8 +128,8 @@
   <ForecastKey view={forecast} error={gridError} />
 {/snippet}
 
-{#snippet side()}
-  <aside class="side" aria-labelledby="event-title">
+{#snippet head()}
+  <div class="side">
     {@render title()}
     <div class="meta">
       <p class="t-body-sm muted">
@@ -162,7 +162,11 @@
     <Alert tone="info">
       Pronóstico automático; no es una alerta oficial. Las alertas de tsunami en el Perú las emite la DHN.
     </Alert>
+  </div>
+{/snippet}
 
+{#snippet side()}
+  <aside class="side" aria-labelledby="event-title">
     {#if records}
       <section aria-labelledby="stations-title" class="part">
         <h2 id="stations-title" class="t-label-lg">Mareogramas</h2>

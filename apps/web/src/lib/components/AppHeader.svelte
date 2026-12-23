@@ -7,13 +7,14 @@
 </script>
 
 <script lang="ts">
-  import { goto, invalidateAll } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { DropdownMenu } from "bits-ui";
 
   import favicon from "#lib/assets/favicon.svg";
-  import { authClient } from "#lib/auth-client.js";
+  import PhoneMenu from "#lib/components/PhoneMenu.svelte";
   import Button from "#lib/components/ui/Button.svelte";
+  import { signOut } from "#lib/sign-out.js";
 
   /** Null on a public data page read without signing in. */
   let { user }: { user: Viewer | null } = $props();
@@ -24,7 +25,7 @@
     { label: "Galería", href: "/gallery" },
   ]);
 
-  // Account pages sit in the avatar menu on every width; the bar keeps places a user visits daily.
+  // Account pages sit in the avatar menu; the bar keeps places a user visits daily.
   const accountLinks = $derived([
     { label: "Aportar un equipo", href: "/machines" },
     ...(user?.admin ? [{ label: "Administración", href: "/admin" }] : []),
@@ -35,12 +36,6 @@
 
   function current(href: string) {
     return page.url.pathname.startsWith(href) ? "page" : undefined;
-  }
-
-  async function signOut() {
-    await authClient.signOut();
-    await invalidateAll();
-    await goto("/");
   }
 </script>
 
@@ -61,54 +56,27 @@
       <a href="/docs" class="link docs t-label-md">Documentación</a>
       {#if user}
         <Button href="/new" class="new" aria-current={current("/new")}>Nueva simulación</Button>
-      {:else}
-        <Button href={signIn} class="new">Iniciar sesión</Button>
         <DropdownMenu.Root>
-          <DropdownMenu.Trigger class="menu-button t-label-md">Menú</DropdownMenu.Trigger>
+          <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
+            {initial}
+          </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content align="end" sideOffset={8} preventScroll={false} class="menu">
-              {#each links as link (link.href)}
+              <p class="t-body-sm menu-note">{user.email}</p>
+              {#each accountLinks as link (link.href)}
                 <DropdownMenu.Item onSelect={() => goto(link.href)} class="menu-item t-label-md">
                   {link.label}
                 </DropdownMenu.Item>
               {/each}
-              <DropdownMenu.Item onSelect={() => goto("/docs")} class="menu-item t-label-md">
-                Documentación
-              </DropdownMenu.Item>
+              <DropdownMenu.Separator class="menu-separator" />
+              <DropdownMenu.Item onSelect={signOut} class="menu-item t-label-md">Cerrar sesión</DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
+      {:else}
+        <Button href={signIn} class="new">Iniciar sesión</Button>
       {/if}
-      {#if user}
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger class="avatar t-label-md" aria-label="Cuenta de {user.email}">
-          {initial}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={8} preventScroll={false} class="menu">
-            <p class="t-body-sm menu-note">{user.email}</p>
-            <!-- On a phone the bar shows no links, so the menu carries them. -->
-            <div class="phone-links">
-              {#each links as link (link.href)}
-                <DropdownMenu.Item onSelect={() => goto(link.href)} class="menu-item t-label-md">
-                  {link.label}
-                </DropdownMenu.Item>
-              {/each}
-              <DropdownMenu.Item onSelect={() => goto("/docs")} class="menu-item t-label-md">
-                Documentación
-              </DropdownMenu.Item>
-            </div>
-            {#each accountLinks as link (link.href)}
-              <DropdownMenu.Item onSelect={() => goto(link.href)} class="menu-item t-label-md">
-                {link.label}
-              </DropdownMenu.Item>
-            {/each}
-            <DropdownMenu.Separator class="menu-separator" />
-            <DropdownMenu.Item onSelect={signOut} class="menu-item t-label-md">Cerrar sesión</DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      {/if}
+      <PhoneMenu {user} />
     </div>
   </nav>
 </header>
@@ -146,20 +114,15 @@
     color: var(--tide-ink);
   }
 
-  .brand-name {
-    display: none;
-  }
-
   .links {
     display: none;
     gap: 2px;
   }
 
   .link,
-  .end :global(.avatar),
-  .end :global(.menu-button) {
+  .end :global(.avatar) {
     display: inline-flex;
-    min-height: 44px;
+    min-height: 32px;
     align-items: center;
     justify-content: center;
     border-radius: 8px;
@@ -176,16 +139,13 @@
   .link:hover,
   .link[aria-current="page"],
   .end :global(.avatar:hover),
-  .end :global(.avatar[data-state="open"]),
-  .end :global(.menu-button:hover),
-  .end :global(.menu-button[data-state="open"]) {
+  .end :global(.avatar[data-state="open"]) {
     background: var(--ink-alpha-4);
     color: var(--ink);
   }
 
   .link:active,
-  .end :global(.avatar:active),
-  .end :global(.menu-button:active) {
+  .end :global(.avatar:active) {
     background: var(--ink-alpha-7);
     scale: 0.98;
   }
@@ -197,16 +157,12 @@
     margin-left: auto;
   }
 
-  .docs {
-    display: none;
-  }
-
   .end :global(.new) {
     margin-right: 4px;
   }
 
   .end :global(.avatar) {
-    width: 44px;
+    width: 32px;
     padding: 0;
     border: 1px solid var(--border-muted);
     border-radius: 999px;
@@ -214,29 +170,28 @@
     color: var(--ink);
   }
 
-  @media (min-width: 768px) {
-    .brand-name,
-    .docs {
-      display: inline-flex;
+  /* A phone reaches these through `PhoneMenu`. */
+  @media (max-width: 767px) {
+    .docs,
+    .end :global(.avatar),
+    .end :global(.new[aria-current="page"]) {
+      display: none;
     }
+  }
 
+  @media (max-width: 359px) {
+    .brand-name {
+      display: none;
+    }
+  }
+
+  @media (min-width: 768px) {
     .links {
       display: flex;
     }
 
-    .brand,
-    .link {
+    .brand {
       min-height: 32px;
-    }
-
-    .end :global(.avatar) {
-      width: 32px;
-      min-height: 32px;
-    }
-
-    :global(.phone-links),
-    .end :global(.menu-button) {
-      display: none;
     }
   }
 </style>
