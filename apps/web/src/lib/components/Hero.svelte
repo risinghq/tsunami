@@ -53,13 +53,16 @@
 
   /** Room to the right of the southernmost port for its name and time. */
   const LAST_LABEL = 152;
+  /** The least distance from the column's left that keeps the coast off the headline. */
+  const PAST_TITLE = 526;
 
   /** From Ecuador to the south of Chile. On a wide window Peru lies between the headline and the card. */
   function frame(width: number) {
     const parallels = { north: 4, south: -39, lon: -70.3 };
     if (width < 996) return { ...parallels, x: Math.min(width * 0.68, width - LAST_LABEL) };
-    const right = (width + Math.min(COLUMN, width - 32)) / 2;
-    return { ...parallels, x: right - CARD - 24 - LAST_LABEL };
+    const column = Math.min(COLUMN, width - 32);
+    const left = (width - column) / 2;
+    return { ...parallels, x: left + Math.max(column - CARD - 24 - LAST_LABEL, PAST_TITLE) };
   }
 </script>
 
@@ -278,7 +281,7 @@
     /* Held from the top, so opening the exact figures never moves what the reader clicked. */
     .card {
       position: absolute;
-      top: calc(50% - 192px);
+      top: calc(50% - 226px);
       right: 24px;
       z-index: 3;
       width: 280px;
