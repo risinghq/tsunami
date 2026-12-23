@@ -42,6 +42,10 @@
     margin-top: 14px;
   }
 
+  .prose :global(dl + p) {
+    margin-top: 28px;
+  }
+
   .prose :global(ul:not(.plain)),
   .prose :global(ol) {
     display: block;

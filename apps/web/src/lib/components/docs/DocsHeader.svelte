@@ -54,6 +54,10 @@
     padding-inline: 8px;
   }
 
+  .brand img {
+    flex: none;
+  }
+
   .link {
     display: none;
     color: var(--ink-alpha-64);

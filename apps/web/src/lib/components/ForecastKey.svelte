@@ -145,6 +145,9 @@
 
   .scale input {
     width: 100%;
+    /* 44px to the finger, 16px in the layout. */
+    height: 44px;
+    margin-block: -14px;
     accent-color: var(--tide-100);
   }
 

@@ -77,6 +77,7 @@
 
   .coords {
     font-weight: 400;
+    white-space: nowrap;
   }
 
   .muted {

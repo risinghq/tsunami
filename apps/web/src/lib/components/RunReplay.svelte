@@ -213,7 +213,9 @@
 
   .time input {
     width: 100%;
-    height: 24px;
+    /* 44px to the finger, 24px in the layout. */
+    height: 44px;
+    margin-block: -10px;
     accent-color: var(--tide-100);
   }
 

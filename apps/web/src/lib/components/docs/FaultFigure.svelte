@@ -153,7 +153,9 @@
 
   input {
     width: 100%;
-    height: 32px;
+    /* 44px to the finger, 32px in the layout. */
+    height: 44px;
+    margin-block: -6px;
     accent-color: var(--tide-100);
   }
 
