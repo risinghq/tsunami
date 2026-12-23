@@ -1,6 +1,6 @@
 <script lang="ts">
   import ArrowIcon from "./ui/ArrowIcon.svelte";
-  import { formatCoordinates, formatMagnitude, formatWhen } from "#lib/format.js";
+  import { formatCoordinates, formatMagnitude, formatWhenShort } from "#lib/format.js";
 
   let {
     quakes,
@@ -32,7 +32,7 @@
             <span class="t-body-sm muted">{item.source}</span>
             <span class="t-label-md num">M {formatMagnitude(item.magnitude)}</span>
             <span class="t-body-sm muted num place">{item.place}</span>
-            <time class="t-body-sm muted when" datetime={item.origin}>{formatWhen(new Date(item.origin))}</time>
+            <time class="t-body-sm muted" datetime={item.origin}>{formatWhenShort(new Date(item.origin))}</time>
           </a>
         </li>
       {/each}
