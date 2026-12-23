@@ -47,7 +47,7 @@ under `@media (prefers-color-scheme: dark)`. There is no manual switch.
 | `--border-muted`                           | Avatar and key cap borders                                                |
 | `--control-border`, `-hover`               | Input borders, strong enough to be a 3:1 edge                             |
 | `--tide-100`                               | Accent fills and marks. Never text: it does not reach 4.5:1 on the canvas |
-| `--tide-6`                                 | Selected tab and hovered output cell                                      |
+| `--tide-6`                                 | Selected tab and hovered live strip item                                  |
 | `--tide-12`, `-20`, `-24`                  | Focus halo, selection, progress track, pressed chip                       |
 | `--tide-ink`                               | Accent text, links, focus ring                                            |
 | `--button-primary-fill`, `-ink`, `-shadow` | Primary button                                                            |

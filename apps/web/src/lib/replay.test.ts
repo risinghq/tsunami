@@ -17,7 +17,7 @@ const header: FramesHeader = {
 };
 const CALM = [0, 0, 0, 0, 0, -128];
 
-async function gzipped(values: number[]): Promise<Blob> {
+function gzipped(values: number[]): Promise<Blob> {
   const packed = new Blob([Int8Array.from(values)])
     .stream()
     .pipeThrough(new CompressionStream("gzip"));
