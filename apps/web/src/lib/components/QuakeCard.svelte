@@ -127,7 +127,7 @@
   }
 
   .control {
-    width: 104px;
+    width: 128px;
     text-align: right;
   }
 

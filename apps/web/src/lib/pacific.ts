@@ -18,7 +18,6 @@ export interface Place {
 
 const LAND: LandMask = mask;
 const EARTH_RADIUS_KM = 6371;
-export const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 

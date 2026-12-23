@@ -137,7 +137,7 @@ describe("SeaGrid", () => {
     const cancel = vi.fn();
     vi.stubGlobal("cancelAnimationFrame", cancel);
     const { grid } = setup();
-    const onHour = vi.fn();
+    const onHour = vi.fn<(hours: number) => void>();
     grid.play(onHour);
     now = 1000;
     frames[0](0);

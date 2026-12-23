@@ -2,9 +2,9 @@
   import AsciiSwell from "#lib/components/AsciiSwell.svelte";
   import BuoyBars from "#lib/components/BuoyBars.svelte";
   import CliRun from "#lib/components/CliRun.svelte";
-  import { type Preset } from "#lib/components/EstimateTool.svelte";
   import Hero from "#lib/components/Hero.svelte";
   import OutputPreview, { type OutputKind } from "#lib/components/OutputPreview.svelte";
+  import { type Preset } from "#lib/components/QuakeTabs.svelte";
   import SectionLabel from "#lib/components/SectionLabel.svelte";
   import SectionSpacer from "#lib/components/SectionSpacer.svelte";
   import ArrowIcon from "#lib/components/ui/ArrowIcon.svelte";

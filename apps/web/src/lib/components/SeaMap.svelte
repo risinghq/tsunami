@@ -140,6 +140,7 @@
   {#if mark}
     <span
       class="mark"
+      role="presentation"
       style:translate="{mark.x}px {mark.y}px"
       onpointerdown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
       onpointermove={drag}

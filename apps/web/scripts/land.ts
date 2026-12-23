@@ -22,7 +22,7 @@ const EAST = -20;
 const NORTH = 34;
 const SOUTH = -62;
 
-const outline: Outline = await Bun.file(process.argv[2]).json();
+const outline = (await Bun.file(process.argv[2]).json()) as Outline;
 const rings = outline.features.flatMap(({ geometry }) =>
   geometry.type === "Polygon" ? geometry.coordinates : geometry.coordinates.flat(),
 );
