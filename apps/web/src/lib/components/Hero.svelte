@@ -104,7 +104,8 @@
       {/if}
     </div>
     <p class="t-body-sm muted strip gutter">
-      Estimado por el método del DHN. Una simulación completa agrega el mapa de alturas y los mareogramas.
+      Estimado por el método de la DHN. Acepta sismos de 6.5 a 9.5 Mw, hasta 700 km de profundidad, entre 60°S y 61°N.
+      No es una alerta oficial: las emite la DHN.
     </p>
   </div>
 </section>
