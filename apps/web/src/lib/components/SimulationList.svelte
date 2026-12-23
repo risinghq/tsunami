@@ -11,7 +11,7 @@
 <ul>
   {#each simulations as sim (sim.id)}
     <li>
-      <a href="/simulations/{sim.id}" class="row gutter">
+      <a href="/simulations/{sim.id}" class="row gutter" class:pending={sim.status !== "completed"}>
         <div class="main">
           <p class="t-label-lg num title">
             Mw {formatMagnitude(sim.magnitude)}
@@ -121,6 +121,15 @@
     .detail {
       grid-row: 2;
       grid-column: 1 / -1;
+    }
+
+    /* The status and the time take two lines, so the short progress line sits beside them. */
+    .pending .detail {
+      grid-column: 1;
+    }
+
+    .pending .side {
+      grid-row: 1 / 3;
     }
   }
 
