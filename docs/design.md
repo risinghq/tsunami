@@ -288,8 +288,9 @@ Rules for the copy:
 
 - A number carries its method. The DART table names the source (the single fault
   the app runs), the grid (ETOPO 2022 at 1′) and the command that reproduced it.
-  Never quote the USGS-source column, which the app does not run, and never
-  claim a timing the table does not hold: it records no lag for that source.
+  Never quote the USGS-source column here, which the app does not run, and never
+  claim a timing the table does not hold: it records no lag for that source. The
+  guide's validation page shows both sources side by side and names them.
 - Headlines are one claim in 3 to 8 words; the description under them is one or
   two sentences. The accent marks the last words of a headline and nothing else.
 - The free estimate is the first action. Sign-up is offered where it adds
@@ -346,8 +347,9 @@ The stories the screens must keep working:
   hides its rows, never the page.
 - **Quakes.** The reports grouped by day, newest first, 50 per page, with the
   magnitude, the place and a mark for a quake in the model's range.
-- **Forecasts.** With none running, the page says what starts one (USGS Mw 7+,
-  offshore, the last three days) and links the worked events and the estimate.
+- **Forecasts.** With none running, the page says what starts one (USGS or IGP
+  magnitude 6.5 or more, offshore, the last three days) and links the worked
+  events and the estimate.
 - **Docs.** `/docs`, public, for people who use the site. The guide has its own
   layout (`routes/docs`), without the landing's column, rails or footer: a 56px
   bar with the search, the contents against the window's left edge, the text in
@@ -357,7 +359,12 @@ The stories the screens must keep working:
   every page and links to the heading that holds the match. A figure a reader
   can change sits beside the text it explains: `PiscoEstimate` opens the first
   guide and leads into the form, and `FaultFigure` draws the sea floor a fault
-  lifts with the forecast model's own formula (`lib/fault.ts`).
+  lifts with the forecast model's own formula (`lib/fault.ts`). What a reader
+  needs to trust or repeat a result is in the guide, in Spanish: the methods,
+  the validation, the flood tests and the hazard study. The site links to the
+  repository only for the code, the licence and the contributors' documents. A
+  change to a result in `events.md`, `flood.md`, `chorrillos.md` or `hazard.md`
+  updates the guide page that quotes it.
 - **Sign-in and sign-up.** `AuthShell` card on the rails. Google and GitHub
   buttons show above the form when their credentials are set. The server checks
   every field and answers with an `ErrorSummary` that takes focus and links to

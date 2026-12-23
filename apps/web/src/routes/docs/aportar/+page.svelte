@@ -3,16 +3,16 @@
 </script>
 
 <p class="lead">
-  Puede aportar a Tsunami de dos formas: con una computadora que corra simulaciones o con cambios al código. Todo el
+  Puede aportar a Tsunami de dos formas: con una computadora que calcule simulaciones o con cambios al código. Todo el
   código, del modelo al sitio, es abierto y tiene licencia MIT.
 </p>
 
 <h2>Las piezas</h2>
 <ol class="flow">
-  <li><strong>Sitio web.</strong> Las páginas, las cuentas y el formulario. Nunca corre el modelo.</li>
+  <li><strong>Sitio web.</strong> Las páginas, las cuentas y el formulario. No ejecuta el modelo.</li>
   <li><strong>Servicio de cálculo.</strong> Recibe cada simulación, la guarda en la base de datos y la pone en una cola.</li>
   <li>
-    <strong>Equipos de cálculo.</strong> Toman simulaciones de la cola, corren el modelo y suben los archivos. Algunos
+    <strong>Equipos de cálculo.</strong> Toman simulaciones de la cola, ejecutan el modelo y suben los archivos. Algunos
     están en instituciones aliadas: se conectan hacia afuera y no tienen acceso a la base de datos.
   </li>
   <li>

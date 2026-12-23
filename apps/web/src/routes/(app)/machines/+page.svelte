@@ -43,7 +43,7 @@
 <div class="page-content">
   <div class="gutter body">
     <p class="t-body-lg lead">
-      Las simulaciones corren en computadoras que aportan personas e instituciones. Un equipo con Docker
+      Las simulaciones se calculan en computadoras que aportan personas e instituciones. Un equipo con Docker
       calcula simulaciones de todos los usuarios mientras está encendido, y usted puede retirarlo cuando quiera.
     </p>
 

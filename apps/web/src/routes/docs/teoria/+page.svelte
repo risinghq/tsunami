@@ -21,7 +21,7 @@ D  = M0 / (μ · L · W)
 μ  = 4.0 × 10¹⁰ Pa</pre>
 <p>
   Desde Mw 8.5 las relaciones publicadas difieren bastante, y la altura en la costa cambia entre 40 % y 80 % según cuál
-  se use. Por eso el modelo Pronóstico corre también la falla más ancha de Strasser y otros (2010), con menos
+  se use. Por eso el modelo Pronóstico calcula también la falla más ancha de Strasser y otros (2010), con menos
   deslizamiento, y da la altura de cada estación como un rango. Los mapas y los mareogramas salen de la primera falla.
 </p>
 <p>
@@ -70,8 +70,10 @@ D  = M0 / (μ · L · W)
 <ul>
   <li>
     <strong>La estimación de la página de inicio</strong> usa el método empírico de la DHN. Para puertos a más de 750
-    km toma una velocidad media de 790 km/h; para puertos cercanos integra √(g·h) a lo largo del camino. Es instantánea
-    y es la que entrega la línea de comandos.
+    km toma una velocidad media de 790 km/h; para puertos cercanos integra √(g·h) a lo largo del camino, y si el
+    resultado pasa de 1.4 horas lo reemplaza por una velocidad media de unos 700 km/h. Si el epicentro está al norte del
+    ecuador o al sur de los 19° S, usa 700 km/h para los puertos cercanos. Es instantánea y es la que entrega la línea de
+    comandos.
   </li>
   <li>
     <strong>El mapa de tiempos de arribo del modelo DHN</strong> recorre la grilla batimétrica con el algoritmo de
@@ -80,6 +82,29 @@ D  = M0 / (μ · L · W)
   <li>
     <strong>El modelo Pronóstico</strong> registra el primer instante en que el agua sube 1 cm en cada celda de la
     simulación.
+  </li>
+</ul>
+
+<h2>5. La marea</h2>
+<p>
+  La simulación parte de un mar en calma, así que sus curvas muestran solo la ola. La marea se calcula aparte, para cada
+  estación, y se suma. Sale de un ajuste al registro de su mareógrafo con hasta nueve componentes: M2, K1, S2, O1, N2,
+  P1, K2, Q1 y M4.
+</p>
+<p>
+  El ajuste deja un error típico de 6 a 18 cm, por el viento, la presión y otras causas que la marea no explica. La
+  pleamar media es el promedio de las mareas altas de 18.6 años.
+</p>
+
+<h2>Reglas heredadas del modelo DHN</h2>
+<p>El modelo DHN conserva algunas reglas fijas del código original, para dar los mismos números:</p>
+<ul>
+  <li>Si el borde superior de la falla quedaría por encima del fondo del mar, se coloca a 5 km de profundidad.</li>
+  <li>Donde el fondo se movería 20 m o más, el valor pasa a cero.</li>
+  <li>El mar con menos de 10 m de profundidad se calcula como si tuviera 10 m.</li>
+  <li>
+    El mapa de altura máxima en PDF se ajusta para que su valor más alto sea 12 m. Compare con él las zonas entre sí y no
+    lea alturas en metros.
   </li>
 </ul>
 
@@ -92,6 +117,7 @@ D  = M0 / (μ · L · W)
 </ul>
 <p>
   La <a href="/docs/modelos#inundacion">inundación de una costa</a> sí incluye las tres cosas, en el tramo que elija.
+  <a href="/docs/inundacion">Cómo se calcula la inundación</a> da el detalle.
 </p>
 <p>Ninguna simulación incluye:</p>
 <ul>
@@ -99,6 +125,6 @@ D  = M0 / (μ · L · W)
   <li>Una ruptura con deslizamiento variable: la falla es un rectángulo uniforme.</li>
 </ul>
 <p>
-  <a href="/docs/validacion">Validación y límites</a> compara estas fórmulas con lo medido. Para correr el mismo cálculo
+  <a href="/docs/validacion">Validación y límites</a> compara estas fórmulas con lo medido. Para hacer el mismo cálculo
   en su computadora, vea <a href="/docs/reproducir">Reproducir y citar</a>.
 </p>
