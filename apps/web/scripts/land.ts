@@ -4,17 +4,20 @@
  *
  *   bun scripts/land.ts ne_50m_land.geojson
  */
+import { z } from "zod";
 import type { LandMask } from "../src/lib/pacific.ts";
 
-type Ring = [lon: number, lat: number][];
-
-interface Outline {
-  features: {
-    geometry:
-      | { type: "Polygon"; coordinates: Ring[] }
-      | { type: "MultiPolygon"; coordinates: Ring[][] };
-  }[];
-}
+const ring = z.array(z.tuple([z.number(), z.number()]));
+const outlineSchema = z.object({
+  features: z.array(
+    z.object({
+      geometry: z.discriminatedUnion("type", [
+        z.object({ type: z.literal("Polygon"), coordinates: z.array(ring) }),
+        z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(z.array(ring)) }),
+      ]),
+    }),
+  ),
+});
 
 const STEP = 0.5;
 const WEST = -180;
@@ -22,7 +25,7 @@ const EAST = -20;
 const NORTH = 34;
 const SOUTH = -62;
 
-const outline = (await Bun.file(process.argv[2]).json()) as Outline;
+const outline = outlineSchema.parse(await Bun.file(process.argv[2]).json());
 const rings = outline.features.flatMap(({ geometry }) =>
   geometry.type === "Polygon" ? geometry.coordinates : geometry.coordinates.flat(),
 );
@@ -30,9 +33,9 @@ const rings = outline.features.flatMap(({ geometry }) =>
 /** The longitudes where a parallel crosses a coast, west to east: land lies between each pair. */
 function crossings(lat: number): number[] {
   return rings
-    .flatMap((ring) =>
-      ring.slice(1).flatMap(([lon, y], index) => {
-        const [lastLon, lastY] = ring[index];
+    .flatMap((points) =>
+      points.slice(1).flatMap(([lon, y], index) => {
+        const [lastLon, lastY] = points[index];
         if (y > lat === lastY > lat) return [];
         return [lastLon + ((lat - lastY) / (y - lastY)) * (lon - lastLon)];
       }),
