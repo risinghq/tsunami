@@ -7,7 +7,12 @@ export default defineConfig(({ mode }) => ({
     domains: ["tsunami.rising.sh"],
     workersDev: false,
     compatibilityDate: "2026-10-01",
-    observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
+    observability: {
+      enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+      issues: { enabled: true },
+    },
     env: {
       DB: bindings.d1({ name: "tsunami", id: "1d4fde90-7e5a-4627-96de-f52e59bbdc50" }),
       // Quake grids and simulation outputs.
